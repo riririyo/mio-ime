@@ -73,6 +73,9 @@ ABSL_DECLARE_FLAG(std::string, error_type);
 int RunAboutDialog(int argc, char *argv[]);
 int RunConfigDialog(int argc, char *argv[]);
 int RunTypingHistoryDialog(int argc, char *argv[]);
+int RunWelcomeDialog(int argc, char *argv[]);
+int RunMonthlyRecapDialog(int argc, char *argv[]);
+int RunMonthlyRecapToastWindow(int argc, char *argv[]);
 int RunDictionaryTool(int argc, char *argv[]);
 int RunDictionaryCostInspector(int argc, char *argv[]);
 int RunWordRegisterDialog(int argc, char *argv[]);
@@ -333,6 +336,12 @@ int RunMozcTool(int argc, char *argv[]) {
     return RunConfigDialog(argc, argv);
   } else if (absl::GetFlag(FLAGS_mode) == "typing_history") {
     return RunTypingHistoryDialog(argc, argv);
+  } else if (absl::GetFlag(FLAGS_mode) == "welcome") {
+    return RunWelcomeDialog(argc, argv);
+  } else if (absl::GetFlag(FLAGS_mode) == "monthly_recap") {
+    return RunMonthlyRecapDialog(argc, argv);
+  } else if (absl::GetFlag(FLAGS_mode) == "monthly_recap_toast") {
+    return RunMonthlyRecapToastWindow(argc, argv);
   } else if (absl::GetFlag(FLAGS_mode) == "dictionary_tool") {
     return RunDictionaryTool(argc, argv);
   } else if (absl::GetFlag(FLAGS_mode) == "dictionary_cost_inspector") {

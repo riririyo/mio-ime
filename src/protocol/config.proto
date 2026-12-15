@@ -347,6 +347,13 @@ message Config {
   // comma, semicolon, space or newline (for example "keepass.exe, bank.exe").
   optional string run_with_you_typing_history_exclude_apps = 1098;
 
+  // sakiyomi 月末まとめ (monthly recap): keeps only aggregates of what is
+  // typed (counts, top words, app shares, keys saved) on this PC, and at the
+  // start of a new month offers a recap window with a shareable picture. The
+  // password / private / incognito input and the apps of
+  // run_with_you_typing_history_exclude_apps are not counted.
+  optional bool run_with_you_monthly_recap = 1099 [default = true];
+
   // sakiyomi copy shelf (コピー棚, Windows): a small always-on-top window above
   // the notification area that shows the text the user just copied, as cards
   // that can be dragged into any app, clicked to copy again, pinned or closed.

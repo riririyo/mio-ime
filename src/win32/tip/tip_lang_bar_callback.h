@@ -61,6 +61,8 @@ class TipLangBarCallback : public IUnknown {
     kSmallLm = 26,
     // sakiyomi: "打った文字の履歴" window.
     kTypingHistory = 27,
+    // sakiyomi: "はじめに" (a short tour, shown once after installing).
+    kWelcome = 28,
 
     // Help Menu
     kHelp = 30,

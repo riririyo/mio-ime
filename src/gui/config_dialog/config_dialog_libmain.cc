@@ -39,7 +39,9 @@
 #include "gui/base/singleton_window_helper.h"
 #include "gui/base/util.h"
 #include "gui/config_dialog/config_dialog.h"
+#include "gui/config_dialog/monthly_recap_dialog.h"
 #include "gui/config_dialog/typing_history_dialog.h"
+#include "gui/config_dialog/welcome_dialog.h"
 
 int RunConfigDialog(int argc, char *argv[]) {
   Q_INIT_RESOURCE(qrc_config_dialog);
@@ -75,5 +77,42 @@ int RunTypingHistoryDialog(int argc, char *argv[]) {
     return -1;
   }
   mozc::gui::TypingHistoryDialog::Run(nullptr);
+  return 0;
+}
+
+// sakiyomi 月末まとめ: the recap window.
+int RunMonthlyRecapDialog(int argc, char *argv[]) {
+  auto app = mozc::gui::GuiUtil::InitQt(argc, argv);
+
+  std::string name = "monthly_recap_dialog.";
+  name += mozc::SystemUtil::GetDesktopNameAsString();
+  mozc::gui::SingletonWindowHelper window_helper(name);
+  if (window_helper.FindPreviousWindow()) {
+    window_helper.ActivatePreviousWindow();
+    return -1;
+  }
+  mozc::gui::MonthlyRecapDialog::Run(nullptr, /*prefer_previous=*/true);
+  return 0;
+}
+
+// sakiyomi 月末まとめ: the small "今月のまとめができました" window.
+int RunMonthlyRecapToastWindow(int argc, char *argv[]) {
+  auto app = mozc::gui::GuiUtil::InitQt(argc, argv);
+  return mozc::gui::RunMonthlyRecapToast(nullptr);
+}
+
+// sakiyomi "はじめに": the short tour (language bar menu, and once after
+// installing).
+int RunWelcomeDialog(int argc, char *argv[]) {
+  auto app = mozc::gui::GuiUtil::InitQt(argc, argv);
+
+  std::string name = "welcome_dialog.";
+  name += mozc::SystemUtil::GetDesktopNameAsString();
+  mozc::gui::SingletonWindowHelper window_helper(name);
+  if (window_helper.FindPreviousWindow()) {
+    window_helper.ActivatePreviousWindow();
+    return -1;
+  }
+  mozc::gui::WelcomeDialog::Run(nullptr);
   return 0;
 }

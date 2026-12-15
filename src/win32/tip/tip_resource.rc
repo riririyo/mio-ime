@@ -164,6 +164,7 @@ BEGIN
     IDS_CHECK_UPDATE        "更新を確認"
     IDS_SMALL_LM            "小さなAI（予測）をオン/オフ"
     IDS_TYPING_HISTORY      "ドラレコ（打った文字の履歴）"
+    IDS_WELCOME             "はじめに"
     IDS_HELP                "ヘルプ"
     IDS_CANCEL              "キャンセル"
 #if defined(GOOGLE_JAPANESE_INPUT_BUILD)
@@ -212,6 +213,7 @@ BEGIN
     IDS_CHECK_UPDATE        "Check for updates"
     IDS_SMALL_LM            "Small AI (predictions) on/off"
     IDS_TYPING_HISTORY      "Typing history"
+    IDS_WELCOME             "Getting started"
     IDS_HELP                "Help"
     IDS_CANCEL              "Cancel"
 #if defined(GOOGLE_JAPANESE_INPUT_BUILD)
