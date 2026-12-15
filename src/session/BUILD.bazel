@@ -530,11 +530,23 @@ mozc_cc_library(
 )
 
 mozc_cc_library(
+    name = "typing_history_crypto",
+    srcs = ["typing_history_crypto.cc"],
+    hdrs = ["typing_history_crypto.h"],
+    visibility = ["//:__subpackages__"],
+    deps = [
+        "//base:file_util",
+        "@com_google_absl//absl/strings:string_view",
+    ],
+)
+
+mozc_cc_library(
     name = "typing_history",
     srcs = ["typing_history.cc"],
     hdrs = ["typing_history.h"],
     visibility = ["//:__subpackages__"],
     deps = [
+        ":typing_history_crypto",
         "//base:clock",
         "//base:file_util",
         "//base:system_util",
@@ -551,6 +563,8 @@ mozc_cc_test(
     srcs = ["typing_history_test.cc"],
     deps = [
         ":typing_history",
+        ":typing_history_crypto",
+        "@com_google_absl//absl/time",
         "//base:file_util",
         "//base:system_util",
         "//testing:gunit_main",

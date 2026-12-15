@@ -679,8 +679,10 @@ bool SessionHandler::SendCommand(commands::Command* command) {
 bool SessionHandler::ApplyTypingHistoryConfig() {
   const config::Config& config =
       config_ != nullptr ? *config_ : config::ConfigHandler::DefaultConfig();
-  session::TypingHistory::Apply(config.run_with_you_typing_history(),
-                                config.run_with_you_typing_history_minutes());
+  session::TypingHistory::Apply(
+      config.run_with_you_typing_history(),
+      config.run_with_you_typing_history_minutes(),
+      config.run_with_you_typing_history_exclude_apps());
   return config.run_with_you_typing_history();
 }
 
@@ -750,6 +752,10 @@ void SessionHandler::RecordTypingHistoryFromClient(
   const commands::SessionCommand& cmd = command.input().command();
   if (cmd.typing_history_clear()) {
     session::TypingHistory::Clear();
+    return;
+  }
+  if (cmd.has_typing_history_delete_start_ms()) {
+    session::TypingHistory::DeleteEntry(cmd.typing_history_delete_start_ms());
     return;
   }
   if (!ApplyTypingHistoryConfig() || cmd.text().empty()) return;

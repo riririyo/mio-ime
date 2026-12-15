@@ -39,6 +39,7 @@
 class QCheckBox;
 class QComboBox;
 class QLabel;
+class QLineEdit;
 class QPlainTextEdit;
 class QPushButton;
 class QSpinBox;
@@ -149,6 +150,7 @@ class ConfigDialog : public QDialog, private Ui::ConfigDialog {
   QComboBox* rwy_copy_shelf_seconds_ = nullptr;
   QCheckBox* rwy_typing_history_ = nullptr;
   QComboBox* rwy_typing_history_minutes_ = nullptr;
+  QLineEdit* rwy_typing_history_exclude_ = nullptr;
   QCheckBox* rwy_rewrite_menu_ = nullptr;
   QCheckBox* rwy_kana_helpers_ = nullptr;
   QCheckBox* rwy_zenz_topic_ = nullptr;

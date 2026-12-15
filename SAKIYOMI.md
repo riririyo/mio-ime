@@ -1428,6 +1428,32 @@ the real characters; they show as "＊" (one per character).
 - Tests: `//session:typing_history_test` (Linux CI). The TIP and window parts
   are not checked on a real PC yet.
 
+### ドラレコ update (encryption, exclusion list, window)
+- The file is now `typing_history.dat`: "SKYH" + version byte + payload. On
+  Windows the payload is DPAPI (`CryptProtectData`, current-user scope, no UI)
+  of the TSV text, so another Windows account or a copy of the file on another
+  PC cannot read it. If sealing fails nothing is written (never plain text).
+  Non-Windows builds (tests only) store the text with version '0'; Windows
+  rejects '0'.
+- Migration: the old plain `typing_history.tsv` is read once when the setting
+  is on (or by the window), the writer thread then writes the sealed file and
+  overwrites the plain one with zeros before deleting it
+  (`SecureDeleteFile`; best effort on SSDs). Turning the setting off or
+  "すべて消す" removes both files.
+- Retention choices 30 minutes / 1 hour / 24 hours (new default) / 7 days
+  (max 10080); off is the checkbox.
+- Exclusion list `run_with_you_typing_history_exclude_apps` (1098): exe names
+  separated by comma, semicolon, space or newline ("keepass.exe, bank.exe";
+  case-insensitive, ".exe" optional, a path is reduced to its name). Those apps
+  are never recorded; putting an app on the list also deletes its existing
+  entries.
+- Window (language bar: "ドラレコ（打った文字の履歴）"): newest first,
+  grouped by app and time, search box, app filter, a click copies the entry
+  ("コピーしました"), "選んだ1件を消す" (`typing_history_delete_start_ms`, or
+  edits the file directly when the server is not running), "すべて消す", and
+  a bold line saying that the history stays on this PC, encrypted.
+- Password / private / incognito input is still kept only as "＊".
+
 ## Data licenses
 `src/data/continuation/*.inc`: built from text written for this project (BSD-3-Clause)
 and the Japanese sentences of Tatoeba (CC BY 2.0 FR, attribution in
