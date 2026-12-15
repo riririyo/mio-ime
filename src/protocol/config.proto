@@ -343,6 +343,14 @@ message Config {
   // How long entries are kept, in minutes (30, 60 or 1440).
   optional uint32 run_with_you_typing_history_minutes = 1095 [default = 60];
 
+  // sakiyomi copy shelf (コピー棚, Windows): a small always-on-top window above
+  // the notification area that shows the text the user just copied, as cards
+  // that can be dragged into any app, clicked to copy again, pinned or closed.
+  // RAM only, nothing is written to disk. Hosted in the renderer process.
+  optional bool run_with_you_copy_shelf = 1096 [default = true];
+  // Seconds until an unpinned card fades out: 30, 60, 180, or 0 = never.
+  optional uint32 run_with_you_copy_shelf_seconds = 1097 [default = 60];
+
   // The style of candidate selection shortcut.
   // Note that if the current Request has SpecialRomajiTable (== the keyevent
   // is from a virtual keyboard), shortcut is no-op.
