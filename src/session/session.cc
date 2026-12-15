@@ -66,6 +66,7 @@
 #include "session/small_lm_pipe_backend.h"
 #include "session/zenz_topic_hint.h"
 #include "session/inline_completion.h"
+#include "session/monthly_recap.h"
 #include "request/conversion_request.h"
 #include "protocol/config.pb.h"
 #include "session/ime_context.h"
@@ -9975,6 +9976,8 @@ void Session::RememberJustCommittedFromConverter(bool zero_query_take) {
     // Only a candidate taken from the "next word" list (nothing typed) is a
     // link of a chain; taking a suggestion for typed text is a normal commit.
     if (zero_query_take) {
+      session::MonthlyRecap::RecordNextWordPick(
+          static_cast<int64_t>(Util::CharsLen(just_committed_text_)));
       prediction::ContinuationDecoder::TakeChain(just_committed_text_);
     } else {
       prediction::ContinuationDecoder::ClearChain();
@@ -12431,6 +12434,8 @@ bool Session::MaybeHandleInlineCompletionKey(commands::Command* command) {
   // insertion path (as kana input would), so that live conversion, Zenz and
   // the suggestion behave as for typed text.
   const std::vector<std::string> chars = Util::SplitStringToUtf8Chars(insert);
+  // Monthly recap: the gray text saved typing these characters.
+  session::MonthlyRecap::RecordKeysSaved(static_cast<int64_t>(chars.size()));
   inline_ghost_.shown.clear();
   inline_ghost_.visible_upto.clear();
   if (one_word) {

@@ -243,6 +243,7 @@ mozc_cc_library(
         "//engine:engine_interface",
         "//engine:pinned_candidate_store",
         ":inline_completion",
+        ":monthly_recap",
         ":zenz_topic_hint",
         "//prediction:app_tone",
         "//prediction:continuation_data",
@@ -557,6 +558,36 @@ mozc_cc_library(
     ],
 )
 
+mozc_cc_library(
+    name = "monthly_recap",
+    srcs = ["monthly_recap.cc"],
+    hdrs = ["monthly_recap.h"],
+    visibility = ["//:__subpackages__"],
+    deps = [
+        ":typing_history",
+        ":typing_history_crypto",
+        "//base:clock",
+        "//base:file_util",
+        "//base:process",
+        "//base:system_util",
+        "@com_google_absl//absl/strings",
+        "@com_google_absl//absl/strings:string_view",
+        "@com_google_absl//absl/time",
+    ],
+)
+
+mozc_cc_test(
+    name = "monthly_recap_test",
+    size = "small",
+    srcs = ["monthly_recap_test.cc"],
+    deps = [
+        ":monthly_recap",
+        "//base:file_util",
+        "//testing:gunit_main",
+        "//testing:mozctest",
+    ],
+)
+
 mozc_cc_test(
     name = "typing_history_test",
     size = "small",
@@ -681,6 +712,7 @@ mozc_cc_library(
     ],
     deps = [
         ":keymap",
+        ":monthly_recap",
         ":session",
         ":typing_history",
         ":zenz_context_request",

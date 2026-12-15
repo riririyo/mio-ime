@@ -131,6 +131,7 @@
 #include "gui/base/external_dictionary_settings_dialog.h"
 #include "gui/config_dialog/keymap_editor.h"
 #include "gui/config_dialog/paste_learn_dialog.h"
+#include "gui/config_dialog/monthly_recap_dialog.h"
 #include "gui/config_dialog/typing_history_dialog.h"
 #include "gui/config_dialog/roman_table_editor.h"
 #include "protocol/config.pb.h"
@@ -915,6 +916,35 @@ ConfigDialog::ConfigDialog()
   shelf_layout->addLayout(shelf_row);
   rwy_page_layout->addWidget(shelf_box);
 
+  // Monthly recap (月末まとめ): only counts are kept, on this PC.
+  rwy_page_layout->addWidget(
+      new QLabel(QStringLiteral("月末まとめ"), rwy_page));
+  auto* recap_box = new QFrame(rwy_page);
+  auto* recap_layout = new QVBoxLayout(recap_box);
+  recap_layout->setContentsMargins(12, 4, 12, 4);
+  rwy_monthly_recap_ = new QCheckBox(
+      QStringLiteral("月末まとめを作る（打った文字の数・よく使った言葉・アプリの割合・"
+                     "減らせたキー入力を、回数だけ数えます。文章は残さず、"
+                     "このPCの中だけに暗号化して保存します。パスワード欄と、"
+                     "下の「記録しないアプリ」は数えません）"),
+      recap_box);
+  recap_layout->addWidget(rwy_monthly_recap_);
+  auto* recap_row = new QHBoxLayout();
+  auto* recap_open = new QPushButton(QStringLiteral("まとめを見る…"), recap_box);
+  auto* recap_clear =
+      new QPushButton(QStringLiteral("まとめに使ったデータを消す"), recap_box);
+  recap_row->addWidget(recap_open);
+  recap_row->addWidget(recap_clear);
+  recap_row->addStretch(1);
+  recap_layout->addLayout(recap_row);
+  rwy_page_layout->addWidget(recap_box);
+  QObject::connect(recap_open, &QPushButton::clicked, this, [this]() {
+    MonthlyRecapDialog::Run(this, /*prefer_previous=*/true);
+  });
+  QObject::connect(recap_clear, &QPushButton::clicked, this, [this]() {
+    MonthlyRecapDialog::ClearData(this, client_.get());
+  });
+
   // Typing history (typing_history_dialog.h). Off by default; the server
   // writes typing_history.tsv only while this is on and deletes it when it
   // is turned off.
@@ -987,7 +1017,8 @@ ConfigDialog::ConfigDialog()
   for (QCheckBox* box :
        {rwy_number_format_, rwy_number_fullwidth_, rwy_number_comma_,
         rwy_typo_, rwy_typo_fix_, rwy_inline_, rwy_rewrite_menu_, rwy_kana_helpers_,
-        rwy_zenz_topic_, rwy_small_lm_, rwy_typing_history_, rwy_copy_shelf_}) {
+        rwy_zenz_topic_, rwy_small_lm_, rwy_typing_history_, rwy_copy_shelf_,
+        rwy_monthly_recap_}) {
     QObject::connect(box, &QCheckBox::toggled, this,
                      [rwy_changed](bool) { rwy_changed(); });
   }
@@ -6679,6 +6710,7 @@ void ConfigDialog::ConvertFromProto(const config::Config &config) {
   rwy_typo_fix_->setChecked(config.run_with_you_typo_fix());
   rwy_typing_history_->setChecked(config.run_with_you_typing_history());
   rwy_copy_shelf_->setChecked(config.run_with_you_copy_shelf());
+  rwy_monthly_recap_->setChecked(config.run_with_you_monthly_recap());
   rwy_typing_history_exclude_->setText(QString::fromStdString(
       config.run_with_you_typing_history_exclude_apps()));
   {
@@ -7141,6 +7173,7 @@ void ConfigDialog::ConvertToProto(config::Config *config) const {
   config->set_run_with_you_typo_suggest(rwy_typo_->isChecked());
   config->set_run_with_you_typo_fix(rwy_typo_fix_->isChecked());
   config->set_run_with_you_copy_shelf(rwy_copy_shelf_->isChecked());
+  config->set_run_with_you_monthly_recap(rwy_monthly_recap_->isChecked());
   config->set_run_with_you_typing_history_exclude_apps(
       rwy_typing_history_exclude_->text().toStdString());
   config->set_run_with_you_copy_shelf_seconds(static_cast<uint32_t>(
