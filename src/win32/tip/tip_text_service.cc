@@ -284,6 +284,9 @@ std::string GetMozcToolCommand(TipLangBarCallback::ItemId menu_id) {
     case TipLangBarCallback::kTypingHistory:
       // sakiyomi: what was typed and deleted (only while the setting is on).
       return "typing_history";
+    case TipLangBarCallback::kWelcome:
+      // sakiyomi: the short "はじめに" tour.
+      return "welcome";
     case TipLangBarCallback::kCheckUpdate:
       // sakiyomi: ask GitHub for the latest release (only when pressed).
       return "update_check";
@@ -1017,6 +1020,7 @@ class TipTextServiceImpl
       case TipLangBarCallback::kCheckUpdate:
       case TipLangBarCallback::kSmallLm:
       case TipLangBarCallback::kTypingHistory:
+      case TipLangBarCallback::kWelcome:
       case TipLangBarCallback::kAbout:
         return SpawnTool(GetMozcToolCommand(menu_id));
       case TipLangBarCallback::kHelp:

@@ -39,26 +39,32 @@ constexpr UINT kTrayId = 1;
 constexpr UINT_PTR kTimerRetry = 1;
 constexpr UINT_PTR kTimerTick = 2;
 constexpr UINT_PTR kTimerFlash = 3;
+constexpr UINT_PTR kTimerFade = 4;
+// Opacity (0-255) at rest, and the steps of the fade-in / hover change.
+constexpr int kRestAlpha = 224;  // about 88%
+constexpr int kFullAlpha = 255;
+constexpr int kFadeStep = 32;
 constexpr int kMaxReadRetries = 6;
 constexpr UINT kCmdToggle = 1;
 constexpr UINT kCmdCloseAll = 2;
 constexpr UINT kCmdSettings = 3;
 
 // Sizes at 96 DPI.
-constexpr int kCardW = 360;
-constexpr int kCardH = 64;
-constexpr int kGap = 6;
+constexpr int kCardW = 340;
+constexpr int kCardH = 52;
+constexpr int kGap = 4;
 constexpr int kMargin = 12;
-constexpr int kShadow = 2;
+constexpr int kShadow = 1;
 constexpr int kButton = 44;     // touch target (height; close is also 44 wide)
 constexpr int kPinW = 60;
 constexpr int kRadius = 10;
 
 constexpr COLORREF kBlue = RGB(0x2F, 0x5B, 0xEA);
-constexpr COLORREF kText = RGB(0x1C, 0x20, 0x2C);
-constexpr COLORREF kSubText = RGB(0x6B, 0x72, 0x80);
-constexpr COLORREF kBorder = RGB(0xD5, 0xDA, 0xE5);
-constexpr COLORREF kShadowColor = RGB(0xE3, 0xE7, 0xF0);
+constexpr COLORREF kText = RGB(0x4B, 0x52, 0x63);      // muted
+constexpr COLORREF kSubText = RGB(0x8A, 0x91, 0xA1);
+constexpr COLORREF kQuiet = RGB(0xB4, 0xBA, 0xC7);     // idle buttons
+constexpr COLORREF kBorder = RGB(0xE3, 0xE7, 0xF0);    // thin, light
+constexpr COLORREF kShadowColor = RGB(0xEE, 0xF0, 0xF6);  // very soft
 constexpr COLORREF kWhite = RGB(0xFF, 0xFF, 0xFF);
 constexpr COLORREF kHoverBg = RGB(0xF2, 0xF5, 0xFF);
 
@@ -262,6 +268,8 @@ class CopyShelf {
   void RemoveTrayIcon();
   HICON MakeTrayIcon() const;
   void MakeFonts();
+  void ApplyAlpha();
+  void UpdateAlphaTarget();
 
   HWND host_ = nullptr;
   HWND shelf_ = nullptr;
@@ -276,6 +284,8 @@ class CopyShelf {
   DWORD ignore_seq_ = 0;
   uint32_t dpi_ = 96;
   uint64_t flash_id_ = 0;
+  int alpha_ = 0;
+  int alpha_target_ = kRestAlpha;
   uint64_t hover_id_ = 0;
   Part hover_part_ = Part::kNone;
   uint64_t down_id_ = 0;
@@ -332,8 +342,8 @@ void CopyShelf::MakeFonts() {
                          CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
                          DEFAULT_PITCH | FF_DONTCARE, face);
   };
-  font_ = make(14, FW_NORMAL);
-  font_bold_ = make(13, FW_BOLD);
+  font_ = make(13, FW_NORMAL);
+  font_bold_ = make(12, FW_BOLD);
   font_small_ = make(12, FW_NORMAL);
 }
 
@@ -372,9 +382,11 @@ bool CopyShelf::Create() {
                             WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, inst, this);
   if (host_ == nullptr) return false;
   shelf_ = ::CreateWindowExW(
-      WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW, kShelfClass,
+      WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_LAYERED,
+      kShelfClass,
       L"サキヨミ コピー棚", WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, inst, this);
   if (shelf_ == nullptr) return false;
+  ::SetLayeredWindowAttributes(shelf_, 0, 0, LWA_ALPHA);
 
   RefreshSettings();
   AddTrayIcon();
@@ -656,6 +668,22 @@ bool CopyShelf::FullScreenAppActive() const {
          state == QUNS_PRESENTATION_MODE;
 }
 
+void CopyShelf::ApplyAlpha() {
+  if (shelf_ != nullptr) {
+    ::SetLayeredWindowAttributes(shelf_, 0, static_cast<BYTE>(alpha_),
+                                 LWA_ALPHA);
+  }
+}
+
+// Soft at rest; fully opaque while the mouse is over a card or a card is
+// being dragged. The change is a short fade, never a jump.
+void CopyShelf::UpdateAlphaTarget() {
+  alpha_target_ = (hover_id_ != 0 || in_drag_) ? kFullAlpha : kRestAlpha;
+  if (alpha_ != alpha_target_ && host_ != nullptr) {
+    ::SetTimer(host_, kTimerFade, 25, nullptr);
+  }
+}
+
 void CopyShelf::UpdateTimers() {
   if (model_.cards().empty()) {
     ::KillTimer(host_, kTimerTick);
@@ -697,6 +725,13 @@ void CopyShelf::Relayout() {
   ::SetWindowRgn(shelf_, region, FALSE);  // the system owns |region| now.
 
   hidden_for_fullscreen_ = FullScreenAppActive();
+  // A shelf that appears fades in softly (no sliding or bouncing).
+  if (!hidden_for_fullscreen_ && !::IsWindowVisible(shelf_)) {
+    alpha_ = 0;
+    ApplyAlpha();
+    alpha_target_ = kRestAlpha;
+    ::SetTimer(host_, kTimerFade, 25, nullptr);
+  }
   const UINT flags = SWP_NOACTIVATE |
                      (hidden_for_fullscreen_ ? SWP_HIDEWINDOW : SWP_SHOWWINDOW);
   ::SetWindowPos(shelf_, HWND_TOPMOST, r.left, r.top, r.right - r.left,
@@ -811,9 +846,9 @@ void CopyShelf::DrawCard(HDC dc, size_t index) {
   if (preview.empty()) preview = L"（空白）";
   RECT tr;
   tr.left = c.left + S(14);
-  tr.top = c.top + S(10);
+  tr.top = c.top + S(7);
   tr.right = pin.left - S(8);
-  tr.bottom = c.bottom - S(10);
+  tr.bottom = c.bottom - S(7);
   ::SelectObject(dc, font_);
   ::SetTextColor(dc, Blend(card.long_text ? kSubText : kText, kWhite, fade));
   ::DrawTextW(dc, preview.c_str(), -1, &tr,
@@ -825,11 +860,14 @@ void CopyShelf::DrawCard(HDC dc, size_t index) {
   const bool close_hover = hover && hover_part_ == Part::kClose;
   RECT pr = pin;
   ::InflateRect(&pr, 0, 0);
+  // Quiet until the mouse is over the card (the 44 px hit areas stay).
   const COLORREF pin_fill = card.pinned ? kBlue : (pin_hover ? kHoverBg : kWhite);
+  const COLORREF pin_edge = (card.pinned || hover) ? kBlue : kWhite;
   DrawRound(dc, pr, S(8), Blend(pin_fill, kWhite, fade),
-            Blend(kBlue, kWhite, fade));
+            Blend(pin_edge, kWhite, fade));
   ::SelectObject(dc, font_bold_);
-  ::SetTextColor(dc, Blend(card.pinned ? kWhite : kBlue, kWhite, fade));
+  ::SetTextColor(dc, Blend(card.pinned ? kWhite : (hover ? kBlue : kQuiet),
+                           kWhite, fade));
   ::DrawTextW(dc, card.pinned ? L"固定中" : L"固定", -1, &pr,
               DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
 
@@ -840,7 +878,7 @@ void CopyShelf::DrawCard(HDC dc, size_t index) {
               Blend(RGB(0xE8, 0xEB, 0xF3), kWhite, fade));
   }
   HPEN pen = ::CreatePen(PS_SOLID, std::max(2, S(2)),
-                         Blend(kSubText, kWhite, fade));
+                         Blend(hover ? kSubText : kQuiet, kWhite, fade));
   HGDIOBJ old_pen = ::SelectObject(dc, pen);
   const int cx = (cr.left + cr.right) / 2;
   const int cy = (cr.top + cr.bottom) / 2;
@@ -862,6 +900,7 @@ void CopyShelf::StartDrag(size_t index) {
   IDropSource* source = new TextDropSource();
   DWORD effect = DROPEFFECT_NONE;
   in_drag_ = true;
+  UpdateAlphaTarget();
   ::ReleaseCapture();
   ::DoDragDrop(data, source, DROPEFFECT_COPY, &effect);
   in_drag_ = false;
@@ -871,6 +910,7 @@ void CopyShelf::StartDrag(size_t index) {
   down_part_ = Part::kNone;
   hover_id_ = 0;
   hover_part_ = Part::kNone;
+  UpdateAlphaTarget();
   ::InvalidateRect(shelf_, nullptr, FALSE);
 }
 
@@ -910,6 +950,7 @@ LRESULT CopyShelf::OnShelf(UINT msg, WPARAM wp, LPARAM lp) {
       if (id != hover_id_ || hit.part != hover_part_) {
         hover_id_ = id;
         hover_part_ = hit.part;
+        UpdateAlphaTarget();
         ::InvalidateRect(shelf_, nullptr, FALSE);
       }
       if ((wp & MK_LBUTTON) && down_part_ == Part::kBody && down_id_ != 0 &&
@@ -932,6 +973,7 @@ LRESULT CopyShelf::OnShelf(UINT msg, WPARAM wp, LPARAM lp) {
       tracking_leave_ = false;
       hover_id_ = 0;
       hover_part_ = Part::kNone;
+      UpdateAlphaTarget();
       ::InvalidateRect(shelf_, nullptr, FALSE);
       return 0;
     case WM_LBUTTONDOWN: {
@@ -1125,6 +1167,14 @@ LRESULT CopyShelf::OnHost(UINT msg, WPARAM wp, LPARAM lp) {
         OnClipboardUpdate();
       } else if (wp == kTimerTick) {
         OnTick();
+      } else if (wp == kTimerFade) {
+        if (alpha_ < alpha_target_) {
+          alpha_ = std::min(alpha_target_, alpha_ + kFadeStep);
+        } else {
+          alpha_ = std::max(alpha_target_, alpha_ - kFadeStep);
+        }
+        ApplyAlpha();
+        if (alpha_ == alpha_target_) ::KillTimer(host_, kTimerFade);
       } else if (wp == kTimerFlash) {
         ::KillTimer(host_, kTimerFlash);
         flash_id_ = 0;

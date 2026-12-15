@@ -824,6 +824,11 @@ ConfigDialog::ConfigDialog()
       QStringLiteral("モデルをダウンロード（約103MB・GitHub）"), helpers);
   helpers_layout->addWidget(rwy_small_lm_status_);
   helpers_layout->addWidget(rwy_small_lm_download_);
+  // The small AI is paused (owner decision 2026-12-15): hidden from the
+  // settings, kept off. The code stays for later.
+  rwy_small_lm_->setVisible(false);
+  rwy_small_lm_status_->setVisible(false);
+  rwy_small_lm_download_->setVisible(false);
   {
     const auto refresh_small_lm_status = [this]() {
       const std::string stopped = small_lm_model::ReadStatus();
@@ -7151,7 +7156,8 @@ void ConfigDialog::ConvertToProto(config::Config *config) const {
   config->set_run_with_you_rewrite_menu(rwy_rewrite_menu_->isChecked());
   config->set_run_with_you_kana_helpers(rwy_kana_helpers_->isChecked());
   config->set_run_with_you_zenz_topic(rwy_zenz_topic_->isChecked());
-  config->set_run_with_you_small_lm(rwy_small_lm_->isChecked());
+  // Paused: never turned on from the settings.
+  config->set_run_with_you_small_lm(false);
   config->set_run_with_you_inline_completion(rwy_inline_->isChecked());
   switch (rwy_inline_accept_->currentIndex()) {
     case 1:

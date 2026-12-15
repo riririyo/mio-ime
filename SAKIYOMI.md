@@ -1454,6 +1454,29 @@ the real characters; they show as "＊" (one per character).
   a bold line saying that the history stays on this PC, encrypted.
 - Password / private / incognito input is still kept only as "＊".
 
+## Owner decisions of 2026-12-15
+
+- **はじめに** (`mozc_tool --mode=welcome`, `gui/config_dialog/welcome_dialog.*`):
+  four pages (gray text / Ctrl+1-9 / Tab; 出さない and F6; paste your past
+  text, with a button that opens the paste-learning window; privacy, 更新を確認,
+  コピー棚 and ドラレコ). Skip on every page, 44 px buttons, key points bold and
+  blue. Shown once after installing: the server calls
+  `session::FirstRunWelcome::MaybeShow()` on the first key and keeps
+  `welcome_shown.txt` in the profile folder (an existing install shows it once
+  too). Language bar menu: "はじめに" (`kWelcome`, `IDS_WELCOME`).
+- **コピー棚 softer**: window opacity about 88% at rest (layered window), 100%
+  while the mouse is over a card or a card is dragged (short fade, 25 ms
+  steps); a shelf that appears fades in (no sliding). Cards 340x52 px (was
+  360x64), thin light border, 1 px very light shadow, muted text. 固定 and the
+  cross are quiet until the mouse is over the card (pinned stays blue); the
+  hit areas are still 44 px.
+- **Small AI paused**: the checkbox, status line and download button are
+  hidden in the settings, the language bar item is removed, and saving the
+  settings always writes `run_with_you_small_lm = false`. The code, the model
+  download mode and the config field stay. (An install where it was switched on
+  before keeps working until the settings are saved once.)
+- 許可画面 (the Windows UAC prompt) is on hold: no change.
+
 ## Data licenses
 `src/data/continuation/*.inc`: built from text written for this project (BSD-3-Clause)
 and the Japanese sentences of Tatoeba (CC BY 2.0 FR, attribution in

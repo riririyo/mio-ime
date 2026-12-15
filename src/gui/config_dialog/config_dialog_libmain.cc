@@ -40,6 +40,7 @@
 #include "gui/base/util.h"
 #include "gui/config_dialog/config_dialog.h"
 #include "gui/config_dialog/typing_history_dialog.h"
+#include "gui/config_dialog/welcome_dialog.h"
 
 int RunConfigDialog(int argc, char *argv[]) {
   Q_INIT_RESOURCE(qrc_config_dialog);
@@ -75,5 +76,21 @@ int RunTypingHistoryDialog(int argc, char *argv[]) {
     return -1;
   }
   mozc::gui::TypingHistoryDialog::Run(nullptr);
+  return 0;
+}
+
+// sakiyomi "はじめに": the short tour (language bar menu, and once after
+// installing).
+int RunWelcomeDialog(int argc, char *argv[]) {
+  auto app = mozc::gui::GuiUtil::InitQt(argc, argv);
+
+  std::string name = "welcome_dialog.";
+  name += mozc::SystemUtil::GetDesktopNameAsString();
+  mozc::gui::SingletonWindowHelper window_helper(name);
+  if (window_helper.FindPreviousWindow()) {
+    window_helper.ActivatePreviousWindow();
+    return -1;
+  }
+  mozc::gui::WelcomeDialog::Run(nullptr);
   return 0;
 }

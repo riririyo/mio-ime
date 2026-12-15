@@ -557,6 +557,30 @@ mozc_cc_library(
     ],
 )
 
+mozc_cc_library(
+    name = "first_run_welcome",
+    srcs = ["first_run_welcome.cc"],
+    hdrs = ["first_run_welcome.h"],
+    visibility = ["//:__subpackages__"],
+    deps = [
+        "//base:file_util",
+        "//base:process",
+        "//base:system_util",
+    ],
+)
+
+mozc_cc_test(
+    name = "first_run_welcome_test",
+    size = "small",
+    srcs = ["first_run_welcome_test.cc"],
+    deps = [
+        ":first_run_welcome",
+        "//base:file_util",
+        "//testing:gunit_main",
+        "//testing:mozctest",
+    ],
+)
+
 mozc_cc_test(
     name = "typing_history_test",
     size = "small",

@@ -69,6 +69,7 @@
 #include "session/keymap.h"
 #include "session/session.h"
 #include "session/typing_history.h"
+#include "session/first_run_welcome.h"
 #include "session/zenz_context_request.h"
 
 #ifndef MOZC_DISABLE_SESSION_WATCHDOG
@@ -677,6 +678,9 @@ bool SessionHandler::SendCommand(commands::Command* command) {
 }
 
 bool SessionHandler::ApplyTypingHistoryConfig() {
+  // sakiyomi: the "はじめに" tour, once after installing (cheap after the
+  // first call).
+  session::FirstRunWelcome::MaybeShow();
   const config::Config& config =
       config_ != nullptr ? *config_ : config::ConfigHandler::DefaultConfig();
   session::TypingHistory::Apply(
