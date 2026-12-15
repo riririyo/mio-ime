@@ -72,7 +72,7 @@ TEST(TypingHistoryLogTest, PrunesOldEntriesLikeADashcam) {
 
 TEST(TypingHistoryLogTest, RetentionIsClamped) {
   TypingHistoryLog log;
-  EXPECT_EQ(log.retention_minutes(), 60);
+  EXPECT_EQ(log.retention_minutes(), TypingHistoryLog::kDefaultRetentionMinutes);
   log.SetRetentionMinutes(0);
   EXPECT_EQ(log.retention_minutes(), TypingHistoryLog::kMinRetentionMinutes);
   log.SetRetentionMinutes(100000);
@@ -110,6 +110,7 @@ TEST(TypingHistoryLogTest, LoadPrunesAndSorts) {
   writer.Add(false, "一", "a.exe", kT0);
   writer.Add(false, "二", "b.exe", kT0 + 61 * 60 * 1000);
   TypingHistoryLog reader;
+  reader.SetRetentionMinutes(60);
   reader.Load(writer.Serialize(), kT0 + 62 * 60 * 1000);
   ASSERT_EQ(reader.entries().size(), 1);
   EXPECT_EQ(reader.entries()[0].text, "二");
