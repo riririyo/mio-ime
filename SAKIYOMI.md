@@ -1454,6 +1454,46 @@ the real characters; they show as "＊" (one per character).
   a bold line saying that the history stays on this PC, encrypted.
 - Password / private / incognito input is still kept only as "＊".
 
+## Monthly recap (月末まとめ)
+
+Owner request (2026-12-15), Spotify-Wrapped style. Only aggregates are kept.
+
+- Setting `run_with_you_monthly_recap` (config 1099, default ON). Settings:
+  sakiyomi tab, "月末まとめ": the on/off box, "まとめを見る…" and "まとめに
+  使ったデータを消す" (`SessionCommand.monthly_recap_clear`, or deletes the files
+  when the server is not running). Switching it off deletes the data.
+- Counted by the server (`SessionHandler::ObserveTypingHistory`, so it shares
+  the observation of committed text; password / private / incognito input is
+  NOT counted, and neither are the apps of the typing-history exclusion list):
+  - characters typed (without spaces), characters per app (top 40),
+  - words (runs of 2-8 kanji, 3-12 katakana, 3-20 letters) and phrases
+    (pieces between punctuation of 3-14 characters). Longer text only adds to
+    the character count, so sentences are never stored. Only the 100 top words
+    (typed 2+ times) and 60 top phrases (2+ times) are written to disk;
+    in memory at most 3000 of each are tracked,
+  - keys saved: one per character inserted by Tab / the accept key of the gray
+    text, and one per character of a "next word" pick; number of next-word picks.
+    Taking an ordinary suggestion is not counted (the typed length is unknown).
+- Storage: `monthly_recap.dat` (this month so far) and `monthly_recap_prev.dat`
+  (the month that just ended), sealed like the typing history (DPAPI on
+  Windows), rewritten at most every 30 s. Code: `session/monthly_recap.{h,cc}`
+  (`RecapData` is pure and tested: `//session:monthly_recap_test`, Linux CI).
+- Month end: the first commit (or the first server start) in a new month moves
+  the old month to the prev file (only if at least 200 characters) and the
+  server starts `mozc_tool --mode=monthly_recap_toast` once: a small
+  always-on-top window at the bottom right, "今月のまとめができました",
+  buttons 見る / あとで (closes by itself after 30 s). 見る opens the recap
+  window (`--mode=monthly_recap`).
+- Recap window: top words and 口ぐせ (each with a check box; unchecked ones are
+  left out of the picture), the apps with shares, total characters with
+  "文庫本◯冊分" (100,000 characters per book), keys saved, next-word picks, a
+  picture button (PNG 1080x1350, drawn with QPainter) and "まとめに使った
+  データを消す". The picture holds only: the month, the character count, the
+  shares of the top 3 apps, up to 6 words and 2 habit phrases that were not
+  unchecked, and the two key counts.
+- Not done: no language-bar menu item (open it from the settings or the
+  toast); sharing is "save the picture" (no upload).
+
 ## Owner decisions of 2026-12-15
 
 - **はじめに** (`mozc_tool --mode=welcome`, `gui/config_dialog/welcome_dialog.*`):

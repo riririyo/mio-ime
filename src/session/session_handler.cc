@@ -68,6 +68,7 @@
 #include "session/common.h"
 #include "session/keymap.h"
 #include "session/session.h"
+#include "session/monthly_recap.h"
 #include "session/typing_history.h"
 #include "session/first_run_welcome.h"
 #include "session/zenz_context_request.h"
@@ -687,7 +688,12 @@ bool SessionHandler::ApplyTypingHistoryConfig() {
       config.run_with_you_typing_history(),
       config.run_with_you_typing_history_minutes(),
       config.run_with_you_typing_history_exclude_apps());
-  return config.run_with_you_typing_history();
+  // The monthly recap (aggregates only) shares the observation of committed
+  // text, and the exclusion list of the typing history.
+  session::MonthlyRecap::Apply(config.run_with_you_monthly_recap(),
+                               config.run_with_you_typing_history_exclude_apps());
+  return config.run_with_you_typing_history() ||
+         config.run_with_you_monthly_recap();
 }
 
 namespace {
@@ -724,6 +730,10 @@ void SessionHandler::ObserveTypingHistory(SessionID id,
   const commands::Output& output = command.output();
   if (output.has_result() && !output.result().value().empty()) {
     session::TypingHistory::RecordTyped(output.result().value(), app, mask);
+    // Password / private / incognito input is not counted in the recap.
+    if (!mask) {
+      session::MonthlyRecap::RecordCommit(output.result().value(), app);
+    }
     return;
   }
   if (before.empty()) return;
@@ -756,6 +766,10 @@ void SessionHandler::RecordTypingHistoryFromClient(
   const commands::SessionCommand& cmd = command.input().command();
   if (cmd.typing_history_clear()) {
     session::TypingHistory::Clear();
+    return;
+  }
+  if (cmd.monthly_recap_clear()) {
+    session::MonthlyRecap::DeleteAll();
     return;
   }
   if (cmd.has_typing_history_delete_start_ms()) {

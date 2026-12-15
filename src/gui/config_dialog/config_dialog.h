@@ -147,6 +147,7 @@ class ConfigDialog : public QDialog, private Ui::ConfigDialog {
   QCheckBox* rwy_typo_ = nullptr;
   QCheckBox* rwy_typo_fix_ = nullptr;
   QCheckBox* rwy_copy_shelf_ = nullptr;
+  QCheckBox* rwy_monthly_recap_ = nullptr;
   QComboBox* rwy_copy_shelf_seconds_ = nullptr;
   QCheckBox* rwy_typing_history_ = nullptr;
   QComboBox* rwy_typing_history_minutes_ = nullptr;

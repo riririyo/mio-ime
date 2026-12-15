@@ -554,6 +554,9 @@ message SessionCommand {
   // RECORD_TYPING_HISTORY with this set deletes the one entry that started at
   // this Unix time in milliseconds ("選んだ1件を消す").
   optional int64 typing_history_delete_start_ms = 20;
+  // RECORD_TYPING_HISTORY with this set deletes the monthly recap data
+  // ("まとめに使ったデータを消す").
+  optional bool monthly_recap_clear = 21;
 }
 
 message Context {
