@@ -340,8 +340,12 @@ message Config {
   // kept only as "＊" (one per character). Off by default; switching it off
   // deletes the file. Separate from the RAM-only topic memory.
   optional bool run_with_you_typing_history = 1094 [default = false];
-  // How long entries are kept, in minutes (30, 60 or 1440).
-  optional uint32 run_with_you_typing_history_minutes = 1095 [default = 60];
+  // How long entries are kept, in minutes (30, 60, 1440 = 24 hours or 10080 =
+  // 7 days). The file is encrypted with Windows DPAPI (current user only).
+  optional uint32 run_with_you_typing_history_minutes = 1095 [default = 1440];
+  // Applications that are never recorded: executable names separated by
+  // comma, semicolon, space or newline (for example "keepass.exe, bank.exe").
+  optional string run_with_you_typing_history_exclude_apps = 1098;
 
   // sakiyomi copy shelf (コピー棚, Windows): a small always-on-top window above
   // the notification area that shows the text the user just copied, as cards

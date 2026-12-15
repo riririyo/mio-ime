@@ -934,13 +934,24 @@ ConfigDialog::ConfigDialog()
   rwy_typing_history_minutes_ = new QComboBox(history_box);
   rwy_typing_history_minutes_->addItem(QStringLiteral("30分"), 30);
   rwy_typing_history_minutes_->addItem(QStringLiteral("1時間"), 60);
-  rwy_typing_history_minutes_->addItem(QStringLiteral("1日"), 1440);
+  rwy_typing_history_minutes_->addItem(QStringLiteral("24時間"), 1440);
+  rwy_typing_history_minutes_->addItem(QStringLiteral("7日"), 10080);
   history_row->addWidget(rwy_typing_history_minutes_);
   auto* history_open = new QPushButton(
       QStringLiteral("打った文字の履歴を見る…"), history_box);
   history_row->addWidget(history_open);
   history_row->addStretch(1);
   history_layout->addLayout(history_row);
+  history_layout->addWidget(new QLabel(
+      QStringLiteral("記録しないアプリ（実行ファイル名を「,」で区切って書きます。"
+                     "例：keepass.exe, bank.exe）"),
+      history_box));
+  rwy_typing_history_exclude_ = new QLineEdit(history_box);
+  history_layout->addWidget(rwy_typing_history_exclude_);
+  history_layout->addWidget(new QLabel(
+      QStringLiteral("履歴は暗号化して、このPCの中だけに保存します（Windowsの"
+                     "ユーザーアカウントでしか開けません）。外には送りません。"),
+      history_box));
   QObject::connect(history_open, &QPushButton::clicked, this,
                    [this]() { TypingHistoryDialog::Run(this); });
   rwy_page_layout->addWidget(history_box);
@@ -986,6 +997,8 @@ ConfigDialog::ConfigDialog()
   QObject::connect(rwy_typing_history_minutes_,
                    QOverload<int>::of(&QComboBox::currentIndexChanged), this,
                    [rwy_changed](int) { rwy_changed(); });
+  QObject::connect(rwy_typing_history_exclude_, &QLineEdit::textChanged, this,
+                   [rwy_changed](const QString&) { rwy_changed(); });
   QObject::connect(rwy_copy_shelf_seconds_,
                    QOverload<int>::of(&QComboBox::currentIndexChanged), this,
                    [rwy_changed](int) { rwy_changed(); });
@@ -6666,6 +6679,8 @@ void ConfigDialog::ConvertFromProto(const config::Config &config) {
   rwy_typo_fix_->setChecked(config.run_with_you_typo_fix());
   rwy_typing_history_->setChecked(config.run_with_you_typing_history());
   rwy_copy_shelf_->setChecked(config.run_with_you_copy_shelf());
+  rwy_typing_history_exclude_->setText(QString::fromStdString(
+      config.run_with_you_typing_history_exclude_apps()));
   {
     int index = rwy_copy_shelf_seconds_->findData(
         static_cast<int>(config.run_with_you_copy_shelf_seconds()));
@@ -6675,7 +6690,7 @@ void ConfigDialog::ConvertFromProto(const config::Config &config) {
   {
     const uint32_t minutes = config.run_with_you_typing_history_minutes();
     int index = rwy_typing_history_minutes_->findData(static_cast<int>(minutes));
-    if (index < 0) index = rwy_typing_history_minutes_->findData(60);
+    if (index < 0) index = rwy_typing_history_minutes_->findData(1440);
     rwy_typing_history_minutes_->setCurrentIndex(index);
   }
   rwy_rewrite_menu_->setChecked(config.run_with_you_rewrite_menu());
@@ -7126,6 +7141,8 @@ void ConfigDialog::ConvertToProto(config::Config *config) const {
   config->set_run_with_you_typo_suggest(rwy_typo_->isChecked());
   config->set_run_with_you_typo_fix(rwy_typo_fix_->isChecked());
   config->set_run_with_you_copy_shelf(rwy_copy_shelf_->isChecked());
+  config->set_run_with_you_typing_history_exclude_apps(
+      rwy_typing_history_exclude_->text().toStdString());
   config->set_run_with_you_copy_shelf_seconds(static_cast<uint32_t>(
       rwy_copy_shelf_seconds_->currentData().toInt()));
   config->set_run_with_you_typing_history(rwy_typing_history_->isChecked());

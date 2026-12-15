@@ -7,9 +7,11 @@
 // user can look back at what they typed and deleted. Entries older than the
 // retention (default 60 minutes) are dropped as new ones come in.
 //
-// Storage: typing_history.tsv in the user profile folder, written by a small
-// background thread at most about once a second. Switching the setting off
-// deletes the file. Password, private (IS_PRIVATE) and incognito input is kept
+// Storage: typing_history.dat in the user profile folder, written by a small
+// background thread at most about once a second. On Windows the file is
+// encrypted with DPAPI for the current user (typing_history_crypto.h); the
+// older plain typing_history.tsv is read once, converted and securely
+// deleted. Switching the setting off deletes the file. Password, private (IS_PRIVATE) and incognito input is kept
 // only as "＊" (one per character), never as text.
 //
 // This is separate from the RAM-only topic memory used for prediction
@@ -54,8 +56,8 @@ class TypingHistoryLog {
   // At most this many entries are kept, whatever the retention.
   static constexpr size_t kMaxEntries = 20000;
   static constexpr uint32_t kMinRetentionMinutes = 10;
-  static constexpr uint32_t kMaxRetentionMinutes = 1440;
-  static constexpr uint32_t kDefaultRetentionMinutes = 60;
+  static constexpr uint32_t kMaxRetentionMinutes = 10080;  // 7 days
+  static constexpr uint32_t kDefaultRetentionMinutes = 1440;
 
   TypingHistoryLog() = default;
 
@@ -75,6 +77,16 @@ class TypingHistoryLog {
   bool Prune(int64_t now_ms);
 
   void Clear() { entries_.clear(); }
+
+  // Removes the entry that started at |start_ms|. Returns true if found.
+  bool RemoveByStart(int64_t start_ms);
+  // Removes every entry of an application on the exclusion list. Returns true
+  // when something was removed.
+  bool RemoveExcluded(absl::string_view exclude_apps);
+  // |exclude_apps| is a list of executable names separated by comma,
+  // semicolon, space or newline ("keepass.exe, 1password"). Case does not
+  // matter and ".exe" may be left out. A full path is reduced to its name.
+  static bool IsExcluded(absl::string_view app, absl::string_view exclude_apps);
   bool empty() const { return entries_.empty(); }
   const std::deque<TypingHistoryEntry>& entries() const { return entries_; }
 
@@ -114,7 +126,8 @@ class TypingHistory {
   // the memory is cleared and the file is deleted; when it turns true, the
   // existing file is read once (so a restart of the server keeps the
   // history).
-  static void Apply(bool enabled, uint32_t retention_minutes);
+  static void Apply(bool enabled, uint32_t retention_minutes,
+                    absl::string_view exclude_apps = "");
   static bool IsEnabled();
 
   // Records committed text / deleted text. |mask| replaces the text by "＊"
@@ -126,13 +139,27 @@ class TypingHistory {
 
   // Empties the history (memory and file). Used by "履歴を消す".
   static void Clear();
+  // Deletes one entry (memory and file). Used by "選んだ1件を消す".
+  static void DeleteEntry(int64_t start_ms);
+
+  // Reads and decrypts the stored history (plain text in the TSV format).
+  // Also reads the older plain typing_history.tsv. Returns false when there is
+  // no (readable) file. Used by the history window.
+  static bool ReadStored(std::string* text);
+  // For the history window when the server is not running: removes one entry
+  // straight from the file.
+  static void DeleteEntryInFile(int64_t start_ms);
+  // Deletes the file(s) (securely for the old plain one).
+  static void DeleteFiles();
 
   // Writes the file now (used by tests and on SyncData).
   static void FlushForTest();
 
-  // Full path of typing_history.tsv.
+  // Full path of typing_history.dat (and of the old plain typing_history.tsv).
   static std::string FilePath();
-  static constexpr absl::string_view kFileName = "typing_history.tsv";
+  static std::string LegacyFilePath();
+  static constexpr absl::string_view kFileName = "typing_history.dat";
+  static constexpr absl::string_view kLegacyFileName = "typing_history.tsv";
 };
 
 }  // namespace session

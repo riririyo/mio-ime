@@ -1,50 +1,26 @@
-// Copyright 2026 Run with you contributors (BSD-3-Clause, same terms as Mozc).
-// All rights reserved.
+// Copyright 2026 sakiyomi contributors (BSD-3-Clause, same terms as Mozc).
 //
-// Redistribution and use in source and binary forms, with or without
-// modification, are permitted provided that the following conditions are
-// met:
-//
-//     * Redistributions of source code must retain the above copyright
-// notice, this list of conditions and the following disclaimer.
-//     * Redistributions in binary form must reproduce the above
-// copyright notice, this list of conditions and the following disclaimer
-// in the documentation and/or other materials provided with the
-// distribution.
-//     * Neither the name of Google Inc. nor the names of its
-// contributors may be used to endorse or promote products derived from
-// this software without specific prior written permission.
-//
-// THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
-// "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
-// LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
-// A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
-// OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
-// SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
-// LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
-// DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
-// THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
-// (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-// OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-
-
-// sakiyomi: "打った文字の履歴を見る…". Shows, in time order, what was typed
-// and what was deleted (deleted text in red with a line through it), read
-// from typing_history.tsv, which the IME server writes only while the setting
-// "打った文字と消した文字の履歴を残す" is on. The data part is in
-// session/typing_history.h (tested on Linux); this file is only the window.
+// sakiyomi: "ドラレコ" (打った文字の履歴). Shows what was typed and deleted,
+// newest first, grouped by application and time, read from the encrypted
+// history file that the IME server writes only while the setting is on. A
+// click on an entry copies it to the clipboard; one entry or everything can
+// be deleted. The data part is in session/typing_history.h (tested on Linux);
+// this file is only the window.
 
 #ifndef MOZC_GUI_CONFIG_DIALOG_TYPING_HISTORY_DIALOG_H_
 #define MOZC_GUI_CONFIG_DIALOG_TYPING_HISTORY_DIALOG_H_
 
+#include <QComboBox>
 #include <QDialog>
 #include <QLabel>
+#include <QLineEdit>
+#include <QListWidget>
 #include <QPushButton>
-#include <QTextEdit>
 #include <QTimer>
 #include <QWidget>
 #include <cstdint>
 #include <memory>
+#include <set>
 #include <string>
 
 #include "client/client_interface.h"
@@ -63,10 +39,18 @@ class TypingHistoryDialog : public QDialog {
 
  private:
   void Refresh(bool force);
+  void Rebuild();
+  void CopySelected(QListWidgetItem* item);
+  void DeleteSelected();
   void ClearHistory();
+  void ShowStatus(const QString& text, bool highlight);
 
   QLabel* status_ = nullptr;
-  QTextEdit* view_ = nullptr;
+  QLabel* flash_ = nullptr;
+  QLineEdit* search_ = nullptr;
+  QComboBox* app_filter_ = nullptr;
+  QListWidget* list_ = nullptr;
+  QPushButton* delete_button_ = nullptr;
   QPushButton* clear_button_ = nullptr;
   QPushButton* close_button_ = nullptr;
   QTimer* timer_ = nullptr;
@@ -74,7 +58,9 @@ class TypingHistoryDialog : public QDialog {
   std::string last_data_;
   bool has_data_ = false;
   bool enabled_ = false;
-  uint32_t minutes_ = 60;
+  uint32_t minutes_ = 1440;
+  // Entries deleted in this window; hidden until the file no longer has them.
+  std::set<int64_t> deleted_starts_;
 };
 
 }  // namespace gui

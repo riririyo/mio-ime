@@ -30,26 +30,36 @@
 
 #include "gui/config_dialog/typing_history_dialog.h"
 
+#include <QAbstractItemView>
+#include <QClipboard>
+#include <QColor>
+#include <QFont>
+#include <QScrollBar>
+#include <QSignalBlocker>
+#include <QComboBox>
 #include <QDialog>
+#include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QLineEdit>
+#include <QListWidget>
 #include <QMessageBox>
 #include <QPushButton>
-#include <QScrollBar>
 #include <QString>
-#include <QTextEdit>
 #include <QTimer>
 #include <QVBoxLayout>
 #include <QWidget>
+#include <algorithm>
 #include <cstdint>
+#include <iterator>
+#include <set>
 #include <string>
 #include <utility>
+#include <vector>
 
-#include "absl/status/statusor.h"
 #include "absl/time/clock.h"
 #include "absl/time/time.h"
 #include "base/clock.h"
-#include "base/file_util.h"
 #include "client/client.h"
 #include "client/client_interface.h"
 #include "protocol/commands.pb.h"
@@ -67,15 +77,8 @@ using ::mozc::session::TypingHistoryLog;
 // A new heading starts when the application changes or nothing happened for
 // this long.
 constexpr int64_t kGroupGapMs = 60 * 1000;
-
-QString Escape(const std::string& text) {
-  QString escaped = QString::fromStdString(text).toHtmlEscaped();
-  escaped.replace(QStringLiteral("\r\n"), QStringLiteral("\n"));
-  escaped.replace(QStringLiteral("\r"), QStringLiteral("\n"));
-  escaped.replace(QStringLiteral("\n"), QStringLiteral("↵<br>"));
-  escaped.replace(QStringLiteral("\t"), QStringLiteral("&nbsp;&nbsp;&nbsp;&nbsp;"));
-  return escaped;
-}
+constexpr int kStartRole = Qt::UserRole + 1;
+constexpr int kTextRole = Qt::UserRole + 2;
 
 QString TimeText(int64_t ms) {
   // Qt is built without its time zone support. Mozc's clock gives the local
@@ -84,9 +87,20 @@ QString TimeText(int64_t ms) {
       "%H:%M:%S", absl::FromUnixMillis(ms), Clock::GetTimeZone()));
 }
 
+QString OneLine(const std::string& text) {
+  QString s = QString::fromStdString(text);
+  s.replace(QStringLiteral("\r\n"), QStringLiteral("↵"));
+  s.replace(QStringLiteral("\n"), QStringLiteral("↵"));
+  s.replace(QStringLiteral("\r"), QStringLiteral("↵"));
+  s.replace(QStringLiteral("\t"), QStringLiteral(" "));
+  if (s.size() > 160) s = s.left(160) + QStringLiteral("…");
+  return s;
+}
+
 QString RetentionText(uint32_t minutes) {
   if (minutes >= 1440 && minutes % 1440 == 0) {
-    return QStringLiteral("%1日").arg(minutes / 1440);
+    return minutes == 1440 ? QStringLiteral("24時間")
+                           : QStringLiteral("%1日").arg(minutes / 1440);
   }
   if (minutes >= 60 && minutes % 60 == 0) {
     return QStringLiteral("%1時間").arg(minutes / 60);
@@ -98,35 +112,74 @@ QString RetentionText(uint32_t minutes) {
 
 TypingHistoryDialog::TypingHistoryDialog(QWidget* parent)
     : QDialog(parent), client_(client::ClientFactory::NewClient()) {
-  setWindowTitle(QStringLiteral("打った文字の履歴"));
+  setWindowTitle(QStringLiteral("ドラレコ（打った文字の履歴）"));
   auto* layout = new QVBoxLayout(this);
   status_ = new QLabel(this);
   status_->setWordWrap(true);
   layout->addWidget(status_);
+  auto* privacy = new QLabel(
+      QStringLiteral("<b>この履歴は、このPCの中だけに暗号化して保存されます。"
+                     "外には送られません。</b>"),
+      this);
+  privacy->setWordWrap(true);
+  layout->addWidget(privacy);
+
+  auto* filter_row = new QHBoxLayout();
+  search_ = new QLineEdit(this);
+  search_->setPlaceholderText(QStringLiteral("さがす（文字の一部を入れてください）"));
+  search_->setClearButtonEnabled(true);
+  app_filter_ = new QComboBox(this);
+  app_filter_->addItem(QStringLiteral("すべてのアプリ"), QString());
+  filter_row->addWidget(search_, 1);
+  filter_row->addWidget(app_filter_);
+  layout->addLayout(filter_row);
+
   auto* legend = new QLabel(
-      QStringLiteral("黒い文字は打って確定した文字、"
-                     "<span style=\"color:#c62828;text-decoration:"
-                     "line-through;\">赤い線つきの文字</span>は消した文字です。"
-                     "パスワード欄の文字は＊で表示します。"),
+      QStringLiteral("新しい順です。<b>クリックすると、その文字をコピーします。</b>"
+                     "<span style=\"color:#c62828;\">赤い文字</span>は"
+                     "消した文字、パスワード欄の文字は＊で表示します。"),
       this);
   legend->setWordWrap(true);
   layout->addWidget(legend);
-  // QTextBrowser is not built into this Qt (build_qt.py); a read-only
-  // QTextEdit shows the same rich text.
-  view_ = new QTextEdit(this);
-  view_->setReadOnly(true);
-  view_->setMinimumSize(560, 380);
-  layout->addWidget(view_, 1);
+
+  list_ = new QListWidget(this);
+  list_->setMinimumSize(600, 380);
+  list_->setSelectionMode(QAbstractItemView::SingleSelection);
+  layout->addWidget(list_, 1);
+
+  flash_ = new QLabel(this);
+  flash_->setMinimumHeight(24);
+  layout->addWidget(flash_);
+
   auto* buttons = new QHBoxLayout();
-  clear_button_ = new QPushButton(QStringLiteral("履歴を消す"), this);
+  delete_button_ = new QPushButton(QStringLiteral("選んだ1件を消す"), this);
+  clear_button_ = new QPushButton(QStringLiteral("すべて消す"), this);
   close_button_ = new QPushButton(QStringLiteral("閉じる"), this);
-  clear_button_->setAutoDefault(false);
-  close_button_->setAutoDefault(false);
+  for (QPushButton* b : {delete_button_, clear_button_, close_button_}) {
+    b->setAutoDefault(false);
+    b->setMinimumHeight(32);
+  }
+  delete_button_->setEnabled(false);
+  buttons->addWidget(delete_button_);
   buttons->addWidget(clear_button_);
   buttons->addStretch(1);
   buttons->addWidget(close_button_);
   layout->addLayout(buttons);
 
+  QObject::connect(list_, &QListWidget::itemClicked, this,
+                   [this](QListWidgetItem* item) { CopySelected(item); });
+  QObject::connect(list_, &QListWidget::itemSelectionChanged, this, [this]() {
+    const auto items = list_->selectedItems();
+    delete_button_->setEnabled(!items.isEmpty() &&
+                               items.first()->data(kStartRole).isValid());
+  });
+  QObject::connect(search_, &QLineEdit::textChanged, this,
+                   [this](const QString&) { Rebuild(); });
+  QObject::connect(app_filter_,
+                   QOverload<int>::of(&QComboBox::currentIndexChanged), this,
+                   [this](int) { Rebuild(); });
+  QObject::connect(delete_button_, &QPushButton::clicked, this,
+                   [this]() { DeleteSelected(); });
   QObject::connect(clear_button_, &QPushButton::clicked, this,
                    [this]() { ClearHistory(); });
   QObject::connect(close_button_, &QPushButton::clicked, this,
@@ -157,83 +210,144 @@ void TypingHistoryDialog::Run(QWidget* parent) {
   dialog.exec();
 }
 
+void TypingHistoryDialog::ShowStatus(const QString& text, bool highlight) {
+  flash_->setText(
+      highlight ? QStringLiteral("<b style=\"color:#2F5BEA;\">%1</b>").arg(text)
+                : text);
+  QTimer::singleShot(2500, this, [this]() { flash_->clear(); });
+}
+
 void TypingHistoryDialog::Refresh(bool force) {
   std::string data;
-  absl::StatusOr<std::string> contents =
-      FileUtil::GetContents(TypingHistory::FilePath());
-  if (contents.ok()) data = *std::move(contents);
+  TypingHistory::ReadStored(&data);
   if (!force && has_data_ && data == last_data_) return;
   has_data_ = true;
-  last_data_ = data;
+  last_data_ = std::move(data);
+  Rebuild();
+}
 
+void TypingHistoryDialog::Rebuild() {
   TypingHistoryLog log;
   log.SetRetentionMinutes(minutes_);
-  const int64_t now_ms = absl::ToUnixMillis(absl::Now());
-  log.Load(data, now_ms);
+  log.Load(last_data_, absl::ToUnixMillis(absl::Now()));
+
+  // Forget deletions that the file already reflects.
+  std::set<int64_t> present;
+  for (const TypingHistoryEntry& e : log.entries()) present.insert(e.start_ms);
+  for (auto it = deleted_starts_.begin(); it != deleted_starts_.end();) {
+    it = present.count(*it) ? std::next(it) : deleted_starts_.erase(it);
+  }
 
   QString status;
   if (enabled_) {
-    status = QStringLiteral("直近%1の打った文字と消した文字です。"
+    status = QStringLiteral("直近%1に打った文字と消した文字です。"
                             "古いものから順に自動で消えます。")
                  .arg(RetentionText(log.retention_minutes()));
   } else {
     status = QStringLiteral(
-        "履歴を残す設定がオフです。sakiyomi のタブで"
+        "記録がオフです。sakiyomi のタブで"
         "「打った文字と消した文字の履歴を残す」をオンにすると記録を始めます。");
   }
   status_->setText(status);
-  clear_button_->setEnabled(!log.empty());
 
-  if (log.empty()) {
-    view_->setHtml(QStringLiteral(
-        "<p style=\"color:#777;\">まだ履歴はありません。</p>"));
-    return;
+  // The application filter keeps its choice; the list of apps is refreshed.
+  const QString chosen_app = app_filter_->currentData().toString();
+  {
+    const QSignalBlocker blocker(app_filter_);
+    app_filter_->clear();
+    app_filter_->addItem(QStringLiteral("すべてのアプリ"), QString());
+    std::set<std::string> apps;
+    for (auto it = log.entries().rbegin(); it != log.entries().rend(); ++it) {
+      if (!it->app.empty() && apps.insert(it->app).second) {
+        app_filter_->addItem(QString::fromStdString(it->app),
+                             QString::fromStdString(it->app));
+      }
+    }
+    const int index = app_filter_->findData(chosen_app);
+    app_filter_->setCurrentIndex(index < 0 ? 0 : index);
   }
+  const QString app_wanted = app_filter_->currentData().toString();
+  const QString needle = search_->text().trimmed();
 
-  QScrollBar* bar = view_->verticalScrollBar();
-  const bool at_bottom = force || bar->value() >= bar->maximum() - 4;
-  const int old_value = bar->value();
-
-  QString html;
-  html += QStringLiteral(
-      "<div style=\"font-size:11pt; line-height:150%;\">");
+  const int old_scroll = list_->verticalScrollBar()->value();
+  list_->clear();
   std::string group_app;
-  int64_t group_last = 0;
+  int64_t group_first = 0;  // start of the newest entry of the group
   bool in_group = false;
-  for (const TypingHistoryEntry& entry : log.entries()) {
-    const bool new_group = !in_group || entry.app != group_app ||
-                           entry.start_ms - group_last > kGroupGapMs;
-    if (new_group) {
-      if (in_group) html += QStringLiteral("</p>");
-      html += QStringLiteral(
-                  "<p style=\"margin-top:10px; margin-bottom:2px; "
-                  "color:#666; font-size:9pt;\">%1　%2</p><p "
-                  "style=\"margin-top:0;\">")
-                  .arg(TimeText(entry.start_ms),
-                       entry.app.empty()
-                           ? QStringLiteral("（アプリ名なし）")
-                           : Escape(entry.app));
+  bool any = false;
+  for (auto it = log.entries().rbegin(); it != log.entries().rend(); ++it) {
+    const TypingHistoryEntry& entry = *it;
+    if (deleted_starts_.count(entry.start_ms)) continue;
+    if (!app_wanted.isEmpty() &&
+        QString::fromStdString(entry.app) != app_wanted) {
+      continue;
+    }
+    const QString text = QString::fromStdString(entry.text);
+    if (!needle.isEmpty() && !text.contains(needle, Qt::CaseInsensitive)) {
+      continue;
+    }
+    any = true;
+    // Newest first: a group goes on while the app is the same and entries
+    // are close in time.
+    if (!in_group || entry.app != group_app ||
+        group_first - entry.last_ms > kGroupGapMs) {
+      auto* header = new QListWidgetItem(
+          QStringLiteral("%1　%2")
+              .arg(TimeText(entry.start_ms),
+                   entry.app.empty() ? QStringLiteral("（アプリ名なし）")
+                                     : QString::fromStdString(entry.app)),
+          list_);
+      header->setFlags(Qt::ItemIsEnabled);
+      QFont f = header->font();
+      f.setBold(true);
+      header->setFont(f);
+      header->setForeground(QColor(0x2F, 0x5B, 0xEA));
+      header->setBackground(QColor(0xEE, 0xF2, 0xFF));
       in_group = true;
       group_app = entry.app;
     }
-    group_last = entry.last_ms;
-    if (entry.deleted) {
-      html += QStringLiteral(
-                  "<span style=\"color:#c62828; text-decoration:"
-                  "line-through; background-color:#fdecea;\">%1</span>")
-                  .arg(Escape(entry.text));
-    } else {
-      html += Escape(entry.text);
-    }
+    group_first = entry.start_ms;
+    auto* item = new QListWidgetItem(
+        (entry.deleted ? QStringLiteral("（消した）") : QString()) +
+            OneLine(entry.text),
+        list_);
+    item->setData(kStartRole, static_cast<qlonglong>(entry.start_ms));
+    item->setData(kTextRole, text);
+    item->setToolTip(QStringLiteral("クリックでコピー"));
+    if (entry.deleted) item->setForeground(QColor(0xC6, 0x28, 0x28));
   }
-  if (in_group) html += QStringLiteral("</p>");
-  html += QStringLiteral("</div>");
-  view_->setHtml(html);
-  if (at_bottom) {
-    bar->setValue(bar->maximum());
-  } else {
-    bar->setValue(old_value);
+  if (!any) {
+    auto* empty = new QListWidgetItem(
+        has_data_ && last_data_.empty() ? QStringLiteral("まだ履歴はありません。")
+                                        : QStringLiteral("見つかりませんでした。"),
+        list_);
+    empty->setFlags(Qt::NoItemFlags);
   }
+  list_->verticalScrollBar()->setValue(old_scroll);
+  clear_button_->setEnabled(!log.empty());
+}
+
+void TypingHistoryDialog::CopySelected(QListWidgetItem* item) {
+  if (item == nullptr || !item->data(kStartRole).isValid()) return;
+  QGuiApplication::clipboard()->setText(item->data(kTextRole).toString());
+  ShowStatus(QStringLiteral("コピーしました"), true);
+}
+
+void TypingHistoryDialog::DeleteSelected() {
+  const auto items = list_->selectedItems();
+  if (items.isEmpty() || !items.first()->data(kStartRole).isValid()) return;
+  const int64_t start_ms = items.first()->data(kStartRole).toLongLong();
+  commands::SessionCommand command;
+  command.set_type(commands::SessionCommand::RECORD_TYPING_HISTORY);
+  command.set_typing_history_delete_start_ms(start_ms);
+  commands::Output output;
+  if (!client_->SendCommand(command, &output)) {
+    // The server is not running: the file is the only copy.
+    TypingHistory::DeleteEntryInFile(start_ms);
+  }
+  deleted_starts_.insert(start_ms);
+  Rebuild();
+  ShowStatus(QStringLiteral("1件消しました"), false);
 }
 
 void TypingHistoryDialog::ClearHistory() {
@@ -249,9 +363,11 @@ void TypingHistoryDialog::ClearHistory() {
   commands::Output output;
   if (!client_->SendCommand(command, &output)) {
     // The server is not running: the file is the only copy.
-    FileUtil::UnlinkIfExists(TypingHistory::FilePath()).IgnoreError();
+    TypingHistory::DeleteFiles();
   }
-  Refresh(true);
+  last_data_.clear();
+  deleted_starts_.clear();
+  Rebuild();
 }
 
 }  // namespace gui

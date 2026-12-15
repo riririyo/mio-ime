@@ -551,6 +551,9 @@ message SessionCommand {
   optional bool typing_history_backward = 18;
   // RECORD_TYPING_HISTORY with this set empties the history ("履歴を消す").
   optional bool typing_history_clear = 19;
+  // RECORD_TYPING_HISTORY with this set deletes the one entry that started at
+  // this Unix time in milliseconds ("選んだ1件を消す").
+  optional int64 typing_history_delete_start_ms = 20;
 }
 
 message Context {

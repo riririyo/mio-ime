@@ -21,6 +21,7 @@
 #include "base/file_util.h"
 #include "base/system_util.h"
 #include "base/util.h"
+#include "session/typing_history_crypto.h"
 
 namespace mozc {
 namespace session {
@@ -131,6 +132,72 @@ bool TypingHistoryLog::Add(bool deleted, absl::string_view text,
   return true;
 }
 
+bool TypingHistoryLog::RemoveByStart(int64_t start_ms) {
+  for (auto it = entries_.begin(); it != entries_.end(); ++it) {
+    if (it->start_ms == start_ms) {
+      entries_.erase(it);
+      return true;
+    }
+  }
+  return false;
+}
+
+bool TypingHistoryLog::RemoveExcluded(absl::string_view exclude_apps) {
+  if (exclude_apps.empty()) return false;
+  const size_t before = entries_.size();
+  entries_.erase(std::remove_if(entries_.begin(), entries_.end(),
+                                [exclude_apps](const TypingHistoryEntry& e) {
+                                  return IsExcluded(e.app, exclude_apps);
+                                }),
+                 entries_.end());
+  return entries_.size() != before;
+}
+
+namespace {
+
+std::string LowerAsciiCopy(absl::string_view s) {
+  std::string out(s);
+  for (char& c : out) {
+    if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+  }
+  return out;
+}
+
+// "C:\\Apps\\KeePass.EXE" -> "keepass.exe"
+std::string NormalizeAppName(absl::string_view s) {
+  const size_t slash = s.find_last_of("\\/");
+  if (slash != absl::string_view::npos) s.remove_prefix(slash + 1);
+  while (!s.empty() && (s.front() == ' ' || s.front() == '\t')) {
+    s.remove_prefix(1);
+  }
+  while (!s.empty() && (s.back() == ' ' || s.back() == '\t')) {
+    s.remove_suffix(1);
+  }
+  std::string name = LowerAsciiCopy(s);
+  if (!name.empty() && name.find('.') == std::string::npos) name += ".exe";
+  return name;
+}
+
+}  // namespace
+
+// static
+bool TypingHistoryLog::IsExcluded(absl::string_view app,
+                                  absl::string_view exclude_apps) {
+  if (app.empty() || exclude_apps.empty()) return false;
+  const std::string name = NormalizeAppName(app);
+  size_t pos = 0;
+  while (pos <= exclude_apps.size()) {
+    size_t end = exclude_apps.find_first_of(",;\n\r \t", pos);
+    if (end == absl::string_view::npos) end = exclude_apps.size();
+    absl::string_view item = exclude_apps.substr(pos, end - pos);
+    if (!item.empty() && NormalizeAppName(item) == name) {
+      return true;
+    }
+    pos = end + 1;
+  }
+  return false;
+}
+
 bool TypingHistoryLog::Prune(int64_t now_ms) {
   const int64_t keep_ms = static_cast<int64_t>(retention_minutes_) * 60 * 1000;
   bool changed = false;
@@ -147,8 +214,7 @@ bool TypingHistoryLog::Prune(int64_t now_ms) {
 
 std::string TypingHistoryLog::Serialize() const {
   std::string out =
-      "# sakiyomi: typing history (打った文字の履歴). Delete this file, or "
-      "switch the setting off, to erase it.\n"
+      "# sakiyomi: typing history (打った文字の履歴).\n"
       "# start_ms<TAB>last_ms<TAB>t (typed) or d (deleted)<TAB>app<TAB>text\n";
   for (const TypingHistoryEntry& e : entries_) {
     absl::StrAppend(&out, e.start_ms, "\t", e.last_ms, "\t",
@@ -251,6 +317,7 @@ struct State {
   bool dirty = false;
   bool delete_file = false;
   bool thread_started = false;
+  std::string exclude_apps;
 };
 
 State& S() {
@@ -261,14 +328,37 @@ State& S() {
 void WriteNow(const std::string& data, bool remove) {
   const std::string path = TypingHistory::FilePath();
   if (remove) {
-    FileUtil::UnlinkIfExists(path).IgnoreError();
+    TypingHistory::DeleteFiles();
     return;
   }
+  // Never write the history in the clear: if it cannot be sealed, skip.
+  std::string sealed;
+  if (!SealTypingHistory(data, &sealed)) return;
   const std::string tmp = path + ".tmp";
-  if (!FileUtil::SetContents(tmp, data).ok()) return;
+  if (!FileUtil::SetContents(tmp, sealed).ok()) return;
   if (!FileUtil::AtomicRename(tmp, path).ok()) {
     FileUtil::UnlinkIfExists(tmp).IgnoreError();
+    return;
   }
+  // The plain file of older versions must not stay next to the new one.
+  SecureDeleteFile(TypingHistory::LegacyFilePath());
+}
+
+// Reads the stored history: the sealed file first, else the old plain file.
+// |from_legacy| tells which one was read.
+bool ReadStoredFile(std::string* text, bool* from_legacy) {
+  if (from_legacy != nullptr) *from_legacy = false;
+  const auto sealed = FileUtil::GetContents(TypingHistory::FilePath());
+  if (sealed.ok()) {
+    return OpenTypingHistory(*sealed, text);
+  }
+  const auto legacy = FileUtil::GetContents(TypingHistory::LegacyFilePath());
+  if (legacy.ok()) {
+    *text = *legacy;
+    if (from_legacy != nullptr) *from_legacy = true;
+    return true;
+  }
+  return false;
 }
 
 // Takes what has to be written. Called with the lock held.
@@ -329,10 +419,48 @@ std::string TypingHistory::FilePath() {
 }
 
 // static
-void TypingHistory::Apply(bool enabled, uint32_t retention_minutes) {
+std::string TypingHistory::LegacyFilePath() {
+  return FileUtil::JoinPath(SystemUtil::GetUserProfileDirectory(),
+                            kLegacyFileName);
+}
+
+// static
+bool TypingHistory::ReadStored(std::string* text) {
+  return ReadStoredFile(text, nullptr);
+}
+
+// static
+void TypingHistory::DeleteFiles() {
+  FileUtil::UnlinkIfExists(FilePath()).IgnoreError();
+  SecureDeleteFile(LegacyFilePath());
+}
+
+// static
+void TypingHistory::DeleteEntryInFile(int64_t start_ms) {
+  std::string text;
+  if (!ReadStoredFile(&text, nullptr)) return;
+  TypingHistoryLog log;
+  log.SetRetentionMinutes(TypingHistoryLog::kMaxRetentionMinutes);
+  log.Load(text, NowMs());
+  if (!log.RemoveByStart(start_ms)) return;
+  std::lock_guard<std::mutex> write_lock(S().write_mu);
+  WriteNow(log.Serialize(), log.empty());
+}
+
+// static
+void TypingHistory::Apply(bool enabled, uint32_t retention_minutes,
+                          absl::string_view exclude_apps) {
   State& s = S();
   std::lock_guard<std::mutex> lock(s.mu);
   s.log.SetRetentionMinutes(retention_minutes);
+  if (s.exclude_apps != exclude_apps) {
+    s.exclude_apps = std::string(exclude_apps);
+    // Apps that were put on the list are forgotten at once.
+    if (s.enabled && s.log.RemoveExcluded(s.exclude_apps)) {
+      s.dirty = true;
+      WakeWriterLocked(s);
+    }
+  }
   if (s.applied_once && enabled == s.enabled) return;
   const bool first = !s.applied_once;
   s.applied_once = true;
@@ -340,15 +468,26 @@ void TypingHistory::Apply(bool enabled, uint32_t retention_minutes) {
   if (enabled) {
     // Read what an earlier server process left (cheap: at most one hour or
     // one day of typing).
-    const auto contents = FileUtil::GetContents(FilePath());
-    if (contents.ok()) s.log.Load(*contents, NowMs());
+    std::string contents;
+    bool from_legacy = false;
+    if (ReadStoredFile(&contents, &from_legacy)) {
+      s.log.Load(contents, NowMs());
+      s.log.RemoveExcluded(s.exclude_apps);
+      if (from_legacy) {
+        // Convert the old plain file: the writer thread writes the sealed
+        // file, which also wipes and deletes the plain one.
+        s.dirty = true;
+        WakeWriterLocked(s);
+      }
+    }
     return;
   }
   s.log.Clear();
   // Off: delete the file (also at the first call, in case it was switched
   // off while the server was not running).
   if (first) {
-    if (FileUtil::FileExists(FilePath()).ok()) {
+    if (FileUtil::FileExists(FilePath()).ok() ||
+        FileUtil::FileExists(LegacyFilePath()).ok()) {
       s.delete_file = true;
       WakeWriterLocked(s);
     }
@@ -373,6 +512,7 @@ void Record(bool deleted, absl::string_view text, absl::string_view app,
   State& s = S();
   std::lock_guard<std::mutex> lock(s.mu);
   if (!s.enabled) return;
+  if (TypingHistoryLog::IsExcluded(app, s.exclude_apps)) return;
   const std::string stored =
       mask ? TypingHistoryLog::Mask(text) : std::string(text);
   const int64_t now = NowMs();
@@ -405,6 +545,16 @@ void TypingHistory::Clear() {
   s.log.Clear();
   s.delete_file = true;
   WakeWriterLocked(s);
+}
+
+// static
+void TypingHistory::DeleteEntry(int64_t start_ms) {
+  State& s = S();
+  std::lock_guard<std::mutex> lock(s.mu);
+  if (s.log.RemoveByStart(start_ms)) {
+    s.dirty = true;
+    WakeWriterLocked(s);
+  }
 }
 
 // static

@@ -1,10 +1,13 @@
 // Copyright 2026 sakiyomi contributors (BSD-3-Clause, same terms as Mozc).
 
 #include "session/typing_history.h"
+#include "session/typing_history_crypto.h"
 
 #include <string>
 #include <vector>
 
+#include "absl/time/clock.h"
+#include "absl/time/time.h"
 #include "base/file_util.h"
 #include "testing/gunit.h"
 #include "testing/mozctest.h"
@@ -69,7 +72,7 @@ TEST(TypingHistoryLogTest, PrunesOldEntriesLikeADashcam) {
 
 TEST(TypingHistoryLogTest, RetentionIsClamped) {
   TypingHistoryLog log;
-  EXPECT_EQ(log.retention_minutes(), 60);
+  EXPECT_EQ(log.retention_minutes(), TypingHistoryLog::kDefaultRetentionMinutes);
   log.SetRetentionMinutes(0);
   EXPECT_EQ(log.retention_minutes(), TypingHistoryLog::kMinRetentionMinutes);
   log.SetRetentionMinutes(100000);
@@ -107,6 +110,7 @@ TEST(TypingHistoryLogTest, LoadPrunesAndSorts) {
   writer.Add(false, "一", "a.exe", kT0);
   writer.Add(false, "二", "b.exe", kT0 + 61 * 60 * 1000);
   TypingHistoryLog reader;
+  reader.SetRetentionMinutes(60);
   reader.Load(writer.Serialize(), kT0 + 62 * 60 * 1000);
   ASSERT_EQ(reader.entries().size(), 1);
   EXPECT_EQ(reader.entries()[0].text, "二");
@@ -149,8 +153,9 @@ TEST_F(TypingHistoryFileTest, WritesOnlyWhileOnAndDeletesWhenOff) {
   TypingHistory::RecordTyped("hunter2", "chrome.exe", /*mask=*/true);
   TypingHistory::RecordDeleted("は", "a.exe", true, false);
   TypingHistory::FlushForTest();
-  const auto contents = FileUtil::GetContents(TypingHistory::FilePath());
-  ASSERT_TRUE(contents.ok());
+  std::string stored;
+  ASSERT_TRUE(TypingHistory::ReadStored(&stored));
+  const std::string* contents = &stored;
   const std::vector<TypingHistoryEntry> parsed =
       TypingHistoryLog::Parse(*contents);
   ASSERT_EQ(parsed.size(), 3);
@@ -172,6 +177,97 @@ TEST_F(TypingHistoryFileTest, WritesOnlyWhileOnAndDeletesWhenOff) {
   TypingHistory::FlushForTest();
   EXPECT_FALSE(TypingHistory::IsEnabled());
   EXPECT_FALSE(FileUtil::FileExists(TypingHistory::FilePath()).ok());
+}
+
+TEST(TypingHistoryLogTest, ExclusionList) {
+  EXPECT_TRUE(TypingHistoryLog::IsExcluded("KeePass.exe", "keepass.exe"));
+  EXPECT_TRUE(TypingHistoryLog::IsExcluded("keepass.exe", "1password, KeePass"));
+  EXPECT_TRUE(TypingHistoryLog::IsExcluded("C:\\Apps\\bank.exe", "bank.exe"));
+  EXPECT_TRUE(TypingHistoryLog::IsExcluded("a.exe", "x.exe;\na.exe"));
+  EXPECT_FALSE(TypingHistoryLog::IsExcluded("notepad.exe", "keepass.exe"));
+  EXPECT_FALSE(TypingHistoryLog::IsExcluded("", "keepass.exe"));
+  EXPECT_FALSE(TypingHistoryLog::IsExcluded("keepass.exe", ""));
+}
+
+TEST(TypingHistoryLogTest, RemoveOneAndExcluded) {
+  TypingHistoryLog log;
+  log.Add(false, "a", "keep.exe", kT0);
+  log.Add(false, "b", "bank.exe", kT0 + 10000);
+  log.Add(false, "c", "keep.exe", kT0 + 20000);
+  EXPECT_TRUE(log.RemoveExcluded("bank.exe"));
+  ASSERT_EQ(log.entries().size(), 2);
+  EXPECT_TRUE(log.RemoveByStart(kT0));
+  EXPECT_FALSE(log.RemoveByStart(kT0));
+  ASSERT_EQ(log.entries().size(), 1);
+  EXPECT_EQ(log.entries()[0].text, "c");
+}
+
+TEST(TypingHistoryCryptoTest, RoundTripAndRejectsGarbage) {
+  std::string sealed;
+  ASSERT_TRUE(SealTypingHistory("ひみつ\tの\n文", &sealed));
+  std::string plain;
+  ASSERT_TRUE(OpenTypingHistory(sealed, &plain));
+  EXPECT_EQ(plain, "ひみつ\tの\n文");
+  EXPECT_FALSE(OpenTypingHistory("not a history file", &plain));
+  EXPECT_FALSE(OpenTypingHistory("", &plain));
+  EXPECT_FALSE(OpenTypingHistory("SKYH9xyz", &plain));
+}
+
+TEST_F(TypingHistoryFileTest, ExcludedAppsAreNotRecordedAndOldEntriesGo) {
+  TypingHistory::Apply(true, 60);
+  TypingHistory::RecordTyped("のこる", "a.exe", false);
+  TypingHistory::RecordTyped("きえる", "bank.exe", false);
+  TypingHistory::Apply(true, 60, "bank.exe");
+  TypingHistory::RecordTyped("きろくしない", "BANK.EXE", false);
+  TypingHistory::FlushForTest();
+  std::string stored;
+  ASSERT_TRUE(TypingHistory::ReadStored(&stored));
+  EXPECT_NE(stored.find("のこる"), std::string::npos);
+  EXPECT_EQ(stored.find("きえる"), std::string::npos);
+  EXPECT_EQ(stored.find("きろくしない"), std::string::npos);
+  TypingHistory::Apply(false, 60);
+  TypingHistory::FlushForTest();
+}
+
+TEST_F(TypingHistoryFileTest, OldPlainFileIsConvertedAndWiped) {
+  TypingHistory::Apply(false, 60);  // start from a known state
+  TypingHistory::FlushForTest();
+  const int64_t now = absl::ToUnixMillis(absl::Now());
+  const std::string legacy_text =
+      "# old\n" + std::to_string(now - 1000) + "\t" + std::to_string(now - 500) +
+      "\tt\ta.exe\tふるい履歴\n";
+  ASSERT_TRUE(FileUtil::SetContents(TypingHistory::LegacyFilePath(), legacy_text)
+                  .ok());
+  // The server was off while the plain file was left behind: reading works.
+  std::string stored;
+  ASSERT_TRUE(TypingHistory::ReadStored(&stored));
+  EXPECT_NE(stored.find("ふるい履歴"), std::string::npos);
+  // Switching on loads it and the writer replaces it with the sealed file.
+  TypingHistory::Apply(true, 60);
+  TypingHistory::RecordTyped("あたらしい", "a.exe", false);
+  TypingHistory::FlushForTest();
+  EXPECT_FALSE(FileUtil::FileExists(TypingHistory::LegacyFilePath()).ok());
+  ASSERT_TRUE(FileUtil::FileExists(TypingHistory::FilePath()).ok());
+  ASSERT_TRUE(TypingHistory::ReadStored(&stored));
+  EXPECT_NE(stored.find("ふるい履歴"), std::string::npos);
+  EXPECT_NE(stored.find("あたらしい"), std::string::npos);
+  TypingHistory::Apply(false, 60);
+  TypingHistory::FlushForTest();
+}
+
+TEST_F(TypingHistoryFileTest, DeleteOneEntry) {
+  TypingHistory::Apply(true, 60);
+  TypingHistory::RecordTyped("いち", "a.exe", false);
+  TypingHistory::FlushForTest();
+  std::string stored;
+  ASSERT_TRUE(TypingHistory::ReadStored(&stored));
+  const std::vector<TypingHistoryEntry> parsed = TypingHistoryLog::Parse(stored);
+  ASSERT_EQ(parsed.size(), 1);
+  TypingHistory::DeleteEntry(parsed[0].start_ms);
+  TypingHistory::FlushForTest();
+  EXPECT_FALSE(TypingHistory::ReadStored(&stored));
+  TypingHistory::Apply(false, 60);
+  TypingHistory::FlushForTest();
 }
 
 }  // namespace
