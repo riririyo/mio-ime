@@ -886,6 +886,35 @@ ConfigDialog::ConfigDialog()
   helpers_layout->addLayout(copy_row);
   rwy_page_layout->addWidget(helpers);
 
+  // Copy shelf (コピー棚, Windows): cards of the text just copied, shown above
+  // the notification area. RAM only. The renderer process reads the setting.
+  rwy_page_layout->addWidget(
+      new QLabel(QStringLiteral("コピー棚"), rwy_page));
+  auto* shelf_box = new QFrame(rwy_page);
+  auto* shelf_layout = new QVBoxLayout(shelf_box);
+  shelf_layout->setContentsMargins(12, 4, 12, 4);
+  rwy_copy_shelf_ = new QCheckBox(
+      QStringLiteral("コピー棚を使う（コピーした文字を画面の右下に小さく並べます。"
+                     "ドラッグして別のアプリに入れたり、クリックでもう一度コピーできます。"
+                     "保存はせず、再起動すると消えます）"),
+      shelf_box);
+  shelf_layout->addWidget(rwy_copy_shelf_);
+  auto* shelf_row = new QHBoxLayout();
+  shelf_row->addWidget(
+      new QLabel(QStringLiteral("自動で消えるまで："), shelf_box));
+  rwy_copy_shelf_seconds_ = new QComboBox(shelf_box);
+  rwy_copy_shelf_seconds_->addItem(QStringLiteral("30秒"), 30);
+  rwy_copy_shelf_seconds_->addItem(QStringLiteral("60秒"), 60);
+  rwy_copy_shelf_seconds_->addItem(QStringLiteral("3分"), 180);
+  rwy_copy_shelf_seconds_->addItem(QStringLiteral("消えない"), 0);
+  shelf_row->addWidget(rwy_copy_shelf_seconds_);
+  shelf_row->addWidget(new QLabel(
+      QStringLiteral("（「固定」を押したカードは消えません。タスクトレイのアイコンからもオン/オフできます）"),
+      shelf_box));
+  shelf_row->addStretch(1);
+  shelf_layout->addLayout(shelf_row);
+  rwy_page_layout->addWidget(shelf_box);
+
   // Typing history (typing_history_dialog.h). Off by default; the server
   // writes typing_history.tsv only while this is on and deletes it when it
   // is turned off.
@@ -947,7 +976,7 @@ ConfigDialog::ConfigDialog()
   for (QCheckBox* box :
        {rwy_number_format_, rwy_number_fullwidth_, rwy_number_comma_,
         rwy_typo_, rwy_typo_fix_, rwy_inline_, rwy_rewrite_menu_, rwy_kana_helpers_,
-        rwy_zenz_topic_, rwy_small_lm_, rwy_typing_history_}) {
+        rwy_zenz_topic_, rwy_small_lm_, rwy_typing_history_, rwy_copy_shelf_}) {
     QObject::connect(box, &QCheckBox::toggled, this,
                      [rwy_changed](bool) { rwy_changed(); });
   }
@@ -955,6 +984,9 @@ ConfigDialog::ConfigDialog()
                    QOverload<int>::of(&QComboBox::currentIndexChanged), this,
                    [rwy_changed](int) { rwy_changed(); });
   QObject::connect(rwy_typing_history_minutes_,
+                   QOverload<int>::of(&QComboBox::currentIndexChanged), this,
+                   [rwy_changed](int) { rwy_changed(); });
+  QObject::connect(rwy_copy_shelf_seconds_,
                    QOverload<int>::of(&QComboBox::currentIndexChanged), this,
                    [rwy_changed](int) { rwy_changed(); });
   QObject::connect(rwy_english_, &QCheckBox::toggled, this,
@@ -6633,6 +6665,13 @@ void ConfigDialog::ConvertFromProto(const config::Config &config) {
   rwy_typo_->setChecked(config.run_with_you_typo_suggest());
   rwy_typo_fix_->setChecked(config.run_with_you_typo_fix());
   rwy_typing_history_->setChecked(config.run_with_you_typing_history());
+  rwy_copy_shelf_->setChecked(config.run_with_you_copy_shelf());
+  {
+    int index = rwy_copy_shelf_seconds_->findData(
+        static_cast<int>(config.run_with_you_copy_shelf_seconds()));
+    if (index < 0) index = rwy_copy_shelf_seconds_->findData(60);
+    rwy_copy_shelf_seconds_->setCurrentIndex(index);
+  }
   {
     const uint32_t minutes = config.run_with_you_typing_history_minutes();
     int index = rwy_typing_history_minutes_->findData(static_cast<int>(minutes));
@@ -7086,6 +7125,9 @@ void ConfigDialog::ConvertToProto(config::Config *config) const {
   config->set_run_with_you_number_format(rwy_number_format_->isChecked());
   config->set_run_with_you_typo_suggest(rwy_typo_->isChecked());
   config->set_run_with_you_typo_fix(rwy_typo_fix_->isChecked());
+  config->set_run_with_you_copy_shelf(rwy_copy_shelf_->isChecked());
+  config->set_run_with_you_copy_shelf_seconds(static_cast<uint32_t>(
+      rwy_copy_shelf_seconds_->currentData().toInt()));
   config->set_run_with_you_typing_history(rwy_typing_history_->isChecked());
   config->set_run_with_you_typing_history_minutes(static_cast<uint32_t>(
       rwy_typing_history_minutes_->currentData().toInt()));
