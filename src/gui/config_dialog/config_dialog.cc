@@ -772,8 +772,10 @@ ConfigDialog::ConfigDialog()
   add_heading(QStringLiteral("続きの言葉"));
   auto* reset_learned =
       new QPushButton(QStringLiteral("学習した内容を消す…"), rwy_page);
+  // Round 10: "この候補を出さない" is gone. Words hidden before stay hidden
+  // until the user brings them back with this button (under その他の機能).
   auto* reset_suppress = new QPushButton(
-      QStringLiteral("出さないと決めた言葉を消す…"), rwy_page);
+      QStringLiteral("前に出さないと決めた言葉を元に戻す…"), rwy_page);
   auto* reset_pasted = new QPushButton(
       QStringLiteral("貼って覚えさせた内容を消す…"), rwy_page);
   {
@@ -783,23 +785,12 @@ ConfigDialog::ConfigDialog()
         QStringLiteral(
             "確定したあと、続きに来そうな言葉を先に出します。読んでいるのは"
             "直前の文と、ここ30分の話題だけです。話題はメモリーの中だけで、"
-            "保存しません。続きの候補は Ctrl+Delete で一つずつ出さなくできます。"),
+            "保存しません。"),
         0));
-    // Teach it from text the user wrote before (paste_learn_dialog.h).
-    auto* paste_row = new QHBoxLayout();
-    auto* paste_learn = new QPushButton(
-        QStringLiteral("過去の文章を貼って覚えさせる…"), rwy_page);
-    paste_row->addWidget(paste_learn);
-    paste_row->addStretch(1);
-    next_box->addLayout(paste_row);
-    QObject::connect(paste_learn, &QPushButton::clicked, this,
-                     [this]() { PasteLearnDialog::Run(this); });
-    // The reset buttons stay usable while the master switch is on: they
-    // only delete what was learned.
+    // The reset button stays usable while the master switch is on: it only
+    // deletes what was learned.
     auto* reset_row = new QHBoxLayout();
     reset_row->addWidget(reset_learned);
-    reset_row->addWidget(reset_suppress);
-    reset_row->addWidget(reset_pasted);
     reset_row->addStretch(1);
     next_box->addLayout(reset_row);
   }
@@ -810,9 +801,10 @@ ConfigDialog::ConfigDialog()
     QVBoxLayout* gray_box = add_box();
     rwy_inline_ = add_check(
         gray_box,
-        QStringLiteral("打っている途中に、続きをグレーの文字で先に出す"),
-        QStringLiteral("入力欄の中に、次に打ちそうな言葉がグレーで出ます。"
-                       "Backspace でグレーの文字だけ消えます。"));
+        QStringLiteral("スペースで変換したあと、続きをグレーの文字で出す"),
+        QStringLiteral("変換したあと、次に打ちそうな言葉がグレーで出ます。"
+                       "下のキーで変換とグレーの文字をいっしょに入れます。"
+                       "いらないときは、そのまま次の文字を打てば消えます。"));
     auto* inline_row = new QHBoxLayout();
     inline_row->addSpacing(24);
     auto* accept_label =
@@ -1242,6 +1234,31 @@ ConfigDialog::ConfigDialog()
     }
   }
 
+  // Round 10: smaller sub features, kept out of the way.
+  add_heading(QStringLiteral("その他の機能"));
+  {
+    QVBoxLayout* more_box = add_box();
+    add_note(more_box,
+             QStringLiteral("前に書いたメールやメモを貼ると、その言い回しを"
+                            "続きの言葉に使います。貼った文章そのものは"
+                            "保存しません。"),
+             0);
+    // Teach it from text the user wrote before (paste_learn_dialog.h).
+    auto* paste_learn = new QPushButton(
+        QStringLiteral("過去の文章を貼って覚えさせる…"), rwy_page);
+    QObject::connect(paste_learn, &QPushButton::clicked, this,
+                     [this]() { PasteLearnDialog::Run(this); });
+    auto* more_row = new QHBoxLayout();
+    more_row->addWidget(paste_learn);
+    more_row->addWidget(reset_pasted);
+    more_row->addStretch(1);
+    more_box->addLayout(more_row);
+    auto* suppress_row = new QHBoxLayout();
+    suppress_row->addWidget(reset_suppress);
+    suppress_row->addStretch(1);
+    more_box->addLayout(suppress_row);
+  }
+
   // Details for people who want them: where things are kept (file names are
   // only named here).
   add_heading(QStringLiteral("詳しい設定"));
@@ -1344,7 +1361,7 @@ ConfigDialog::ConfigDialog()
   QObject::connect(reset_suppress, &QPushButton::clicked, this,
                    [reset_file]() {
                      reset_file("continuation_suppress.tsv",
-                                QStringLiteral("出さないと決めた言葉"));
+                                QStringLiteral("前に出さないと決めた言葉"));
                    });
   // What "過去の文章を貼って覚えさせる" taught: the word pairs (their own
   // file) and the phrases, which went into the input history together with

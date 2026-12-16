@@ -246,7 +246,11 @@ ContinuationContext ContinuationDecoder::ContextOf(
     const commands::Context& context) {
   ContinuationContext out;
   out.app = AppTone::NormalizeExeName(context.application_exe_name());
-  out.tone = AppTone::Resolve(out.app, context.foreground_window_title());
+  // Round 10 (owner's decision): the application no longer changes the tone
+  // of the "next word" list (no polite / casual / instruction endings). The
+  // per-application conversion memory and the per-application off switch
+  // stay. AppTone::Resolve itself is kept for those tables and tests.
+  out.tone = Tone::kDefault;
   out.following_text = context.following_text();
   out.offset = context.run_with_you_zero_query_offset();
   return out;

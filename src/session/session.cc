@@ -12340,21 +12340,21 @@ composer::Composer* Session::get_internal_composer_only_for_unittest() {
 const ImeContext& Session::context() const { return *context_; }
 
 
-// sakiyomi stage 3: inline completion (gray text). Decisions:
-// - Shown only while there is uncommitted text (COMPOSITION, or live
-//   conversion), with the cursor at the end, never while a conversion /
-//   prediction candidate list is open, never after a commit.
-// - The gray text is a reading (kana) that follows the typed reading. It is
-//   appended after whatever the preedit shows (the live conversion result,
-//   a Zenz correction, plain kana) as a separate segment; the live
-//   conversion segments themselves are never changed.
-// - It comes from the suggestion that was computed anyway for the keystroke
-//   (the passive suggestion of live conversion, or the suggestion window);
-//   no extra prediction runs.
-// - Accept (Enter by default) types the gray reading as if it had been typed
-//   (same path as kana input), so live conversion converts it as usual.
-// - The first Backspace removes only the gray text; then none until the next
-//   commit.
+// sakiyomi: inline completion (gray text). Decisions (round 10, by the
+// owner; before that it showed while typing, after a pause):
+// - Nothing gray while typing. The completion is only noted then, from the
+//   suggestion that was computed anyway for the keystroke (the passive
+//   suggestion of live conversion, or the suggestion window); no extra
+//   prediction runs.
+// - After a Space conversion, the next word of that completion is shown in
+//   gray after the converted text, as text (kanji as in the completion), not
+//   while a conversion candidate list is open.
+// - Enter (the accept key) commits the conversion and the gray text
+//   together. Any other key does what it always does: typing the next
+//   character commits the conversion without the gray text and starts the
+//   new text; Backspace / Esc go back to the reading as usual. No Backspace
+//   is needed to get rid of the gray text.
+// - The live conversion and Zenz are not touched.
 bool Session::InlineCompletionEnabled() const {
   const config::Config& config = context_->GetConfig();
   if (!config.run_with_you_continuation() ||
@@ -12387,6 +12387,7 @@ void Session::NoteInlineCompletionSource(
   }
   inline_ghost_.base_key = std::string(typed_key);
   inline_ghost_.full_key = picked.key;
+  inline_ghost_.full_value = picked.value;
   inline_ghost_.word_starts =
       session::InlineWordStarts(picked.key, picked.value);
 }
@@ -12395,80 +12396,83 @@ bool Session::MaybeHandleInlineCompletionKey(commands::Command* command) {
   if (inline_ghost_.shown.empty() || !command->input().has_key()) {
     return false;
   }
-  if (!InlineCompletionEnabled() ||
-      !(context_->state() &
-        (ImeContext::COMPOSITION | ImeContext::CONVERSION))) {
+  if (!InlineCompletionEnabled() || !inline_ghost_.after_space ||
+      context_->state() != ImeContext::CONVERSION) {
     inline_ghost_.shown.clear();
-    inline_ghost_.visible_upto.clear();
+    inline_ghost_.shown_key.clear();
+    inline_ghost_.after_space = false;
     return false;
   }
   const commands::KeyEvent& key = command->input().key();
-  if (session::IsPlainBackspace(key)) {
-    // Only the gray text goes; the typed text stays.
-    inline_ghost_.blocked = true;
-    commands::Output output = inline_ghost_.display;
-    session::PrepareInlineReplay(&output);
-    *command->mutable_output() = std::move(output);
-    inline_ghost_.shown.clear();
-    inline_ghost_.visible_upto.clear();
-    return true;
-  }
-  // Tab (whatever the accept key is): only the next word of the gray text.
-  // The accept key (Enter by default, or →): all of the gray text.
-  const bool one_word = session::IsInlineWordKey(key);
-  if (!one_word &&
-      !session::IsInlineAcceptKey(
+  if (!session::IsInlineAcceptKey(
           key, context_->GetConfig().run_with_you_inline_accept_key())) {
+    // Every other key does what it always does; the gray text goes with the
+    // next output (typing a character commits the conversion without it).
     return false;
-  }
-  std::string insert = inline_ghost_.shown;
-  if (one_word) {
-    const std::string& upto = inline_ghost_.visible_upto;
-    const size_t typed_chars =
-        Util::CharsLen(upto) - Util::CharsLen(inline_ghost_.shown);
-    const std::string word = session::NextInlineWord(
-        inline_ghost_.full_key, inline_ghost_.word_starts, typed_chars,
-        /*min_chars=*/1);
-    if (!word.empty() && absl::StartsWith(inline_ghost_.shown, word)) {
-      insert = word;
-    }
-  }
-  // Type the gray reading, one character at a time, through the normal
-  // insertion path (as kana input would), so that live conversion, Zenz and
-  // the suggestion behave as for typed text.
-  const std::vector<std::string> chars = Util::SplitStringToUtf8Chars(insert);
-  // Monthly recap: the gray text saved typing these characters.
-  session::MonthlyRecap::RecordKeysSaved(static_cast<int64_t>(chars.size()));
-  inline_ghost_.shown.clear();
-  inline_ghost_.visible_upto.clear();
-  if (one_word) {
-    // The rest of the same completion shows at once, word by word.
-    inline_ghost_.show_now = true;
-  } else {
-    inline_ghost_.base_key.clear();
-    inline_ghost_.full_key.clear();
-    inline_ghost_.word_starts.clear();
   }
   UpdateTime();
   UpdatePreferences(command);
-  commands::Command sub;
-  for (size_t i = 0; i < chars.size(); ++i) {
-    sub.Clear();
-    *sub.mutable_input() = command->input();
-    sub.mutable_input()->set_type(commands::Input::SEND_KEY);
-    commands::KeyEvent* sub_key = sub.mutable_input()->mutable_key();
-    sub_key->clear_special_key();
-    sub_key->clear_key_code();
-    sub_key->clear_modifiers();
-    sub_key->clear_modifier_keys();
-    sub_key->set_key_string(chars[i]);
-    // Only the last character needs a fresh suggestion.
-    sub.mutable_input()->set_request_suggestion(i + 1 == chars.size());
-    InsertCharacter(&sub);
-  }
-  *command->mutable_output() = sub.output();
-  command->mutable_output()->set_consumed(true);
+  CommitWithInlineCompletion(command);
   return true;
+}
+
+void Session::CommitWithInlineCompletion(commands::Command* command) {
+  const std::string gray = inline_ghost_.shown;
+  const std::string gray_key = inline_ghost_.shown_key;
+  inline_ghost_.shown.clear();
+  inline_ghost_.shown_key.clear();
+  inline_ghost_.after_space = false;
+  const bool zero_query = context_->GetRequest().zero_query_suggestion();
+  CommitInternal(command, /*trigger_zero_query_suggest=*/false);
+  if (!command->output().has_result()) return;
+  std::string committed = command->output().result().value();
+  std::string committed_key = command->output().result().key();
+  committed += gray;
+  committed_key += gray_key;
+  // Monthly recap: the gray text saved typing these characters.
+  session::MonthlyRecap::RecordKeysSaved(
+      static_cast<int64_t>(Util::CharsLen(gray_key)));
+  // The "next word" list that follows sees the gray text too.
+  just_committed_text_ = committed;
+  if (zero_query) {
+    prediction::ContinuationDecoder::ClearChain();
+    Suggest(command->input());
+    Output(command);
+  }
+  commands::Result* result = command->mutable_output()->mutable_result();
+  result->set_value(committed);
+  result->set_key(committed_key);
+  // Undo knows only the converted part; do not offer it for this commit.
+  ClearUndoContext();
+  command->mutable_output()->set_consumed(true);
+}
+
+void Session::ShowInlineCompletionAfterConversion(commands::Output* output) {
+  if (output->has_candidate_window() &&
+      output->candidate_window().category() == commands::CONVERSION) {
+    return;  // The user is choosing from the conversion list.
+  }
+  const std::string key = context_->composer().GetQueryForConversion();
+  std::string kana, tail;
+  if (!session::SplitPendingRomaji(key, &kana, &tail) || kana.empty() ||
+      !tail.empty()) {
+    return;
+  }
+  const InlineGhost& ghost = inline_ghost_;
+  if (ghost.full_key.empty() || !absl::StartsWith(kana, ghost.base_key) ||
+      !absl::StartsWith(ghost.full_key, kana) ||
+      kana.size() >= ghost.full_key.size()) {
+    return;  // no completion for what was typed
+  }
+  std::string gray_key;
+  const std::string gray = session::NextInlineWordValue(
+      ghost.full_key, ghost.full_value, Util::CharsLen(kana),
+      session::kInlineMinSuffixChars, &gray_key);
+  if (gray.empty()) return;
+  session::AppendInlineCompletion(gray, output);
+  inline_ghost_.shown = gray;
+  inline_ghost_.shown_key = gray_key;
+  inline_ghost_.after_space = true;
 }
 
 void Session::ScheduleInlineCompletionRefresh(commands::Output* output) {
@@ -12517,7 +12521,7 @@ void Session::DecorateInlineCompletion(commands::Command* command,
   commands::Output* output = command->mutable_output();
   session::StripInlineCompletion(output);
   output->clear_inline_completion_callback();
-  const bool show_now = std::exchange(inline_ghost_.show_now, false);
+  inline_ghost_.show_now = false;
   // A commit or a cancel ends the sentence.
   if (output->has_result() || context_->state() == ImeContext::PRECOMPOSITION ||
       context_->state() == ImeContext::DIRECT) {
@@ -12527,19 +12531,23 @@ void Session::DecorateInlineCompletion(commands::Command* command,
   // An output without preedit (a status query, for example) does not change
   // what is on screen.
   if (!output->has_preedit()) return;
-  const std::string visible_upto = std::move(inline_ghost_.visible_upto);
   inline_ghost_.visible_upto.clear();
   inline_ghost_.shown.clear();
-  // Only a client that shows gray text sends the delayed refresh back.
+  inline_ghost_.shown_key.clear();
+  inline_ghost_.after_space = false;
   if (context_->client_capability().inline_completion()) {
     inline_ghost_.display = *output;
     inline_ghost_.has_display = true;
   }
   if (!InlineCompletionEnabled() || inline_ghost_.blocked) return;
+  const bool live_output = context_->state() == ImeContext::CONVERSION &&
+                           live_conversion_active_ && output->live_conversion();
+  if (context_->state() == ImeContext::CONVERSION && !live_output) {
+    ShowInlineCompletionAfterConversion(output);
+    return;
+  }
   const bool typing =
-      context_->state() == ImeContext::COMPOSITION ||
-      (context_->state() == ImeContext::CONVERSION &&
-       live_conversion_active_ && output->live_conversion());
+      context_->state() == ImeContext::COMPOSITION || live_output;
   if (!typing) return;
   if (output->has_candidate_window() &&
       output->candidate_window().category() != commands::SUGGESTION) {
@@ -12548,54 +12556,11 @@ void Session::DecorateInlineCompletion(commands::Command* command,
   if (context_->composer().GetCursor() != context_->composer().GetLength()) {
     return;
   }
-  const std::string key = context_->composer().GetQueryForConversion();
+  // While typing only the completion is noted (shown after Space).
   if (output->has_all_candidate_words()) {
-    NoteInlineCompletionSource(key, *output);
+    NoteInlineCompletionSource(context_->composer().GetQueryForConversion(),
+                               *output);
   }
-  std::string kana, tail;
-  if (!session::SplitPendingRomaji(key, &kana, &tail) || kana.empty()) return;
-  const InlineGhost& ghost = inline_ghost_;
-  if (ghost.full_key.empty() || !absl::StartsWith(kana, ghost.base_key) ||
-      !absl::StartsWith(ghost.full_key, kana) ||
-      kana.size() >= ghost.full_key.size()) {
-    return;  // no completion, or the typed text left it
-  }
-  // Typing along the gray text on screen: it only gets shorter.
-  const bool along = visible_upto.size() > kana.size() &&
-                     absl::StartsWith(visible_upto, kana) &&
-                     absl::StartsWith(ghost.full_key, visible_upto);
-  if (!tail.empty()) {
-    // An unfinished romaji letter: hidden for this key, and kept only when
-    // the letter can still become the next gray kana (a mismatch drops it).
-    if (along && session::RomajiCouldStart(
-                     tail, absl::string_view(visible_upto).substr(kana.size()))) {
-      inline_ghost_.visible_upto = visible_upto;
-    }
-    return;
-  }
-  std::string gray;
-  if (along) {
-    gray = visible_upto.substr(kana.size());
-  } else {
-    // After Tab even a last single character is shown.
-    gray = session::NextInlineWord(
-        ghost.full_key, ghost.word_starts, Util::CharsLen(kana),
-        show_now ? 1 : session::kInlineMinSuffixChars);
-    if (gray.empty()) return;
-    // New gray text only after a pause: on the delayed refresh, on another
-    // timer output that comes late enough, or right after Tab took a word.
-    const bool paused =
-        show_now || refresh_now ||
-        (!from_key && Clock::GetAbslTime() - inline_last_key_time_ >=
-                          absl::Milliseconds(session::kInlinePauseMsec));
-    if (!paused) {
-      ScheduleInlineCompletionRefresh(output);
-      return;
-    }
-  }
-  session::AppendInlineCompletion(gray, output);
-  inline_ghost_.shown = gray;
-  inline_ghost_.visible_upto = kana + gray;
 }
 
 // sakiyomi: the current topic (RAM-only topic memory, last 30 minutes) as

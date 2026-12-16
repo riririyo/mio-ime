@@ -50,7 +50,6 @@
 #pragma comment(lib, "shell32.lib")
 #endif  // _WIN32
 
-#include "gui/config_dialog/paste_learn_dialog.h"
 #include "session/first_run_welcome.h"
 
 namespace mozc {
@@ -122,47 +121,32 @@ WelcomeDialog::WelcomeDialog(QWidget* parent) : QDialog(parent) {
 
   pages_ = new QStackedWidget(this);
 
-  // (a) the three keys.
+  // (a) the gray text (round 10: it shows after a Space conversion).
   pages_->addWidget(MakePage(
-      QStringLiteral("打つと、続きがグレーの文字で出ます"),
+      QStringLiteral("変換すると、続きがグレーの文字で出ます"),
       QStringLiteral(
-          "<p>グレーの文字が、次に打ちそうな言葉です。</p>"
-          "<p>グレーの文字を全部入れる：%1</p>"
-          "<p>次の言葉の候補から選ぶ：%2</p>"
-          "<p>グレーの文字を<b>1語だけ</b>入れる：%3</p>"
+          "<p>%1 で変換すると、次に打ちそうな言葉がグレーの文字で出ます。</p>"
+          "<p>変換とグレーの文字をいっしょに入れる：%2</p>"
+          "<p>いらないときは、そのまま次の文字を打てば消えます。</p>"
+          "<p>次の言葉の候補から選ぶ：%3</p>"
           "<p style=\"color:#5B6475;\">キーは設定の sakiyomi タブで"
           "変えられます。</p>")
-          .arg(Key(QStringLiteral("Enter")),
+          .arg(Key(QStringLiteral("Space")), Key(QStringLiteral("Enter")),
                Key(QStringLiteral("Ctrl")) + QStringLiteral("＋") +
-                   Key(QStringLiteral("1〜9")),
-               Key(QStringLiteral("Tab"))),
+                   Key(QStringLiteral("1〜9"))),
       nullptr, this));
 
   // (b) fixing a wrong candidate.
+  // sakiyomi round 10: the "この候補を出さない" tip is gone with the feature,
+  // and the paste-past-text page moved out of the first-run tour (it stays
+  // as a smaller sub feature in settings, under その他の機能).
   pages_->addWidget(MakePage(
       QStringLiteral("違う変換が出たとき"),
       QStringLiteral(
-          "<p>変な候補は、右クリックして %1 を選ぶと、もう出てきません。</p>"
+          "<p>違う候補が出たら、%1 をもう一度押すと選び直せます。</p>"
           "<p>ひらがなにもどしたいとき：%2</p>")
-          .arg(Em(QStringLiteral("「この候補を出さない」")), Key(QStringLiteral("F6"))),
+          .arg(Key(QStringLiteral("Space")), Key(QStringLiteral("F6"))),
       nullptr, this));
-
-  // (c) paste past text.
-  auto* paste = new QPushButton(
-      QStringLiteral("過去の文章を貼り付けて覚えさせる…"), this);
-  paste->setStyleSheet(QStringLiteral(
-      "QPushButton { background:#2F5BEA; color:white; font-weight:bold; }"
-      "QPushButton:hover { background:#244BC8; }"));
-  QObject::connect(paste, &QPushButton::clicked, this,
-                   [this]() { PasteLearnDialog::Run(this); });
-  pages_->addWidget(MakePage(
-      QStringLiteral("初日から、あなたの言葉で"),
-      QStringLiteral(
-          "<p>これまでに書いたメールやメモを貼り付けると、<b>初日から</b>"
-          "あなたの言い回しを覚えた状態で始められます。</p>"
-          "<p>貼り付けた文章そのものは保存しません。あとから設定の "
-          "sakiyomi タブでもできます。</p>"),
-      paste, this));
 
   // (d) privacy and the small helpers.
   pages_->addWidget(MakePage(

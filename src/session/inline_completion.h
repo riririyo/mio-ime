@@ -36,6 +36,7 @@
 #define MOZC_SESSION_INLINE_COMPLETION_H_
 
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "absl/strings/string_view.h"
@@ -103,6 +104,23 @@ std::string NextInlineWord(absl::string_view full_key,
                            const std::vector<size_t>& word_starts,
                            size_t typed_chars,
                            size_t min_chars = kInlineMinSuffixChars);
+
+// How a completion's reading lines up with its shown value: the pairs
+// (reading offset, value offset), in characters, where both sides end
+// together ({0,0} first, the two lengths last). A kanji / latin run counts as
+// one piece. Empty when they do not line up.
+std::vector<std::pair<size_t, size_t>> InlineKeyValueBoundaries(
+    absl::string_view key, absl::string_view value);
+
+// After a Space conversion the gray text is shown as text (kanji as in the
+// completion), since Enter commits it as it is: the shown value of the next
+// word (the same word NextInlineWord picks in the reading). `word_key` gets
+// its reading. "" when the reading and the value do not line up there.
+std::string NextInlineWordValue(absl::string_view full_key,
+                                absl::string_view full_value,
+                                size_t typed_chars,
+                                size_t min_chars = kInlineMinSuffixChars,
+                                std::string* word_key = nullptr);
 
 // Splits a typed reading into its kana part and an unfinished romaji tail
 // ("きょうはt" -> "きょうは" + "t"). False when the rest after the kana is not 1

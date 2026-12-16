@@ -30,6 +30,7 @@
 #include "session/inline_completion.h"
 
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "protocol/candidate_window.pb.h"
@@ -157,6 +158,28 @@ TEST(InlineCompletionTest, ShorterGrayTextEndsAtAWordBoundary) {
   EXPECT_EQ(NextInlineWord("きょうはいいてんき", {}, 4), "いいてんき");
   EXPECT_EQ(Util::CharsLen(NextInlineWord("あいうえおかきくけこ", {}, 0)),
             kInlineMaxShownChars);
+}
+
+TEST(InlineCompletionTest, NextWordAsShownValue) {
+  std::string key;
+  EXPECT_EQ(NextInlineWordValue("きょうはいいてんきです", "今日はいい天気です", 4,
+                                kInlineMinSuffixChars, &key),
+            "いい");
+  EXPECT_EQ(key, "いい");
+  EXPECT_EQ(NextInlineWordValue("きょうはいいてんきです", "今日はいい天気です", 6,
+                                kInlineMinSuffixChars, &key),
+            "天気です");
+  EXPECT_EQ(key, "てんきです");
+  EXPECT_EQ(NextInlineWordValue("こーひーをのむ", "コーヒーを飲む", 5), "飲む");
+  // All kana (from the user's history): the same text as the reading.
+  EXPECT_EQ(NextInlineWordValue("きょうはいいてんき", "きょうはいいてんき", 4),
+            "いいてんき");
+  // A cut inside a kanji run is never shown.
+  EXPECT_EQ(NextInlineWordValue("きょうはいいてんき", "京葉線", 1), "");
+  EXPECT_TRUE(InlineKeyValueBoundaries("あい", "かき").empty());
+  const auto b = InlineKeyValueBoundaries("かいぎしつ", "会議室");
+  ASSERT_EQ(b.size(), 2u);
+  EXPECT_EQ(b.back(), (std::pair<size_t, size_t>(5, 3)));
 }
 
 TEST(InlineCompletionTest, PendingRomaji) {

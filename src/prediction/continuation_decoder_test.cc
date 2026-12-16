@@ -458,7 +458,8 @@ TEST_F(ContinuationDecoderTest, BrowserTitleIsOnlyUsedForTheTone) {
   context.set_application_exe_name("chrome.exe");
   context.set_foreground_window_title("Gmail");
   const ContinuationContext cc = ContinuationDecoder::ContextOf(context);
-  EXPECT_EQ(cc.tone, Tone::kPolite);
+  // Round 10: the application no longer picks a tone for the list.
+  EXPECT_EQ(cc.tone, Tone::kDefault);
   EXPECT_EQ(cc.app, "chrome.exe");
 }
 
@@ -552,7 +553,8 @@ TEST_F(ContinuationDecoderTest, DecodeUsesTheApplicationOfTheRequest) {
   const ContinuationDecoder decoder;
   const std::vector<Result> in_slack =
       decoder.Decode(RequestIn("slack.exe", "", "明日の会議の件", "", composer));
-  EXPECT_TRUE(HasValue(in_slack, "よろしくお願いいたします"));
+  // Round 10: the application no longer adds tone endings.
+  EXPECT_FALSE(HasValue(in_slack, "よろしくお願いいたします"));
   const std::vector<Result> in_line =
       decoder.Decode(RequestIn("LINE.exe", "", "明日の会議の件", "", composer));
   EXPECT_FALSE(HasValue(in_line, "よろしくお願いいたします"));
@@ -581,12 +583,13 @@ TEST_F(ContinuationDecoderTest, UserFileOverridesTheBuiltInTone) {
   EXPECT_EQ(AppTone::Resolve("broken.exe", ""), Tone::kDefault);
   // Other rows are untouched.
   EXPECT_EQ(AppTone::Resolve("winword.exe", ""), Tone::kPolite);
-  // Slack now behaves like a casual application, and the added word shows up.
+  // Round 10: the tone is not used for the list any more, so neither the
+  // built-in nor the added tone words show up.
   composer::Composer composer;
   const std::vector<Result> in_slack =
       decoder.Decode(RequestIn("slack.exe", "", "明日の会議の件", "", composer));
   EXPECT_FALSE(HasValue(in_slack, "よろしくお願いいたします"));
-  EXPECT_TRUE(HasValue(in_slack, "それな"));
+  EXPECT_FALSE(HasValue(in_slack, "それな"));
   AppTone::ClearUserData();
   EXPECT_EQ(AppTone::Resolve("slack.exe", ""), Tone::kPolite);
 }

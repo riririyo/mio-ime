@@ -747,9 +747,12 @@ class Session {
   struct InlineGhost {
     std::string base_key;  // the reading the completion was picked for
     std::string full_key;  // the whole reading of the picked completion
+    std::string full_value;  // its shown value (gray text after Space)
     std::vector<size_t> word_starts;  // in full_key (InlineWordStarts)
     bool blocked = false;  // Backspace removed it: none until the next commit
     std::string shown;     // the gray text of the last output ("" = none)
+    std::string shown_key;  // the reading of `shown`
+    bool after_space = false;  // `shown` follows a Space conversion
     // The typed reading plus the gray text on screen ("" = none). While the
     // user types along it, it only gets shorter (no pause needed).
     std::string visible_upto;
@@ -768,6 +771,10 @@ class Session {
   // Accept key / Tab / first Backspace while gray text is shown. True when
   // handled.
   bool MaybeHandleInlineCompletionKey(commands::Command* command);
+  // After a Space conversion: the next word of the completion in gray.
+  void ShowInlineCompletionAfterConversion(commands::Output* output);
+  // Enter with gray text after a Space conversion: commits both.
+  void CommitWithInlineCompletion(commands::Command* command);
   // Adds the gray text to the output of a key or a timer command. New gray
   // text only appears after a pause in typing (`from_key` is a key event,
   // `refresh_now` a current REFRESH_INLINE_COMPLETION).

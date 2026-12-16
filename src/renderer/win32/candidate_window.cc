@@ -1037,8 +1037,12 @@ void CandidateWindow::OnRButtonUp(CPoint point) {
       labels.push_back(selection.pinned ? L"固定を解除" : L"先頭に固定");
       selection.row_is_pin.push_back(true);
     }
-    labels.push_back(L"この候補を出さない");
-    selection.row_is_pin.push_back(false);
+    // sakiyomi round 10: "この候補を出さない" was removed from this menu at
+    // the owner's request. Words hidden earlier stay hidden (the saved list is
+    // still read) and can be brought back from settings.
+    if (labels.empty()) {
+      return;
+    }
     CPoint screen_point = point;
     ClientToScreen(&screen_point);
     auto menu = std::make_unique<PinPopupWindow>();

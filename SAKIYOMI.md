@@ -52,6 +52,13 @@ text that Mozc itself received.
    `NO_LEARNING`.
 
 ### Application-aware candidates (added in the second round)
+> Round 10 (2026-12-16, owner's decision): the application no longer changes
+> the **tone** of the "next word" list or the order of the rewrite menu
+> ("ユーザーがきらい"). What stays: per-application conversion memory, the
+> per-application topic memory, and the `off` rows of `app_tone_user.tsv`.
+> The tone tables below are still read (for the `off` switch) but no tone is
+> applied. See "Round 10" at the end.
+
 The TIP runs inside the application, so it knows the process executable name
 (`GetModuleFileNameW`) and, for web browsers only, the caption of the
 application's own foreground window. Both go to the Mozc server in the
@@ -437,6 +444,10 @@ Details worth knowing
   `continuation_decoder_test.cc` (copied text), all in the Linux CI job.
 
 ### Stage 3: gray text inside the input field (inline completion)
+> Round 10 replaced these rules: the gray text now shows only after a Space
+> conversion, Enter commits both, typing anything drops it. See "Round 10" at
+> the end. The rules below are history.
+
 Setting: "打っている途中に、続きを入力欄の中に灰色で先出しする" (default on; since round 9 the heading is "グレーの文字"),
 accept key: Enter (default) / Tab / → in the same tab. Field
 `run_with_you_inline_completion`, `run_with_you_inline_accept_key`.
@@ -1941,3 +1952,47 @@ stays, so old files read the same.
 
 **Not verified on a real PC yet** (needs Windows): the message-only window for
 自分の情報, the full-screen checks, the tour without focus.
+
+## Round 10 (2026-12-16): context test, gray text after Space, owner's cuts
+
+### Context test (`--pass=ctx` in `sakiyomi_eval`)
+Checks whether a sentence committed earlier changes a homophone. Each case is
+run three ways: `none` (nothing before), `field` (the sentence only as text in
+the input field, empty topic memory) and `typed` (the sentence typed and
+committed word by word through the session, so the topic memory fills the way
+it does on a PC). After that the probe is typed, the live result is read, then
+Space converts and the ranks of the wanted word and its rival are written.
+Cases: 設定画面のオプションを見直した。→ きのうをふやしたい (want 機能),
+新しいアプリを入れた。→ same probe, a control (きのうはいそがしかった, want
+昨日), デザインの色と文字の大きさを直した。→ しかくてきにわかりやすい (want
+視覚的), 簿記の試験を受けた。→ しかくてきにゆうりだ (want 資格的).
+It runs in `sakiyomi-eval` (Zenz off, config all) and in `sakiyomi-zenz-eval`
+(configs all, zenz, zenz_notopic; dispatch with `only_context` to run only it).
+
+### Gray text after Space (replaces stage 3 rules)
+- Nothing gray while typing. While typing, the session only notes the source
+  (the history entry that the reading starts).
+- After the first Space conversion, when the whole reading is kana with no
+  romaji tail and the source still fits, the next word of that source is shown
+  gray after the conversion, in the value form (今日は → いい天気). Not while the
+  candidate window is open (second Space).
+- The accept key (Enter by default, setting unchanged) commits the conversion
+  and the gray text together, and the next-word list follows from both.
+- Any other key does what it always does. Typing a character commits the
+  conversion without the gray text and starts the new reading; Backspace and
+  Esc are the usual ones.
+- Not done: confirming by a click on the gray text.
+- Undo after such a commit is off; the gray words are not put in topic memory.
+
+### Removed / moved
+- 「この候補を出さない」: gone from the candidate right-click menu and the
+  first-run tour, and Ctrl+Delete on the next-word list no longer hides a
+  word (keymap rows removed). The session commands stay, so an old custom
+  keymap still loads. Words hidden before stay hidden; settings > その他の機能
+  > 「前に出さないと決めた言葉を元に戻す…」 brings them back.
+- 過去の文章を貼って覚えさせる: kept, moved from 続きの言葉 to a new
+  その他の機能 box near the bottom of the sakiyomi tab, and out of the
+  first-run tour.
+
+### Not verified on a real PC yet
+Everything in this round (gray text display after Space, the menu, settings).

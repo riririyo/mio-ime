@@ -248,6 +248,87 @@ std::vector<size_t> InlineWordStarts(absl::string_view key,
   return starts;
 }
 
+std::vector<std::pair<size_t, size_t>> InlineKeyValueBoundaries(
+    absl::string_view key, absl::string_view value) {
+  const std::vector<char32_t> k = Codepoints(key);
+  const std::vector<char32_t> v = Codepoints(value);
+  enum Kind { kHira, kKata, kOther };
+  std::vector<Kind> kinds;
+  for (const char32_t cp : v) {
+    Kind kind = kOther;
+    if (cp == kProlongedSound) {
+      kind = !kinds.empty() && kinds.back() == kKata ? kKata : kHira;
+    } else if (IsHiragana(cp)) {
+      kind = kHira;
+    } else if (IsKatakana(cp)) {
+      kind = kKata;
+    }
+    kinds.push_back(kind);
+  }
+  auto reading_of = [](char32_t cp, Kind kind) -> char32_t {
+    return kind == kKata && cp != kProlongedSound ? cp - 0x60 : cp;
+  };
+  std::vector<std::pair<size_t, size_t>> bounds = {{0, 0}};
+  size_t pos = 0;  // in k
+  size_t i = 0;    // in v
+  while (i < v.size()) {
+    const Kind kind = kinds[i];
+    if (kind != kOther) {
+      if (pos >= k.size() || k[pos] != reading_of(v[i], kind)) return {};
+      ++pos;
+      ++i;
+      bounds.emplace_back(pos, i);
+      continue;
+    }
+    while (i < v.size() && kinds[i] == kOther) ++i;
+    if (i == v.size()) {
+      if (pos >= k.size()) return {};
+      pos = k.size();
+      bounds.emplace_back(pos, i);
+      break;
+    }
+    const char32_t next = reading_of(v[i], kinds[i]);
+    size_t n = pos + 1;
+    while (n < k.size() && k[n] != next) ++n;
+    if (n >= k.size()) return {};
+    pos = n;
+    bounds.emplace_back(pos, i);
+  }
+  if (pos != k.size()) return {};
+  return bounds;
+}
+
+std::string NextInlineWordValue(absl::string_view full_key,
+                                absl::string_view full_value,
+                                size_t typed_chars, size_t min_chars,
+                                std::string* word_key) {
+  if (word_key != nullptr) word_key->clear();
+  const std::vector<std::pair<size_t, size_t>> bounds =
+      InlineKeyValueBoundaries(full_key, full_value);
+  if (bounds.empty()) return "";
+  const std::string key_word = NextInlineWord(
+      full_key, InlineWordStarts(full_key, full_value), typed_chars,
+      min_chars);
+  if (key_word.empty()) return "";
+  const size_t key_end = typed_chars + Util::CharsLen(key_word);
+  size_t v_begin = 0, v_end = 0;
+  bool has_begin = false, has_end = false;
+  for (const auto& [kp, vp] : bounds) {
+    if (kp == typed_chars && !has_begin) {
+      v_begin = vp;
+      has_begin = true;
+    }
+    if (kp == key_end) {
+      v_end = vp;
+      has_end = true;
+    }
+  }
+  if (!has_begin || !has_end || v_end <= v_begin) return "";
+  if (word_key != nullptr) *word_key = key_word;
+  return std::string(
+      Util::Utf8SubString(full_value, v_begin, v_end - v_begin));
+}
+
 std::string NextInlineWord(absl::string_view full_key,
                            const std::vector<size_t>& word_starts,
                            size_t typed_chars, size_t min_chars) {

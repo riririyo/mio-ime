@@ -286,8 +286,8 @@ bool AddRewriteMenu(const ConversionRequest& request, Segments* segments) {
   rewrite::Context context;
   AppTone::MaybeLoadUserData();
   const std::string exe = request.context().application_exe_name();
-  context.app_tone = AppTone::ToneName(
-      AppTone::Resolve(exe, request.context().foreground_window_title()));
+  // Round 10: the application does not reorder the tones of this menu.
+  context.app_tone = "default";
   const std::string app = AppTone::NormalizeExeName(exe);
   for (const auto& [word, weight] :
        TopicMemory::Global().Topics(NowSeconds(), kMaxTopicWords, app)) {

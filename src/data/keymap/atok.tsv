@@ -142,4 +142,3 @@ ZeroQuerySuggestion	Ctrl 9	CommitSuggestion9
 ZeroQuerySuggestion	Alt Down	ScrollSuggestionNext
 ZeroQuerySuggestion	Alt Up	ScrollSuggestionPrev
 # Ctrl+Delete: never show the first candidate of the list again.
-ZeroQuerySuggestion	Ctrl Delete	SuppressFirstSuggestion
