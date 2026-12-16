@@ -287,6 +287,9 @@ std::string GetMozcToolCommand(TipLangBarCallback::ItemId menu_id) {
     case TipLangBarCallback::kSmallLm:
       // sakiyomi small AI: switch the setting (download offered first).
       return "small_lm_toggle";
+    case TipLangBarCallback::kPlainMode:
+      // sakiyomi: ふつうの変換モード on / off (says which, in a message box).
+      return "plain_mode_toggle";
     case TipLangBarCallback::kTypingHistory:
       // sakiyomi: what was typed and deleted (only while the setting is on).
       return "typing_history";
@@ -1032,6 +1035,7 @@ class TipTextServiceImpl
       case TipLangBarCallback::kMyInfo:
       case TipLangBarCallback::kCheckUpdate:
       case TipLangBarCallback::kSmallLm:
+      case TipLangBarCallback::kPlainMode:
       case TipLangBarCallback::kTypingHistory:
       case TipLangBarCallback::kWelcome:
       case TipLangBarCallback::kAbout:

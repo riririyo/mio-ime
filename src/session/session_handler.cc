@@ -175,6 +175,26 @@ bool ParseDictionaryCostRequest(absl::string_view serialized,
 }
 }  // namespace
 
+std::shared_ptr<const config::Config> SessionHandler::PlainModeConfig(
+    std::shared_ptr<const config::Config> config) {
+  if (config == nullptr || !config->run_with_you_plain_mode()) {
+    return config;
+  }
+  auto plain = std::make_shared<config::Config>(*config);
+  // Everything that sakiyomi adds (next words, gray text, もしかして, typo
+  // fix, rewrites, English candidates, 自分の情報, copy candidates, the Zenz
+  // topic hint) stops with the master switch.
+  plain->set_run_with_you_continuation(false);
+  // Conversion with Space only, as in the IME that comes with Windows: no
+  // live conversion and no Zenz.
+  plain->set_use_live_conversion(false);
+  plain->set_use_zenz_live_correction(false);
+  // Predictions stay for words from the dictionary, but whole phrases typed
+  // before are not offered.
+  plain->set_use_history_suggest(false);
+  return plain;
+}
+
 SessionHandler::SessionHandler(std::unique_ptr<EngineInterface> engine)
     : engine_(std::move(engine)) {
   is_available_ = false;
@@ -192,11 +212,13 @@ SessionHandler::SessionHandler(std::unique_ptr<EngineInterface> engine)
     // The setting "run_with_you_continuation" (default on) switches it off
     // again, so that the IME behaves like plain Mozkey.
     request->set_zero_query_suggestion(
-        config::ConfigHandler::GetSharedConfig()->run_with_you_continuation());
+        PlainModeConfig(config::ConfigHandler::GetSharedConfig())
+            ->run_with_you_continuation());
     request_ = std::move(request);
   }
 #endif
   config_ = config::ConfigHandler::GetSharedConfig();
+  session_config_ = PlainModeConfig(config_);
   key_map_manager_ = std::make_shared<keymap::KeyMapManager>(*config_);
   // Match upstream policy: desktop reload paths are denied by default.
   if constexpr (port::IsAndroid() || port::IsIos()) {
@@ -263,15 +285,19 @@ void SessionHandler::UpdateSessions(
                                                             *current_config);
 
   if (is_config_updated) {
-    engine_->ApplyConfig(*config_, *current_config);
+    std::shared_ptr<const config::Config> next_session_config =
+        PlainModeConfig(current_config);
+    engine_->ApplyConfig(*session_config_, *next_session_config);
     config_ = current_config;
+    session_config_ = std::move(next_session_config);
 #ifdef _WIN32
     // Run with you: follow the "continuation" setting (see the constructor).
     if (!request &&
         request_->zero_query_suggestion() !=
-            config_->run_with_you_continuation()) {
+            session_config_->run_with_you_continuation()) {
       auto updated = std::make_shared<commands::Request>(*request_);
-      updated->set_zero_query_suggestion(config_->run_with_you_continuation());
+      updated->set_zero_query_suggestion(
+          session_config_->run_with_you_continuation());
       request_ = std::move(updated);
     }
 #endif
@@ -293,7 +319,7 @@ void SessionHandler::UpdateSessions(
     if (!session) {
       continue;
     }
-    session->SetConfig(config_);
+    session->SetConfig(session_config_);
     session->SetKeyMapManager(key_map_manager_);
     session->SetRequest(request_);
     session->SetTable(table);

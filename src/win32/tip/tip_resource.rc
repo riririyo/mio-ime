@@ -165,6 +165,7 @@ BEGIN
     IDS_SMALL_LM            "小さなAI（予測）をオン/オフ"
     IDS_TYPING_HISTORY      "モジレコ（打った文字の記録）"
     IDS_WELCOME             "はじめに"
+    IDS_PLAIN_MODE          "ふつうの変換モード（オン/オフ）"
     IDS_HELP                "ヘルプ"
     IDS_CANCEL              "キャンセル"
 #if defined(GOOGLE_JAPANESE_INPUT_BUILD)
@@ -214,6 +215,7 @@ BEGIN
     IDS_SMALL_LM            "Small AI (predictions) on/off"
     IDS_TYPING_HISTORY      "Typing history"
     IDS_WELCOME             "Getting started"
+    IDS_PLAIN_MODE          "Plain conversion mode on/off"
     IDS_HELP                "Help"
     IDS_CANCEL              "Cancel"
 #if defined(GOOGLE_JAPANESE_INPUT_BUILD)

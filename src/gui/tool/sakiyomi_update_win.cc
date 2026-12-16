@@ -1898,6 +1898,37 @@ int RunSmallLmToggle() {
   return 0;
 }
 
+// sakiyomi ふつうの変換モード: the language bar item. Switches the setting
+// and says what it did. The other settings are not changed, so the sakiyomi
+// features come back as they were when the mode is turned off.
+int RunPlainModeToggle() {
+  std::unique_ptr<mozc::client::ClientInterface> client =
+      mozc::client::ClientFactory::NewClient();
+  mozc::config::Config config;
+  if (!client->CheckVersionOrRestartServer() || !client->GetConfig(&config)) {
+    Say(L"設定を読めませんでした。", MB_ICONWARNING);
+    return 0;
+  }
+  const mozc::config::Config before = config;
+  const bool turn_on = !config.run_with_you_plain_mode();
+  config.set_run_with_you_plain_mode(turn_on);
+  mozc::config::Config committed;
+  const auto result = client->CompareAndSetConfig(before, config, &committed);
+  if (result != mozc::commands::Output::CONFIG_UPDATE_SUCCESS &&
+      result != mozc::commands::Output::CONFIG_UPDATE_UNKNOWN) {
+    Say(L"設定を保存できませんでした。", MB_ICONWARNING);
+    return 0;
+  }
+  Say(turn_on
+          ? L"ふつうの変換モードにしました。\n"
+            L"変換は Space だけで、sakiyomi の予測、グレーの文字、Zenz、"
+            L"前に打った文の候補は出ません。\n"
+            L"もう一度選ぶと元に戻ります。"
+          : L"ふつうの変換モードを終わりにしました。\n"
+            L"sakiyomi の機能は前の設定のとおりに戻っています。");
+  return 0;
+}
+
 }  // namespace mozc::gui
 
 #else  // _WIN32
@@ -1907,6 +1938,7 @@ int RunUpdateCheck(int /*argc*/, char* /*argv*/[]) { return 1; }
 int RunUpdateCleanup() { return 1; }
 int RunSmallLmDownload() { return 1; }
 int RunSmallLmToggle() { return 1; }
+int RunPlainModeToggle() { return 1; }
 }  // namespace mozc::gui
 
 #endif  // _WIN32

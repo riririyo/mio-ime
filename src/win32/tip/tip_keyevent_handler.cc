@@ -583,6 +583,7 @@ void FillMozcContextForOnKey(
   if (!generic_info->is_private_input_scope) {
     const config::Config& rwy_config = *config::ConfigHandler::GetSharedConfig();
     if (rwy_config.run_with_you_continuation() &&
+        !rwy_config.run_with_you_plain_mode() &&
         rwy_config.run_with_you_copy_history_size() > 0) {
       std::string clipboard_text;
       if (ReadClipboardTextIfChanged(&clipboard_text)) {

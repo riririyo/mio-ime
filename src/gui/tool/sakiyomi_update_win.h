@@ -50,6 +50,8 @@ int RunUpdateCleanup();
 // and switch the setting (language bar menu item).
 int RunSmallLmDownload();
 int RunSmallLmToggle();
+// sakiyomi ふつうの変換モード: switch run_with_you_plain_mode (language bar).
+int RunPlainModeToggle();
 
 }  // namespace mozc::gui
 

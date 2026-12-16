@@ -806,5 +806,37 @@ TEST(TypoFixTest, OnlyObviousSlipsOfCompletePhrases) {
   EXPECT_FALSE(prediction::TypoFix::Find("ありがとうごさいますが", &fix));
 }
 
+// ふつうの変換モード: the sessions get a copy with the sakiyomi features off,
+// and the saved settings stay as they were.
+TEST(PlainModeConfigTest, TurnsTheSakiyomiFeaturesOffInACopy) {
+  auto saved = std::make_shared<config::Config>();
+  saved->set_run_with_you_continuation(true);
+  saved->set_use_live_conversion(true);
+  saved->set_use_zenz_live_correction(true);
+  saved->set_use_history_suggest(true);
+  saved->set_use_dictionary_suggest(true);
+  saved->set_run_with_you_typing_history(true);
+
+  std::shared_ptr<const config::Config> off =
+      SessionHandler::PlainModeConfig(saved);
+  EXPECT_EQ(off.get(), saved.get());  // mode off: the same object
+
+  saved->set_run_with_you_plain_mode(true);
+  std::shared_ptr<const config::Config> plain =
+      SessionHandler::PlainModeConfig(saved);
+  ASSERT_NE(plain.get(), saved.get());
+  EXPECT_FALSE(plain->run_with_you_continuation());
+  EXPECT_FALSE(plain->use_live_conversion());
+  EXPECT_FALSE(plain->use_zenz_live_correction());
+  EXPECT_FALSE(plain->use_history_suggest());
+  EXPECT_TRUE(plain->use_dictionary_suggest());
+  EXPECT_TRUE(plain->run_with_you_typing_history());
+  // The saved settings are untouched.
+  EXPECT_TRUE(saved->run_with_you_continuation());
+  EXPECT_TRUE(saved->use_live_conversion());
+  EXPECT_TRUE(saved->use_zenz_live_correction());
+  EXPECT_TRUE(saved->use_history_suggest());
+}
+
 }  // namespace
 }  // namespace mozc

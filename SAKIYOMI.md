@@ -2016,6 +2016,17 @@ Everything in this round (gray text display after Space, the menu, settings).
   where to get the Qt 6.9.1 source. The publisher (MSI Manufacturer, file
   CompanyName) is "SUZU" alone; the copyright lines still name koyasi777 and
   Google.
+- ふつうの変換モード (`run_with_you_plain_mode`, 1101): an item in the あ / A
+  menu and in the tool menu (「ふつうの変換モード（オン/オフ）」, mozc_tool
+  `--mode=plain_mode_toggle`, which says in a message box what it did). While
+  on, `SessionHandler::PlainModeConfig` gives the sessions and the engine a copy
+  of the config with the master switch, live conversion, Zenz and
+  `use_history_suggest` off (dictionary predictions stay). The saved settings
+  are untouched, and GetConfig still returns them. The copy shelf keeps
+  working; モジレコ and 月末まとめ keep their own settings.
+- Checked: the gray text no longer appears while typing (round 10), so the
+  owner's "Backspace brings the continuation back" loop is the pre-round-10
+  behaviour. The version and build id are in 「sakiyomi について」 (round 9).
 
 ## Round 11 (2026-12-16): Space goes back to the reading first
 

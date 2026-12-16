@@ -369,6 +369,13 @@ message Config {
   // is watched only while this is on.
   optional bool run_with_you_copy_shelf_downloads = 1100 [default = false];
 
+  // sakiyomi ふつうの変換モード: switched from the language bar (the あ / A
+  // menu). While on, the converter works like a plain IME: the sakiyomi
+  // features (the master switch run_with_you_continuation), live conversion,
+  // Zenz and whole past phrases as predictions are off, without changing the
+  // settings above. モジレコ and 月末まとめ keep their own settings.
+  optional bool run_with_you_plain_mode = 1101 [default = false];
+
   // The style of candidate selection shortcut.
   // Note that if the current Request has SpecialRomajiTable (== the keyevent
   // is from a virtual keyboard), shortcut is no-op.

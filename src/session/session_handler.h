@@ -63,6 +63,15 @@ class SessionHandler {
   // Wildcard entry allowing all engine and supplemental-model reload paths.
   static constexpr absl::string_view kAllowAllEngineReloadPaths = "*";
 
+  // sakiyomi ふつうの変換モード (run_with_you_plain_mode, switched from the
+  // language bar): the config the sessions use. When the mode is on, a copy
+  // with everything sakiyomi adds to conversion turned off (the master switch
+  // run_with_you_continuation, live conversion, Zenz, whole past phrases as
+  // predictions); otherwise `config` itself. The saved settings are not
+  // changed, so turning the mode off brings them back as they were.
+  static std::shared_ptr<const config::Config> PlainModeConfig(
+      std::shared_ptr<const config::Config> config);
+
   explicit SessionHandler(std::unique_ptr<EngineInterface> engine);
   SessionHandler(const SessionHandler&) = delete;
   SessionHandler& operator=(const SessionHandler&) = delete;
@@ -190,6 +199,11 @@ class SessionHandler {
   // std::shared_ptr when implementing shared objects.
   std::shared_ptr<const commands::Request> request_;
   std::shared_ptr<const config::Config> config_;
+  // sakiyomi ふつうの変換モード: what the sessions and the engine use. Same
+  // object as config_ unless run_with_you_plain_mode is on; then a copy with
+  // the sakiyomi features off (see PlainModeConfig). config_ stays what the
+  // user saved, so the settings dialog still reads and writes that.
+  std::shared_ptr<const config::Config> session_config_;
   std::shared_ptr<keymap::KeyMapManager> key_map_manager_;
 
   absl::BitGen bitgen_;
