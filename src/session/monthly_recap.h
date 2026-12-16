@@ -14,6 +14,9 @@
 // monthly_recap_prev.dat (the month that just ended, for the recap window).
 // When the first commit of a new month comes in, the old month is moved to
 // the prev file and a small window "先月のまとめができました" is shown once.
+// Finished months are also kept in monthly_recap_archive.dat (the last
+// kKeptMonths months, aggregates only) so the window can compare a month with
+// the one before it (月ごとの比較).
 
 #ifndef MOZC_SESSION_MONTHLY_RECAP_H_
 #define MOZC_SESSION_MONTHLY_RECAP_H_
@@ -77,6 +80,32 @@ class RecapData {
   std::string Serialize() const;
   static RecapData Parse(absl::string_view data);
 
+  // Several months in one text (the archive): each month as Serialize(),
+  // separated by a line "===".
+  static std::string SerializeMany(const std::vector<RecapData>& months);
+  static std::vector<RecapData> ParseMany(absl::string_view data);
+  // Newest month first, one entry per month (the first one given wins),
+  // empty months and months without a name left out, at most |keep|.
+  static std::vector<RecapData> MergeMonths(
+      const std::vector<RecapData>& months, size_t keep);
+
+  // 月ごとの比較: this month against |before| (an earlier month).
+  static constexpr size_t kListedWords = 12;
+  struct AppShare {
+    std::string app;
+    int now_percent = 0;
+    int before_percent = 0;  // 0 when the app was not used then
+  };
+  struct Comparison {
+    int64_t chars_diff = 0;
+    bool has_percent = false;  // false when |before| had no characters
+    int percent = 0;           // change of the characters, rounded
+    std::vector<AppShare> apps;           // this month's top 5 apps
+    std::vector<std::string> new_words;   // in this month's top kListedWords
+                                          // but not in |before|'s
+  };
+  Comparison CompareWith(const RecapData& before) const;
+
   // The tokens of |value| (exposed for tests).
   static void Tokenize(absl::string_view value,
                        std::vector<std::string>* words,
@@ -118,6 +147,14 @@ class MonthlyRecap {
   // previous month. Returns false when there is none. Used by the window.
   static bool ReadStored(bool previous, std::string* text);
   static void DeleteFiles();
+  // Every stored month (this month so far, the previous month and the
+  // archive), newest first. Used by the window.
+  static std::vector<RecapData> StoredMonths();
+  // How many finished months are kept for the comparison (one year).
+  static constexpr size_t kKeptMonths = 12;
+  static std::string ArchivePath();
+  static constexpr absl::string_view kArchiveFileName =
+      "monthly_recap_archive.dat";
 
   static std::string FilePath(bool previous);
   static constexpr absl::string_view kFileName = "monthly_recap.dat";

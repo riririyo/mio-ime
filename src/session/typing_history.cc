@@ -387,9 +387,12 @@ void WriterLoop() {
       std::unique_lock<std::mutex> lock(s.mu);
       s.cv.wait(lock, [&s] { return s.dirty || s.delete_file; });
       // Gather a burst of typing into one write (notifications in between do
-      // not cut the wait short).
-      const auto deadline =
-          std::chrono::steady_clock::now() + std::chrono::milliseconds(800);
+      // not cut the wait short). The whole file is rewritten each time, so
+      // a long history (days of typing) is written less often.
+      const size_t entries = s.log.entries().size();
+      const int wait_ms = entries < 5000 ? 800 : entries < 30000 ? 3000 : 8000;
+      const auto deadline = std::chrono::steady_clock::now() +
+                            std::chrono::milliseconds(wait_ms);
       s.cv.wait_until(lock, deadline, [] { return false; });
     }
     std::lock_guard<std::mutex> write_lock(s.write_mu);

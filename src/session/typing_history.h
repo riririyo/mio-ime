@@ -5,7 +5,7 @@
 // through sakiyomi and the text that was deleted (Backspace / Delete / Esc,
 // inside a composition or in the application) are kept in time order, so the
 // user can look back at what they typed and deleted. Entries older than the
-// retention (default 60 minutes) are dropped as new ones come in.
+// retention (default 24 hours, up to 30 days) are dropped as new ones come in.
 //
 // Storage: typing_history.dat in the user profile folder, written by a small
 // background thread at most about once a second. On Windows the file is
@@ -54,9 +54,10 @@ class TypingHistoryLog {
   // One entry never grows beyond this many bytes (a new one is started).
   static constexpr size_t kMaxEntryBytes = 2000;
   // At most this many entries are kept, whatever the retention.
-  static constexpr size_t kMaxEntries = 20000;
+  // (Room for about 30 days of heavy typing: a typing burst is one entry.)
+  static constexpr size_t kMaxEntries = 100000;
   static constexpr uint32_t kMinRetentionMinutes = 10;
-  static constexpr uint32_t kMaxRetentionMinutes = 10080;  // 7 days
+  static constexpr uint32_t kMaxRetentionMinutes = 43200;  // 30 days
   static constexpr uint32_t kDefaultRetentionMinutes = 1440;
 
   TypingHistoryLog() = default;

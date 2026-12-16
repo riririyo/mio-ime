@@ -52,6 +52,7 @@
 #include <QVBoxLayout>
 #include <QWidget>
 #include <algorithm>
+#include <cstdlib>
 #include <cstdint>
 #include <set>
 #include <string>
@@ -92,6 +93,29 @@ QString BooksText(int64_t chars) {
                      : QStringLiteral("文庫本 %1冊分").arg(books, 0, 'f', 1);
 }
 
+// "2026-11" -> "2026-10" (empty when |month| is not YYYY-MM).
+std::string MonthBefore(const std::string& month) {
+  if (month.size() != 7 || month[4] != '-') return std::string();
+  int y = std::atoi(month.substr(0, 4).c_str());
+  int m = std::atoi(month.substr(5, 2).c_str());
+  if (y <= 0 || m < 1 || m > 12) return std::string();
+  if (--m == 0) {
+    m = 12;
+    --y;
+  }
+  return QStringLiteral("%1-%2")
+      .arg(y, 4, 10, QChar('0'))
+      .arg(m, 2, 10, QChar('0'))
+      .toStdString();
+}
+
+// "+1,234" / "-56" / "±0"
+QString Signed(int64_t n) {
+  if (n == 0) return QStringLiteral("±0");
+  return (n > 0 ? QStringLiteral("+") : QStringLiteral("-")) +
+         Number(n > 0 ? n : -n);
+}
+
 QString Bar(double share) {
   const int n = std::max(1, static_cast<int>(share * 20 + 0.5));
   return QString(n, QChar(0x2588));
@@ -110,7 +134,8 @@ QFont MakeFont(int px, bool bold) {
 
 // static
 QImage MonthlyRecapDialog::RenderImage(const RecapData& data,
-                                       const std::set<std::string>& hidden) {
+                                       const std::set<std::string>& hidden,
+                                       const RecapData* before) {
   QImage image(kImageW, kImageH, QImage::Format_ARGB32);
   QPainter p(&image);
   p.setRenderHint(QPainter::Antialiasing, true);
@@ -147,6 +172,17 @@ QImage MonthlyRecapDialog::RenderImage(const RecapData& data,
   p.setFont(MakeFont(38, true));
   p.drawText(QRect(120, 480, 840, 56), Qt::AlignLeft | Qt::AlignVCenter,
              BooksText(data.chars()));
+  // 先月比: only against the calendar month just before.
+  if (before != nullptr && before->month() == MonthBefore(data.month()) &&
+      before->chars() > 0) {
+    const RecapData::Comparison c = data.CompareWith(*before);
+    p.setPen(QColor(kBlue));
+    p.setFont(MakeFont(36, true));
+    p.drawText(QRect(120, 480, 840, 56), Qt::AlignRight | Qt::AlignVCenter,
+               QStringLiteral("先月より %1%").arg(
+                   c.percent > 0 ? QStringLiteral("+%1").arg(c.percent)
+                                 : QString::number(c.percent)));
+  }
 
   // Words.
   int y = 590;
@@ -232,7 +268,8 @@ bool MonthlyRecapDialog::ClearData(QWidget* parent,
   if (QMessageBox::Yes !=
       QMessageBox::question(
           parent, QStringLiteral("月末まとめ"),
-          QStringLiteral("まとめに使ったデータ（今月ここまでの集計と先月のまとめ）"
+          QStringLiteral("まとめに使ったデータ（今月ここまでの集計と、"
+                         "比べるために残している過去の月のまとめ）"
                          "をすべて消します。元に戻せません。よろしいですか？"),
           QMessageBox::Yes | QMessageBox::No, QMessageBox::No)) {
     return false;
@@ -266,6 +303,10 @@ MonthlyRecapDialog::MonthlyRecapDialog(QWidget* parent, bool prefer_previous)
   apps_->setTextFormat(Qt::RichText);
   apps_->setWordWrap(true);
   layout->addWidget(apps_);
+  compare_ = new QLabel(this);
+  compare_->setTextFormat(Qt::RichText);
+  compare_->setWordWrap(true);
+  layout->addWidget(compare_);
 
   layout->addWidget(new QLabel(
       QStringLiteral("<b>よく使った言葉</b>（チェックを外した言葉は、保存する画像に出ません）"),
@@ -303,28 +344,32 @@ MonthlyRecapDialog::MonthlyRecapDialog(QWidget* parent, bool prefer_previous)
   buttons->addWidget(close_);
   layout->addLayout(buttons);
 
-  // Which months exist.
+  // Which months exist: this month so far, the previous month and the months
+  // kept for the comparison, newest first.
+  months_ = MonthlyRecap::StoredMonths();
   std::string text;
-  RecapData prev, cur;
-  bool has_prev = false, has_cur = false;
-  if (MonthlyRecap::ReadStored(true, &text)) {
-    prev = RecapData::Parse(text);
-    has_prev = !prev.empty();
-  }
   if (MonthlyRecap::ReadStored(false, &text)) {
-    cur = RecapData::Parse(text);
-    has_cur = !cur.empty();
+    this_month_ = RecapData::Parse(text).month();
   }
-  if (has_prev) {
-    month_->addItem(QStringLiteral("先月のまとめ（%1）").arg(MonthText(prev.month())),
-                    QString::fromStdString(prev.Serialize()));
+  std::string prev_month;
+  if (MonthlyRecap::ReadStored(true, &text)) {
+    prev_month = RecapData::Parse(text).month();
   }
-  if (has_cur) {
-    month_->addItem(
-        QStringLiteral("今月ここまで（%1）").arg(MonthText(cur.month())),
-        QString::fromStdString(cur.Serialize()));
+  int prefer_index = 0;
+  for (size_t i = 0; i < months_.size(); ++i) {
+    const std::string& m = months_[i].month();
+    QString label;
+    if (m == this_month_) {
+      label = QStringLiteral("今月ここまで（%1）").arg(MonthText(m));
+    } else if (m == prev_month) {
+      label = QStringLiteral("先月のまとめ（%1）").arg(MonthText(m));
+    } else {
+      label = QStringLiteral("%1のまとめ").arg(MonthText(m));
+    }
+    month_->addItem(label, static_cast<int>(i));
+    if (prefer_previous && m == prev_month) prefer_index = static_cast<int>(i);
   }
-  if (has_prev && has_cur && !prefer_previous) month_->setCurrentIndex(1);
+  if (!months_.empty()) month_->setCurrentIndex(prefer_index);
 
   QObject::connect(month_, QOverload<int>::of(&QComboBox::currentIndexChanged),
                    this, [this](int) { Reload(); });
@@ -358,10 +403,15 @@ void MonthlyRecapDialog::Reload() {
         "（設定の sakiyomi タブで、まとめを作る設定がオンか確認できます）"));
     summary_->clear();
     apps_->clear();
+    compare_->clear();
     return;
   }
   empty_->clear();
-  current_ = RecapData::Parse(month_->currentData().toString().toStdString());
+  const int index = month_->currentData().toInt();
+  current_ = months_[static_cast<size_t>(index)];
+  before_ = static_cast<size_t>(index) + 1 < months_.size()
+                ? &months_[static_cast<size_t>(index) + 1]
+                : nullptr;
   summary_->setText(
       QStringLiteral(
           "<p style=\"font-size:11pt;\">この月に打った文字<br>"
@@ -383,6 +433,51 @@ void MonthlyRecapDialog::Reload() {
     ++shown;
   }
   apps_->setText(shown ? apps : QString());
+  // 月ごとの比較: against the next older stored month.
+  if (before_ != nullptr && before_->chars() > 0) {
+    const RecapData::Comparison c = current_.CompareWith(*before_);
+    QString html = QStringLiteral("<b>%1と比べて</b>").arg(
+        MonthText(before_->month()));
+    if (current_.month() == this_month_) {
+      html += QStringLiteral("（今月はまだ途中です）");
+    }
+    html += QStringLiteral("<br>打った文字：<b>%1字</b>").arg(
+        Signed(c.chars_diff));
+    if (c.has_percent) {
+      html += QStringLiteral("（%1%）").arg(
+          c.percent > 0 ? QStringLiteral("+%1").arg(c.percent)
+                        : QString::number(c.percent));
+    }
+    QStringList app_lines;
+    for (const auto& a : c.apps) {
+      app_lines << QStringLiteral("%1 %2%（%3）")
+                       .arg(QString::fromStdString(a.app).toHtmlEscaped())
+                       .arg(a.now_percent)
+                       .arg(a.now_percent == a.before_percent
+                                ? QStringLiteral("変わらず")
+                                : QStringLiteral("%1%2").arg(
+                                      a.now_percent > a.before_percent
+                                          ? QStringLiteral("+")
+                                          : QStringLiteral("-"))
+                                      .arg(std::abs(a.now_percent -
+                                                    a.before_percent)));
+    }
+    if (!app_lines.isEmpty()) {
+      html += QStringLiteral("<br>アプリの割合：") +
+              app_lines.join(QStringLiteral("、"));
+    }
+    QStringList words;
+    for (const std::string& w : c.new_words) {
+      words << QString::fromStdString(w).toHtmlEscaped();
+    }
+    html += QStringLiteral("<br>新しく上位に入った言葉：") +
+            (words.isEmpty() ? QStringLiteral("なし")
+                             : words.join(QStringLiteral("、")));
+    compare_->setText(html);
+  } else {
+    compare_->setText(QStringLiteral(
+        "前の月のまとめがたまると、ここで前の月と比べられます。"));
+  }
   for (const auto& w : current_.TopWords(12)) {
     auto* item = new QListWidgetItem(
         QStringLiteral("%1　%2回").arg(QString::fromStdString(w.first),
@@ -420,7 +515,7 @@ void MonthlyRecapDialog::SaveImage() {
       this, QStringLiteral("画像を保存"), default_name,
       QStringLiteral("PNG (*.png)"));
   if (path.isEmpty()) return;
-  const QImage image = RenderImage(current_, hidden);
+  const QImage image = RenderImage(current_, hidden, before_);
   if (image.save(path, "PNG")) {
     QMessageBox::information(
         this, windowTitle(),

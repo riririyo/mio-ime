@@ -21,6 +21,7 @@
 #include <memory>
 #include <set>
 #include <string>
+#include <vector>
 
 #include "client/client_interface.h"
 #include "session/monthly_recap.h"
@@ -38,8 +39,10 @@ class MonthlyRecapDialog : public QDialog {
   // "まとめに使ったデータを消す": asks first. Returns true when deleted.
   static bool ClearData(QWidget* parent, client::ClientInterface* client);
   // The picture for |data|; words / phrases in |hidden| are left out.
+  // |before| (may be null) is the month just before, for the 先月比 line.
   static QImage RenderImage(const session::RecapData& data,
-                            const std::set<std::string>& hidden);
+                            const std::set<std::string>& hidden,
+                            const session::RecapData* before = nullptr);
 
  private:
   void Reload();
@@ -48,6 +51,7 @@ class MonthlyRecapDialog : public QDialog {
   QComboBox* month_ = nullptr;
   QLabel* summary_ = nullptr;
   QLabel* apps_ = nullptr;
+  QLabel* compare_ = nullptr;
   QListWidget* words_ = nullptr;
   QListWidget* phrases_ = nullptr;
   QLabel* empty_ = nullptr;
@@ -57,6 +61,11 @@ class MonthlyRecapDialog : public QDialog {
   std::unique_ptr<client::ClientInterface> client_;
   session::RecapData current_;
   bool has_current_ = false;
+  // Every stored month, newest first (the combo box holds the index).
+  std::vector<session::RecapData> months_;
+  // The month before |current_| in |months_|, if any.
+  const session::RecapData* before_ = nullptr;
+  std::string this_month_;  // the month in progress ("2026-12")
 };
 
 // The small always-on-top window at the bottom right. Returns the exit code.

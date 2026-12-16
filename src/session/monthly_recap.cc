@@ -14,6 +14,7 @@
 #include <utility>
 #include <vector>
 
+#include "absl/strings/match.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/string_view.h"
 #include "absl/time/clock.h"
@@ -323,6 +324,94 @@ RecapData RecapData::Parse(absl::string_view data) {
   return r;
 }
 
+// static
+std::string RecapData::SerializeMany(const std::vector<RecapData>& months) {
+  std::string out;
+  for (const RecapData& m : months) {
+    if (!out.empty()) out += "===\n";
+    out += m.Serialize();
+  }
+  return out;
+}
+
+// static
+std::vector<RecapData> RecapData::ParseMany(absl::string_view data) {
+  std::vector<RecapData> result;
+  while (!data.empty()) {
+    size_t sep = data.find("\n===\n");
+    absl::string_view part;
+    if (absl::StartsWith(data, "===\n")) {
+      data.remove_prefix(4);
+      continue;
+    }
+    if (sep == absl::string_view::npos) {
+      part = data;
+      data = absl::string_view();
+    } else {
+      part = data.substr(0, sep + 1);
+      data.remove_prefix(sep + 5);
+    }
+    RecapData r = Parse(part);
+    if (!r.month().empty()) result.push_back(std::move(r));
+  }
+  return result;
+}
+
+// static
+std::vector<RecapData> RecapData::MergeMonths(
+    const std::vector<RecapData>& months, size_t keep) {
+  std::vector<RecapData> result;
+  for (const RecapData& m : months) {
+    if (m.month().empty() || m.empty()) continue;
+    bool seen = false;
+    for (const RecapData& r : result) {
+      if (r.month() == m.month()) seen = true;
+    }
+    if (!seen) result.push_back(m);
+  }
+  // "2026-12" sorts like a date.
+  std::stable_sort(result.begin(), result.end(),
+                   [](const RecapData& a, const RecapData& b) {
+                     return a.month() > b.month();
+                   });
+  if (result.size() > keep) result.resize(keep);
+  return result;
+}
+
+RecapData::Comparison RecapData::CompareWith(const RecapData& before) const {
+  Comparison c;
+  c.chars_diff = chars_ - before.chars_;
+  if (before.chars_ > 0) {
+    c.has_percent = true;
+    const double change =
+        100.0 * static_cast<double>(c.chars_diff) / before.chars_;
+    c.percent = static_cast<int>(change < 0 ? change - 0.5 : change + 0.5);
+  }
+  const auto share = [](int64_t part, int64_t total) {
+    return total <= 0 ? 0
+                      : static_cast<int>(100.0 * part / total + 0.5);
+  };
+  for (const Counted& a : TopApps(5)) {
+    AppShare s;
+    s.app = a.first;
+    s.now_percent = share(a.second, chars_);
+    const auto it = before.apps_.find(a.first);
+    s.before_percent =
+        it == before.apps_.end() ? 0 : share(it->second, before.chars_);
+    c.apps.push_back(std::move(s));
+  }
+  std::vector<std::string> old_top;
+  for (const Counted& w : before.TopWords(kListedWords)) {
+    old_top.push_back(w.first);
+  }
+  for (const Counted& w : TopWords(kListedWords)) {
+    if (std::find(old_top.begin(), old_top.end(), w.first) == old_top.end()) {
+      c.new_words.push_back(w.first);
+    }
+  }
+  return c;
+}
+
 // ---- MonthlyRecap (process-wide) ----
 
 namespace {
@@ -358,15 +447,39 @@ State& S() {
 
 int64_t NowMs() { return absl::ToUnixMillis(absl::Now()); }
 
-void WriteFile(bool previous, const RecapData& data) {
+void WriteSealed(const std::string& path, const std::string& text) {
   std::string sealed;
-  if (!SealTypingHistory(data.Serialize(), &sealed)) return;
-  const std::string path = MonthlyRecap::FilePath(previous);
+  if (!SealTypingHistory(text, &sealed)) return;
   const std::string tmp = path + ".tmp";
   if (!FileUtil::SetContents(tmp, sealed).ok()) return;
   if (!FileUtil::AtomicRename(tmp, path).ok()) {
     FileUtil::UnlinkIfExists(tmp).IgnoreError();
   }
+}
+
+void WriteFile(bool previous, const RecapData& data) {
+  WriteSealed(MonthlyRecap::FilePath(previous), data.Serialize());
+}
+
+bool ReadFileData(bool previous, RecapData* data);
+
+std::vector<RecapData> ReadArchive() {
+  const auto sealed = FileUtil::GetContents(MonthlyRecap::ArchivePath());
+  std::string text;
+  if (!sealed.ok() || !OpenTypingHistory(*sealed, &text)) return {};
+  return RecapData::ParseMany(text);
+}
+
+// Adds a finished month (and the previous-month file, which older versions
+// wrote without an archive) to the archive.
+void ArchiveMonth(const RecapData& finished) {
+  std::vector<RecapData> months = {finished};
+  RecapData prev;
+  if (ReadFileData(/*previous=*/true, &prev)) months.push_back(prev);
+  for (RecapData& m : ReadArchive()) months.push_back(std::move(m));
+  WriteSealed(MonthlyRecap::ArchivePath(),
+              RecapData::SerializeMany(RecapData::MergeMonths(
+                  months, MonthlyRecap::kKeptMonths)));
 }
 
 bool ReadFileData(bool previous, RecapData* data) {
@@ -384,6 +497,7 @@ bool RolloverLocked(State& s, const std::string& month) {
       s.data.chars() >= 200) {
     RecapData finished = s.data;
     finished.set_notified(true);
+    ArchiveMonth(finished);
     WriteFile(/*previous=*/true, finished);
     announce = true;
   }
@@ -418,6 +532,22 @@ std::string MonthlyRecap::FilePath(bool previous) {
 }
 
 // static
+std::string MonthlyRecap::ArchivePath() {
+  return FileUtil::JoinPath(SystemUtil::GetUserProfileDirectory(),
+                            kArchiveFileName);
+}
+
+// static
+std::vector<RecapData> MonthlyRecap::StoredMonths() {
+  std::vector<RecapData> months;
+  RecapData data;
+  if (ReadFileData(/*previous=*/false, &data)) months.push_back(data);
+  if (ReadFileData(/*previous=*/true, &data)) months.push_back(data);
+  for (RecapData& m : ReadArchive()) months.push_back(std::move(m));
+  return RecapData::MergeMonths(months, kKeptMonths + 1);
+}
+
+// static
 bool MonthlyRecap::ReadStored(bool previous, std::string* text) {
   const auto sealed = FileUtil::GetContents(FilePath(previous));
   if (!sealed.ok()) return false;
@@ -428,6 +558,7 @@ bool MonthlyRecap::ReadStored(bool previous, std::string* text) {
 void MonthlyRecap::DeleteFiles() {
   FileUtil::UnlinkIfExists(FilePath(false)).IgnoreError();
   FileUtil::UnlinkIfExists(FilePath(true)).IgnoreError();
+  FileUtil::UnlinkIfExists(ArchivePath()).IgnoreError();
 }
 
 // static

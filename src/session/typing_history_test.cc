@@ -79,6 +79,20 @@ TEST(TypingHistoryLogTest, RetentionIsClamped) {
   EXPECT_EQ(log.retention_minutes(), TypingHistoryLog::kMaxRetentionMinutes);
 }
 
+TEST(TypingHistoryLogTest, KeepsUpToThirtyDays) {
+  constexpr int64_t kDayMs = 24LL * 60 * 60 * 1000;
+  TypingHistoryLog log;
+  log.SetRetentionMinutes(43200);
+  EXPECT_EQ(log.retention_minutes(), 43200);
+  log.Add(false, "ひと月まえ", "a.exe", kT0);
+  log.Add(false, "きょう", "a.exe", kT0 + 29 * kDayMs);
+  EXPECT_FALSE(log.Prune(kT0 + 29 * kDayMs + 1000));
+  EXPECT_EQ(log.entries().size(), 2);
+  EXPECT_TRUE(log.Prune(kT0 + 31 * kDayMs));
+  ASSERT_EQ(log.entries().size(), 1);
+  EXPECT_EQ(log.entries()[0].text, "きょう");
+}
+
 TEST(TypingHistoryLogTest, SerializeAndParseRoundTrip) {
   TypingHistoryLog log;
   log.Add(false, "タブ\tと\n改行と\\", "my app.exe", kT0);

@@ -95,6 +95,57 @@ TEST(RecapDataTest, PaperbackConversion) {
   EXPECT_DOUBLE_EQ(RecapData::Paperbacks(250000), 2.5);
 }
 
+TEST(RecapDataTest, ManyMonthsRoundTripAndMerge) {
+  RecapData a, b, c;
+  a.set_month("2026-10");
+  a.AddCommit("会議の資料です。会議の資料です。", "slack.exe");
+  b.set_month("2026-11");
+  b.AddCommit("確認お願いします。確認お願いします。", "notepad.exe");
+  c.set_month("2026-11");  // same month again: the first one wins
+  c.AddCommit("べつの", "x.exe");
+  const std::vector<RecapData> parsed =
+      RecapData::ParseMany(RecapData::SerializeMany({a, b}));
+  ASSERT_EQ(parsed.size(), 2);
+  EXPECT_EQ(parsed[0].month(), "2026-10");
+  EXPECT_EQ(parsed[1].month(), "2026-11");
+  EXPECT_EQ(parsed[1].chars(), b.chars());
+  EXPECT_TRUE(RecapData::ParseMany("").empty());
+
+  const std::vector<RecapData> merged =
+      RecapData::MergeMonths({a, b, c, RecapData()}, 12);
+  ASSERT_EQ(merged.size(), 2);
+  EXPECT_EQ(merged[0].month(), "2026-11");  // newest first
+  EXPECT_EQ(merged[0].chars(), b.chars());
+  EXPECT_EQ(merged[1].month(), "2026-10");
+  EXPECT_EQ(RecapData::MergeMonths({a, b}, 1).size(), 1);
+}
+
+TEST(RecapDataTest, CompareWithTheMonthBefore) {
+  RecapData before, now;
+  before.set_month("2026-10");
+  now.set_month("2026-11");
+  for (int i = 0; i < 10; ++i) before.AddCommit("会議です", "slack.exe");
+  for (int i = 0; i < 10; ++i) before.AddCommit("資料です", "notepad.exe");
+  for (int i = 0; i < 20; ++i) now.AddCommit("会議です", "slack.exe");
+  for (int i = 0; i < 10; ++i) now.AddCommit("確認です", "chrome.exe");
+  const RecapData::Comparison c = now.CompareWith(before);
+  EXPECT_EQ(c.chars_diff, now.chars() - before.chars());
+  ASSERT_TRUE(c.has_percent);
+  EXPECT_EQ(c.percent, 50);
+  ASSERT_GE(c.apps.size(), 2);
+  EXPECT_EQ(c.apps[0].app, "slack.exe");
+  EXPECT_EQ(c.apps[0].now_percent, 67);
+  EXPECT_EQ(c.apps[0].before_percent, 50);
+  EXPECT_EQ(c.apps[1].app, "chrome.exe");
+  EXPECT_EQ(c.apps[1].before_percent, 0);
+  ASSERT_EQ(c.new_words.size(), 1);
+  EXPECT_EQ(c.new_words[0], "確認");
+
+  const RecapData::Comparison none = now.CompareWith(RecapData());
+  EXPECT_FALSE(none.has_percent);
+  EXPECT_EQ(none.chars_diff, now.chars());
+}
+
 class MonthlyRecapFileTest : public testing::TestWithTempUserProfile {
  protected:
   void SetUp() override {
@@ -158,6 +209,46 @@ TEST_F(MonthlyRecapFileTest, ExcludedAppsAndDeleteAll) {
   MonthlyRecap::DeleteAll();
   EXPECT_FALSE(MonthlyRecap::ReadStored(false, &text));
   EXPECT_FALSE(MonthlyRecap::ReadStored(true, &text));
+}
+
+TEST_F(MonthlyRecapFileTest, FinishedMonthsAreKeptForTheComparison) {
+  MonthlyRecap::Apply(true, "");
+  std::string long_text;
+  for (int i = 0; i < 60; ++i) long_text += "会議の資料です。";
+  const char* months[] = {"2026-09", "2026-10", "2026-11", "2026-12"};
+  for (const char* m : months) {
+    month_ = m;
+    MonthlyRecap::RecordCommit(long_text, "a.exe");
+  }
+  MonthlyRecap::FlushForTest();
+  const std::vector<RecapData> stored = MonthlyRecap::StoredMonths();
+  ASSERT_EQ(stored.size(), 4);
+  EXPECT_EQ(stored[0].month(), "2026-12");  // this month so far
+  EXPECT_EQ(stored[1].month(), "2026-11");
+  EXPECT_EQ(stored[3].month(), "2026-09");
+  EXPECT_TRUE(FileUtil::FileExists(MonthlyRecap::ArchivePath()).ok());
+
+  MonthlyRecap::DeleteAll();
+  EXPECT_TRUE(MonthlyRecap::StoredMonths().empty());
+  EXPECT_FALSE(FileUtil::FileExists(MonthlyRecap::ArchivePath()).ok());
+}
+
+TEST_F(MonthlyRecapFileTest, ArchiveKeepsOneYear) {
+  MonthlyRecap::Apply(true, "");
+  std::string long_text;
+  for (int i = 0; i < 60; ++i) long_text += "会議の資料です。";
+  for (int i = 1; i <= 15; ++i) {
+    month_ = (i <= 12 ? "2025-" : "2026-") +
+             std::string(((i - 1) % 12 + 1) < 10 ? "0" : "") +
+             std::to_string((i - 1) % 12 + 1);
+    MonthlyRecap::RecordCommit(long_text, "a.exe");
+  }
+  MonthlyRecap::FlushForTest();
+  const std::vector<RecapData> stored = MonthlyRecap::StoredMonths();
+  // This month plus 12 finished months.
+  ASSERT_EQ(stored.size(), MonthlyRecap::kKeptMonths + 1);
+  EXPECT_EQ(stored.front().month(), "2026-03");
+  EXPECT_EQ(stored.back().month(), "2025-03");
 }
 
 }  // namespace

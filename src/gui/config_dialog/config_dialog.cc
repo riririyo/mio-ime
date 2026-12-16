@@ -1062,7 +1062,9 @@ ConfigDialog::ConfigDialog()
     add_note(recap_layout,
              QStringLiteral(
                  "月末に、その月のまとめ（打った文字の数・よく使った言葉・"
-                 "アプリの割合・減らせたキー入力）を作ります。<b>打った文章"
+                 "アプリの割合・減らせたキー入力）を作り、前の月と比べられます。"
+                 "比べるために、過去1年分のまとめ（数えた結果だけ）を残します。"
+                 "<b>打った文章"
                  "そのものは残しません。</b>数えた結果は、暗号化して、このPCの"
                  "中だけに保存します。パスワード欄と「記録しないアプリ」は"
                  "数えません。"),
@@ -1108,7 +1110,9 @@ ConfigDialog::ConfigDialog()
     rwy_typing_history_minutes_->addItem(QStringLiteral("30分"), 30);
     rwy_typing_history_minutes_->addItem(QStringLiteral("1時間"), 60);
     rwy_typing_history_minutes_->addItem(QStringLiteral("24時間"), 1440);
+    rwy_typing_history_minutes_->addItem(QStringLiteral("3日"), 4320);
     rwy_typing_history_minutes_->addItem(QStringLiteral("7日"), 10080);
+    rwy_typing_history_minutes_->addItem(QStringLiteral("30日"), 43200);
     history_row->addWidget(rwy_typing_history_minutes_);
     auto* history_open =
         new QPushButton(QStringLiteral("モジレコを見る…"), rwy_page);
@@ -1273,7 +1277,7 @@ ConfigDialog::ConfigDialog()
             "言葉のつながり：continuation_personal.tsv、アプリごとの数字の書き方："
             "number_style_learned.tsv、自分の情報：my_info.tsv、ずっと保存する"
             "コピー：copy_pins.tsv、モジレコ：typing_history.dat、月末まとめ："
-            "monthly_recap.dat。<br>アプリごとに続きの言葉を止めるには、"
+            "monthly_recap.dat と monthly_recap_archive.dat。<br>アプリごとに続きの言葉を止めるには、"
             "app_tone_user.tsv に「off&lt;TAB&gt;実行ファイル名」と1行書きます。"),
         0);
   }

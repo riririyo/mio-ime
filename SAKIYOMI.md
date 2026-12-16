@@ -1997,6 +1997,20 @@ It runs in `sakiyomi-eval` (Zenz off, config all) and in `sakiyomi-zenz-eval`
 ### Not verified on a real PC yet
 Everything in this round (gray text display after Space, the menu, settings).
 
+## Round 12 (2026-12-16)
+
+- 月末まとめ: finished months are kept in `monthly_recap_archive.dat` (sealed
+  like the rest, aggregates only, the last 12 months; `MonthlyRecap::kKeptMonths`).
+  The window lists every stored month and compares the chosen month with the one
+  before it: characters typed (+/- and %), the top apps' share then and now, and
+  the words that are new in the top 12. The saved picture shows 「先月より +N%」
+  when the month before is stored. 「まとめに使ったデータを消す」 also deletes
+  the archive.
+- モジレコ: retention choices are now 30分 / 1時間 / 24時間 (default, unchanged)
+  / 3日 / 7日 / 30日 (max 43200 minutes). At most 100,000 entries are kept, and
+  a long history is written less often (0.8 s, 3 s or 8 s gather by size).
+  Passwords stay ＊.
+
 ## Round 11 (2026-12-16): Space goes back to the reading first
 
 Owner's decision: while typing, if what is shown is already converted (live
