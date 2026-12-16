@@ -773,7 +773,7 @@ ConfigDialog::ConfigDialog()
   auto* reset_learned =
       new QPushButton(QStringLiteral("学習した内容を消す…"), rwy_page);
   // Round 10: "この候補を出さない" is gone. Words hidden before stay hidden
-  // until the user brings them back with this button (under その他の機能).
+  // until the user brings them back with this button (under そのほかの機能).
   auto* reset_suppress = new QPushButton(
       QStringLiteral("前に出さないと決めた言葉を元に戻す…"), rwy_page);
   auto* reset_pasted = new QPushButton(
@@ -1234,10 +1234,10 @@ ConfigDialog::ConfigDialog()
     }
   }
 
-  // Round 10: smaller sub features, kept out of the way.
-  add_heading(QStringLiteral("その他の機能"));
+  // Round 10: smaller sub features, kept out of the way. Round 11: they go
+  // at the end of the そのほかの機能 box (one box, not two with like names).
   {
-    QVBoxLayout* more_box = add_box();
+    QVBoxLayout* more_box = helpers_layout;
     add_note(more_box,
              QStringLiteral("前に書いたメールやメモを貼ると、その言い回しを"
                             "続きの言葉に使います。貼った文章そのものは"

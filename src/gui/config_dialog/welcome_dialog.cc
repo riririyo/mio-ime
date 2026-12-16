@@ -139,7 +139,7 @@ WelcomeDialog::WelcomeDialog(QWidget* parent) : QDialog(parent) {
   // (b) fixing a wrong candidate.
   // sakiyomi round 10: the "この候補を出さない" tip is gone with the feature,
   // and the paste-past-text page moved out of the first-run tour (it stays
-  // as a smaller sub feature in settings, under その他の機能).
+  // as a smaller sub feature in settings, under そのほかの機能).
   pages_->addWidget(MakePage(
       QStringLiteral("違う変換が出たとき"),
       QStringLiteral(

@@ -19331,6 +19331,99 @@ TEST_F(SessionTest, ZenzRevertPreservesLiveStateWhenEnabled) {
   EXPECT_PREEDIT("あいうえお", command);
 }
 
+
+// sakiyomi: Space on a conversion shown while typing goes back to the plain
+// reading; the second Space starts an ordinary conversion.
+class SpaceToKanaTest : public SessionTest {
+ protected:
+  void SetUpLive(Session* session, MockConverter* converter) {
+    SetCustomKeymapForSession(
+        "status\tkey\tcommand\n"
+        "Composition\tSpace\tConvert\n"
+        "Conversion\tSpace\tConvertNext\n"
+        "Conversion\tBackspace\tCancel\n"
+        "LiveConversion\tBackspace\tBackspace\n"
+        "LiveConversion\tSpace\tRevertLiveConversionToKana\n"
+        "ZenzConversion\tSpace\tRevertLiveConversionToKana\n",
+        session);
+    config::Config config = session->context().GetConfig();
+    config.set_use_live_conversion(true);
+    config::Config setup_config = config;
+    setup_config.set_use_live_conversion(false);
+    session->SetConfig(setup_config);
+    InitSessionToConversionWithAiueo(session, converter);
+    session->SetConfig(config);
+    SessionTestPeer peer(*session);
+    peer.live_conversion_active_() = true;
+    peer.live_conversion_from_composition_() = true;
+    peer.live_conversion_key_() = "あいうえお";
+    peer.live_conversion_preedit_() = "あいうえお";
+    peer.live_conversion_value_() = "あいうえお";
+  }
+};
+
+TEST_F(SpaceToKanaTest, ZenzResultGoesBackToTheReading) {
+  MockEngine engine;
+  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
+  Session session(engine);
+  SetUpLive(&session, converter.get());
+  SessionTestPeer peer(session);
+  peer.zenz_live_visible_generation_() = 1;
+  peer.zenz_live_key_() = "あいうえお";
+  peer.zenz_live_value_() = "愛上尾";
+  peer.zenz_live_mozc_value_() = "あいうえお";
+
+  commands::Command command;
+  ASSERT_TRUE(SendKey("Space", &session, &command));
+  EXPECT_TRUE(command.output().consumed());
+  EXPECT_EQ(session.context().state(), ImeContext::COMPOSITION);
+  EXPECT_FALSE(peer.live_conversion_active_());
+  EXPECT_TRUE(peer.zenz_live_key_().empty());
+  EXPECT_FALSE(command.output().live_conversion());
+  EXPECT_FALSE(command.output().has_candidate_window());
+  EXPECT_PREEDIT("あいうえお", command);
+
+  // The second Space is an ordinary conversion.
+  Segments segments;
+  SetAiueo(&segments);
+  EXPECT_CALL(*converter, StartConversion(_, _))
+      .WillRepeatedly(DoAll(SetArgPointee<1>(segments), Return(true)));
+  command.Clear();
+  ASSERT_TRUE(SendKey("Space", &session, &command));
+  EXPECT_TRUE(command.output().consumed());
+  EXPECT_EQ(session.context().state(), ImeContext::CONVERSION);
+  EXPECT_FALSE(peer.live_conversion_active_());
+}
+
+TEST_F(SpaceToKanaTest, LiveKanjiGoesBackToTheReading) {
+  MockEngine engine;
+  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
+  Session session(engine);
+  SetUpLive(&session, converter.get());
+  SessionTestPeer peer(session);
+  peer.live_conversion_preedit_() = "愛上尾";
+  peer.live_conversion_value_() = "愛上尾";
+
+  commands::Command command;
+  ASSERT_TRUE(SendKey("Space", &session, &command));
+  EXPECT_TRUE(command.output().consumed());
+  EXPECT_EQ(session.context().state(), ImeContext::COMPOSITION);
+  EXPECT_FALSE(peer.live_conversion_active_());
+  EXPECT_PREEDIT("あいうえお", command);
+}
+
+TEST_F(SpaceToKanaTest, NothingConvertedKeepsTheUsualSpace) {
+  MockEngine engine;
+  std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);
+  Session session(engine);
+  SetUpLive(&session, converter.get());
+
+  commands::Command command;
+  ASSERT_TRUE(SendKey("Space", &session, &command));
+  EXPECT_TRUE(command.output().consumed());
+  EXPECT_EQ(session.context().state(), ImeContext::CONVERSION);
+}
+
 TEST_F(SessionTest, ZenzRevertPhysicalBackspaceWithLiveOnReconverts) {
   MockEngine engine;
   std::shared_ptr<MockConverter> converter = CreateEngineConverterMock(&engine);

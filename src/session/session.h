@@ -933,6 +933,7 @@ class Session {
   bool OutputZenzLiveCorrection(
       absl::string_view value,
       mozc::commands::Command* command);
+  bool RevertLiveConversionToKana(commands::Command* command);
   bool RevertZenzLiveCorrectionToNormalConversion(
       mozc::commands::Command* command, bool record_rejection = true);
   bool BlockVisibleZenzCorrection(mozc::commands::Command* command);

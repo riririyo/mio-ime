@@ -1988,11 +1988,32 @@ It runs in `sakiyomi-eval` (Zenz off, config all) and in `sakiyomi-zenz-eval`
 - 「この候補を出さない」: gone from the candidate right-click menu and the
   first-run tour, and Ctrl+Delete on the next-word list no longer hides a
   word (keymap rows removed). The session commands stay, so an old custom
-  keymap still loads. Words hidden before stay hidden; settings > その他の機能
+  keymap still loads. Words hidden before stay hidden; settings > そのほかの機能
   > 「前に出さないと決めた言葉を元に戻す…」 brings them back.
 - 過去の文章を貼って覚えさせる: kept, moved from 続きの言葉 to a new
-  その他の機能 box near the bottom of the sakiyomi tab, and out of the
+  その他の機能 box (round 11: merged into そのほかの機能), and out of the
   first-run tour.
 
 ### Not verified on a real PC yet
 Everything in this round (gray text display after Space, the menu, settings).
+
+## Round 11 (2026-12-16): Space goes back to the reading first
+
+Owner's decision: while typing, if what is shown is already converted (live
+conversion, with or without a Zenz result), the first Space goes back to the
+plain reading, with nothing converted. The second Space starts the ordinary
+conversion (and the gray text, if on, shows after it).
+
+- New conversion command `RevertLiveConversionToKana`
+  (`Session::RevertLiveConversionToKana`). All built-in keymaps bind it to
+  `ZenzConversion Space` (was `RevertZenzToMozc`) and `LiveConversion Space`
+  (was the ordinary `Conversion Space ConvertNext`).
+- A visible Zenz result is recorded as rejected, as Space did before.
+- When nothing is converted (the shown text is the reading), Space is
+  ConvertNext as before. A Zenz result forced by hand on an ordinary
+  conversion (live conversion off) keeps the old Space: back to the Mozc
+  conversion. `RevertZenzToMozc` stays for custom keymaps.
+- Settings: the round 10 「その他の機能」 box is merged into the end of the
+  older 「そのほかの機能」 box (one box).
+
+### Not verified on a real PC yet

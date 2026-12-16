@@ -3163,6 +3163,8 @@ bool Session::ExecuteConversionCommand(
       return HasVisibleZenzLiveCorrection()
                  ? RevertZenzLiveCorrectionToNormalConversion(command)
                  : DoNothing(command);
+    case keymap::ConversionState::REVERT_LIVE_CONVERSION_TO_KANA:
+      return RevertLiveConversionToKana(command);
     case keymap::ConversionState::BLOCK_VISIBLE_ZENZ_CORRECTION:
       return BlockVisibleZenzCorrection(command);
     case keymap::ConversionState::BACKSPACE:
@@ -3530,6 +3532,10 @@ bool Session::SendKeyConversionState(commands::Command* command) {
     return HasVisibleZenzLiveCorrection()
                ? RevertZenzLiveCorrectionToNormalConversion(command)
                : DoNothing(command);
+  }
+  if (key_command ==
+      keymap::ConversionState::REVERT_LIVE_CONVERSION_TO_KANA) {
+    return RevertLiveConversionToKana(command);
   }
 
   // A standalone manual Zenz correction is not a candidate-navigation action.
@@ -8713,6 +8719,40 @@ bool Session::RevertZenzLiveCorrectionToNormalConversion(
   output->set_zenz_live_correction_pending(false);
   output->set_zenz_live_correction_applied(false);
 
+  return true;
+}
+
+// sakiyomi: Space while a conversion is shown as the user types (live
+// conversion, with or without a Zenz result) goes back to the plain reading,
+// with nothing converted. The next Space is the ordinary Composition Space,
+// which starts an ordinary conversion. Nothing to undo (the shown text is the
+// reading itself) or a Zenz result picked by hand on an ordinary conversion
+// keeps the earlier behavior.
+bool Session::RevertLiveConversionToKana(commands::Command* command) {
+  const bool zenz_visible = HasVisibleZenzLiveCorrection();
+  const bool typing_live = live_conversion_active_ &&
+                           live_conversion_from_composition_ &&
+                           context_->state() == ImeContext::CONVERSION;
+  if (!typing_live) {
+    return zenz_visible ? RevertZenzLiveCorrectionToNormalConversion(command)
+                        : ConvertNext(command);
+  }
+  const std::string reading = context_->composer().GetStringForPreedit();
+  const std::string shown =
+      zenz_visible ? zenz_live_value_ : live_conversion_value_;
+  if (!zenz_visible && (shown.empty() || shown == reading)) {
+    return ConvertNext(command);
+  }
+  manual_zenz_commit_on_next_input_ = false;
+  if (zenz_visible) {
+    SetPendingZenzFeedbackRejected("space_to_kana");
+  }
+  command->mutable_output()->set_consumed(true);
+  ClearPendingRerankedPreeditCommitAfterConvertCancel();
+  ClearLiveConversionState();
+  SetSessionState(ImeContext::COMPOSITION, context_.get());
+  context_->mutable_converter()->Cancel();
+  OutputComposition(command);
   return true;
 }
 
