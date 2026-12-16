@@ -50,6 +50,7 @@
 #include "absl/strings/string_view.h"
 #include "base/const.h"
 #include "base/process.h"
+#include "base/sakiyomi_process_names.h"
 #include "base/sakiyomi_tip_files.h"
 #include "base/system_util.h"
 #include "base/url.h"
@@ -622,10 +623,30 @@ UINT __stdcall OpenUninstallSurveyPage(MSIHANDLE msi_handle) {
   return ERROR_SUCCESS;
 }
 
+// sakiyomi round 9: the copy shelf is asked to quit (it keeps its own state)
+// so that its program file is not in use. Then any mozc_broker.exe still
+// running from the install folder is stopped (the prelauncher ends by itself
+// within a second; a copy shelf that did not react in time is the only other
+// long-running broker). The updater does the same before it starts msiexec;
+// this covers an msi that is run by hand.
+namespace {
+void StopCopyShelf() {
+  HANDLE quit = ::OpenEventW(EVENT_MODIFY_STATE, FALSE,
+                             mozc::sakiyomi_process_names::kCopyShelfQuitEventName);
+  if (quit != nullptr) {
+    ::SetEvent(quit);
+    ::CloseHandle(quit);
+    ::Sleep(1500);
+  }
+  TerminateMozcProcessByImageName(L"mozc_broker.exe", "mozc_broker.exe");
+}
+}  // namespace
+
 UINT __stdcall ShutdownServer(MSIHANDLE msi_handle) {
   DEBUG_BREAK_FOR_DEBUGGER();
 
   ShutdownZenzRuntimeProcesses();
+  StopCopyShelf();
 
   std::unique_ptr<mozc::client::ClientInterface> server_client(
       mozc::client::ClientFactory::NewClient());

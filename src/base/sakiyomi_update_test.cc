@@ -28,6 +28,7 @@
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "base/sakiyomi_update.h"
+#include "base/sakiyomi_urls.h"
 
 #include <cstdint>
 #include <string>
@@ -84,6 +85,9 @@ constexpr char kJson[] = R"({
     {
       "url": "https://api.github.com/repos/riririyo/run-with-you-ime/releases/assets/9",
       "name": "sakiyomi.msi",
+      "uploader": {"login": "github-actions[bot]", "id": 41898282},
+      "content_type": "application/x-msi",
+      "size": 123456789,
       "digest": "sha256:ABCDEF0123456789abcdef0123456789abcdef0123456789abcdef0123456789",
       "browser_download_url": "https://github.com/riririyo/run-with-you-ime/releases/download/build-20261204-1530-abc1234/sakiyomi.msi"
     }
@@ -99,8 +103,20 @@ TEST(SakiyomiUpdateTest, ParseLatestRelease) {
             "build-20261204-1530-abc1234/sakiyomi.msi");
   EXPECT_EQ(info.msi_sha256,
             "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789");
+  EXPECT_EQ(info.msi_size, 123456789u);
   EXPECT_NE(info.page_url.find("/releases/tag/"), std::string::npos);
   EXPECT_TRUE(IsTrustedDownloadUrl(info.msi_url));
+}
+
+TEST(SakiyomiUpdateTest, ParseLatestReleaseWithoutSize) {
+  ReleaseInfo info;
+  ASSERT_TRUE(ParseLatestRelease(
+      "{\"tag_name\": \"build-20261204-1530-abc\", \"assets\": [{\"name\": "
+      "\"a.msi\", \"browser_download_url\": \"https://github.com/riririyo/"
+      "run-with-you-ime/releases/download/b/a.msi\"}]}",
+      &info));
+  EXPECT_EQ(info.msi_size, 0u);
+  EXPECT_TRUE(info.msi_sha256.empty());
 }
 
 TEST(SakiyomiUpdateTest, ParseLatestReleaseFailures) {
@@ -128,6 +144,126 @@ TEST(SakiyomiUpdateTest, TrustedDownloadUrl) {
   EXPECT_FALSE(IsTrustedDownloadUrl(base + "x/a b.msi"));
   EXPECT_FALSE(IsTrustedDownloadUrl(base + "x/a.msi\" & calc"));
   EXPECT_FALSE(IsTrustedDownloadUrl(""));
+  // Redirect targets are followed by the HTTP layers, never named by the
+  // release; such a URL itself is not accepted (same as before round 9).
+  EXPECT_FALSE(IsTrustedDownloadUrl(
+      "https://objects.githubusercontent.com/github-production-release-asset/"
+      "1/2?name=sakiyomi.msi"));
+  EXPECT_FALSE(IsTrustedDownloadUrl(
+      "https://release-assets.githubusercontent.com/x/sakiyomi.msi"));
+  // The prefix itself, without a file, is not a download.
+  EXPECT_FALSE(IsTrustedDownloadUrl(base));
+  // A look-alike repository name that only starts the same.
+  EXPECT_FALSE(IsTrustedDownloadUrl(
+      "https://github.com/riririyo/run-with-you-ime-x/releases/download/a/b.msi"));
+}
+
+// Round 9: every URL comes from the one repository name.
+TEST(SakiyomiUpdateTest, UrlsComeFromOneRepositoryName) {
+  const std::string repo = sakiyomi_urls::kRepositoryUrl;
+  EXPECT_EQ(repo, "https://github.com/riririyo/run-with-you-ime");
+  EXPECT_EQ(std::string(sakiyomi_urls::kIssuesUrl), repo + "/issues");
+  EXPECT_EQ(std::string(kLatestReleasePageUrl), repo + "/releases/latest");
+  EXPECT_EQ(std::string(kDownloadUrlPrefix), repo + "/releases/download/");
+  EXPECT_EQ(std::string(kLatestReleaseApiUrl),
+            "https://api.github.com/repos/" SAKIYOMI_GITHUB_REPOSITORY
+            "/releases/latest");
+  EXPECT_EQ(std::string(kLatestReleaseApiUrl),
+            "https://api.github.com/repos/riririyo/run-with-you-ime/releases/"
+            "latest");
+  EXPECT_TRUE(
+      IsTrustedDownloadUrl(repo + "/releases/download/build-1/sakiyomi.msi"));
+}
+
+TEST(SakiyomiUpdateTest, BuildIdForPeople) {
+  // UTC 15:30 is 0:30 the next day in Japan.
+  EXPECT_EQ(BuildIdForPeople("20261204-1530-abc1234", 540),
+            "2026年12月5日 0:30");
+  EXPECT_EQ(BuildIdForPeople("build-20261204-0105-abc1234", 0),
+            "2026年12月4日 1:05");
+  // Year and leap-day boundaries.
+  EXPECT_EQ(BuildIdForPeople("20261231-2300-abc", 540), "2027年1月1日 8:00");
+  EXPECT_EQ(BuildIdForPeople("20240228-2300-abc", 540), "2024年2月29日 8:00");
+  EXPECT_EQ(BuildIdForPeople("20260101-0030-abc", -60),
+            "2025年12月31日 23:30");
+  // Not a build id.
+  EXPECT_EQ(BuildIdForPeople("dev", 540), "開発版");
+  EXPECT_EQ(BuildIdForPeople("20261304-1530-abc", 540), "開発版");
+  EXPECT_EQ(BuildIdForPeople("20260230-1530-abc", 540), "開発版");
+  EXPECT_EQ(BuildIdForPeople("20261204-2460-abc", 540), "開発版");
+}
+
+TEST(SakiyomiUpdateTest, VersionChangeText) {
+  EXPECT_EQ(VersionChangeText("20261204-1530-abc", "build-20261215-0000-def",
+                              540),
+            "今の版：2026年12月5日 0:30 → 新しい版：2026年12月15日 9:00");
+  EXPECT_EQ(VersionChangeText("dev", "build-20261215-0000-def", 540),
+            "今の版：開発版 → 新しい版：2026年12月15日 9:00");
+}
+
+TEST(SakiyomiUpdateTest, DownloadProgress) {
+  EXPECT_EQ(DownloadPercent(0, 0), -1);
+  EXPECT_EQ(DownloadPercent(0, 200), 0);
+  EXPECT_EQ(DownloadPercent(84, 200), 42);
+  EXPECT_EQ(DownloadPercent(200, 200), 100);
+  EXPECT_EQ(DownloadPercent(300, 200), 100);
+  EXPECT_EQ(DownloadProgressText(84, 200), "ダウンロードしています… 42%");
+  EXPECT_EQ(DownloadProgressText(12897485, 0),
+            "ダウンロードしています… 12.3 MB");
+}
+
+TEST(SakiyomiUpdateTest, InstallExitCodes) {
+  EXPECT_EQ(ClassifyInstallExitCode(0), InstallOutcome::kDone);
+  EXPECT_EQ(ClassifyInstallExitCode(3010),
+            InstallOutcome::kDoneCleanupAtRestart);
+  EXPECT_EQ(ClassifyInstallExitCode(1641),
+            InstallOutcome::kDoneCleanupAtRestart);
+  EXPECT_EQ(ClassifyInstallExitCode(1223), InstallOutcome::kDeclined);
+  EXPECT_EQ(ClassifyInstallExitCode(1602), InstallOutcome::kDeclined);
+  EXPECT_EQ(ClassifyInstallExitCode(1618), InstallOutcome::kBusy);
+  EXPECT_EQ(ClassifyInstallExitCode(1603), InstallOutcome::kFailed);
+  EXPECT_EQ(ClassifyInstallExitCode(1638), InstallOutcome::kFailed);
+  EXPECT_EQ(ClassifyInstallExitCode(5), InstallOutcome::kFailed);
+}
+
+TEST(SakiyomiUpdateTest, Messages) {
+  // Done: no restart is asked for, nothing to retry.
+  const Message done = InstallMessage(InstallOutcome::kDone);
+  EXPECT_NE(done.title.find("再起動は不要"), std::string::npos);
+  EXPECT_FALSE(done.retry);
+  EXPECT_FALSE(done.browser);
+  const Message later = InstallMessage(InstallOutcome::kDoneCleanupAtRestart);
+  EXPECT_FALSE(later.retry);
+  // Declined / busy: try again, the browser is no help.
+  EXPECT_TRUE(InstallMessage(InstallOutcome::kDeclined).retry);
+  EXPECT_FALSE(InstallMessage(InstallOutcome::kDeclined).browser);
+  EXPECT_TRUE(InstallMessage(InstallOutcome::kBusy).retry);
+  EXPECT_FALSE(InstallMessage(InstallOutcome::kBusy).browser);
+  EXPECT_TRUE(InstallMessage(InstallOutcome::kFailed).retry);
+  EXPECT_TRUE(InstallMessage(InstallOutcome::kFailed).browser);
+  // Offline: no "open in the browser" (it cannot work either).
+  EXPECT_FALSE(CheckFailedMessage(true).browser);
+  EXPECT_TRUE(CheckFailedMessage(true).retry);
+  EXPECT_TRUE(CheckFailedMessage(false).browser);
+  EXPECT_FALSE(DownloadFailedMessage(true).browser);
+  EXPECT_TRUE(DownloadFailedMessage(false).browser);
+  EXPECT_FALSE(UntrustedDownloadMessage().retry);
+  EXPECT_TRUE(ChecksumFailedMessage().retry);
+  EXPECT_TRUE(DownloadCancelledMessage().retry);
+  // No message is a yes/no question, and none shows English error codes.
+  for (const Message& m :
+       {done, later, InstallMessage(InstallOutcome::kDeclined),
+        InstallMessage(InstallOutcome::kBusy),
+        InstallMessage(InstallOutcome::kFailed), CheckFailedMessage(true),
+        CheckFailedMessage(false), DownloadFailedMessage(true),
+        DownloadFailedMessage(false), DownloadCancelledMessage(),
+        ChecksumFailedMessage(), UntrustedDownloadMessage()}) {
+    EXPECT_FALSE(m.title.empty());
+    EXPECT_EQ(m.title.find("？"), std::string::npos) << m.title;
+    EXPECT_EQ(m.body.find("？"), std::string::npos) << m.body;
+    EXPECT_EQ(m.body.find("WinHttp"), std::string::npos) << m.body;
+    EXPECT_EQ(m.body.find("Mozc"), std::string::npos) << m.body;
+  }
 }
 
 }  // namespace

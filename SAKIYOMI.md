@@ -886,9 +886,11 @@ are removed. Download without logging in:
 - latest page: https://github.com/riririyo/run-with-you-ime/releases/latest
 - direct file: https://github.com/riririyo/run-with-you-ime/releases/latest/download/sakiyomi.msi
 
-**"更新を確認" (language bar menu, bottom right).** Pressing it runs
-`mozc_tool --mode=update_check` (`gui/tool/sakiyomi_update_win.cc`, WinHTTP, no
-Qt). **It never checks by itself.** What happens:
+**"更新を確認" (language bar menu, bottom right; since round 9 also a button
+on the settings dialog's sakiyomi tab).** Pressing it runs
+`mozc_tool --mode=update_check` (`gui/tool/sakiyomi_update_win.cc`; since
+round 9 every step is shown in one small Qt window, see "Round 9: update
+guidance"). **It never checks by itself.** What happens:
 1. One unauthenticated `GET https://api.github.com/repos/riririyo/run-with-you-ime/releases/latest`
    (system proxy settings, 10 s timeouts). Only the version question is sent;
    no text, no settings, no window titles. If it fails (no network, proxy,
@@ -896,12 +898,14 @@ Qt). **It never checks by itself.** What happens:
 2. The tag is compared with the embedded build id (`IsNewer` in
    `base/sakiyomi_update.cc`; a developer build, id `dev`, counts as older than
    every release). Not newer: "いま入っている版が最新です。"
-3. Newer: "新しい版があります。ダウンロードして入れますか？" Yes: the msi is
-   downloaded to `%TEMP%\sakiyomi-update\sakiyomi.msi` (only from
+3. Newer: "新しい版があります。" with "今の版 → 新しい版". "ダウンロードして入れる":
+   the msi is downloaded to `%TEMP%\sakiyomi-update\sakiyomi.msi` (only from
    `https://github.com/riririyo/run-with-you-ime/releases/download/...msi`,
-   `IsTrustedDownloadUrl`; at most 400 MB), the SHA-256 is checked when GitHub
-   gave a digest, then `msiexec /i` is started (Windows asks for permission
-   itself). No: nothing is downloaded.
+   `IsTrustedDownloadUrl`; at most 400 MB), the size and the SHA-256 are
+   checked when GitHub gave them, then (after "インストールを始める") sakiyomi's
+   programs are stopped and msiexec runs without its own window, elevated.
+   "閉じる": nothing is downloaded. (Before round 9: a yes/no message box and
+   the standard installer window.)
 The logic that can be tested without Windows (build id parsing, the version
 comparison, reading the GitHub JSON, the URL check) is in `base/sakiyomi_update.{h,cc}`
 with `base/sakiyomi_update_test.cc`. The WinHTTP / msiexec part is compiled in
@@ -1083,7 +1087,9 @@ the default proxy while the browser works. The request now has a third try with
 the proxy of the user's Internet options (`WinHttpGetIEProxyConfigForCurrentUser`:
 manual proxy, or the PAC script via `WinHttpGetProxyForUrl`), and a failure
 dialog offers "はい＝ブラウザで開く" (the releases page, via ShellExecute) next
-to the detail line (all three attempts are listed). The About dialog now says
+to the detail line (all three attempts are listed). (Round 9: the update
+window offers a "ブラウザで開く" button instead, not when offline, and the
+detail line is under "詳しく".) The About dialog now says
 sakiyomi, the version, the build id and "Mozkey / Mozc をもとにしています"; the
 licence link and copyright lines are unchanged. "Mozkey" no longer appears as the
 product in user-visible text: About dialog (title, name, one small line "本ソフトは
@@ -1542,3 +1548,101 @@ A small always-on-top window above the notification area (bottom right of the wo
 - Hosted in the renderer process (already started at logon by the prelauncher): code in `src/renderer/win32/copy_shelf.cc`; the card list and privacy rules are plain C++ in `copy_shelf_model.{h,cc}` with unit tests. Clipboard changes arrive through AddClipboardFormatListener, so it costs nothing while nothing is copied. A named mutex keeps a second renderer from starting a second shelf.
 - Limits: apps that refuse drops (some elevated apps, games, remote desktop windows) cannot receive the drag; click the card and paste instead. Text only (no images or files). The cards are drawn by hand, so screen readers do not see them (the window has the title "サキヨミ コピー棚"). DPI follows the taskbar monitor's DPI at the time the shelf is laid out.
 - Manual note: add a short "コピー棚" entry to the easy manual (copy, then drag the card; 固定 to keep; tray icon to switch off).
+
+## Round 9: update guidance
+Owner's report: after "新しい版があります。ダウンロードして入れますか？" → はい,
+nothing showed during the download, then the standard Windows Installer window
+and the Windows confirmation (UAC) appeared without warning, a "使用中なので
+閉じてください（Mozc …）" list and a restart request came, and nothing said
+that it was done.
+
+**One window for every step** (`gui/tool/sakiyomi_update_win.cc`, Qt, in
+`mozc_tool --mode=update_check`). Small, bottom right, always on top; it comes
+to the front once when opened (the person just pressed the button) and is
+never activated again. Steps: "更新があるか確認しています…" → "新しい版があります。"
+with "今の版：… → 新しい版：…" (build ids shown as local date and time,
+`BuildIdForPeople`) → "ダウンロードしています… 42%" (thin bar; "やめる") →
+"ダウンロードできました。次に Windows の確認画面が出ます。『はい』を押してください。"
+→ "インストールしています…" → "更新が終わりました（再起動は不要です）。". No
+yes/no questions; the buttons say what they do ("ダウンロードして入れる",
+"インストールを始める", "もう一度試す", "ブラウザで開く", "閉じる", "設定を開く").
+Error codes (WinHTTP, msiexec exit code, the log path) are only under "詳しく".
+When Windows reports no internet connection at all, the browser is not
+offered. All texts and the result mapping are in `base/sakiyomi_update.{h,cc}`
+(`CheckFailedMessage`, `DownloadFailedMessage`, `InstallMessage`, ...), tested
+in `base/sakiyomi_update_test.cc` on Linux.
+
+**Download progress.** The HTTP chain is unchanged (WinHTTP with four proxy
+ways → WinINet → curl.exe; https only; trusted URL check; SHA-256). The size
+comes from the release JSON (`"size"` of the msi asset, new in
+`ParseLatestRelease`), else from Content-Length (WinHTTP / WinINet); curl's
+progress is the size of its temporary file, polled every 300 ms. A size that
+differs from the JSON size fails the download. "やめる" (or closing the window)
+stops the chain between attempts and inside the read loops; curl is
+terminated. The download runs on a worker thread; results come back to the
+window with `QMetaObject::invokeMethod` (queued).
+
+**Install without the installer window and without a restart.**
+- The update window runs from a copy: `mozc_tool --mode=update_check` copies
+  `mozc_tool.exe`, `Qt*.dll`, the C++ runtime DLLs and `platforms\` to
+  `%TEMP%\sakiyomi-update\run\` and starts the copy with `--update_runner`
+  (it waits until the copy holds the "running" mutex; a copy that fails to
+  start, for example a missing DLL with error boxes switched off, makes the
+  original show the window itself). So no file of the install folder is in
+  use by the window during the install. When the window ends, the installed
+  `mozc_tool --mode=update_cleanup --update_wait_pid=<pid>` removes the copy.
+- Before msiexec (without administrator rights): the copy shelf is asked to
+  quit (named event `Local\SakiyomiCopyShelfQuit`, constants in
+  `base/sakiyomi_process_names.h`), the converter gets the normal Shutdown
+  command (it saves learned data), the renderer is shut down, other
+  `mozc_tool` windows (settings, word register, ...) get WM_CLOSE, then up to
+  8 seconds for everything whose program file is in the install folder to
+  end, then the rest is terminated. The cache service is a Windows service and
+  is stopped by the msi itself (ServiceControl).
+- `msiexec /i "<msi>" /qn /norestart REBOOT=ReallySuppress
+  MSIRESTARTMANAGERCONTROL=Disable /L*v "%TEMP%\sakiyomi-update\install.log"`,
+  started with `ShellExecuteEx` "runas" (the Windows confirmation), waited for
+  on the worker thread. The package also sets `MSIRESTARTMANAGERCONTROL=Disable`
+  (`installer_oss_64bit.wxs`): Restart Manager must never offer to close the
+  person's applications (the input method DLL is loaded in every one of them;
+  the versioned TIP copies make that unnecessary).
+- Exit codes: 0 done; 3010 / 1641 done, old files go at some later restart
+  ("今すぐの再起動は不要です"); 1223 (UAC "いいえ") / 1602 declined; 1618 another
+  install runs; anything else failed ("今までの版をそのまま使えます", log under
+  "詳しく", "インストールの記録を開く"). After any of them the converter, renderer
+  and copy shelf are started again from the install folder
+  (`mozc_broker --mode=prelaunch_processes`, as at logon). On success, if
+  sakiyomi windows were closed, "設定を開く" is offered.
+- `%TEMP%\sakiyomi-update\sakiyomi.msi` is deleted when the window closes
+  (success or not); `install.log` is deleted on success and kept on failure.
+  "もう一度試す" after a declined / failed install reuses the downloaded file.
+- The `ShutdownServer` custom action (runs before InstallValidate, also for an
+  msi run by hand) now also signals the copy shelf quit event and stops a
+  `mozc_broker.exe` still running from the install folder.
+
+**Why "閉じてください" appeared.** Windows Installer (InstallValidate) lists
+programs that hold a file of the package. `ShutdownServer` already stopped
+the converter, the renderer and Zenz, but not: a `mozc_tool` that was still
+open (settings dialog, the monthly notice, the tour), a long-running
+`mozc_broker` (the copy shelf's future home), and, for the first update from a
+build older than the versioned TIP copies, every application that loaded
+`mozc_tip64.dll` from the install folder. A converter or renderer started
+again by typing during the install is the remaining case; with `/qn` it is
+not asked about: Windows Installer replaces the file in use and answers 3010,
+which the window reports as done.
+
+**Settings dialog.** A "更新を確認" button on the sakiyomi tab starts the same
+window. While it works the button reads "更新を確認しています…" or, once the
+person chose to update, "更新しています…" (it looks at the two mutexes of the
+window, once a second, only while an update runs).
+
+**One repository constant.** `base/sakiyomi_urls.h` has
+`SAKIYOMI_GITHUB_REPOSITORY` ("riririyo/run-with-you-ime"); the update API URL,
+the download prefix, the latest-release page, the issues page and the small
+AI model URL are made from it. A rename of the GitHub user is one line. The
+trusted-URL check accepts exactly what it accepted before (tested).
+
+**Not verified on a real PC yet** (needs Windows): the runner copy starting
+from `%TEMP%` (policies that forbid programs in the temp folder make the
+window run from the install folder instead), stopping the processes, the
+elevated quiet install and the restart of the processes afterwards.

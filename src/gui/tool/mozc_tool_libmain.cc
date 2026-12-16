@@ -317,8 +317,13 @@ int RunMozcTool(int argc, char *argv[]) {
 #endif  // _WIN32
 
   if (absl::GetFlag(FLAGS_mode) == "update_check") {
-    // sakiyomi: only runs when the language bar item was pressed.
-    return mozc::gui::RunUpdateCheck();
+    // sakiyomi: only runs when "更新を確認" was pressed (language bar menu or
+    // the settings dialog).
+    return mozc::gui::RunUpdateCheck(argc, argv);
+  }
+  if (absl::GetFlag(FLAGS_mode) == "update_cleanup") {
+    // sakiyomi: started by the update window when it ends.
+    return mozc::gui::RunUpdateCleanup();
   }
 
   if (absl::GetFlag(FLAGS_mode) == "small_lm_download") {
