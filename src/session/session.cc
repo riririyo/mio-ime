@@ -12449,26 +12449,43 @@ void Session::CommitWithInlineCompletion(commands::Command* command) {
 
 void Session::ShowInlineCompletionAfterConversion(commands::Output* output) {
   if (output->has_candidate_window() &&
-      output->candidate_window().category() == commands::CONVERSION) {
+      output->candidate_window().category() == commands::CONVERSION &&
+      output->candidate_window().candidate_size() > 0) {
+    LOG(INFO) << "[sakiyomi-gray] candidate list open";
     return;  // The user is choosing from the conversion list.
   }
   const std::string key = context_->composer().GetQueryForConversion();
   std::string kana, tail;
   if (!session::SplitPendingRomaji(key, &kana, &tail) || kana.empty() ||
       !tail.empty()) {
+    LOG(INFO) << "[sakiyomi-gray] reading not kana: " << key;
     return;
   }
   const InlineGhost& ghost = inline_ghost_;
   if (ghost.full_key.empty() || !absl::StartsWith(kana, ghost.base_key) ||
       !absl::StartsWith(ghost.full_key, kana) ||
       kana.size() >= ghost.full_key.size()) {
+    LOG(INFO) << "[sakiyomi-gray] no completion: kana=" << kana
+            << " base=" << ghost.base_key << " full=" << ghost.full_key;
     return;  // no completion for what was typed
   }
   std::string gray_key;
-  const std::string gray = session::NextInlineWordValue(
+  std::string gray = session::NextInlineWordValue(
       ghost.full_key, ghost.full_value, Util::CharsLen(kana),
       session::kInlineMinSuffixChars, &gray_key);
-  if (gray.empty()) return;
+  if (gray.empty()) {
+    // The value does not line up with the reading here: show the next word
+    // as it reads (kana), as the gray text did before round 10.
+    gray_key = session::NextInlineWord(ghost.full_key, ghost.word_starts,
+                                       Util::CharsLen(kana),
+                                       session::kInlineMinSuffixChars);
+    gray = gray_key;
+  }
+  if (gray.empty()) {
+    LOG(INFO) << "[sakiyomi-gray] no next word: full=" << ghost.full_key
+            << " value=" << ghost.full_value;
+    return;
+  }
   session::AppendInlineCompletion(gray, output);
   inline_ghost_.shown = gray;
   inline_ghost_.shown_key = gray_key;
@@ -12546,6 +12563,8 @@ void Session::DecorateInlineCompletion(commands::Command* command,
     ShowInlineCompletionAfterConversion(output);
     return;
   }
+  LOG(INFO) << "[sakiyomi-gray] state=" << context_->state()
+          << " live=" << live_output;
   const bool typing =
       context_->state() == ImeContext::COMPOSITION || live_output;
   if (!typing) return;
