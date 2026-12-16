@@ -69,6 +69,19 @@ jobs:
               exit 1
             }
 
+      # Key handling: the keymaps and the Space / Zenz session tests.
+      - name: bazel test (keymap and Space)
+        working-directory: ./src
+        run: |
+          set -o pipefail
+          bazelisk test -c dbg --test_output=errors \
+            --test_filter='KeyMapTest.*:SpaceToKanaTest.*:SessionTest.Zenz*' \
+            //session:keymap_test //session:session_test \
+            2>&1 | tee ../bazel_keys.log || {
+              python3 -I ../.github/scripts/annotate_log.py ../bazel_keys.log
+              exit 1
+            }
+
       # Speed budget of the continuation prediction: print the numbers into the
       # log and into the run annotations (readable without logging in).
       - name: Speed of the continuation prediction
