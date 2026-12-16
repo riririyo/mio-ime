@@ -255,6 +255,22 @@
     <CustomAction Id="RestoreTipRegistrationRollback" DllEntry="RestoreTipRegistration" Execute="rollback" Impersonate="no" Return="ignore" BinaryRef="mozc_installer_helper.dll" />
     <CustomAction Id="NewerVersionError" Error="4000" />
 
+    <!--
+      sakiyomi round 9: CustomActionData of the deferred actions that work in
+      the install folder. The immediate SaveCustomActionData (before
+      StopServices) sets SakiyomiPreviousDir (the folder of the TIP
+      registered before this install) and RestoreTipRegistrationRollback.
+      The uninstall actions (RemoveVersionedTipFiles, UnregisterTIP) run
+      while the TIP is still registered, so they read the folder from the
+      registry as before. (SetProperty is a child of Package, not of the
+      sequence.)
+    -->
+    <SetProperty Id="RegisterTIP64" Value="[MozcDir]" Before="RegisterTIP64" Sequence="execute" />
+    <SetProperty Id="StopLegacyFolderPrograms" Value="[MozcDir]|[SakiyomiPreviousDir]" Before="StopLegacyFolderPrograms" Sequence="execute" />
+    <SetProperty Id="EnsureAllApplicationPackagesPermisssions" Value="[MozcDir]" Before="EnsureAllApplicationPackagesPermisssions" Sequence="execute" />
+    <SetProperty Id="InstallMozcFirewallRules" Value="[MozcDir]" Before="InstallMozcFirewallRules" Sequence="execute" />
+    <SetProperty Id="CleanupOldTipFiles" Value="[MozcDir]|[SakiyomiPreviousDir]" Before="CleanupOldTipFiles" Sequence="execute" />
+
     <InstallExecuteSequence>
       <Custom Action="InitialInstallation" After="InstallInitialize" Condition="(NOT (REMOVE=&quot;ALL&quot;)) AND (NOT UPGRADING)" />
       <Custom Action="HideCancelButton" After="InitialInstallation" />
@@ -276,20 +292,6 @@
       -->
       <Custom Action="ShutdownServer" Before="InstallValidate" />
       <Custom Action="NewerVersionError" After="FindRelatedProducts" Condition="NEWERVERSIONDETECTED" />
-      <!--
-        sakiyomi round 9: CustomActionData of the deferred actions that work in
-        the install folder. The immediate SaveCustomActionData (before
-        StopServices) sets SakiyomiPreviousDir (the folder of the TIP
-        registered before this install) and RestoreTipRegistrationRollback.
-        The uninstall actions (RemoveVersionedTipFiles, UnregisterTIP) run
-        while the TIP is still registered, so they read the folder from the
-        registry as before.
-      -->
-      <SetProperty Id="RegisterTIP64" Value="[MozcDir]" Before="RegisterTIP64" Sequence="execute" />
-      <SetProperty Id="StopLegacyFolderPrograms" Value="[MozcDir]|[SakiyomiPreviousDir]" Before="StopLegacyFolderPrograms" Sequence="execute" />
-      <SetProperty Id="EnsureAllApplicationPackagesPermisssions" Value="[MozcDir]" Before="EnsureAllApplicationPackagesPermisssions" Sequence="execute" />
-      <SetProperty Id="InstallMozcFirewallRules" Value="[MozcDir]" Before="InstallMozcFirewallRules" Sequence="execute" />
-      <SetProperty Id="CleanupOldTipFiles" Value="[MozcDir]|[SakiyomiPreviousDir]" Before="CleanupOldTipFiles" Sequence="execute" />
       <!--
         RemoveExistingProducts needs to be scheduled between InstallExecute and
         InstallFinalize to correctly deal with errors which occur when the old
