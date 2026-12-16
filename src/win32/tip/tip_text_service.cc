@@ -52,6 +52,7 @@
 #include "absl/log/log.h"
 #include "base/const.h"
 #include "base/process.h"
+#include "base/sakiyomi_urls.h"
 #include "base/update_util.h"
 #include "base/win32/com.h"
 #include "base/win32/com_implements.h"
@@ -201,7 +202,9 @@ constexpr GUID kTipFunctionProvider = {
 
 #else  // GOOGLE_JAPANESE_INPUT_BUILD
 
-constexpr char kHelpUrl[] = "https://github.com/koyasi777/mozkey";
+// sakiyomi: the help item opens sakiyomi's GitHub page (the one repository
+// constant in base/sakiyomi_urls.h).
+constexpr const char* kHelpUrl = ::mozc::sakiyomi_urls::kRepositoryUrl;
 constexpr wchar_t kTaskWindowClassName[] =
     L"Mozc Immersive Task Message Window";
 constexpr wchar_t kThemeWindowClassName[] =

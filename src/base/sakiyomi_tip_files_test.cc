@@ -123,5 +123,94 @@ TEST(SakiyomiTipFilesTest, TipFilesToRemoveWithoutKeep) {
   EXPECT_TRUE(TipFilesToRemove({}, {}).empty());
 }
 
+TEST(SakiyomiTipFilesTest, IsLeftoverTipFileName) {
+  EXPECT_TRUE(IsLeftoverTipFileName("mozc_tip64_000001db4c2a9f10.dll"));
+  EXPECT_TRUE(IsLeftoverTipFileName("MOZC_TIP32_000001DB4C2A9F10.DLL"));
+  EXPECT_TRUE(IsLeftoverTipFileName("mozc_tip32.dll"));
+  EXPECT_TRUE(IsLeftoverTipFileName("Mozc_Tip64.dll"));
+  EXPECT_FALSE(IsLeftoverTipFileName("mozc_tip64x.dll"));
+  EXPECT_FALSE(IsLeftoverTipFileName("mozc_tip64arm.dll"));
+  EXPECT_FALSE(IsLeftoverTipFileName("mozc_server.exe"));
+  EXPECT_FALSE(IsLeftoverTipFileName("notes.txt"));
+  EXPECT_FALSE(IsLeftoverTipFileName("mozc_tip64.dll.bak"));
+  EXPECT_FALSE(IsLeftoverTipFileName(""));
+}
+
+TEST(SakiyomiTipFilesTest, IsTip32FileName) {
+  EXPECT_TRUE(IsTip32FileName("mozc_tip32.dll"));
+  EXPECT_TRUE(IsTip32FileName("MOZC_TIP32.DLL"));
+  EXPECT_TRUE(IsTip32FileName("mozc_tip32_000001db4c2a9f10.dll"));
+  EXPECT_FALSE(IsTip32FileName("mozc_tip64_000001db4c2a9f10.dll"));
+  EXPECT_FALSE(IsTip32FileName("mozc_tip64.dll"));
+  EXPECT_FALSE(IsTip32FileName("mozc_tip32_x.dll"));
+}
+
+TEST(SakiyomiTipFilesTest, TrimAndParent) {
+  EXPECT_EQ(TrimTrailingSeparators("C:\\Program Files (x86)\\sakiyomi\\"),
+            "C:\\Program Files (x86)\\sakiyomi");
+  EXPECT_EQ(TrimTrailingSeparators("C:\\a\\\\/"), "C:\\a");
+  EXPECT_EQ(TrimTrailingSeparators(""), "");
+  EXPECT_EQ(ParentDirectory("C:\\Program Files (x86)\\sakiyomi\\"),
+            "C:\\Program Files (x86)");
+  EXPECT_EQ(ParentDirectory("C:\\Mozc"), "C:");
+  EXPECT_EQ(ParentDirectory("C:"), "");
+  EXPECT_EQ(ParentDirectory(""), "");
+}
+
+TEST(SakiyomiTipFilesTest, SplitCustomActionData) {
+  const std::vector<std::string> expected = {
+      "C:\\Program Files (x86)\\sakiyomi", "C:\\Program Files (x86)\\Mozc"};
+  EXPECT_EQ(SplitCustomActionData(
+                "C:\\Program Files (x86)\\sakiyomi\\|"
+                "C:\\Program Files (x86)\\Mozc"),
+            expected);
+  const std::vector<std::string> one = {"C:\\Program Files (x86)\\sakiyomi"};
+  EXPECT_EQ(SplitCustomActionData("C:\\Program Files (x86)\\sakiyomi\\|"),
+            one);
+  EXPECT_EQ(SplitCustomActionData("C:\\Program Files (x86)\\sakiyomi\\"),
+            one);
+  EXPECT_TRUE(SplitCustomActionData("").empty());
+  EXPECT_TRUE(SplitCustomActionData("|").empty());
+}
+
+TEST(SakiyomiTipFilesTest, LegacyInstallDirsFromUpgrade) {
+  // Upgrade from a build in "Mozc": the previous folder and the fallback
+  // are the same folder, listed once.
+  const std::vector<std::string> expected = {"C:\\Program Files (x86)\\Mozc"};
+  EXPECT_EQ(LegacyInstallDirs("C:\\Program Files (x86)\\sakiyomi\\",
+                              "C:\\Program Files (x86)\\MOZC", "Mozc"),
+            std::vector<std::string>{"C:\\Program Files (x86)\\MOZC"});
+  EXPECT_EQ(LegacyInstallDirs("C:\\Program Files (x86)\\sakiyomi\\",
+                              "", "Mozc"),
+            expected);
+}
+
+TEST(SakiyomiTipFilesTest, LegacyInstallDirsNeverTheInstallDir) {
+  // Reinstall of the same layout: the previous folder is the install folder.
+  const std::vector<std::string> expected = {"C:\\Program Files (x86)\\Mozc"};
+  EXPECT_EQ(LegacyInstallDirs("C:\\Program Files (x86)\\sakiyomi\\",
+                              "C:\\Program Files (x86)\\Sakiyomi", "Mozc"),
+            expected);
+  // A build that still installs into "Mozc" has nothing to clean.
+  EXPECT_TRUE(LegacyInstallDirs("C:\\Program Files (x86)\\Mozc\\",
+                                "C:\\Program Files (x86)\\Mozc", "Mozc")
+                  .empty());
+}
+
+TEST(SakiyomiTipFilesTest, LegacyInstallDirsOtherPreviousFolder) {
+  const std::vector<std::string> expected = {
+      "D:\\Apps\\Mozc", "C:\\Program Files (x86)\\Mozc"};
+  EXPECT_EQ(LegacyInstallDirs("C:\\Program Files (x86)\\sakiyomi",
+                              "D:\\Apps\\Mozc\\", "Mozc"),
+            expected);
+}
+
+TEST(SakiyomiTipFilesTest, LegacyInstallDirsSkipsRoots) {
+  EXPECT_TRUE(LegacyInstallDirs("C:\\sakiyomi", "C:\\", "").empty());
+  EXPECT_TRUE(LegacyInstallDirs("sakiyomi", "", "Mozc").empty());
+  const std::vector<std::string> expected = {"C:\\Mozc"};
+  EXPECT_EQ(LegacyInstallDirs("C:\\sakiyomi", "C:", "Mozc"), expected);
+}
+
 }  // namespace
 }  // namespace mozc::sakiyomi_tip

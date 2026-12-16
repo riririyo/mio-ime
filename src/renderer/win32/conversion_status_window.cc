@@ -112,7 +112,8 @@ std::wstring StatusText(ConversionDisplayStatus state,
   if (label == config::Config::CONVERSION_STATUS_COLOR_ONLY) return L"";
   if (label == config::Config::CONVERSION_STATUS_SYMBOL) {
     switch (state) {
-      case ConversionDisplayStatus::kMozc: return L"M";
+      // sakiyomi: "s" (sakiyomi) for the normal conversion (was "M", Mozc).
+      case ConversionDisplayStatus::kMozc: return L"s";
       case ConversionDisplayStatus::kZenzPending: return L"…";
       case ConversionDisplayStatus::kZenz: return L"Z";
       case ConversionDisplayStatus::kReading: return L"あ";

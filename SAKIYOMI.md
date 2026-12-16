@@ -1681,3 +1681,120 @@ trusted-URL check accepts exactly what it accepted before (tested).
 from `%TEMP%` (policies that forbid programs in the temp folder make the
 window run from the install folder instead), stopping the processes, the
 elevated quiet install and the restart of the processes afterwards.
+
+## Round 9: names and install folder
+
+Every name a person sees on Windows now says sakiyomi, and the program
+folder moved from `C:\Program Files (x86)\Mozc` to
+`C:\Program Files (x86)\sakiyomi`. Settings and learned words do not move:
+the profile folder (`%USERPROFILE%\AppData\LocalLow\Mozc`) and the registry
+key `HKCU\Software\Mozc Project\Mozc` keep their names, because they come
+from `kProductNameInEnglish` / `kCompanyNameInEnglish` in `base/const.h`,
+which stay "Mozc" / "Mozc Project" on purpose. Nothing at run time depends on
+the MSI's Manufacturer or on the shown product name.
+
+### Shown names
+
+| Where | Before | Now |
+| --- | --- | --- |
+| Apps / Programs and Features: publisher | koyasi777 | SUZU（元: koyasi777 / Google） |
+| File properties: company, copyright | koyasi777, "Portions Copyright Google LLC" | SUZU（元: koyasi777 / Google）, "© 2026 SUZU, © 2026 koyasi777, © 2010-2026 Google LLC." |
+| File properties: description | "Mozc ..." / "sakiyomi TIP Module" | sakiyomi 変換エンジン, 候補ウィンドウ, ツール, 入力モジュール, コピー棚・起動補助, キャッシュサービス, インストール補助, 予測の部品 (Zenz) |
+| Services | Mozc Cache Service | sakiyomi キャッシュサービス (internal name SakiyomiCacheService) |
+| Task Manager startup list | Mozc Prelauncher | sakiyomi |
+| Firewall rules | Mozc Offline - Block ... outbound | sakiyomi Offline - Block ... outbound |
+| TSF / language bar names | Mozc | sakiyomi (TSF description, configuration item "sakiyomi の設定", search candidate provider, reconversion, touch keyboard) |
+| Help menu | github.com/koyasi777/mozkey | `sakiyomi_urls::kRepositoryUrl` |
+| Status badge (symbol style) | M | s |
+
+LICENSE, THIRD_PARTY_NOTICES and the license page are unchanged.
+
+### Why the cache service has a new internal name
+
+Windows Installer derives each component's ID from its target path. The
+new folder gives every component in it a new ID, so when the old package is
+removed during the upgrade it also removes everything that belonged to its
+components, including the service it installed. If the new package installed
+a service with the same name "MozcCacheService", the old package's removal
+(which runs right after the new install, see below) would delete it again.
+So the service is now `SakiyomiCacheService`. Its earlier setting (for
+example "disabled") is carried over: `BackupStateAsString` reads the old
+service when the new one does not exist yet.
+
+### How the upgrade from a "Mozc" folder works
+
+The MSI keeps its UpgradeCode, so every earlier build is upgraded in place.
+The order inside the install script:
+
+1. `ShutdownServer` (before the install) stops the running programs in the
+   old folder, as before.
+2. `InstallFiles` writes the new files into the new folder.
+3. `RegisterTIP64` registers the input method from the **new** folder. It
+   used to run after the old package was removed; it now runs before. The
+   registry key of the registered input method is where every sakiyomi
+   program looks for the install folder (`SystemUtil::GetServerDirectory`),
+   and the input method in an open application gives up for the rest of that
+   application's life if it cannot start the converter. So the registry must
+   never name a folder whose files are already gone. The old package does
+   not touch the registration when it is removed for an upgrade.
+   Deferred actions get the folder from the package (`[MozcDir]`), not from
+   the registry, because the registry still names the old folder until here.
+4. `StopLegacyFolderPrograms` stops sakiyomi programs that were started
+   again from the old folder by typing during the install (only programs
+   whose file lives in that folder).
+5. `RemoveExistingProducts` removes the old package: its files, its service
+   MozcCacheService, its "Mozc Prelauncher" startup value and its old
+   firewall rules. The new package also removes a leftover
+   "Mozc Prelauncher" value itself.
+6. `RestoreServiceState` starts SakiyomiCacheService (with the carried-over
+   setting), then the firewall rules are written for the new folder.
+7. `CleanupOldTipFiles` (commit) cleans the old folder.
+
+Open applications keep the old input method DLL loaded (a copy that
+sakiyomi made itself, not tracked by the MSI). It reads the registry on each
+start of the converter, so it starts the converter from the new folder. That
+copy cannot be deleted while it is loaded; it is deleted at the next restart
+of Windows (`MoveFileEx` with `MOVEFILE_DELAY_UNTIL_REBOOT`). No restart is
+asked for and none is needed.
+
+### What is deleted in the old folder
+
+Only in a folder that is the folder registered before this install, or
+`<Program Files (x86)>\Mozc` when it holds no `mozc_server.exe` (another
+program called Mozc may live there), never the new folder, never a folder
+that is a link, and never a folder the registered input method lives in:
+
+- files with sakiyomi's input method DLL names (`mozc_tip32.dll`,
+  `mozc_tip64.dll`, `mozc_tip32_<16 hex>.dll`, `mozc_tip64_<16 hex>.dll`),
+  now or at the next restart when in use;
+- the sub folders `tip`, `models`, `licenses`, `documents`, `platforms` and
+  the folder itself, each only when it is empty (`RemoveDirectory`; when it
+  fails, a delete at the next restart, which Windows also does only for an
+  empty folder).
+
+Any other file stays, and then the folder stays too. The uninstall
+(`RemoveVersionedTipFiles`) does the same for an old folder that is still
+there.
+
+### If the install fails
+
+- Fresh install: `RegisterTIPRollback64` unregisters the input method, as
+  before.
+- Upgrade: the old package's own rollback puts its files back, and
+  `RestoreTipRegistrationRollback` registers the input method DLLs that were
+  registered before the install (saved by `SaveCustomActionData`), when both
+  files exist. A failed upgrade can leave one input method DLL copy in an
+  otherwise empty `sakiyomi` folder (the old package's rollback registers a
+  copy in the folder the registry names at that moment); it does no harm and
+  is removed by the next successful install.
+
+### Not verified on a real PC yet
+
+The CI builds the MSI but does not install it. Still to check on Windows:
+the upgrade from a build with the "Mozc" folder with applications open
+(typing keeps working during and after it, no restart prompt), that the old
+folder is gone after the next restart, that the service shows as
+"sakiyomi キャッシュサービス" and keeps a "disabled" setting, that Task
+Manager's startup list shows one "sakiyomi" entry, and that a rolled-back
+upgrade leaves the old version working. If an upgrade from an old version
+ever fails, uninstall sakiyomi in "アプリ" and install the new version.

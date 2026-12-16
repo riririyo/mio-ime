@@ -137,4 +137,88 @@ std::vector<std::string> TipFilesToRemove(
   return result;
 }
 
+bool IsLeftoverTipFileName(std::string_view file_name) {
+  return IsVersionedTipName(file_name) ||
+         EqualsIgnoreCaseAscii(file_name, "mozc_tip32.dll") ||
+         EqualsIgnoreCaseAscii(file_name, "mozc_tip64.dll");
+}
+
+bool IsTip32FileName(std::string_view file_name) {
+  constexpr std::string_view kPrefix32 = "mozc_tip32_";
+  if (EqualsIgnoreCaseAscii(file_name, "mozc_tip32.dll")) {
+    return true;
+  }
+  return IsVersionedTipName(file_name) &&
+         EqualsIgnoreCaseAscii(file_name.substr(0, kPrefix32.size()),
+                               kPrefix32);
+}
+
+std::string TrimTrailingSeparators(std::string_view path) {
+  while (!path.empty() && (path.back() == '\\' || path.back() == '/')) {
+    path.remove_suffix(1);
+  }
+  return std::string(path);
+}
+
+std::string ParentDirectory(std::string_view path) {
+  const std::string trimmed = TrimTrailingSeparators(path);
+  const size_t pos = trimmed.find_last_of("\\/");
+  if (pos == std::string::npos) {
+    return "";
+  }
+  return TrimTrailingSeparators(std::string_view(trimmed).substr(0, pos));
+}
+
+std::vector<std::string> SplitCustomActionData(std::string_view data) {
+  std::vector<std::string> parts;
+  while (true) {
+    const size_t pos = data.find('|');
+    const std::string part = TrimTrailingSeparators(data.substr(0, pos));
+    if (!part.empty()) {
+      parts.push_back(part);
+    }
+    if (pos == std::string_view::npos) {
+      break;
+    }
+    data.remove_prefix(pos + 1);
+  }
+  return parts;
+}
+
+std::vector<std::string> LegacyInstallDirs(std::string_view install_dir,
+                                           std::string_view previous_dir,
+                                           std::string_view legacy_dir_name) {
+  const std::string install = TrimTrailingSeparators(install_dir);
+  std::vector<std::string> candidates;
+  candidates.push_back(TrimTrailingSeparators(previous_dir));
+  const std::string parent = ParentDirectory(install);
+  if (!parent.empty() && !legacy_dir_name.empty()) {
+    candidates.push_back(parent + "\\" + std::string(legacy_dir_name));
+  }
+  std::vector<std::string> result;
+  for (const std::string& dir : candidates) {
+    if (dir.empty() || ParentDirectory(dir).empty()) {
+      continue;
+    }
+    // A drive root ("C:") is never a candidate.
+    if (dir.size() <= 3 && dir.find(':') != std::string::npos) {
+      continue;
+    }
+    if (!install.empty() && EqualsIgnoreCaseAscii(dir, install)) {
+      continue;
+    }
+    bool seen = false;
+    for (const std::string& other : result) {
+      if (EqualsIgnoreCaseAscii(dir, other)) {
+        seen = true;
+        break;
+      }
+    }
+    if (!seen) {
+      result.push_back(dir);
+    }
+  }
+  return result;
+}
+
 }  // namespace mozc::sakiyomi_tip

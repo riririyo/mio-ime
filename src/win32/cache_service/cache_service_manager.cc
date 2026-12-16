@@ -163,7 +163,9 @@ bool DeserializeFromBase64WString(const std::wstring& src,
 //    In this case, |handle| owns a nullptr handle.
 // Otherwise, returns false.
 bool GetCacheService(DWORD service_controller_rights, DWORD service_rights,
-                     ScopedSCHandle* handle) {
+                     ScopedSCHandle* handle,
+                     const wchar_t* service_name =
+                         CacheServiceManager::GetServiceName()) {
   if (handle == nullptr) {
     return false;
   }
@@ -175,8 +177,8 @@ bool GetCacheService(DWORD service_controller_rights, DWORD service_rights,
     return false;
   }
 
-  ScopedSCHandle service_handle(::OpenService(
-      sc_handle.get(), CacheServiceManager::GetServiceName(), service_rights));
+  ScopedSCHandle service_handle(
+      ::OpenService(sc_handle.get(), service_name, service_rights));
   const int error = ::GetLastError();
 
   if (!service_handle && ERROR_SERVICE_DOES_NOT_EXIST != error) {
@@ -535,6 +537,18 @@ bool CacheServiceManager::BackupStateAsString(std::wstring* result) {
     // |GetCacheService| returns true.  We can conclude any other error
     // occurred.
     return false;
+  }
+  if (!service_handle) {
+    // sakiyomi round 9: the service got a new name. On the first upgrade
+    // only the service of the old package exists; keep its settings (for
+    // example "disabled") for the new one. Any error here just means the
+    // defaults below are used.
+    ScopedSCHandle legacy_handle;
+    if (GetCacheService(SC_MANAGER_CONNECT | GENERIC_READ,
+                        SERVICE_QUERY_STATUS | SERVICE_QUERY_CONFIG,
+                        &legacy_handle, kLegacyMozcCacheServiceName)) {
+      service_handle = std::move(legacy_handle);
+    }
   }
 
   // If the cachse service is actually installed, |service_handle| should have

@@ -276,6 +276,7 @@ mozc_cc_library(
         ":tip_ui_handler",
         "//base:const",
         "//base:process",
+        "//base:sakiyomi_urls",
         "//base:system_util",
         "//base:update_util",
         "//base/win32:com",

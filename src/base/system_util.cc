@@ -503,8 +503,10 @@ std::string SystemUtil::GetServerDirectory() {
                          kCompanyNameInEnglish),
       kProductNameInEnglish);
 #else   // GOOGLE_JAPANESE_INPUT_BUILD
+  // sakiyomi round 9: the install folder is "sakiyomi" (was "Mozc"). This is
+  // only a fallback; normally the folder comes from the registered TIP above.
   return FileUtil::JoinPath(ProgramFilesX86Cache::GetInstance()->path(),
-                            kProductNameInEnglish);
+                            kInstallDirectoryName);
 #endif  // GOOGLE_JAPANESE_INPUT_BUILD
 
 #elif defined(__APPLE__)

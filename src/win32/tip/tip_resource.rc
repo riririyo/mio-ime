@@ -126,7 +126,7 @@ END
   #if defined(GOOGLE_JAPANESE_INPUT_BUILD)
     #define MOZC_RES_FILE_DESCRIPTION "Google 日本語入力 TIP モジュール"
   #elif defined(MOZC_BUILD)
-    #define MOZC_RES_FILE_DESCRIPTION "sakiyomi TIP Module"
+    #define MOZC_RES_FILE_DESCRIPTION "sakiyomi 入力モジュール"
   #endif
 #endif
 #ifndef MOZC_RES_FILETYPE
@@ -163,7 +163,7 @@ BEGIN
     IDS_MY_INFO             "自分の情報（メアドなど）"
     IDS_CHECK_UPDATE        "更新を確認"
     IDS_SMALL_LM            "小さなAI（予測）をオン/オフ"
-    IDS_TYPING_HISTORY      "ドラレコ（打った文字の履歴）"
+    IDS_TYPING_HISTORY      "モジレコ（打った文字の記録）"
     IDS_WELCOME             "はじめに"
     IDS_HELP                "ヘルプ"
     IDS_CANCEL              "キャンセル"

@@ -44,7 +44,7 @@ LANGUAGE LANG_JAPANESE, SUBLANG_DEFAULT
   #if defined(GOOGLE_JAPANESE_INPUT_BUILD)
     #define MOZC_RES_FILE_DESCRIPTION "Google 日本語入力 キャッシュサービス"
   #elif defined(MOZC_BUILD)
-    #define MOZC_RES_FILE_DESCRIPTION "Mozc Cache Service"
+    #define MOZC_RES_FILE_DESCRIPTION "sakiyomi キャッシュサービス"
   #endif
 #endif
 #ifndef MOZC_RES_FILETYPE
@@ -66,12 +66,14 @@ STRINGTABLE LANGUAGE LANG_JAPANESE, SUBLANG_DEFAULT
 BEGIN
     // It is highly recommended not to translate the display name. (http://b/issue?id=2362557)
     // This helps users who want to control the service via "net" command from the command prompt and/or batch files.
+    // sakiyomi: the owner asked for a Japanese display name; "net stop" also
+    // accepts the service name "SakiyomiCacheService".
 #if defined(GOOGLE_JAPANESE_INPUT_BUILD)
     IDS_DISPLAYNAME         "Google Japanese Input Cache Service"
     IDS_DESCRIPTION         "Google 日本語入力 の辞書を常に物理メモリに配置し、変換を高速化します。停止しても日本語入力はできますが、パフォーマンスが低下する場合があります。"
 #elif defined(MOZC_BUILD)
-    IDS_DISPLAYNAME         "Mozc Cache Service"
-    IDS_DESCRIPTION         "Mozc の辞書を常に物理メモリに配置し、変換を高速化します。停止しても日本語入力はできますが、パフォーマンスが低下する場合があります。"
+    IDS_DISPLAYNAME         "sakiyomi キャッシュサービス"
+    IDS_DESCRIPTION         "sakiyomi の辞書をメモリに置いたままにして、変換を速くします。止めても日本語入力はできますが、少し遅くなることがあります。"
 #endif
 END
 
@@ -81,8 +83,8 @@ BEGIN
     IDS_DISPLAYNAME         "Google Japanese Input Cache Service"
     IDS_DESCRIPTION         "Always allocates conversion dictionary of Google Japanese input into physical memory."
 #elif defined(MOZC_BUILD)
-    IDS_DISPLAYNAME         "Mozc Cache Service"
-    IDS_DESCRIPTION         "Always allocates conversion dictionary of Mozc into physical memory."
+    IDS_DISPLAYNAME         "sakiyomi Cache Service"
+    IDS_DESCRIPTION         "Keeps the conversion dictionary of sakiyomi in physical memory."
 #endif
 END
 

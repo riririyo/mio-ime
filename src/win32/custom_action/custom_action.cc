@@ -97,6 +97,21 @@ std::wstring GetMozcComponentPath(const absl::string_view filename) {
       absl::StrCat(mozc::SystemUtil::GetServerDirectory(), "\\", filename));
 }
 
+// "<dir>\<filename>".
+std::wstring ComponentPathIn(const std::wstring& dir,
+                             const absl::string_view filename) {
+  return mozc::win32::StrCatW(dir, L"\\", mozc::win32::Utf8ToWide(filename));
+}
+
+// "C:\a\b.dll" -> "C:\a" (empty without a separator).
+std::wstring DirNameW(std::wstring_view path) {
+  const size_t pos = path.find_last_of(L"\\/");
+  if (pos == std::wstring_view::npos) {
+    return L"";
+  }
+  return std::wstring(path.substr(0, pos));
+}
+
 bool StringEqualsIgnoreCase(std::wstring_view lhs, std::wstring_view rhs) {
   if (lhs.size() != rhs.size()) {
     return false;
@@ -242,6 +257,65 @@ bool SetProperty(MSIHANDLE msi, const std::wstring_view name,
   return true;
 }
 
+// sakiyomi round 9 (names and install folder): deferred actions get the
+// install folder from the package ("[MozcDir]", see installer_oss_64bit.wxs)
+// as the first part of their CustomActionData ("<install dir>|<previous
+// dir>"). The registry (SystemUtil::GetServerDirectory) still names the old
+// folder during an upgrade until RegisterTIP has run, so it is only the
+// fallback for a call without data (an old package's rollback, a repair).
+std::vector<std::wstring> CustomActionDataParts(MSIHANDLE msi) {
+  const std::wstring data = GetProperty(msi, L"CustomActionData");
+  std::vector<std::wstring> parts;
+  for (const std::string& part : mozc::sakiyomi_tip::SplitCustomActionData(
+           mozc::win32::WideToUtf8(data))) {
+    parts.push_back(mozc::win32::Utf8ToWide(part));
+  }
+  return parts;
+}
+
+std::wstring RegisteredServerDirectory() {
+  return mozc::win32::Utf8ToWide(mozc::sakiyomi_tip::TrimTrailingSeparators(
+      mozc::SystemUtil::GetServerDirectory()));
+}
+
+// The install folder for a deferred action (no trailing backslash).
+std::wstring InstallDirFromData(MSIHANDLE msi) {
+  const std::vector<std::wstring> parts = CustomActionDataParts(msi);
+  if (!parts.empty()) {
+    return parts[0];
+  }
+  return RegisteredServerDirectory();
+}
+
+// The old install folders to look at (never the install folder itself):
+// the folder of the TIP registered before this install (second part of the
+// data) and "<Program Files (x86)>\Mozc", the folder of builds before
+// round 9. Another product (upstream Mozc) may use that last name too, so it
+// is only looked at when it is the previous folder or holds no
+// mozc_server.exe (sakiyomi's own leftovers after the old package was
+// removed never do).
+std::vector<std::wstring> LegacyDirsFromData(MSIHANDLE msi,
+                                             const std::wstring& install_dir) {
+  const std::vector<std::wstring> parts = CustomActionDataParts(msi);
+  const std::wstring previous = parts.size() >= 2 ? parts[1] : L"";
+  std::vector<std::wstring> dirs;
+  for (const std::string& dir : mozc::sakiyomi_tip::LegacyInstallDirs(
+           mozc::win32::WideToUtf8(install_dir),
+           mozc::win32::WideToUtf8(previous),
+           mozc::kLegacyInstallDirectoryName)) {
+    std::wstring wide_dir = mozc::win32::Utf8ToWide(dir);
+    if (!StringEqualsIgnoreCase(wide_dir, previous)) {
+      const std::wstring server =
+          ComponentPathIn(wide_dir, mozc::kMozcServerName);
+      if (::GetFileAttributesW(server.c_str()) != INVALID_FILE_ATTRIBUTES) {
+        continue;
+      }
+    }
+    dirs.push_back(std::move(wide_dir));
+  }
+  return dirs;
+}
+
 std::wstring FormatMessageByResourceId(int resourceID, ...) {
   wchar_t format_message[4096];
   {
@@ -381,16 +455,19 @@ struct MozcFirewallRule {
   const char* filename;
 };
 
+// The rule names are shown in the Windows firewall settings. Builds before
+// round 9 used "Mozc Offline - ..." names; the old package removes those
+// when it is uninstalled during the upgrade.
 constexpr MozcFirewallRule kMozcOfflineFirewallRules[] = {
-    {L"Mozc Offline - Block mozc_server outbound", "mozc_server.exe"},
-    {L"Mozc Offline - Block mozc_tool outbound", "mozc_tool.exe"},
-    {L"Mozc Offline - Block mozc_renderer outbound", "mozc_renderer.exe"},
-    {L"Mozc Offline - Block mozc_broker outbound", "mozc_broker.exe"},
-    {L"Mozc Offline - Block mozc_cache_service outbound",
+    {L"sakiyomi Offline - Block mozc_server outbound", "mozc_server.exe"},
+    {L"sakiyomi Offline - Block mozc_tool outbound", "mozc_tool.exe"},
+    {L"sakiyomi Offline - Block mozc_renderer outbound", "mozc_renderer.exe"},
+    {L"sakiyomi Offline - Block mozc_broker outbound", "mozc_broker.exe"},
+    {L"sakiyomi Offline - Block mozc_cache_service outbound",
      "mozc_cache_service.exe"},
-    {L"Mozc Offline - Block mozc_zenz_scorer outbound",
+    {L"sakiyomi Offline - Block mozc_zenz_scorer outbound",
      "mozc_zenz_scorer.exe"},
-    {L"Mozc Offline - Block llama-server outbound", "llama-server.exe"},
+    {L"sakiyomi Offline - Block llama-server outbound", "llama-server.exe"},
 };
 
 void DeleteFirewallRule(std::wstring_view rule_name) {
@@ -429,10 +506,12 @@ void AddFirewallRule(std::wstring_view rule_name, std::wstring_view program) {
 // the server directory and registers the COM server with that copy, so the
 // MSI never has to replace a DLL that applications have loaded.
 
-// Returns "<server dir>\tip\<filename>", the staged copy installed by the MSI.
-std::wstring StagedTipPath(const absl::string_view filename) {
-  return mozc::win32::Utf8ToWide(absl::StrCat(
-      mozc::SystemUtil::GetServerDirectory(), "\\tip\\", filename));
+// Returns "<install dir>\tip\<filename>", the staged copy installed by the
+// MSI.
+std::wstring StagedTipPath(const std::wstring& install_dir,
+                           const absl::string_view filename) {
+  return mozc::win32::StrCatW(install_dir, L"\\tip\\",
+                              mozc::win32::Utf8ToWide(filename));
 }
 
 // Copies the staged TIP DLL |filename| to a new versioned name in the server
@@ -440,10 +519,11 @@ std::wstring StagedTipPath(const absl::string_view filename) {
 // copy. Falls back to the unversioned path in the server directory when no
 // staged copy exists (older layout, universal build). Returns an empty string
 // if the copy fails.
-std::wstring InstallVersionedTip(const absl::string_view filename) {
-  const std::wstring staged_path = StagedTipPath(filename);
+std::wstring InstallVersionedTip(const std::wstring& install_dir,
+                                 const absl::string_view filename) {
+  const std::wstring staged_path = StagedTipPath(install_dir, filename);
   if (::GetFileAttributesW(staged_path.c_str()) == INVALID_FILE_ATTRIBUTES) {
-    return GetMozcComponentPath(filename);
+    return ComponentPathIn(install_dir, filename);
   }
 
   FILETIME file_time = {};
@@ -456,8 +536,8 @@ std::wstring InstallVersionedTip(const absl::string_view filename) {
   constexpr int kMaxAttempts = 10000;
   std::wstring dest_path;
   for (int i = 0; i < kMaxAttempts; ++i, ++stamp) {
-    std::wstring candidate = GetMozcComponentPath(
-        mozc::sakiyomi_tip::MakeVersionedTipName(filename, stamp));
+    std::wstring candidate = ComponentPathIn(
+        install_dir, mozc::sakiyomi_tip::MakeVersionedTipName(filename, stamp));
     if (::GetFileAttributesW(candidate.c_str()) == INVALID_FILE_ATTRIBUTES) {
       dest_path = std::move(candidate);
       break;
@@ -532,12 +612,40 @@ std::string TipFileBaseName(std::wstring_view path) {
   return mozc::win32::WideToUtf8(path);
 }
 
-// Removes the versioned TIP DLL copies in the server directory. When
+// Deletes `path` now, or at the next reboot when it is in use (an
+// application still has the DLL loaded). Windows Installer is never told
+// about these files, so this does not cause a restart prompt.
+void DeleteNowOrAtReboot(const std::wstring& path) {
+  if (!::DeleteFileW(path.c_str())) {
+    ::MoveFileExW(path.c_str(), nullptr, MOVEFILE_DELAY_UNTIL_REBOOT);
+  }
+}
+
+// The file names (not folders) directly in `dir`.
+std::vector<std::string> FileNamesIn(const std::wstring& dir) {
+  std::vector<std::string> file_names;
+  const std::wstring pattern = mozc::win32::StrCatW(dir, L"\\*");
+  WIN32_FIND_DATAW find_data = {};
+  HANDLE find_handle = ::FindFirstFileW(pattern.c_str(), &find_data);
+  if (find_handle == INVALID_HANDLE_VALUE) {
+    return file_names;
+  }
+  do {
+    if ((find_data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0) {
+      continue;
+    }
+    file_names.push_back(mozc::win32::WideToUtf8(find_data.cFileName));
+  } while (::FindNextFileW(find_handle, &find_data));
+  ::FindClose(find_handle);
+  return file_names;
+}
+
+// Removes the versioned TIP DLL copies in `install_dir`. When
 // |keep_registered| is true, the copies currently registered as the COM server
 // (64-bit and 32-bit views) are kept. A copy that cannot be deleted because it
-// is in use is scheduled for deletion at the next reboot. Windows Installer is
-// never told about these files, so this does not cause a restart prompt.
-void RemoveTipFiles(const bool keep_registered) {
+// is in use is scheduled for deletion at the next reboot.
+void RemoveTipFiles(const std::wstring& install_dir,
+                    const bool keep_registered) {
   std::vector<std::string> keep_names;
   if (keep_registered) {
     const std::wstring tip64_path = ReadRegisteredTipPath(KEY_WOW64_64KEY);
@@ -551,37 +659,124 @@ void RemoveTipFiles(const bool keep_registered) {
     keep_names.push_back(TipFileBaseName(tip32_path));
   }
 
-  const std::wstring server_dir =
-      mozc::win32::Utf8ToWide(mozc::SystemUtil::GetServerDirectory());
-  if (server_dir.empty()) {
+  if (install_dir.empty()) {
     return;
   }
 
-  const std::wstring pattern =
-      mozc::win32::StrCatW(server_dir, L"\\mozc_tip*.dll");
-  WIN32_FIND_DATAW find_data = {};
-  HANDLE find_handle = ::FindFirstFileW(pattern.c_str(), &find_data);
-  if (find_handle == INVALID_HANDLE_VALUE) {
+  for (const std::string& name : mozc::sakiyomi_tip::TipFilesToRemove(
+           FileNamesIn(install_dir), keep_names)) {
+    DeleteNowOrAtReboot(mozc::win32::StrCatW(install_dir, L"\\",
+                                             mozc::win32::Utf8ToWide(name)));
+  }
+}
+
+// sakiyomi round 9: cleans an old install folder ("Program Files
+// (x86)\Mozc") after the move to the new folder. The old package removes its
+// own files while it is uninstalled during the upgrade; what can be left are
+// TIP DLLs that sakiyomi copied there itself (still loaded by applications
+// that were open during the update) and empty folders. Only those are
+// removed: files with sakiyomi's TIP DLL names, then known sub folders and
+// the folder itself only when they are empty. A file in use is deleted at
+// the next reboot, and so is the folder, which Windows removes at restart
+// only when it is empty by then. Anything else in the folder (a file of
+// another program or of the person) is never touched, and the folder then
+// stays. The folder of a registered TIP is never touched.
+void CleanLegacyInstallDir(const std::wstring& dir,
+                           const std::wstring& install_dir) {
+  if (dir.empty() || StringEqualsIgnoreCase(dir, install_dir)) {
     return;
   }
-  std::vector<std::string> file_names;
-  do {
-    if ((find_data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0) {
+  const DWORD attributes = ::GetFileAttributesW(dir.c_str());
+  if (attributes == INVALID_FILE_ATTRIBUTES ||
+      (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0 ||
+      (attributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0) {
+    return;
+  }
+  constexpr REGSAM kViews[] = {KEY_WOW64_64KEY, KEY_WOW64_32KEY};
+  for (const REGSAM view : kViews) {
+    const std::wstring registered = ReadRegisteredTipPath(view);
+    if (!registered.empty() &&
+        StringEqualsIgnoreCase(DirNameW(registered), dir)) {
+      return;
+    }
+  }
+
+  for (const std::string& name : FileNamesIn(dir)) {
+    if (mozc::sakiyomi_tip::IsLeftoverTipFileName(name)) {
+      DeleteNowOrAtReboot(
+          mozc::win32::StrCatW(dir, L"\\", mozc::win32::Utf8ToWide(name)));
+    }
+  }
+
+  // Sub folders of the old package. RemoveDirectoryW only removes an empty
+  // folder; the reboot entry likewise only removes it when it is empty.
+  constexpr const wchar_t* kKnownSubDirs[] = {
+      L"tip", L"models", L"licenses", L"documents", L"platforms",
+  };
+  for (const wchar_t* sub : kKnownSubDirs) {
+    const std::wstring path = mozc::win32::StrCatW(dir, L"\\", sub);
+    const DWORD sub_attributes = ::GetFileAttributesW(path.c_str());
+    if (sub_attributes == INVALID_FILE_ATTRIBUTES ||
+        (sub_attributes & FILE_ATTRIBUTE_DIRECTORY) == 0 ||
+        (sub_attributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0) {
       continue;
     }
-    file_names.push_back(mozc::win32::WideToUtf8(find_data.cFileName));
-  } while (::FindNextFileW(find_handle, &find_data));
-  ::FindClose(find_handle);
-
-  for (const std::string& name :
-       mozc::sakiyomi_tip::TipFilesToRemove(file_names, keep_names)) {
-    const std::wstring path = mozc::win32::StrCatW(
-        server_dir, L"\\", mozc::win32::Utf8ToWide(name));
-    if (!::DeleteFileW(path.c_str())) {
-      // Still loaded by an application: remove it at the next reboot.
+    if (!::RemoveDirectoryW(path.c_str())) {
       ::MoveFileExW(path.c_str(), nullptr, MOVEFILE_DELAY_UNTIL_REBOOT);
     }
   }
+
+  if (!::RemoveDirectoryW(dir.c_str())) {
+    ::MoveFileExW(dir.c_str(), nullptr, MOVEFILE_DELAY_UNTIL_REBOOT);
+  }
+}
+
+// sakiyomi round 9: programs that may still run from an old install folder.
+// The updater and ShutdownServer stop them before the install; a program
+// started again by typing during the install (the TIP still found the old
+// folder in the registry then) is stopped here, after RegisterTIP and before
+// the old package is removed, so that its files can be removed and new
+// starts use the new folder. The cache service is a Windows service and is
+// stopped by the old package itself.
+void StopProgramsInDir(const std::wstring& dir) {
+  constexpr const wchar_t* kProgramNames[] = {
+      L"mozc_server.exe",      L"mozc_renderer.exe", L"mozc_broker.exe",
+      L"mozc_tool.exe",        L"mozc_zenz_scorer.exe",
+      L"llama-server.exe",
+  };
+  HANDLE snapshot = ::CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+  if (snapshot == INVALID_HANDLE_VALUE) {
+    return;
+  }
+  PROCESSENTRY32W entry = {};
+  entry.dwSize = sizeof(entry);
+  if (::Process32FirstW(snapshot, &entry)) {
+    do {
+      bool known = false;
+      for (const wchar_t* name : kProgramNames) {
+        if (StringEqualsIgnoreCase(entry.szExeFile, name)) {
+          known = true;
+          break;
+        }
+      }
+      if (!known) {
+        continue;
+      }
+      const std::wstring image = GetProcessImagePath(entry.th32ProcessID);
+      if (image.empty() || !StringEqualsIgnoreCase(DirNameW(image), dir)) {
+        continue;
+      }
+      HANDLE process = ::OpenProcess(PROCESS_TERMINATE | SYNCHRONIZE, FALSE,
+                                     entry.th32ProcessID);
+      if (process == nullptr) {
+        continue;
+      }
+      ::TerminateProcess(process, 0);
+      ::WaitForSingleObject(process, 3000);
+      ::CloseHandle(process);
+    } while (::Process32NextW(snapshot, &entry));
+  }
+  ::CloseHandle(snapshot);
 }
 
 }  // namespace
@@ -606,13 +801,14 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD ul_reason_for_call,
 // [Return='ignore']
 UINT __stdcall EnsureAllApplicationPackagesPermisssions(MSIHANDLE msi_handle) {
   DEBUG_BREAK_FOR_DEBUGGER();
+  const std::wstring install_dir = InstallDirFromData(msi_handle);
   if (!mozc::WinSandbox::EnsureAllApplicationPackagesPermisssion(
-          GetMozcComponentPath(mozc::kMozcServerName),
+          ComponentPathIn(install_dir, mozc::kMozcServerName),
           mozc::WinSandbox::AppContainerVisibilityType::kProgramFiles)) {
     return ERROR_INSTALL_FAILURE;
   }
   if (!mozc::WinSandbox::EnsureAllApplicationPackagesPermisssion(
-          GetMozcComponentPath(mozc::kMozcRenderer),
+          ComponentPathIn(install_dir, mozc::kMozcRenderer),
           mozc::WinSandbox::AppContainerVisibilityType::kProgramFiles)) {
     return ERROR_INSTALL_FAILURE;
   }
@@ -620,7 +816,7 @@ UINT __stdcall EnsureAllApplicationPackagesPermisssions(MSIHANDLE msi_handle) {
   // use the registered paths when they are available.
   std::wstring tip32_path = ReadRegisteredTipPath(KEY_WOW64_32KEY);
   if (tip32_path.empty()) {
-    tip32_path = GetMozcComponentPath(mozc::kMozcTIP32);
+    tip32_path = ComponentPathIn(install_dir, mozc::kMozcTIP32);
   }
   if (!mozc::WinSandbox::EnsureAllApplicationPackagesPermisssion(
           tip32_path,
@@ -629,7 +825,7 @@ UINT __stdcall EnsureAllApplicationPackagesPermisssions(MSIHANDLE msi_handle) {
   }
   std::wstring tip64_path = ReadRegisteredTipPath(KEY_WOW64_64KEY);
   if (tip64_path.empty()) {
-    tip64_path = GetMozcComponentPath(mozc::kMozcTIP64);
+    tip64_path = ComponentPathIn(install_dir, mozc::kMozcTIP64);
   }
   if (!mozc::WinSandbox::EnsureAllApplicationPackagesPermisssion(
           tip64_path,
@@ -825,6 +1021,21 @@ UINT __stdcall SaveCustomActionData(MSIHANDLE msi_handle) {
     LOG_ERROR_FOR_OMAHA();
     return ERROR_INSTALL_FAILURE;
   }
+
+  // sakiyomi round 9: where the input method is registered before this
+  // install. SakiyomiPreviousDir is the old install folder (cleaned after the
+  // install, see CleanupOldTipFiles); RestoreTipRegistrationRollback puts the
+  // registration back if the install is rolled back after RegisterTIP.
+  // Neither is needed for the install itself, so failures are ignored.
+  const std::wstring tip64_path = ReadRegisteredTipPath(KEY_WOW64_64KEY);
+  const std::wstring tip32_path = ReadRegisteredTipPath(KEY_WOW64_32KEY);
+  SetProperty(msi_handle, L"SakiyomiPreviousDir", DirNameW(tip64_path));
+  if (!tip64_path.empty() && !tip32_path.empty() &&
+      tip64_path.find(L'|') == std::wstring::npos &&
+      tip32_path.find(L'|') == std::wstring::npos) {
+    SetProperty(msi_handle, L"RestoreTipRegistrationRollback",
+                mozc::win32::StrCatW(tip64_path, L"|", tip32_path));
+  }
   return ERROR_SUCCESS;
 }
 
@@ -855,8 +1066,9 @@ UINT __stdcall StopCacheService(MSIHANDLE msi_handle) {
 UINT __stdcall InstallMozcFirewallRules(MSIHANDLE msi_handle) {
   DEBUG_BREAK_FOR_DEBUGGER();
 
+  const std::wstring install_dir = InstallDirFromData(msi_handle);
   for (const MozcFirewallRule& rule : kMozcOfflineFirewallRules) {
-    AddFirewallRule(rule.name, GetMozcComponentPath(rule.filename));
+    AddFirewallRule(rule.name, ComponentPathIn(install_dir, rule.filename));
   }
 
   // Firewall rule installation is best-effort. Do not block MSI installation
@@ -926,11 +1138,18 @@ UINT __stdcall RegisterTIP(MSIHANDLE msi_handle) {
                            &native_machine);
   const bool is_arm64_machine =
       SUCCEEDED(result) && native_machine == IMAGE_FILE_MACHINE_ARM64;
+  // sakiyomi round 9: the folder of this package, never the folder that the
+  // registry names (the old one during an upgrade).
+  const std::wstring install_dir = InstallDirFromData(msi_handle);
+  if (install_dir.empty()) {
+    LOG_ERROR_FOR_OMAHA();
+    return ERROR_INSTALL_FAILURE;
+  }
   // On x64, copy the staged DLL to a new versioned name so that a DLL already
   // loaded by applications is never overwritten (see InstallVersionedTip).
   const std::wstring tip64_path =
-      is_arm64_machine ? GetMozcComponentPath(mozc::kMozcTIP64X)
-                       : InstallVersionedTip(mozc::kMozcTIP64);
+      is_arm64_machine ? ComponentPathIn(install_dir, mozc::kMozcTIP64X)
+                       : InstallVersionedTip(install_dir, mozc::kMozcTIP64);
   if (tip64_path.empty()) {
     LOG_ERROR_FOR_OMAHA();
     UnregisterTIP(msi_handle);
@@ -947,7 +1166,8 @@ UINT __stdcall RegisterTIP(MSIHANDLE msi_handle) {
   }
 
   // Register 32-bit TIP COM server.
-  const std::wstring tip32_path = InstallVersionedTip(mozc::kMozcTIP32);
+  const std::wstring tip32_path =
+      InstallVersionedTip(install_dir, mozc::kMozcTIP32);
   if (tip32_path.empty()) {
     LOG_ERROR_FOR_OMAHA();
     UnregisterTIP(msi_handle);
@@ -1012,13 +1232,59 @@ UINT __stdcall UnregisterTIPRollback(MSIHANDLE msi_handle) {
 // [Return='ignore']
 UINT __stdcall CleanupOldTipFiles(MSIHANDLE msi_handle) {
   DEBUG_BREAK_FOR_DEBUGGER();
-  RemoveTipFiles(/*keep_registered=*/true);
+  const std::wstring install_dir = InstallDirFromData(msi_handle);
+  RemoveTipFiles(install_dir, /*keep_registered=*/true);
+  for (const std::wstring& dir : LegacyDirsFromData(msi_handle, install_dir)) {
+    CleanLegacyInstallDir(dir, install_dir);
+  }
   return ERROR_SUCCESS;
 }
 
 // [Return='ignore']
 UINT __stdcall RemoveVersionedTipFiles(MSIHANDLE msi_handle) {
   DEBUG_BREAK_FOR_DEBUGGER();
-  RemoveTipFiles(/*keep_registered=*/false);
+  const std::wstring install_dir = InstallDirFromData(msi_handle);
+  RemoveTipFiles(install_dir, /*keep_registered=*/false);
+  // An old folder that is still there (its files were in use at the last
+  // update and no restart happened since) is cleaned as well.
+  for (const std::wstring& dir : LegacyDirsFromData(msi_handle, install_dir)) {
+    CleanLegacyInstallDir(dir, install_dir);
+  }
+  return ERROR_SUCCESS;
+}
+
+// [Return='ignore']
+UINT __stdcall StopLegacyFolderPrograms(MSIHANDLE msi_handle) {
+  DEBUG_BREAK_FOR_DEBUGGER();
+  const std::wstring install_dir = InstallDirFromData(msi_handle);
+  for (const std::wstring& dir : LegacyDirsFromData(msi_handle, install_dir)) {
+    StopProgramsInDir(dir);
+  }
+  return ERROR_SUCCESS;
+}
+
+// [Return='ignore']
+UINT __stdcall RestoreTipRegistration(MSIHANDLE msi_handle) {
+  DEBUG_BREAK_FOR_DEBUGGER();
+  // "<64-bit TIP path>|<32-bit TIP path>" as SaveCustomActionData found them
+  // before the install. Both must be there and both files must exist.
+  const std::vector<std::wstring> parts = CustomActionDataParts(msi_handle);
+  if (parts.size() != 2) {
+    return ERROR_SUCCESS;
+  }
+  const std::wstring& tip64_path = parts[0];
+  const std::wstring& tip32_path = parts[1];
+  if (::GetFileAttributesW(tip64_path.c_str()) == INVALID_FILE_ATTRIBUTES ||
+      ::GetFileAttributesW(tip32_path.c_str()) == INVALID_FILE_ATTRIBUTES) {
+    return ERROR_SUCCESS;
+  }
+  mozc::ScopedCOMInitializer com_initializer;
+  mozc::win32::TsfRegistrar::RegisterCOMServer(
+      tip64_path.c_str(), tip64_path.length(),
+      mozc::win32::COMServerBitness::k64bit);
+  mozc::win32::TsfRegistrar::RegisterCOMServer(
+      tip32_path.c_str(), tip32_path.length(),
+      mozc::win32::COMServerBitness::k32bit);
+  mozc::win32::TsfRegistrar::RegisterProfiles(tip32_path);
   return ERROR_SUCCESS;
 }

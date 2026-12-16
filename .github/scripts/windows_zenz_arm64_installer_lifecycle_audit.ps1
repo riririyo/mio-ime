@@ -23,13 +23,13 @@ $LegacyDllHashes = [ordered]@{
 }
 
 $ExpectedFirewallRules = @(
-  "Mozc Offline - Block mozc_server outbound"
-  "Mozc Offline - Block mozc_tool outbound"
-  "Mozc Offline - Block mozc_renderer outbound"
-  "Mozc Offline - Block mozc_broker outbound"
-  "Mozc Offline - Block mozc_cache_service outbound"
-  "Mozc Offline - Block mozc_zenz_scorer outbound"
-  "Mozc Offline - Block llama-server outbound"
+  "sakiyomi Offline - Block mozc_server outbound"
+  "sakiyomi Offline - Block mozc_tool outbound"
+  "sakiyomi Offline - Block mozc_renderer outbound"
+  "sakiyomi Offline - Block mozc_broker outbound"
+  "sakiyomi Offline - Block mozc_cache_service outbound"
+  "sakiyomi Offline - Block mozc_zenz_scorer outbound"
+  "sakiyomi Offline - Block llama-server outbound"
 )
 
 New-Item -ItemType Directory -Force -Path $EvidenceDir | Out-Null
@@ -175,7 +175,7 @@ function Resolve-MozcInstallDir {
 
   $matches = @()
   foreach ($root in $roots) {
-    $candidate = Join-Path $root "Mozc"
+    $candidate = Join-Path $root "sakiyomi"
     if ((Test-Path (Join-Path $candidate "mozc_zenz_scorer.exe") -PathType Leaf) -and
         (Test-Path (Join-Path $candidate "llama-server.exe") -PathType Leaf) -and
         (Test-Path (Join-Path $candidate "models\zenz-v3.2-small-Q5_K_M.gguf") -PathType Leaf)) {
@@ -599,9 +599,9 @@ try {
   Assert-CurrentPayload $installDir
   Assert-FirewallRuleCount -Expected 7
 
-  $service = Get-Service -Name "MozcCacheService" -ErrorAction SilentlyContinue
+  $service = Get-Service -Name "SakiyomiCacheService" -ErrorAction SilentlyContinue
   if (-not $service) {
-    throw "MozcCacheService missing after upgrade."
+    throw "SakiyomiCacheService missing after upgrade."
   }
 
   Invoke-ScorerContextGate $installDir
@@ -650,9 +650,9 @@ try {
     }
   }
 
-  $serviceAfter = Get-Service -Name "MozcCacheService" -ErrorAction SilentlyContinue
+  $serviceAfter = Get-Service -Name "SakiyomiCacheService" -ErrorAction SilentlyContinue
   if ($serviceAfter -and $uninstallExit -ne 3010) {
-    throw "MozcCacheService remains after non-reboot uninstall."
+    throw "SakiyomiCacheService remains after non-reboot uninstall."
   }
 
   $summary = @(

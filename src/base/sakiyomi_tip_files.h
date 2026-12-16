@@ -65,6 +65,45 @@ std::vector<std::string> TipFilesToRemove(
     const std::vector<std::string>& file_names,
     const std::vector<std::string>& keep_names);
 
+// sakiyomi round 9 (names and install folder): the install folder moved from
+// "Program Files (x86)\Mozc" to "Program Files (x86)\sakiyomi". The
+// functions below decide which old folder to look at after an install and
+// which files in it are sakiyomi's own leftovers. Nothing else is ever
+// deleted there (see "Round 9: names and install folder" in SAKIYOMI.md).
+
+// True for the TIP DLL names that sakiyomi (or the old package) put directly
+// into an install folder: the versioned copies (IsVersionedTipName) and the
+// unversioned "mozc_tip32.dll" / "mozc_tip64.dll" of builds before the
+// versioned copies. ASCII case-insensitive. False for anything else.
+bool IsLeftoverTipFileName(std::string_view file_name);
+
+// True for "mozc_tip32.dll" and for versioned "mozc_tip32_<16 hex>.dll"
+// (ASCII case-insensitive). Used to recognise the 32-bit TIP DLL, whose
+// resources hold the input method icons.
+bool IsTip32FileName(std::string_view file_name);
+
+// Removes trailing '\' and '/' (a folder as Windows Installer writes it,
+// "C:\Program Files (x86)\sakiyomi\", becomes "...\sakiyomi").
+std::string TrimTrailingSeparators(std::string_view path);
+
+// "C:\a\b" -> "C:\a"; "" when there is no separator. Trailing separators
+// are removed first.
+std::string ParentDirectory(std::string_view path);
+
+// Splits custom action data "a|b|c" at '|'. Each part is trimmed of trailing
+// separators; empty parts are dropped.
+std::vector<std::string> SplitCustomActionData(std::string_view data);
+
+// The old install folders to clean after an install into `install_dir`:
+// `previous_dir` (the folder of the TIP that was registered before the
+// install, may be empty) and "<parent of install_dir>\<legacy_dir_name>".
+// Folders equal to `install_dir`, empty ones, ones without a parent (drive
+// roots) and duplicates are left out (ASCII case-insensitive comparison,
+// trailing separators ignored). Order: previous_dir first.
+std::vector<std::string> LegacyInstallDirs(std::string_view install_dir,
+                                           std::string_view previous_dir,
+                                           std::string_view legacy_dir_name);
+
 }  // namespace mozc::sakiyomi_tip
 
 #endif  // MOZC_BASE_SAKIYOMI_TIP_FILES_H_

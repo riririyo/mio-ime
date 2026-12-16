@@ -127,14 +127,14 @@ class ForwarderInfo:
   @property
   def file_description(self) -> str:
     return {
-        'Mozc': 'Mozc TIP Module Forwarder',
+        'Mozc': 'sakiyomi 入力モジュール (Arm64X)',
         'GoogleJapaneseInput': 'Google 日本語入力 TIP モジュール フォワーダー',
     }[self.branding]
 
   @property
   def product_name(self) -> str:
     return {
-        'Mozc': 'Mozc',
+        'Mozc': 'sakiyomi',
         'GoogleJapaneseInput': 'Google 日本語入力',
     }[self.branding]
 
@@ -152,7 +152,16 @@ class ForwarderInfo:
     original_file_name = self.forwarder_dll_name
     internal_name = str(pathlib.Path(original_file_name).stem)
     product_name = self.product_name
-    product_copyright = 'Google LLC'
+    # sakiyomi round 9: the same publisher and copyright as
+    # build_tools/mozc_win32_resource_template.rc.
+    company_name = {
+        'Mozc': 'SUZU（元: koyasi777 / Google）',
+        'GoogleJapaneseInput': 'Google LLC',
+    }[self.branding]
+    product_copyright = {
+        'Mozc': '© 2026 SUZU, © 2026 koyasi777, © 2010-2026 Google LLC.',
+        'GoogleJapaneseInput': 'Google LLC',
+    }[self.branding]
 
     return '\n'.join([
         '#include "winres.h"',
@@ -175,7 +184,7 @@ class ForwarderInfo:
         '    BEGIN',
         '        BLOCK "041104b0"',
         '        BEGIN',
-        f'            VALUE "CompanyName", "{product_copyright}"',
+        f'            VALUE "CompanyName", "{company_name}"',
         f'            VALUE "FileDescription", "{file_description}"',
         f'            VALUE "FileVersion", "{dot_separated_versoin}"',
         f'            VALUE "InternalName", "{internal_name}"',

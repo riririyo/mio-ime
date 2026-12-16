@@ -21,3 +21,5 @@ EXPORTS
     WriteApValueRollback
     CleanupOldTipFiles
     RemoveVersionedTipFiles
+    StopLegacyFolderPrograms
+    RestoreTipRegistration

@@ -153,19 +153,60 @@ std::wstring GetCurrentModuleDirectory() {
   }
 }
 
+// sakiyomi: the 32-bit TIP DLL is registered under a versioned name
+// ("mozc_tip32_<16 hex digits>.dll", see "Updating without a restart" in
+// SAKIYOMI.md), so a file name that starts with "mozc_tip32" and ends with
+// ".dll" is the TIP DLL too.
+bool IsTip32DllPath(const std::wstring& path) {
+  const size_t slash = path.find_last_of(L"\\/");
+  const std::wstring name =
+      slash == std::wstring::npos ? path : path.substr(slash + 1);
+  constexpr wchar_t kPrefix[] = L"mozc_tip32";
+  constexpr size_t kPrefixSize = std::size(kPrefix) - 1;
+  if (name.size() < kPrefixSize + 4) {
+    return false;
+  }
+  return ::CompareStringOrdinal(name.c_str(), static_cast<int>(kPrefixSize),
+                                kPrefix, static_cast<int>(kPrefixSize),
+                                TRUE) == CSTR_EQUAL &&
+         EndsWithCaseInsensitive(name, L".dll");
+}
+
+// The 32-bit TIP DLL registered as the COM server (32-bit registry view).
+std::wstring ReadRegisteredTip32Path() {
+  std::vector<wchar_t> buffer(32768);
+  DWORD size = static_cast<DWORD>(buffer.size() * sizeof(wchar_t));
+  const LSTATUS status = ::RegGetValueW(
+      HKEY_LOCAL_MACHINE,
+      L"SOFTWARE\\Classes\\CLSID\\{10A67BC8-22FA-4A59-90DC-2546652C56BF}\\"
+      L"InprocServer32",
+      nullptr, RRF_RT_REG_SZ | RRF_SUBKEY_WOW6432KEY, nullptr, buffer.data(),
+      &size);
+  if (status != ERROR_SUCCESS) {
+    return std::wstring();
+  }
+  return std::wstring(buffer.data());
+}
+
 std::wstring GetFallbackTsfProfileIconFile() {
+  const std::wstring registered = ReadRegisteredTip32Path();
+  if (!registered.empty() && IsTip32DllPath(registered)) {
+    return registered;
+  }
+
   const std::wstring module_dir = GetCurrentModuleDirectory();
   if (!module_dir.empty()) {
     return module_dir + L"\\mozc_tip32.dll";
   }
 
+  // sakiyomi round 9: the install folder is "sakiyomi" (was "Mozc").
   wchar_t program_files_x86[MAX_PATH] = {};
   const DWORD length = ::GetEnvironmentVariableW(
       L"ProgramFiles(x86)", program_files_x86, MAX_PATH);
   if (length > 0 && length < MAX_PATH) {
-    return std::wstring(program_files_x86) + L"\\Mozc\\mozc_tip32.dll";
+    return std::wstring(program_files_x86) + L"\\sakiyomi\\mozc_tip32.dll";
   }
-  return L"C:\\Program Files (x86)\\Mozc\\mozc_tip32.dll";
+  return L"C:\\Program Files (x86)\\sakiyomi\\mozc_tip32.dll";
 }
 
 bool ReadTsfProfileIconFile(std::wstring* icon_file) {
@@ -190,8 +231,7 @@ bool ReadTsfProfileIconFile(std::wstring* icon_file) {
 
 std::wstring GetTsfProfileIconFileToWrite() {
   std::wstring icon_file;
-  if (ReadTsfProfileIconFile(&icon_file) &&
-      EndsWithCaseInsensitive(icon_file, L"\\mozc_tip32.dll")) {
+  if (ReadTsfProfileIconFile(&icon_file) && IsTip32DllPath(icon_file)) {
     return icon_file;
   }
   return GetFallbackTsfProfileIconFile();

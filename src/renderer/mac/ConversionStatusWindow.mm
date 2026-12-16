@@ -41,7 +41,7 @@ NSString* Label(ConversionDisplayStatus status,
   if (mode == config::Config::CONVERSION_STATUS_COLOR_ONLY) return @"";
   if (mode == config::Config::CONVERSION_STATUS_SYMBOL) {
     switch (status) {
-      case ConversionDisplayStatus::kMozc: return @"M";
+      case ConversionDisplayStatus::kMozc: return @"s";
       case ConversionDisplayStatus::kZenzPending: return @"…";
       case ConversionDisplayStatus::kZenz: return @"Z";
       case ConversionDisplayStatus::kReading: return @"あ";
@@ -49,7 +49,7 @@ NSString* Label(ConversionDisplayStatus status,
     }
   }
   switch (status) {
-    case ConversionDisplayStatus::kMozc: return @"Mozc";
+    case ConversionDisplayStatus::kMozc: return @"sakiyomi";
     case ConversionDisplayStatus::kZenzPending: return @"Zenz…";
     case ConversionDisplayStatus::kZenz: return @"Zenz";
     case ConversionDisplayStatus::kReading: return @"入力中";

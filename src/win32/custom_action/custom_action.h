@@ -118,4 +118,15 @@ UINT __stdcall CleanupOldTipFiles(MSIHANDLE msi_handle);
 // returns ERROR_SUCCESS.
 UINT __stdcall RemoveVersionedTipFiles(MSIHANDLE msi_handle);
 
+// sakiyomi round 9 (install folder moved from "Mozc" to "sakiyomi"):
+// stops sakiyomi programs still running from an old install folder (after
+// RegisterTIP, before the old package is removed). CustomActionData:
+// "<install dir>|<previous dir>". Always returns ERROR_SUCCESS.
+UINT __stdcall StopLegacyFolderPrograms(MSIHANDLE msi_handle);
+
+// sakiyomi round 9: rollback action. Registers the TIP DLLs that were
+// registered before the install again (CustomActionData "<64-bit path>|<32-bit
+// path>", set by SaveCustomActionData). Always returns ERROR_SUCCESS.
+UINT __stdcall RestoreTipRegistration(MSIHANDLE msi_handle);
+
 #endif  // MOZC_WIN32_CUSTOM_ACTION_CUSTOM_ACTION_H_

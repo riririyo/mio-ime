@@ -58,8 +58,15 @@
     So we change the product ID for every new version.
   -->
   <!-- Mozkey's MSI technical version must remain greater than all released 3.33.x MSIs. -->
-  <Package Name="sakiyomi" Language="1041" Codepage="932" Version="$(var.MsiVersion)" Manufacturer="koyasi777" UpgradeCode="$(var.UpgradeCode)" InstallerVersion="500">
-    <SummaryInformation Keywords="Installer" Description="sakiyomi インストーラー" Manufacturer="koyasi777" Codepage="932" />
+  <!--
+    sakiyomi round 9: the publisher shown in "Apps" / "Programs and Features"
+    is SUZU; the original authors stay named as the license asks. Nothing at
+    run time depends on Manufacturer (registry keys use kCompanyNameInEnglish
+    in base/const.h), and the UpgradeCode is unchanged, so this package still
+    upgrades every earlier build.
+  -->
+  <Package Name="sakiyomi" Language="1041" Codepage="932" Version="$(var.MsiVersion)" Manufacturer="SUZU（元: koyasi777 / Google）" UpgradeCode="$(var.UpgradeCode)" InstallerVersion="500">
+    <SummaryInformation Keywords="Installer" Description="sakiyomi インストーラー" Manufacturer="SUZU（元: koyasi777 / Google）" Codepage="932" />
 
     <!--
        While obtaining the OS build number from the registry does not seem to be officially
@@ -224,6 +231,28 @@
     -->
     <CustomAction Id="CleanupOldTipFiles" DllEntry="CleanupOldTipFiles" Execute="commit" Impersonate="no" Return="ignore" BinaryRef="mozc_installer_helper.dll" />
     <CustomAction Id="RemoveVersionedTipFiles" DllEntry="RemoveVersionedTipFiles" Execute="deferred" Impersonate="no" Return="ignore" BinaryRef="mozc_installer_helper.dll" />
+    <!--
+      sakiyomi round 9: the install folder moved from "Program Files (x86)\Mozc"
+      to "Program Files (x86)\sakiyomi" (see "Round 9: names and install folder"
+      in SAKIYOMI.md).
+      - Deferred actions that work in the install folder get it as
+        CustomActionData ("[MozcDir]", set by the SetProperty elements below),
+        because during an upgrade the registry still names the old folder until
+        RegisterTIP has run.
+      - RegisterTIP runs before RemoveExistingProducts, so that the registry
+        never names a folder whose files are already gone (a TIP that cannot
+        start the converter gives up for the rest of that application's life).
+      - StopLegacyFolderPrograms stops sakiyomi programs that typing started
+        again from the old folder during the install.
+      - RestoreTipRegistrationRollback puts the old registration back if the
+        install is rolled back after RegisterTIP.
+      - CleanupOldTipFiles also cleans the old folder: TIP DLL copies that
+        sakiyomi made there (deleted at the next reboot when an application
+        still has one loaded) and the folder itself once it is empty. Nothing
+        else is deleted there.
+    -->
+    <CustomAction Id="StopLegacyFolderPrograms" DllEntry="StopLegacyFolderPrograms" Execute="deferred" Impersonate="no" Return="ignore" BinaryRef="mozc_installer_helper.dll" />
+    <CustomAction Id="RestoreTipRegistrationRollback" DllEntry="RestoreTipRegistration" Execute="rollback" Impersonate="no" Return="ignore" BinaryRef="mozc_installer_helper.dll" />
     <CustomAction Id="NewerVersionError" Error="4000" />
 
     <InstallExecuteSequence>
@@ -248,11 +277,43 @@
       <Custom Action="ShutdownServer" Before="InstallValidate" />
       <Custom Action="NewerVersionError" After="FindRelatedProducts" Condition="NEWERVERSIONDETECTED" />
       <!--
+        sakiyomi round 9: CustomActionData of the deferred actions that work in
+        the install folder. The immediate SaveCustomActionData (before
+        StopServices) sets SakiyomiPreviousDir (the folder of the TIP
+        registered before this install) and RestoreTipRegistrationRollback.
+        The uninstall actions (RemoveVersionedTipFiles, UnregisterTIP) run
+        while the TIP is still registered, so they read the folder from the
+        registry as before.
+      -->
+      <SetProperty Id="RegisterTIP64" Value="[MozcDir]" Before="RegisterTIP64" Sequence="execute" />
+      <SetProperty Id="StopLegacyFolderPrograms" Value="[MozcDir]|[SakiyomiPreviousDir]" Before="StopLegacyFolderPrograms" Sequence="execute" />
+      <SetProperty Id="EnsureAllApplicationPackagesPermisssions" Value="[MozcDir]" Before="EnsureAllApplicationPackagesPermisssions" Sequence="execute" />
+      <SetProperty Id="InstallMozcFirewallRules" Value="[MozcDir]" Before="InstallMozcFirewallRules" Sequence="execute" />
+      <SetProperty Id="CleanupOldTipFiles" Value="[MozcDir]|[SakiyomiPreviousDir]" Before="CleanupOldTipFiles" Sequence="execute" />
+      <!--
         RemoveExistingProducts needs to be scheduled between InstallExecute and
         InstallFinalize to correctly deal with errors which occur when the old
         product is removed on upgrade.
         http://msdn.microsoft.com/en-us/library/aa371197(VS.85).aspx
       -->
+      <!--
+        sakiyomi round 9: RegisterTIP64 runs before RemoveExistingProducts (it
+        used to run after it). The new files are in place by then (InstallFiles
+        runs earlier in the same script), and the old package does not touch
+        the registration when it is removed for an upgrade (its UnregisterTIP
+        has the condition NOT UPGRADINGPRODUCTCODE). So the registry switches
+        from the old folder to the new one while both exist.
+        If the install is rolled back after RegisterTIP64:
+        - fresh install: RegisterTIPRollback64 unregisters the TIP;
+        - upgrade: RestoreTipRegistrationRollback registers the TIP DLLs that
+          were registered before (the old package's own rollback action
+          UnregisterTIPRollback64 registers it again in the old folder, after
+          the old files are back).
+      -->
+      <Custom Action="RestoreTipRegistrationRollback" Before="RegisterTIPRollback64" Condition="(NOT (REMOVE=&quot;ALL&quot;)) AND (VersionNT64) AND UPGRADING" />
+      <Custom Action="RegisterTIPRollback64" Before="RegisterTIP64" Condition="(NOT (REMOVE=&quot;ALL&quot;)) AND (VersionNT64) AND (NOT UPGRADING)" />
+      <Custom Action="RegisterTIP64" Before="StopLegacyFolderPrograms" Condition="(NOT (REMOVE=&quot;ALL&quot;)) AND (VersionNT64)" />
+      <Custom Action="StopLegacyFolderPrograms" Before="InstallExecute" Condition="(NOT (REMOVE=&quot;ALL&quot;))" />
       <InstallExecute Before="RemoveExistingProducts" />
       <RemoveExistingProducts Before="StopCacheServiceForRollback" />
       <!--
@@ -260,14 +321,8 @@
         stopped before RemoveExistingProducts is invoked.
       -->
       <Custom Action="StopCacheServiceForRollback" Before="RestoreServiceState" Condition="(NOT (REMOVE=&quot;ALL&quot;))" />
-      <Custom Action="RestoreServiceState" Before="RegisterTIPRollback64" Condition="(NOT (REMOVE=&quot;ALL&quot;))" />
-      <!--
-        If error occurs after RegisterTIP64,
-        the registration needs to be canceled by registering the old product.
-        So RegisterTIP64 needs to be scheduled after RemoveExistingProduct.
-      -->
-      <Custom Action="RegisterTIPRollback64" Before="RegisterTIP64" Condition="(NOT (REMOVE=&quot;ALL&quot;)) AND (VersionNT64) AND (NOT UPGRADING)" />
-      <Custom Action="RegisterTIP64" Before="EnsureAllApplicationPackagesPermisssions" Condition="(NOT (REMOVE=&quot;ALL&quot;)) AND (VersionNT64)" />
+      <!-- After RegisterTIP64: the service finds mozc_server.exe through the registry. -->
+      <Custom Action="RestoreServiceState" Before="EnsureAllApplicationPackagesPermisssions" Condition="(NOT (REMOVE=&quot;ALL&quot;))" />
       <Custom Action="EnsureAllApplicationPackagesPermisssions" Before="InstallMozcFirewallRulesRollback" Condition="(NOT (REMOVE=&quot;ALL&quot;))" />
       <Custom Action="InstallMozcFirewallRulesRollback" Before="InstallMozcFirewallRules" Condition="(NOT (REMOVE=&quot;ALL&quot;))" />
       <Custom Action="InstallMozcFirewallRules" Before="InitialInstallationCommit" Condition="(NOT (REMOVE=&quot;ALL&quot;))" />
@@ -282,7 +337,14 @@
     </InstallExecuteSequence>
 
     <StandardDirectory Id="ProgramFilesFolder">
-      <Directory Id="MozcDir" Name="Mozc">
+      <!--
+        sakiyomi round 9: the folder is "sakiyomi" (was "Mozc"). The Id stays
+        MozcDir. Component GUIDs are generated from the target paths, so every
+        component in this folder has a new GUID: the old package's files are
+        removed by RemoveExistingProducts as a whole, and its leftovers by
+        CleanupOldTipFiles.
+      -->
+      <Directory Id="MozcDir" Name="sakiyomi">
         <Component Id="MozcConverter">
           <File Id="mozc_server.exe" Name="mozc_server.exe" DiskId="1" Checksum="yes" Source="$(var.MozcServer64Path)" Vital="yes" KeyPath="yes" />
         </Component>
@@ -301,8 +363,16 @@
             The servie name specified in "Name" needs to be the same to
             |mozc::kMozcCacheServiceName| defined in base/const.h.
             TODO(yukawa): Share these parameters. http://b/2357270
+
+            sakiyomi round 9: the service name is SakiyomiCacheService (was
+            MozcCacheService). With the new install folder this component has
+            a new GUID, so the old package deletes its service
+            "MozcCacheService" when it is removed during the upgrade; a service
+            with the old name would be deleted right after this package
+            installed it. The shown name and description come from the
+            resources of mozc_cache_service.exe ("sakiyomi キャッシュサービス").
           -->
-          <ServiceInstall Id="MozcCacheService" Name="MozcCacheService" DisplayName="@[#mozc_cache_service.exe],-100" Description="@[#mozc_cache_service.exe],-101" Type="ownProcess" Start="auto" ErrorControl="normal" />
+          <ServiceInstall Id="MozcCacheService" Name="SakiyomiCacheService" DisplayName="@[#mozc_cache_service.exe],-100" Description="@[#mozc_cache_service.exe],-101" Type="ownProcess" Start="auto" ErrorControl="normal" />
           <!--
             The following entry which stops our cache service both on
             installation and uninstallation should be the first entry in
@@ -310,7 +380,7 @@
             recognise that the specified service will be stopped during the
             instalaltion.  See http://b/2440272 for details.
           -->
-          <ServiceControl Id="StopMozcCacheService" Name="MozcCacheService" Stop="both" Remove="uninstall" Wait="yes" />
+          <ServiceControl Id="StopMozcCacheService" Name="SakiyomiCacheService" Stop="both" Remove="uninstall" Wait="yes" />
         </Component>
         <?if $(var.MozcTIP64ArmPath) == "" and $(var.MozcTIP64XPath) == "" ?>
           <!--
@@ -473,8 +543,15 @@
       Write a registry key to launch mozc_server.exe and
       mozc_renderer.exe automatically after user logon.
     -->
+    <!--
+      sakiyomi round 9: the value is named "sakiyomi" (shown in Task Manager's
+      startup list; was "Mozc Prelauncher"). The old value belongs to the old
+      package's component, which is removed during the upgrade; it is also
+      removed here in case it is left over.
+    -->
     <Component Id="PrelaunchProcesses" Directory="TARGETDIR">
-      <RegistryValue Id="RunBroker" Root="HKLM" Key="Software\Microsoft\Windows\CurrentVersion\Run" Name="Mozc Prelauncher" Action="write" Type="string" Value="&quot;[MozcDir]mozc_broker.exe&quot; --mode=prelaunch_processes" />
+      <RegistryValue Id="RunBroker" Root="HKLM" Key="Software\Microsoft\Windows\CurrentVersion\Run" Name="sakiyomi" Action="write" Type="string" Value="&quot;[MozcDir]mozc_broker.exe&quot; --mode=prelaunch_processes" />
+      <RemoveRegistryValue Id="RemoveLegacyRunBroker" Root="HKLM" Key="Software\Microsoft\Windows\CurrentVersion\Run" Name="Mozc Prelauncher" />
     </Component>
   </Package>
 </Wix>

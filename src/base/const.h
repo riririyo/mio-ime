@@ -35,8 +35,18 @@ namespace mozc {
 inline constexpr char kProductNameInEnglish[] = "Google Japanese Input";
 #define kProductPrefix "GoogleJapaneseInput"
 #else  // GOOGLE_JAPANESE_INPUT_BUILD
+// sakiyomi: kProductNameInEnglish stays "Mozc" on purpose. It names the user
+// profile folder (settings and learned data) and other internal identifiers;
+// changing it would lose them. The shown name is kProductDisplayName.
 inline constexpr char kProductNameInEnglish[] = "Mozc";
 #define kProductPrefix "Mozc"
+#endif  // GOOGLE_JAPANESE_INPUT_BUILD
+
+// The product name shown to people (TSF registration, ...).
+#ifdef GOOGLE_JAPANESE_INPUT_BUILD
+inline constexpr char kProductDisplayName[] = "Google Japanese Input";
+#else   // GOOGLE_JAPANESE_INPUT_BUILD
+inline constexpr char kProductDisplayName[] = "sakiyomi";
 #endif  // GOOGLE_JAPANESE_INPUT_BUILD
 
 inline constexpr char kVersionRewriterVersionPrefix[] = kProductPrefix "-";
@@ -74,6 +84,8 @@ inline constexpr char kMozcRenderer[] = "GoogleIMEJaRenderer.exe";
 inline constexpr char kMozcCacheServiceExeName[] =
     "GoogleIMEJaCacheService.exe";
 inline constexpr wchar_t kMozcCacheServiceName[] = L"GoogleIMEJaCacheService";
+inline constexpr wchar_t kLegacyMozcCacheServiceName[] =
+    L"GoogleIMEJaCacheService";
 inline constexpr wchar_t kMessageReceiverMessageName[] =
     L"googlejapaneseinput.renderer.message";
 inline constexpr wchar_t kMessageReceiverClassName[] =
@@ -104,7 +116,13 @@ inline constexpr wchar_t kMozcRegKey[] =
 inline constexpr wchar_t kElevatedProcessDisabledKey[] =
     L"Software\\Policies\\Google\\Google Japanese Input\\Preferences";
 #else   // !GOOGLE_JAPANESE_INPUT_BUILD
+// Used in registry key names (kMozcRegKey below); not shown. Keep it.
 inline constexpr char kCompanyNameInEnglish[] = "Mozc Project";
+// sakiyomi round 9: the install folder under Program Files (x86). Builds
+// before round 9 used "Mozc" (see "Round 9: names and install folder" in
+// SAKIYOMI.md). Only used when the registry does not tell the folder.
+inline constexpr char kInstallDirectoryName[] = "sakiyomi";
+inline constexpr char kLegacyInstallDirectoryName[] = "Mozc";
 // Use Local prefix so that modules running under AppContainer can access.
 inline constexpr char kEventPathPrefix[] = "Local\\Mozc.event.";
 inline constexpr char kMutexPathPrefix[] = "Local\\Mozc.mutex.";
@@ -117,7 +135,12 @@ inline constexpr char kMozcBroker[] = "mozc_broker.exe";
 inline constexpr char kMozcTool[] = "mozc_tool.exe";
 inline constexpr char kMozcRenderer[] = "mozc_renderer.exe";
 inline constexpr char kMozcCacheServiceExeName[] = "mozc_cache_service.exe";
-inline constexpr wchar_t kMozcCacheServiceName[] = L"MozcCacheService";
+// sakiyomi round 9: the Windows service got a new internal name together
+// with the new install folder. The old service (kLegacyMozcCacheServiceName)
+// is removed by the old package during the upgrade; see SAKIYOMI.md.
+// The service name in installer_oss_64bit.wxs must be the same.
+inline constexpr wchar_t kMozcCacheServiceName[] = L"SakiyomiCacheService";
+inline constexpr wchar_t kLegacyMozcCacheServiceName[] = L"MozcCacheService";
 inline constexpr wchar_t kMessageReceiverMessageName[] =
     L"mozc.renderer.message";
 inline constexpr wchar_t kMessageReceiverClassName[] = L"mozc.renderer.window";
@@ -129,7 +152,7 @@ inline constexpr wchar_t kInfolistWindowClassName[] = L"MozcInfolistWindow";
 inline constexpr wchar_t kIMEUIWndClassName[] = L"MozcUIWindow";
 inline constexpr char kIPCPrefix[] = "\\\\.\\pipe\\mozc.";
 inline constexpr wchar_t kCandidateUIDescription[] = L"MozcCandidateUI";
-inline constexpr wchar_t kConfigurationDisplayname[] = L"Mozc Configuration";
+inline constexpr wchar_t kConfigurationDisplayname[] = L"sakiyomi の設定";
 inline constexpr wchar_t kMozcRegKey[] = L"Software\\Mozc Project\\Mozc";
 inline constexpr wchar_t kElevatedProcessDisabledKey[] =
     L"Software\\Policies\\Mozc Project\\Mozc\\Preferences";

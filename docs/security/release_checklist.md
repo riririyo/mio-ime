@@ -94,7 +94,7 @@ python tools\check_no_network_strings.py --root msi_extract
 ## Installed binary checks
 
 Use the actual install directory. On many Windows systems, Mozc is installed
-under `C:\Program Files (x86)\Mozc`.
+under `C:\Program Files (x86)\sakiyomi`.
 
 - [ ] Installed Mozc core runtime binaries do not import prohibited networking DLLs
 
@@ -102,12 +102,12 @@ under `C:\Program Files (x86)\Mozc`.
 cd C:\Users\Makoto\dev\mozc
 
 python tools\check_no_network_imports.py `
-  "C:\Program Files (x86)\Mozc\mozc_server.exe" `
-  "C:\Program Files (x86)\Mozc\mozc_tool.exe" `
-  "C:\Program Files (x86)\Mozc\mozc_renderer.exe" `
-  "C:\Program Files (x86)\Mozc\mozc_broker.exe" `
-  "C:\Program Files (x86)\Mozc\mozc_cache_service.exe" `
-  "C:\Program Files (x86)\Mozc\mozc_tip64.dll"
+  "C:\Program Files (x86)\sakiyomi\mozc_server.exe" `
+  "C:\Program Files (x86)\sakiyomi\mozc_tool.exe" `
+  "C:\Program Files (x86)\sakiyomi\mozc_renderer.exe" `
+  "C:\Program Files (x86)\sakiyomi\mozc_broker.exe" `
+  "C:\Program Files (x86)\sakiyomi\mozc_cache_service.exe" `
+  "C:\Program Files (x86)\sakiyomi\mozc_tip64.dll"
 ```
 
 - [ ] Installed Mozc core runtime binaries do not contain hard-deny telemetry / updater / crash-upload / usage-statistics markers
@@ -117,12 +117,12 @@ python tools\check_no_network_imports.py `
 cd C:\Users\Makoto\dev\mozc
 
 python tools\check_no_network_strings.py `
-  "C:\Program Files (x86)\Mozc\mozc_server.exe" `
-  "C:\Program Files (x86)\Mozc\mozc_tool.exe" `
-  "C:\Program Files (x86)\Mozc\mozc_renderer.exe" `
-  "C:\Program Files (x86)\Mozc\mozc_broker.exe" `
-  "C:\Program Files (x86)\Mozc\mozc_cache_service.exe" `
-  "C:\Program Files (x86)\Mozc\mozc_tip64.dll"
+  "C:\Program Files (x86)\sakiyomi\mozc_server.exe" `
+  "C:\Program Files (x86)\sakiyomi\mozc_tool.exe" `
+  "C:\Program Files (x86)\sakiyomi\mozc_renderer.exe" `
+  "C:\Program Files (x86)\sakiyomi\mozc_broker.exe" `
+  "C:\Program Files (x86)\sakiyomi\mozc_cache_service.exe" `
+  "C:\Program Files (x86)\sakiyomi\mozc_tip64.dll"
 ```
 
 ## Zenz localhost transport checks
@@ -243,13 +243,13 @@ Get-NetFirewallRule -DisplayName "Mozc Offline - Block *" |
 Expected programs:
 
 ```text
-C:\Program Files (x86)\Mozc\mozc_server.exe
-C:\Program Files (x86)\Mozc\mozc_tool.exe
-C:\Program Files (x86)\Mozc\mozc_renderer.exe
-C:\Program Files (x86)\Mozc\mozc_broker.exe
-C:\Program Files (x86)\Mozc\mozc_cache_service.exe
-C:\Program Files (x86)\Mozc\mozc_zenz_scorer.exe
-C:\Program Files (x86)\Mozc\llama-server.exe
+C:\Program Files (x86)\sakiyomi\mozc_server.exe
+C:\Program Files (x86)\sakiyomi\mozc_tool.exe
+C:\Program Files (x86)\sakiyomi\mozc_renderer.exe
+C:\Program Files (x86)\sakiyomi\mozc_broker.exe
+C:\Program Files (x86)\sakiyomi\mozc_cache_service.exe
+C:\Program Files (x86)\sakiyomi\mozc_zenz_scorer.exe
+C:\Program Files (x86)\sakiyomi\llama-server.exe
 ```
 
 - [ ] Firewall rules are outbound block rules
