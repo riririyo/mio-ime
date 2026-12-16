@@ -38,6 +38,7 @@
 #include "base/process.h"
 #include "base/run_level.h"
 #include "base/sakiyomi_update.h"
+#include "base/sakiyomi_urls.h"
 #include "base/system_util.h"
 #include "base/version.h"
 #include "base/zenz_stats.h"
@@ -78,9 +79,11 @@ QString ReplaceString(const QString &str) {
           "https://support.google.com/gboard/community?hl=ja");
   Replace(replaced, "[ForumName]", QObject::tr("product forum"));
 #else  // GOOGLE_JAPANESE_INPUT_BUILD
-  Replace(replaced, "[ProductUrl]", "https://github.com/koyasi777/mozkey");
-  Replace(replaced, "[ForumUrl]", "https://github.com/koyasi777/mozkey/issues");
-  Replace(replaced, "[ForumName]", QObject::tr("issues"));
+  // sakiyomi's own GitHub page (base/sakiyomi_urls.h is the one place that
+  // names the repository).
+  Replace(replaced, "[ProductUrl]", sakiyomi_urls::kRepositoryUrl);
+  Replace(replaced, "[ForumUrl]", sakiyomi_urls::kIssuesUrl);
+  Replace(replaced, "[ForumName]", QString::fromUtf8("問題を知らせる"));
 #endif  // GOOGLE_JAPANESE_INPUT_BUILD
 
   const std::string credit_filepath =
@@ -91,8 +94,9 @@ QString ReplaceString(const QString &str) {
 }
 
 // sakiyomi: a line that says whether the Zenz correction can run, and if not,
-// why. It checks the installed files, the settings and whether the scorer
-// process is up (it starts on the first conversion, so "waiting" is normal).
+// why, in plain words. It checks the installed files, the settings and whether
+// the scorer process is up (it starts on the first conversion, so "waiting" is
+// normal). File names and reason counts go to a small "詳しく" line below.
 QString ZenzStatusLine() {
 #ifdef _WIN32
   const std::shared_ptr<const config::Config> config =
@@ -102,25 +106,30 @@ QString ZenzStatusLine() {
     return FileUtil::FileExists(FileUtil::JoinPath(dir, name)).ok();
   };
   QString state;
+  QString details;
   if (!config->use_zenz_live_correction()) {
     state = QString::fromUtf8("停止（設定でオフ）");
   } else if (!config->use_live_conversion()) {
     state = QString::fromUtf8("停止（ライブ変換がオフ）");
   } else if (!exists("mozc_zenz_scorer.exe")) {
-    state = QString::fromUtf8("停止（mozc_zenz_scorer.exe が見つかりません）");
+    state = QString::fromUtf8("停止（予測の部品が見つかりません）");
+    details = QString::fromUtf8("mozc_zenz_scorer.exe がありません");
   } else if (!exists("llama-server.exe")) {
-    state = QString::fromUtf8("停止（llama-server.exe が見つかりません）");
+    state = QString::fromUtf8("停止（予測の部品が見つかりません）");
+    details = QString::fromUtf8("llama-server.exe がありません");
   } else if (!exists("models\\zenz-v3.2-small-Q5_K_M.gguf")) {
-    state = QString::fromUtf8("停止（モデルファイルが見つかりません）");
+    state = QString::fromUtf8("停止（予測の部品が見つかりません）");
+    details = QString::fromUtf8(
+        "models\\zenz-v3.2-small-Q5_K_M.gguf がありません");
   } else if (::WaitNamedPipeW(L"\\\\.\\pipe\\mozc_zenz_scorer", 0) ||
              ::GetLastError() == ERROR_SEM_TIMEOUT) {
-    state = QString::fromUtf8("動作中（スコアラーに接続できます）");
+    state = QString::fromUtf8("動作中");
+    details = QString::fromUtf8("mozc_zenz_scorer に接続できます");
   } else {
     state = QString::fromUtf8("待機中（最初の変換で起動します）");
   }
   // Why Zenz did or did not change a conversion (counts of reason codes
   // since the IME process started; no typed text).
-  QString counts;
   const std::string summary = zenz_stats::ReadSummary();
   if (!summary.empty()) {
     int shown = 0;
@@ -128,14 +137,26 @@ QString ZenzStatusLine() {
     while (pos < summary.size() && shown < 4) {
       size_t nl = summary.find('\n', pos);
       if (nl == std::string::npos) nl = summary.size();
-      counts += QString::fromUtf8(shown == 0 ? " / 直近の結果: " : ", ") +
-                QString::fromUtf8(summary.substr(pos, nl - pos).c_str());
+      if (shown == 0) {
+        if (!details.isEmpty()) details += QString::fromUtf8(" / ");
+        details += QString::fromUtf8("直近の結果: ");
+      } else {
+        details += QString::fromUtf8(", ");
+      }
+      details += QString::fromUtf8(summary.substr(pos, nl - pos).c_str());
       pos = nl + 1;
       ++shown;
     }
   }
-  return QString::fromUtf8("<br><small>Zenz: ") + state + counts +
-         QString::fromUtf8("</small>");
+  QString line =
+      QString::fromUtf8("<br><small>Zenz（変換の補正）: ") + state +
+      QString::fromUtf8("</small>");
+  if (!details.isEmpty()) {
+    line += QString::fromUtf8(
+                "<br><small style=\"color:#8A91A1;\">詳しく: ") +
+            details.toHtmlEscaped() + QString::fromUtf8("</small>");
+  }
+  return line;
 #else
   return QString();
 #endif

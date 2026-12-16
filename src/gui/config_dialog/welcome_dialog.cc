@@ -30,16 +30,28 @@
 
 #include "gui/config_dialog/welcome_dialog.h"
 
+#include <QApplication>
 #include <QDialog>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPushButton>
 #include <QStackedWidget>
 #include <QString>
+#include <QTimer>
 #include <QVBoxLayout>
 #include <QWidget>
 
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif  // NOMINMAX
+#include <windows.h>
+#include <shellapi.h>
+#pragma comment(lib, "shell32.lib")
+#endif  // _WIN32
+
 #include "gui/config_dialog/paste_learn_dialog.h"
+#include "session/first_run_welcome.h"
 
 namespace mozc {
 namespace gui {
@@ -85,8 +97,19 @@ QWidget* MakePage(const QString& title, const QString& body_html,
 
 }  // namespace
 
+bool SakiyomiFullScreenAppActive() {
+#ifdef _WIN32
+  QUERY_USER_NOTIFICATION_STATE state = QUNS_ACCEPTS_NOTIFICATIONS;
+  if (FAILED(::SHQueryUserNotificationState(&state))) return false;
+  return state == QUNS_BUSY || state == QUNS_RUNNING_D3D_FULL_SCREEN ||
+         state == QUNS_PRESENTATION_MODE;
+#else   // _WIN32
+  return false;
+#endif  // _WIN32
+}
+
 WelcomeDialog::WelcomeDialog(QWidget* parent) : QDialog(parent) {
-  setWindowTitle(QStringLiteral("サキヨミ はじめに"));
+  setWindowTitle(QStringLiteral("sakiyomi はじめに"));
   setMinimumSize(560, 400);
   setStyleSheet(QStringLiteral(
       "QDialog { background:white; }"
@@ -101,12 +124,14 @@ WelcomeDialog::WelcomeDialog(QWidget* parent) : QDialog(parent) {
 
   // (a) the three keys.
   pages_->addWidget(MakePage(
-      QStringLiteral("打つと、続きがうすく出ます"),
+      QStringLiteral("打つと、続きがグレーの文字で出ます"),
       QStringLiteral(
-          "<p>うすいグレーの文字が、次に打ちそうな言葉です。</p>"
+          "<p>グレーの文字が、次に打ちそうな言葉です。</p>"
           "<p>グレーの文字を全部入れる：%1</p>"
           "<p>次の言葉の候補から選ぶ：%2</p>"
-          "<p>グレーの文字を<b>1語だけ</b>入れる：%3</p>")
+          "<p>グレーの文字を<b>1語だけ</b>入れる：%3</p>"
+          "<p style=\"color:#5B6475;\">キーは設定の sakiyomi タブで"
+          "変えられます。</p>")
           .arg(Key(QStringLiteral("Enter")),
                Key(QStringLiteral("Ctrl")) + QStringLiteral("＋") +
                    Key(QStringLiteral("1〜9")),
@@ -119,7 +144,7 @@ WelcomeDialog::WelcomeDialog(QWidget* parent) : QDialog(parent) {
       QStringLiteral(
           "<p>変な候補は、右クリックして %1 を選ぶと、もう出てきません。</p>"
           "<p>ひらがなにもどしたいとき：%2</p>")
-          .arg(Em(QStringLiteral("「出さない」")), Key(QStringLiteral("F6"))),
+          .arg(Em(QStringLiteral("「この候補を出さない」")), Key(QStringLiteral("F6"))),
       nullptr, this));
 
   // (c) paste past text.
@@ -145,12 +170,17 @@ WelcomeDialog::WelcomeDialog(QWidget* parent) : QDialog(parent) {
       QStringLiteral(
           "<p>%1</p>"
           "<p>更新があるかは、言語バーの %2 から確かめられます。</p>"
-          "<p>%3：コピーした文字・ファイル・画像が、画面の端の取っ手から開く棚に並びます。ドラッグして別のアプリに入れられます。"
-          "<br>%4：打った文字と消した文字をふり返れます（設定でオンにしたとき、"
-          "暗号化してこのPCにだけ残します）。</p>")
+          "<p>%3：コピーした文字・ファイル・画像が、画面の端の取っ手から"
+          "開く棚に並びます。ドラッグして別のアプリに入れられます。"
+          "<br>%4：打った文字と消した文字をふり返れます（設定でオンにした"
+          "とき、暗号化して、このPCの中だけに保存します）。"
+          "<br>%5：月末に、その月のまとめ（打った文字数など。打った中身は"
+          "保存しません）を作ります。</p>")
           .arg(Em(QStringLiteral("打った文字は、このPCの外に出ません。")),
                Em(QStringLiteral("「更新を確認」")),
-               Em(QStringLiteral("コピー棚")), Em(QStringLiteral("ドラレコ"))),
+               Em(QStringLiteral("コピー棚")),
+               Em(QStringLiteral("モジレコ（打った文字の記録）")),
+               Em(QStringLiteral("月末まとめ"))),
       nullptr, this));
 
   layout->addWidget(pages_, 1);
@@ -192,7 +222,48 @@ WelcomeDialog::~WelcomeDialog() = default;
 // static
 void WelcomeDialog::Run(QWidget* parent) {
   WelcomeDialog dialog(parent);
+  // Opened from the menu: the tour has been seen, so the automatic one after
+  // installing is not needed any more.
+  session::FirstRunWelcome::MarkShown();
   dialog.exec();
+}
+
+// static
+int WelcomeDialog::RunFirstTime() {
+  // Started by the IME after installing. Like every sakiyomi notice, the tour
+  // stays on top but does not take the keyboard away from the app the user is
+  // typing in, and it waits while a full-screen app (a game, a slide show) is
+  // in front. The marker is written only once the tour is really on the
+  // screen, so a tour that never appeared is offered again later.
+  QApplication::setQuitOnLastWindowClosed(false);
+  WelcomeDialog dialog(nullptr);
+  dialog.setWindowFlag(Qt::WindowStaysOnTopHint, true);
+  dialog.setAttribute(Qt::WA_ShowWithoutActivating, true);
+  bool marked = false;
+  bool closed = false;
+  int waited_seconds = 0;
+  constexpr int kCheckSeconds = 2;
+  constexpr int kGiveUpSeconds = 4 * 60 * 60;
+  QTimer timer;
+  const auto check = [&]() {
+    if (closed) return;
+    if (SakiyomiFullScreenAppActive()) {
+      if (dialog.isVisible()) dialog.hide();
+      waited_seconds += kCheckSeconds;
+      if (!marked && waited_seconds >= kGiveUpSeconds) QApplication::quit();
+      return;
+    }
+    if (!dialog.isVisible()) dialog.show();
+    if (!marked) marked = session::FirstRunWelcome::MarkShown();
+  };
+  QObject::connect(&timer, &QTimer::timeout, &dialog, check);
+  QObject::connect(&dialog, &QDialog::finished, &dialog, [&closed]() {
+    closed = true;
+    QApplication::quit();
+  });
+  timer.start(kCheckSeconds * 1000);
+  check();
+  return QApplication::exec();
 }
 
 void WelcomeDialog::Go(int page) {

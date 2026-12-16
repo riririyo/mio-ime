@@ -64,7 +64,8 @@ ABSL_FLAG(bool, quick, false,
           "word_register_dialog: show only the reading and the word "
           "(part of speech is a noun, first user dictionary)");
 ABSL_FLAG(std::string, config_tab, "",
-          "tab of the config dialog to open (run_with_you)");
+          "tab of the config dialog to open (run_with_you, or my_info: the "
+          "sakiyomi tab scrolled to the my information table)");
 ABSL_FLAG(std::string, windows_ime_icon_style, "default",
           "Windows IME icon style for internal TSF profile icon update");
 ABSL_DECLARE_FLAG(std::string, error_type);
@@ -388,6 +389,11 @@ int RunMozcTool(int argc, char *argv[]) {
   } else if (absl::GetFlag(FLAGS_mode) == "typing_history") {
     return RunTypingHistoryDialog(argc, argv);
   } else if (absl::GetFlag(FLAGS_mode) == "welcome") {
+    return RunWelcomeDialog(argc, argv);
+  } else if (absl::GetFlag(FLAGS_mode) == "welcome_first_run") {
+    // sakiyomi: started by the converter once after installing. Waits while
+    // a full-screen app is in front and never takes the focus from typing.
+    qputenv("SAKIYOMI_WELCOME_FIRST_RUN", "1");
     return RunWelcomeDialog(argc, argv);
   } else if (absl::GetFlag(FLAGS_mode) == "monthly_recap") {
     return RunMonthlyRecapDialog(argc, argv);

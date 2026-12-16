@@ -8,6 +8,7 @@
 #include <string>
 #include <utility>
 
+#include "base/const.h"
 #include "base/file_util.h"
 #include "base/process.h"
 #include "base/system_util.h"
@@ -18,9 +19,14 @@ namespace {
 
 std::atomic<bool> g_checked{false};
 std::mutex g_mu;
-std::function<void()> g_launcher = [] {
+// Tries left in this server process when starting the tour failed.
+int g_tries_left = 3;
+std::function<bool()> g_launcher = []() -> bool {
 #ifdef _WIN32
-  Process::SpawnMozcProcess("mozc_tool", "--mode=welcome");
+  // kMozcTool is "mozc_tool.exe": CreateProcess needs the full file name.
+  return Process::SpawnMozcProcess(kMozcTool, "--mode=welcome_first_run");
+#else   // _WIN32
+  return false;
 #endif  // _WIN32
 };
 
@@ -35,21 +41,35 @@ std::string FirstRunWelcome::MarkerPath() {
 // static
 void FirstRunWelcome::MaybeShow() {
   if (g_checked.load(std::memory_order_relaxed)) return;
-  std::function<void()> launcher;
+  std::function<bool()> launcher;
   {
     std::lock_guard<std::mutex> lock(g_mu);
     if (g_checked.load()) return;
-    g_checked.store(true);
-    if (FileUtil::FileExists(MarkerPath()).ok()) return;
-    // Mark first: the tour is offered once, even if it is closed at once.
-    if (!FileUtil::SetContents(MarkerPath(), "shown\n").ok()) return;
+    if (FileUtil::FileExists(MarkerPath()).ok()) {
+      g_checked.store(true);
+      return;
+    }
     launcher = g_launcher;
+    // Only one start at a time; a failed start may be tried again below.
+    g_checked.store(true);
   }
-  if (launcher) launcher();
+  // The marker is not written here: the tour window writes it when it is
+  // really on the screen (MarkShown), so a tour that could not start is
+  // offered again by a later server process.
+  const bool started = launcher && launcher();
+  if (!started) {
+    std::lock_guard<std::mutex> lock(g_mu);
+    if (--g_tries_left > 0) g_checked.store(false);
+  }
 }
 
 // static
-void FirstRunWelcome::SetLauncherForTesting(std::function<void()> launcher) {
+bool FirstRunWelcome::MarkShown() {
+  return FileUtil::SetContents(MarkerPath(), "shown\n").ok();
+}
+
+// static
+void FirstRunWelcome::SetLauncherForTesting(std::function<bool()> launcher) {
   std::lock_guard<std::mutex> lock(g_mu);
   g_launcher = std::move(launcher);
 }
@@ -58,6 +78,7 @@ void FirstRunWelcome::SetLauncherForTesting(std::function<void()> launcher) {
 void FirstRunWelcome::ResetForTest() {
   std::lock_guard<std::mutex> lock(g_mu);
   g_checked.store(false);
+  g_tries_left = 3;
 }
 
 }  // namespace session

@@ -13,7 +13,7 @@
 // Files in the user profile folder: monthly_recap.dat (this month so far) and
 // monthly_recap_prev.dat (the month that just ended, for the recap window).
 // When the first commit of a new month comes in, the old month is moved to
-// the prev file and a small window "今月のまとめができました" is shown once.
+// the prev file and a small window "先月のまとめができました" is shown once.
 
 #ifndef MOZC_SESSION_MONTHLY_RECAP_H_
 #define MOZC_SESSION_MONTHLY_RECAP_H_

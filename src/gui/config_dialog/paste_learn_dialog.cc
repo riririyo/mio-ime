@@ -114,9 +114,8 @@ PasteLearnDialog::PasteLearnDialog(QWidget* parent)
   auto* note = new QLabel(
       QStringLiteral(
           "一度に覚えるのは %1 個までです。読み方は自動で付けるため、"
-          "珍しい名前は違う読みで覚えることがあります。消すときは「サジェスト」"
-          "タブの「全入力履歴を削除」と、ユーザープロファイルの "
-          "continuation_personal.tsv の削除です。")
+          "珍しい名前は違う読みで覚えることがあります。覚えた内容は、"
+          "設定の sakiyomi タブの「貼って覚えさせた内容を消す…」で消せます。")
           .arg(Number(pti::kMaxHistoryEntries)),
       this);
   note->setWordWrap(true);
@@ -156,7 +155,8 @@ void PasteLearnDialog::Run(QWidget* parent) {
 
 void PasteLearnDialog::Learn() {
   const QString kLearningOff = QStringLiteral(
-      "履歴の学習がオフになっているため、覚えられませんでした。");
+      "入力の学習がオフになっているため、覚えられませんでした。"
+      "（設定の「辞書」タブの学習の設定で変えられます）");
 
   std::vector<std::string> texts;
   {

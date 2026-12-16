@@ -112,6 +112,9 @@
 #include <QColor>
 #include <QColorDialog>
 #include <QScrollArea>
+#include <QScrollBar>
+#include <QPoint>
+#include <QEvent>
 #include <QScreen>
 
 #include "absl/log/check.h"
@@ -688,170 +691,189 @@ ConfigDialog::ConfigDialog()
   dictionaryTabLayout->insertWidget(insert_index + 1, external_header);
   dictionaryTabLayout->insertWidget(insert_index + 2, external_controls);
 
-  // Run with you: its own tab ("Run with you"). Settings of the "next word"
-  // candidates, my information, copy history, inline completion.
+  // sakiyomi: its own tab. Everyday words only (owner rule of round 9): no
+  // file names or internal names here; those are in "詳しい設定" at the end.
+  // The page scrolls, so that the language bar item "自分の情報" can bring
+  // the table into view (ShowMyInfoField).
   auto* rwy_page = new QWidget(configDialogTabWidget);
   auto* rwy_page_layout = new QVBoxLayout(rwy_page);
   rwy_page_layout->setContentsMargins(12, 12, 12, 12);
-  rwy_page_layout->setSpacing(8);
-  auto* rwy_header = new QFrame(rwy_page);
-  auto* rwy_header_layout = new QHBoxLayout(rwy_header);
-  rwy_header_layout->setContentsMargins(0, 0, 0, 0);
-  rwy_header_layout->setSpacing(6);
-  rwy_header_layout->addWidget(
-      new QLabel(QStringLiteral("続きの予測"), rwy_header));
-  auto* rwy_separator = new QFrame(rwy_header);
-  rwy_separator->setFrameShape(QFrame::HLine);
-  rwy_separator->setFrameShadow(QFrame::Sunken);
-  rwy_header_layout->addWidget(rwy_separator, 1);
-  rwy_page_layout->addWidget(rwy_header);
-  auto* rwy_controls = new QFrame(rwy_page);
-  auto* rwy_layout = new QVBoxLayout(rwy_controls);
-  rwy_layout->setContentsMargins(12, 4, 12, 4);
-  rwy_layout->setSpacing(8);
-  run_with_you_enabled_ = new QCheckBox(
-      QStringLiteral("確定したあとに、続きの言葉を先に出す（オフなら通常のsakiyomiと同じ）"),
-      rwy_controls);
-  rwy_layout->addWidget(run_with_you_enabled_);
-  auto* rwy_note = new QLabel(
-      QStringLiteral(
-          "読んでいるのは、直前の文とここ30分の話題だけです。話題は"
-          "メモリー上だけで、保存しません。ファイルに残るのは学習した内容"
-          "（continuation_learned.tsv）と、出さないと決めた言葉"
-          "（continuation_suppress.tsv）、貼って覚えさせた言葉のつながり"
-          "（continuation_personal.tsv）だけで、どれも消せば初期化されます。"
-          "続きの候補は Ctrl+Delete（予測候補を履歴から削除）で個別に出さなく"
-          "できます。アプリごとのオフは app_tone_user.tsv に "
-          "「off<TAB>exe名」と書きます。"),
-      rwy_controls);
-  rwy_note->setWordWrap(true);
-  rwy_layout->addWidget(rwy_note);
-  // Teach it from text the user wrote before (paste_learn_dialog.h).
-  auto* paste_row = new QHBoxLayout();
-  auto* paste_learn = new QPushButton(
-      QStringLiteral("過去の文章を貼って覚えさせる…"), rwy_controls);
-  paste_row->addWidget(paste_learn);
-  paste_row->addStretch(1);
-  rwy_layout->addLayout(paste_row);
-  QObject::connect(paste_learn, &QPushButton::clicked, this,
-                   [this]() { PasteLearnDialog::Run(this); });
-  auto* reset_row = new QHBoxLayout();
-  auto* reset_learned = new QPushButton(
-      QStringLiteral("学習内容をリセット…"), rwy_controls);
+  rwy_page_layout->setSpacing(6);
+  const auto add_heading = [rwy_page, rwy_page_layout](const QString& text) {
+    auto* heading = new QFrame(rwy_page);
+    auto* heading_layout = new QHBoxLayout(heading);
+    heading_layout->setContentsMargins(0, 10, 0, 0);
+    heading_layout->setSpacing(6);
+    heading_layout->addWidget(
+        new QLabel(QStringLiteral("<b>%1</b>").arg(text), heading));
+    auto* line = new QFrame(heading);
+    line->setFrameShape(QFrame::HLine);
+    line->setFrameShadow(QFrame::Sunken);
+    heading_layout->addWidget(line, 1);
+    rwy_page_layout->addWidget(heading);
+    return heading;
+  };
+  // A box with the usual inner margins under a heading.
+  const auto add_box = [rwy_page, rwy_page_layout]() {
+    auto* box = new QFrame(rwy_page);
+    auto* box_layout = new QVBoxLayout(box);
+    box_layout->setContentsMargins(12, 2, 12, 2);
+    box_layout->setSpacing(4);
+    rwy_page_layout->addWidget(box);
+    return box_layout;
+  };
+  // A short, muted explanation that wraps (check boxes do not wrap, so the
+  // longer part of an item goes here).
+  const auto add_note = [](QVBoxLayout* layout, const QString& text,
+                           int indent) {
+    auto* note = new QLabel(text, layout->parentWidget());
+    note->setWordWrap(true);
+    note->setTextFormat(Qt::RichText);
+    note->setStyleSheet(QStringLiteral("color:#5F6673;"));
+    note->setContentsMargins(indent, 0, 0, 2);
+    layout->addWidget(note);
+    return note;
+  };
+  // The items that "sakiyomi の機能をまとめてオフ" stops are grayed out while
+  // it is on (UpdateRunWithYouDependents).
+  const auto add_check = [this, &add_note](QVBoxLayout* layout,
+                                          const QString& text,
+                                          const QString& note) {
+    auto* box = new QCheckBox(text, layout->parentWidget());
+    layout->addWidget(box);
+    rwy_dependents_.push_back(box);
+    if (!note.isEmpty()) rwy_dependents_.push_back(add_note(layout, note, 24));
+    return box;
+  };
+
+  // The master switch. It is the setting run_with_you_continuation, inverted:
+  // the server gates every listed feature with it; each item keeps its own
+  // setting, so switching this off again brings back what was on.
+  {
+    QVBoxLayout* master = add_box();
+    rwy_master_off_ =
+        new QCheckBox(QStringLiteral("sakiyomi の機能をまとめてオフ"), rwy_page);
+    QFont bold = rwy_master_off_->font();
+    bold.setBold(true);
+    rwy_master_off_->setFont(bold);
+    master->addWidget(rwy_master_off_);
+    add_note(master,
+             QStringLiteral(
+                 "オンにすると、続きの言葉・グレーの文字・打ち間違いの直し・"
+                 "書き換え案・数字の整形・英単語の候補・自分の情報・"
+                 "ひらがなを先に出す・コピー候補が<b>止まり、通常の変換だけ</b>"
+                 "になります。ライブ変換と Zenz の変換はそのままです。"
+                 "下の一つ一つのオン/オフは覚えているので、"
+                 "オフに戻すと元どおりになります。"),
+             24);
+  }
+
+  // Next words after a commit.
+  add_heading(QStringLiteral("続きの言葉"));
+  auto* reset_learned =
+      new QPushButton(QStringLiteral("学習した内容を消す…"), rwy_page);
   auto* reset_suppress = new QPushButton(
-      QStringLiteral("出さないと決めた言葉をリセット…"), rwy_controls);
-  reset_row->addWidget(reset_learned);
-  reset_row->addWidget(reset_suppress);
-  reset_row->addStretch(1);
-  rwy_layout->addLayout(reset_row);
-  rwy_page_layout->addWidget(rwy_controls);
+      QStringLiteral("出さないと決めた言葉を消す…"), rwy_page);
+  auto* reset_pasted = new QPushButton(
+      QStringLiteral("貼って覚えさせた内容を消す…"), rwy_page);
+  {
+    QVBoxLayout* next_box = add_box();
+    rwy_dependents_.push_back(add_note(
+        next_box,
+        QStringLiteral(
+            "確定したあと、続きに来そうな言葉を先に出します。読んでいるのは"
+            "直前の文と、ここ30分の話題だけです。話題はメモリーの中だけで、"
+            "保存しません。続きの候補は Ctrl+Delete で一つずつ出さなくできます。"),
+        0));
+    // Teach it from text the user wrote before (paste_learn_dialog.h).
+    auto* paste_row = new QHBoxLayout();
+    auto* paste_learn = new QPushButton(
+        QStringLiteral("過去の文章を貼って覚えさせる…"), rwy_page);
+    paste_row->addWidget(paste_learn);
+    paste_row->addStretch(1);
+    next_box->addLayout(paste_row);
+    QObject::connect(paste_learn, &QPushButton::clicked, this,
+                     [this]() { PasteLearnDialog::Run(this); });
+    // The reset buttons stay usable while the master switch is on: they
+    // only delete what was learned.
+    auto* reset_row = new QHBoxLayout();
+    reset_row->addWidget(reset_learned);
+    reset_row->addWidget(reset_suppress);
+    reset_row->addWidget(reset_pasted);
+    reset_row->addStretch(1);
+    next_box->addLayout(reset_row);
+  }
+
+  // Gray text inside the input field (stage 3).
+  add_heading(QStringLiteral("グレーの文字"));
+  {
+    QVBoxLayout* gray_box = add_box();
+    rwy_inline_ = add_check(
+        gray_box,
+        QStringLiteral("打っている途中に、続きをグレーの文字で先に出す"),
+        QStringLiteral("入力欄の中に、次に打ちそうな言葉がグレーで出ます。"
+                       "Backspace でグレーの文字だけ消えます。"));
+    auto* inline_row = new QHBoxLayout();
+    inline_row->addSpacing(24);
+    auto* accept_label =
+        new QLabel(QStringLiteral("グレーの文字を入れるキー："), rwy_page);
+    inline_row->addWidget(accept_label);
+    rwy_inline_accept_ = new QComboBox(rwy_page);
+    rwy_inline_accept_->addItem(QStringLiteral("Enter"));
+    rwy_inline_accept_->addItem(QStringLiteral("Tab"));
+    rwy_inline_accept_->addItem(QStringLiteral("→（右矢印）"));
+    inline_row->addWidget(rwy_inline_accept_);
+    inline_row->addStretch(1);
+    gray_box->addLayout(inline_row);
+    rwy_dependents_.push_back(accept_label);
+  }
 
   // Helpers (each can be switched off).
-  auto* helpers_header = new QLabel(QStringLiteral("そのほかの機能"), rwy_page);
-  rwy_page_layout->addWidget(helpers_header);
-  auto* helpers = new QFrame(rwy_page);
-  auto* helpers_layout = new QVBoxLayout(helpers);
-  helpers_layout->setContentsMargins(12, 4, 12, 4);
-  rwy_app_learning_ = new QCheckBox(
-      QStringLiteral("アプリごとに、選んだ変換を覚えて先に出す（例：Slackでは伊藤、Discordでは伊東）"),
-      helpers);
-  rwy_english_ = new QCheckBox(
-      QStringLiteral("ローマ字が英単語のとき、英単語も候補に出す（例：meeting）"), helpers);
-  rwy_my_info_ = new QCheckBox(
-      QStringLiteral("「めあど」「でんわ」などで、下の「自分の情報」を候補に出す"), helpers);
-  rwy_learn_notice_ = new QCheckBox(
-      QStringLiteral("手直しを覚えたとき、短くお知らせする"), helpers);
-  rwy_number_format_ = new QCheckBox(
-      QStringLiteral("数字の自動整形（例：25000 → 25,000）"), helpers);
-  rwy_number_fullwidth_ = new QCheckBox(
-      QStringLiteral("1桁の数字は全角（１）、2桁以上は半角（12）にする"), helpers);
-  rwy_number_comma_ = new QCheckBox(
-      QStringLiteral("4桁以上の数字にカンマを付ける（年・電話・郵便番号・型番などは付けません）"),
-      helpers);
-  rwy_number_learned_ = new QLabel(helpers);
-  rwy_number_learned_->setWordWrap(true);
-  {
-    // Habits learned per application (number_style_learned.tsv): the check
-    // boxes above are the base; the learned style wins in that application.
-    QString learned;
-    const auto contents = FileUtil::GetContents(FileUtil::JoinPath(
-        SystemUtil::GetUserProfileDirectory(), "number_style_learned.tsv"));
-    if (contents.ok()) {
-      size_t pos = 0;
-      const std::string& text = *contents;
-      while (pos < text.size()) {
-        size_t eol = text.find('\n', pos);
-        if (eol == std::string::npos) eol = text.size();
-        const std::string line = text.substr(pos, eol - pos);
-        pos = eol + 1;
-        if (line.empty() || line[0] == '#') continue;
-        const size_t t1 = line.find('\t');
-        const size_t t2 =
-            t1 == std::string::npos ? t1 : line.find('\t', t1 + 1);
-        if (t2 == std::string::npos) continue;
-        const int comma = std::atoi(line.substr(t1 + 1, t2 - t1 - 1).c_str());
-        const int full = std::atoi(line.substr(t2 + 1).c_str());
-        QStringList what;
-        if (comma >= 3) what << QStringLiteral("カンマあり");
-        if (comma <= -3) what << QStringLiteral("カンマなし");
-        if (full >= 3) what << QStringLiteral("1桁は全角");
-        if (full <= -3) what << QStringLiteral("1桁は半角");
-        if (!what.isEmpty()) {
-          learned += QStringLiteral("%1：%2\n")
-                         .arg(QString::fromUtf8(line.substr(0, t1).c_str()),
-                              what.join(QStringLiteral("、")));
-        }
-      }
-    }
-    rwy_number_learned_->setText(
-        learned.isEmpty()
-            ? QStringLiteral("アプリごとの数字の覚えた書き方：まだありません"
-                             "（Excelなど表計算ではカンマなしが初期設定です）")
-            : QStringLiteral("アプリごとの数字の覚えた書き方（そのアプリでは"
-                             "上の設定より優先されます）：\n") + learned);
-  }
-  rwy_typo_ = new QCheckBox(
-      QStringLiteral("打ち間違いのとき「もしかして」の候補を出す（例：saiyop → 最初）"),
-      helpers);
-  helpers_layout->addWidget(rwy_typo_);
-  rwy_typo_fix_ = new QCheckBox(
-      QStringLiteral("よくある長い言い回しの明らかな打ち間違いを自動で直す"
-                     "（例：ありがとうごさいます。直後のBackspaceで元に戻せます）"),
-      helpers);
-  helpers_layout->addWidget(rwy_typo_fix_);
-  rwy_rewrite_menu_ = new QCheckBox(
-      QStringLiteral("文を選んで変換キーを押すと、書き換え案（ていねい・くだけた・短く・"
-                     "上司へ など）を候補に出す"),
-      helpers);
-  helpers_layout->addWidget(rwy_rewrite_menu_);
-  rwy_kana_helpers_ = new QCheckBox(
+  add_heading(QStringLiteral("そのほかの機能"));
+  QVBoxLayout* helpers_layout = add_box();
+  QWidget* helpers = helpers_layout->parentWidget();
+  rwy_typo_ = add_check(
+      helpers_layout,
+      QStringLiteral("打ち間違いのとき「もしかして」の候補を出す"),
+      QStringLiteral("例：saiyop → 最初"));
+  rwy_typo_fix_ = add_check(
+      helpers_layout,
+      QStringLiteral("よくある言い回しの明らかな打ち間違いを自動で直す"),
+      QStringLiteral("例：ありがとうごさいます → ありがとうございます。"
+                     "直した直後の Backspace で元に戻せます。"));
+  rwy_rewrite_menu_ = add_check(
+      helpers_layout,
+      QStringLiteral("文を選んで変換キーを押すと、書き換え案を候補に出す"),
+      QStringLiteral("ていねい・くだけた・短く・上司へ など。"));
+  rwy_kana_helpers_ = add_check(
+      helpers_layout,
       QStringLiteral("「〜てもいい」「〜てください」「こと」「とき」などは、"
-                     "ひらがなを変換の第1候補にする"),
-      helpers);
-  helpers_layout->addWidget(rwy_kana_helpers_);
-  rwy_zenz_topic_ = new QCheckBox(
-      QStringLiteral("Zenzに今の話題（この30分に書いた言葉、メモリ上だけ）を渡して、"
-                     "同音異義語を話題に合わせる"),
-      helpers);
-  helpers_layout->addWidget(rwy_zenz_topic_);
-  // sakiyomi small AI (opt-in, off by default; the model is not in the
-  // installer and is downloaded with the button).
+                     "ひらがなを先に出す"),
+      QString());
+  rwy_zenz_topic_ = add_check(
+      helpers_layout,
+      QStringLiteral("同じ読みの言葉を、今の話題に合わせる"),
+      QStringLiteral("Zenz に、ここ30分に書いた言葉（メモリーの中だけ）を"
+                     "手がかりとして渡します。"));
+  // sakiyomi small AI. PAUSED (owner decision 2026-12-15): the widgets are
+  // made but never shown, the status is not read and no timer runs. To resume
+  // it, show the three widgets, call refresh_small_lm_status() and start the
+  // 2 s timer below again, and let ConvertToProto write the check box.
   rwy_small_lm_ = new QCheckBox(
       QStringLiteral("小さなAI：文字を打っている間、次に来そうな言葉の予測を良くする"
                      "（このPCの中だけで動く小さな言語モデル。遅いPCでは自動で止まる）"),
       helpers);
-  helpers_layout->addWidget(rwy_small_lm_);
   rwy_small_lm_status_ = new QLabel(helpers);
   rwy_small_lm_download_ = new QPushButton(
       QStringLiteral("モデルをダウンロード（約103MB・GitHub）"), helpers);
-  helpers_layout->addWidget(rwy_small_lm_status_);
-  helpers_layout->addWidget(rwy_small_lm_download_);
-  // The small AI is paused (owner decision 2026-12-15): hidden from the
-  // settings, kept off. The code stays for later.
   rwy_small_lm_->setVisible(false);
   rwy_small_lm_status_->setVisible(false);
   rwy_small_lm_download_->setVisible(false);
-  {
+  constexpr bool kSmallLmPaused = true;
+  if constexpr (!kSmallLmPaused) {
+    helpers_layout->addWidget(rwy_small_lm_);
+    helpers_layout->addWidget(rwy_small_lm_status_);
+    helpers_layout->addWidget(rwy_small_lm_download_);
     const auto refresh_small_lm_status = [this]() {
       const std::string stopped = small_lm_model::ReadStatus();
       QString text;
@@ -877,221 +899,276 @@ ConfigDialog::ConfigDialog()
     QObject::connect(timer, &QTimer::timeout, this, refresh_small_lm_status);
     timer->start(2000);
   }
-  helpers_layout->addWidget(rwy_number_format_);
-  helpers_layout->addWidget(rwy_number_fullwidth_);
-  helpers_layout->addWidget(rwy_number_comma_);
-  helpers_layout->addWidget(rwy_number_learned_);
-  helpers_layout->addWidget(rwy_app_learning_);
-  helpers_layout->addWidget(rwy_learn_notice_);
-  helpers_layout->addWidget(rwy_english_);
-  helpers_layout->addWidget(rwy_my_info_);
-  // Stage 3: gray text inside the input field.
-  rwy_inline_ = new QCheckBox(
-      QStringLiteral("打っている途中に、続きを入力欄の中に灰色で先出しする"
-                     "（Backspaceで灰色だけ消えます）"),
-      helpers);
-  helpers_layout->addWidget(rwy_inline_);
-  auto* inline_row = new QHBoxLayout();
-  inline_row->addSpacing(24);
-  inline_row->addWidget(
-      new QLabel(QStringLiteral("灰色を本物の文字にするキー"), helpers));
-  rwy_inline_accept_ = new QComboBox(helpers);
-  rwy_inline_accept_->addItem(QStringLiteral("Enter"));
-  rwy_inline_accept_->addItem(QStringLiteral("Tab"));
-  rwy_inline_accept_->addItem(QStringLiteral("→（右矢印）"));
-  inline_row->addWidget(rwy_inline_accept_);
-  inline_row->addStretch(1);
-  helpers_layout->addLayout(inline_row);
-  auto* copy_row = new QHBoxLayout();
-  copy_row->addWidget(new QLabel(
-      QStringLiteral("コピー履歴を残す数（0でオフ。「こぴー」と打つと候補に出ます）"),
-      helpers));
-  rwy_copy_size_ = new QSpinBox(helpers);
-  rwy_copy_size_->setRange(0, 100);
-  copy_row->addWidget(rwy_copy_size_);
-  copy_row->addStretch(1);
-  helpers_layout->addLayout(copy_row);
-  rwy_page_layout->addWidget(helpers);
+  rwy_number_format_ = add_check(
+      helpers_layout, QStringLiteral("数字を読みやすく整える"),
+      QStringLiteral("例：25000 → 25,000"));
+  {
+    // The two rules of the number style, indented under it.
+    auto* number_rules = new QFrame(helpers);
+    auto* number_layout = new QVBoxLayout(number_rules);
+    number_layout->setContentsMargins(24, 0, 0, 0);
+    number_layout->setSpacing(4);
+    rwy_number_fullwidth_ = new QCheckBox(
+        QStringLiteral("1桁の数字は全角（１）、2桁以上は半角（12）にする"),
+        number_rules);
+    number_layout->addWidget(rwy_number_fullwidth_);
+    rwy_number_comma_ = new QCheckBox(
+        QStringLiteral("4桁以上の数字にカンマを付ける"), number_rules);
+    number_layout->addWidget(rwy_number_comma_);
+    add_note(number_layout,
+             QStringLiteral("年・電話番号・郵便番号・型番などには付けません。"),
+             24);
+    rwy_number_learned_ = new QLabel(number_rules);
+    rwy_number_learned_->setWordWrap(true);
+    number_layout->addWidget(rwy_number_learned_);
+    helpers_layout->addWidget(number_rules);
+    rwy_dependents_.push_back(number_rules);
+  }
+  {
+    // Habits learned per application (number_style_learned.tsv): the check
+    // boxes above are the base; the learned style wins in that application.
+    QString learned;
+    const auto contents = FileUtil::GetContents(FileUtil::JoinPath(
+        SystemUtil::GetUserProfileDirectory(), "number_style_learned.tsv"));
+    if (contents.ok()) {
+      size_t pos = 0;
+      const std::string& text = *contents;
+      while (pos < text.size()) {
+        size_t eol = text.find('\n', pos);
+        if (eol == std::string::npos) eol = text.size();
+        const std::string line = text.substr(pos, eol - pos);
+        pos = eol + 1;
+        if (line.empty() || line[0] == '#') continue;
+        const size_t t1 = line.find('\t');
+        const size_t t2 =
+            t1 == std::string::npos ? t1 : line.find('\t', t1 + 1);
+        if (t2 == std::string::npos) continue;
+        const int comma = std::atoi(line.substr(t1 + 1, t2 - t1 - 1).c_str());
+        const int full = std::atoi(line.substr(t2 + 1).c_str());
+        QStringList what;
+        if (comma >= 3) what << QStringLiteral("カンマを付ける");
+        if (comma <= -3) what << QStringLiteral("カンマを付けない");
+        if (full >= 3) what << QStringLiteral("1桁は全角");
+        if (full <= -3) what << QStringLiteral("1桁は半角");
+        if (!what.isEmpty()) {
+          learned += QStringLiteral("%1：%2\n")
+                         .arg(QString::fromUtf8(line.substr(0, t1).c_str()),
+                              what.join(QStringLiteral("、")));
+        }
+      }
+    }
+    rwy_number_learned_->setText(
+        learned.isEmpty()
+            ? QStringLiteral("アプリごとに覚えた数字の書き方：まだありません"
+                             "（Excel などの表計算では、はじめからカンマなしです）")
+            : QStringLiteral("アプリごとに覚えた数字の書き方（そのアプリでは"
+                             "上の設定より優先します）：\n") + learned);
+  }
+  rwy_app_learning_ = add_check(
+      helpers_layout,
+      QStringLiteral("アプリごとに、選んだ変換を覚えて先に出す"),
+      QStringLiteral("例：Slack では伊藤、Discord では伊東"));
+  rwy_learn_notice_ = add_check(
+      helpers_layout, QStringLiteral("覚えたとき、短くお知らせする"),
+      QString());
+  rwy_english_ = add_check(
+      helpers_layout,
+      QStringLiteral("ローマ字が英単語のとき、英単語も候補に出す"),
+      QStringLiteral("例：meeting"));
+  rwy_my_info_ = add_check(
+      helpers_layout,
+      QStringLiteral("「めあど」「でんわ」などと打つと、下の「自分の情報」を"
+                     "候補に出す"),
+      QString());
+  {
+    auto* copy_row = new QHBoxLayout();
+    auto* copy_label = new QLabel(
+        QStringLiteral("コピー候補の数（0でオフ）："), helpers);
+    copy_row->addWidget(copy_label);
+    rwy_copy_size_ = new QSpinBox(helpers);
+    rwy_copy_size_->setRange(0, 100);
+    copy_row->addWidget(rwy_copy_size_);
+    copy_row->addStretch(1);
+    helpers_layout->addLayout(copy_row);
+    rwy_dependents_.push_back(copy_label);
+    rwy_dependents_.push_back(rwy_copy_size_);
+    rwy_dependents_.push_back(add_note(
+        helpers_layout,
+        QStringLiteral("「こぴー」と打つと、最近コピーした文が変換の候補に出ます。"
+                       "覚えておくのはメモリーの中だけで、下の「ずっと保存」だけが"
+                       "保存されます。"),
+        0));
+  }
 
   // Copy shelf (コピー棚, Windows): a handle at a screen edge and a shelf of
   // what was just copied (text, files, pictures). Cards are in RAM only. The
   // shelf process (mozc_broker.exe --mode=copy_shelf) is told when this
-  // changes.
-  rwy_page_layout->addWidget(
-      new QLabel(QStringLiteral("コピー棚"), rwy_page));
-  auto* shelf_box = new QFrame(rwy_page);
-  auto* shelf_layout = new QVBoxLayout(shelf_box);
-  shelf_layout->setContentsMargins(12, 4, 12, 4);
-  rwy_copy_shelf_ = new QCheckBox(
-      QStringLiteral("コピー棚を使う（コピーした文字・ファイル・画像を、画面の端の"
-                     "小さな取っ手から開く棚に並べます。ドラッグして別のアプリに入れたり、"
-                     "クリックでもう一度コピーできます。カードは保存せず、再起動すると消えます）"),
-      shelf_box);
-  shelf_layout->addWidget(rwy_copy_shelf_);
-  auto* shelf_row = new QHBoxLayout();
-  shelf_row->addWidget(
-      new QLabel(QStringLiteral("コピーした後、棚が開いている時間："), shelf_box));
-  rwy_copy_shelf_seconds_ = new QComboBox(shelf_box);
-  rwy_copy_shelf_seconds_->addItem(QStringLiteral("30秒"), 30);
-  rwy_copy_shelf_seconds_->addItem(QStringLiteral("60秒"), 60);
-  rwy_copy_shelf_seconds_->addItem(QStringLiteral("3分"), 180);
-  rwy_copy_shelf_seconds_->addItem(QStringLiteral("閉じるまで"), 0);
-  shelf_row->addWidget(rwy_copy_shelf_seconds_);
-  shelf_row->addWidget(new QLabel(
-      QStringLiteral("（赤いピンで棚に留め、青いピンでずっと保存できます。"
-                     "取っ手の右クリックやタスクトレイのアイコンからもオン/オフできます）"),
-      shelf_box));
-  shelf_row->addStretch(1);
-  shelf_layout->addLayout(shelf_row);
-  rwy_copy_shelf_downloads_ = new QCheckBox(
-      QStringLiteral("ダウンロードしたファイルを棚に出す（ダウンロードフォルダーに"
-                     "終わったファイルを棚に加えます。棚は開かず、取っ手の数字が増えます）"),
-      shelf_box);
-  shelf_layout->addWidget(rwy_copy_shelf_downloads_);
-  rwy_page_layout->addWidget(shelf_box);
-
-  // Monthly recap (月末まとめ): only counts are kept, on this PC.
-  rwy_page_layout->addWidget(
-      new QLabel(QStringLiteral("月末まとめ"), rwy_page));
-  auto* recap_box = new QFrame(rwy_page);
-  auto* recap_layout = new QVBoxLayout(recap_box);
-  recap_layout->setContentsMargins(12, 4, 12, 4);
-  rwy_monthly_recap_ = new QCheckBox(
-      QStringLiteral("月末まとめを作る（打った文字の数・よく使った言葉・アプリの割合・"
-                     "減らせたキー入力を、回数だけ数えます。文章は残さず、"
-                     "このPCの中だけに暗号化して保存します。パスワード欄と、"
-                     "下の「記録しないアプリ」は数えません）"),
-      recap_box);
-  recap_layout->addWidget(rwy_monthly_recap_);
-  auto* recap_row = new QHBoxLayout();
-  auto* recap_open = new QPushButton(QStringLiteral("まとめを見る…"), recap_box);
-  auto* recap_clear =
-      new QPushButton(QStringLiteral("まとめに使ったデータを消す"), recap_box);
-  recap_row->addWidget(recap_open);
-  recap_row->addWidget(recap_clear);
-  recap_row->addStretch(1);
-  recap_layout->addLayout(recap_row);
-  rwy_page_layout->addWidget(recap_box);
-  QObject::connect(recap_open, &QPushButton::clicked, this, [this]() {
-    MonthlyRecapDialog::Run(this, /*prefer_previous=*/true);
-  });
-  QObject::connect(recap_clear, &QPushButton::clicked, this, [this]() {
-    MonthlyRecapDialog::ClearData(this, client_.get());
-  });
-
-  // Typing history (typing_history_dialog.h). Off by default; the server
-  // writes typing_history.tsv only while this is on and deletes it when it
-  // is turned off.
-  rwy_page_layout->addWidget(
-      new QLabel(QStringLiteral("打った文字の履歴"), rwy_page));
-  auto* history_box = new QFrame(rwy_page);
-  auto* history_layout = new QVBoxLayout(history_box);
-  history_layout->setContentsMargins(12, 4, 12, 4);
-  rwy_typing_history_ = new QCheckBox(
-      QStringLiteral("打った文字と消した文字の履歴を残す（このPCのファイルにだけ"
-                     "保存。パスワード欄は＊で隠す。オフにすると履歴は消えます）"),
-      history_box);
-  history_layout->addWidget(rwy_typing_history_);
-  auto* history_row = new QHBoxLayout();
-  history_row->addWidget(
-      new QLabel(QStringLiteral("残す時間："), history_box));
-  rwy_typing_history_minutes_ = new QComboBox(history_box);
-  rwy_typing_history_minutes_->addItem(QStringLiteral("30分"), 30);
-  rwy_typing_history_minutes_->addItem(QStringLiteral("1時間"), 60);
-  rwy_typing_history_minutes_->addItem(QStringLiteral("24時間"), 1440);
-  rwy_typing_history_minutes_->addItem(QStringLiteral("7日"), 10080);
-  history_row->addWidget(rwy_typing_history_minutes_);
-  auto* history_open = new QPushButton(
-      QStringLiteral("打った文字の履歴を見る…"), history_box);
-  history_row->addWidget(history_open);
-  history_row->addStretch(1);
-  history_layout->addLayout(history_row);
-  history_layout->addWidget(new QLabel(
-      QStringLiteral("記録しないアプリ（実行ファイル名を「,」で区切って書きます。"
-                     "例：keepass.exe, bank.exe）"),
-      history_box));
-  rwy_typing_history_exclude_ = new QLineEdit(history_box);
-  history_layout->addWidget(rwy_typing_history_exclude_);
-  history_layout->addWidget(new QLabel(
-      QStringLiteral("履歴は暗号化して、このPCの中だけに保存します（Windowsの"
-                     "ユーザーアカウントでしか開けません）。外には送りません。"),
-      history_box));
-  QObject::connect(history_open, &QPushButton::clicked, this,
-                   [this]() { TypingHistoryDialog::Run(this); });
-  rwy_page_layout->addWidget(history_box);
-
-  // My information.
-  rwy_page_layout->addWidget(new QLabel(
-      QStringLiteral("自分の情報（このPCのユーザーフォルダにだけ保存します）"), rwy_page));
-  my_info_table_ = new QTableWidget(rwy_page);
-  my_info_table_->setColumnCount(3);
-  my_info_table_->setHorizontalHeaderLabels(
-      {QStringLiteral("項目"), QStringLiteral("読み（「,」で区切る）"),
-       QStringLiteral("内容")});
-  my_info_table_->horizontalHeader()->setStretchLastSection(true);
-  my_info_table_->setMinimumHeight(180);
-  rwy_page_layout->addWidget(my_info_table_);
-  rwy_page_layout->addWidget(new QLabel(
-      QStringLiteral("内容を入れた行だけが使われます。下の空の行には、自分で項目名と読みを決めて登録できます。"),
-      rwy_page));
-
-  // Pinned copy-history items (the blue pin "ずっと保存" of the copy shelf
-  // adds and removes lines here too; shown with the same blue pin mark).
+  // changes. Not stopped by the master switch.
+  add_heading(QStringLiteral("コピー棚"));
   {
+    QVBoxLayout* shelf_layout = add_box();
+    rwy_copy_shelf_ =
+        new QCheckBox(QStringLiteral("コピー棚を使う"), rwy_page);
+    shelf_layout->addWidget(rwy_copy_shelf_);
+    add_note(shelf_layout,
+             QStringLiteral(
+                 "コピーした文字・ファイル・画像が、画面の端の小さな取っ手から"
+                 "開く棚に並びます。ドラッグして別のアプリに入れたり、クリックで"
+                 "もう一度コピーできます。棚のカードは保存せず、PCを再起動すると"
+                 "消えます。取っ手の右クリックやタスクトレイのアイコンからも"
+                 "オン/オフできます。"),
+             24);
+    auto* shelf_row = new QHBoxLayout();
+    shelf_row->addSpacing(24);
+    shelf_row->addWidget(new QLabel(
+        QStringLiteral("コピーした後、棚が開いている時間："), rwy_page));
+    rwy_copy_shelf_seconds_ = new QComboBox(rwy_page);
+    rwy_copy_shelf_seconds_->addItem(QStringLiteral("30秒"), 30);
+    rwy_copy_shelf_seconds_->addItem(QStringLiteral("60秒"), 60);
+    rwy_copy_shelf_seconds_->addItem(QStringLiteral("3分"), 180);
+    rwy_copy_shelf_seconds_->addItem(QStringLiteral("閉じるまで"), 0);
+    shelf_row->addWidget(rwy_copy_shelf_seconds_);
+    shelf_row->addStretch(1);
+    shelf_layout->addLayout(shelf_row);
+    rwy_copy_shelf_downloads_ = new QCheckBox(
+        QStringLiteral("ダウンロードしたファイルを棚に出す"), rwy_page);
+    shelf_layout->addWidget(rwy_copy_shelf_downloads_);
+    add_note(shelf_layout,
+             QStringLiteral("ダウンロードが終わったファイルを棚に加えます。"
+                            "棚は開かず、取っ手の数字が増えます。"),
+             24);
+    // Blue pins (コピー候補 for good; the shelf's blue pin "ずっと保存" adds
+    // and removes lines here too; shown with the same blue pin mark).
     auto* pins_row = new QHBoxLayout();
     auto* pin_mark = new QLabel(rwy_page);
     pin_mark->setPixmap(MakeBluePinPixmap(pin_mark->devicePixelRatioF()));
     pin_mark->setToolTip(QStringLiteral("コピー棚の青いピン「ずっと保存」"));
     pins_row->addWidget(pin_mark);
     pins_row->addWidget(new QLabel(
-        QStringLiteral("ピン留めするコピー履歴（1行に1つ。ここに書いたものだけがファイルに保存されます。"
-                       "コピー棚の青いピン「ずっと保存」もここに入ります）"),
-        rwy_page));
+        QStringLiteral("<b>ずっと保存するコピー</b>（青いピン）"), rwy_page));
     pins_row->addStretch(1);
-    rwy_page_layout->addLayout(pins_row);
+    shelf_layout->addLayout(pins_row);
+    add_note(shelf_layout,
+             QStringLiteral(
+                 "1行に1つ書きます。コピー棚で青いピン「ずっと保存」を押した"
+                 "文もここに入ります。ここに書いた文だけが保存され、"
+                 "「こぴー」と打つとコピー候補に出ます。赤いピン「この棚に留める」"
+                 "は棚の中だけで、保存しません。"),
+             0);
+    copy_pins_edit_ = new QPlainTextEdit(rwy_page);
+    copy_pins_edit_->setMaximumHeight(80);
+    shelf_layout->addWidget(copy_pins_edit_);
   }
-  copy_pins_edit_ = new QPlainTextEdit(rwy_page);
-  copy_pins_edit_->setMaximumHeight(80);
-  rwy_page_layout->addWidget(copy_pins_edit_);
+
+  // Monthly recap (月末まとめ): only counts are kept, on this PC.
+  add_heading(QStringLiteral("月末まとめ"));
+  {
+    QVBoxLayout* recap_layout = add_box();
+    rwy_monthly_recap_ =
+        new QCheckBox(QStringLiteral("月末まとめを作る"), rwy_page);
+    recap_layout->addWidget(rwy_monthly_recap_);
+    add_note(recap_layout,
+             QStringLiteral(
+                 "月末に、その月のまとめ（打った文字の数・よく使った言葉・"
+                 "アプリの割合・減らせたキー入力）を作ります。<b>打った文章"
+                 "そのものは残しません。</b>数えた結果は、暗号化して、このPCの"
+                 "中だけに保存します。パスワード欄と「記録しないアプリ」は"
+                 "数えません。"),
+             24);
+    auto* recap_row = new QHBoxLayout();
+    recap_row->addSpacing(24);
+    auto* recap_open =
+        new QPushButton(QStringLiteral("まとめを見る…"), rwy_page);
+    auto* recap_clear = new QPushButton(
+        QStringLiteral("まとめに使ったデータを消す"), rwy_page);
+    recap_row->addWidget(recap_open);
+    recap_row->addWidget(recap_clear);
+    recap_row->addStretch(1);
+    recap_layout->addLayout(recap_row);
+    QObject::connect(recap_open, &QPushButton::clicked, this, [this]() {
+      MonthlyRecapDialog::Run(this, /*prefer_previous=*/true);
+    });
+    QObject::connect(recap_clear, &QPushButton::clicked, this, [this]() {
+      MonthlyRecapDialog::ClearData(this, client_.get());
+    });
+  }
+
+  // モジレコ: what was typed and deleted (typing_history_dialog.h). Off by
+  // default; the server writes its file only while this is on and deletes
+  // it when it is turned off.
+  add_heading(QStringLiteral("モジレコ（打った文字の記録）"));
+  {
+    QVBoxLayout* history_layout = add_box();
+    rwy_typing_history_ =
+        new QCheckBox(QStringLiteral("モジレコを使う"), rwy_page);
+    history_layout->addWidget(rwy_typing_history_);
+    add_note(history_layout,
+             QStringLiteral(
+                 "打った文字と消した文字を、時間の順に記録します。暗号化して、"
+                 "このPCの中だけに保存します。パスワード欄の文字は＊で"
+                 "隠します。オフにすると、記録は消えます。"),
+             24);
+    auto* history_row = new QHBoxLayout();
+    history_row->addSpacing(24);
+    history_row->addWidget(
+        new QLabel(QStringLiteral("残す時間："), rwy_page));
+    rwy_typing_history_minutes_ = new QComboBox(rwy_page);
+    rwy_typing_history_minutes_->addItem(QStringLiteral("30分"), 30);
+    rwy_typing_history_minutes_->addItem(QStringLiteral("1時間"), 60);
+    rwy_typing_history_minutes_->addItem(QStringLiteral("24時間"), 1440);
+    rwy_typing_history_minutes_->addItem(QStringLiteral("7日"), 10080);
+    history_row->addWidget(rwy_typing_history_minutes_);
+    auto* history_open =
+        new QPushButton(QStringLiteral("モジレコを見る…"), rwy_page);
+    history_row->addWidget(history_open);
+    history_row->addStretch(1);
+    history_layout->addLayout(history_row);
+    history_layout->addWidget(new QLabel(
+        QStringLiteral("<b>記録しないアプリ</b>（モジレコ・月末まとめ・"
+                       "コピー棚に共通です）"),
+        rwy_page));
+    add_note(history_layout,
+             QStringLiteral("アプリの名前を「,」で区切って書きます。"
+                            "例：keepass.exe, bank.exe　モジレコの画面からも"
+                            "選べます。"),
+             0);
+    rwy_typing_history_exclude_ = new QLineEdit(rwy_page);
+    history_layout->addWidget(rwy_typing_history_exclude_);
+    QObject::connect(history_open, &QPushButton::clicked, this, [this]() {
+      TypingHistoryDialog::Run(this);
+      // The window can switch the recording on and change the list.
+      AdoptOutsideChanges(nullptr);
+    });
+  }
+
+  // My information (the language bar item "自分の情報" scrolls here).
+  my_info_header_ =
+      add_heading(QStringLiteral("自分の情報（このPCの中だけに保存します）"));
+  {
+    QVBoxLayout* info_layout = add_box();
+    add_note(info_layout,
+             QStringLiteral(
+                 "読みを打つと、内容が変換の候補に出ます（上の「自分の情報を"
+                 "候補に出す」がオンのとき）。<b>内容を入れた行だけ</b>が"
+                 "使われます。下の空の行には、自分で項目名と読みを決めて"
+                 "登録できます。"),
+             0);
+    my_info_table_ = new QTableWidget(rwy_page);
+    my_info_table_->setColumnCount(3);
+    my_info_table_->setHorizontalHeaderLabels(
+        {QStringLiteral("項目"), QStringLiteral("読み（「,」で区切る）"),
+         QStringLiteral("内容")});
+    my_info_table_->horizontalHeader()->setStretchLastSection(true);
+    my_info_table_->setMinimumHeight(180);
+    info_layout->addWidget(my_info_table_);
+  }
   LoadRunWithYouFiles();
-  const auto rwy_changed = [this]() { EnableApplyButton(); };
-  QObject::connect(rwy_app_learning_, &QCheckBox::toggled, this,
-                   [rwy_changed](bool) { rwy_changed(); });
-  QObject::connect(rwy_learn_notice_, &QCheckBox::toggled, this,
-                   [rwy_changed](bool) { rwy_changed(); });
-  for (QCheckBox* box :
-       {rwy_number_format_, rwy_number_fullwidth_, rwy_number_comma_,
-        rwy_typo_, rwy_typo_fix_, rwy_inline_, rwy_rewrite_menu_, rwy_kana_helpers_,
-        rwy_zenz_topic_, rwy_small_lm_, rwy_typing_history_, rwy_copy_shelf_,
-        rwy_copy_shelf_downloads_, rwy_monthly_recap_}) {
-    QObject::connect(box, &QCheckBox::toggled, this,
-                     [rwy_changed](bool) { rwy_changed(); });
-  }
-  QObject::connect(rwy_inline_accept_,
-                   QOverload<int>::of(&QComboBox::currentIndexChanged), this,
-                   [rwy_changed](int) { rwy_changed(); });
-  QObject::connect(rwy_typing_history_minutes_,
-                   QOverload<int>::of(&QComboBox::currentIndexChanged), this,
-                   [rwy_changed](int) { rwy_changed(); });
-  QObject::connect(rwy_typing_history_exclude_, &QLineEdit::textChanged, this,
-                   [rwy_changed](const QString&) { rwy_changed(); });
-  QObject::connect(rwy_copy_shelf_seconds_,
-                   QOverload<int>::of(&QComboBox::currentIndexChanged), this,
-                   [rwy_changed](int) { rwy_changed(); });
-  QObject::connect(rwy_english_, &QCheckBox::toggled, this,
-                   [rwy_changed](bool) { rwy_changed(); });
-  QObject::connect(rwy_my_info_, &QCheckBox::toggled, this,
-                   [rwy_changed](bool) { rwy_changed(); });
-  QObject::connect(rwy_copy_size_, QOverload<int>::of(&QSpinBox::valueChanged),
-                   this, [rwy_changed](int) { rwy_changed(); });
-  QObject::connect(my_info_table_, &QTableWidget::itemChanged, this,
-                   [rwy_changed](QTableWidgetItem*) { rwy_changed(); });
-  QObject::connect(copy_pins_edit_, &QPlainTextEdit::textChanged, this,
-                   [rwy_changed]() { rwy_changed(); });
+
   // sakiyomi round 9: "更新を確認" here too. The update runs in its own small
   // window (mozc_tool --mode=update_check); this button only shows whether
   // that window is still working, from the mutexes it holds
   // (base/sakiyomi_process_names.h). The timer runs only while it works.
+  add_heading(QStringLiteral("更新"));
   {
     auto* update_row = new QHBoxLayout();
     auto* update_button =
@@ -1103,7 +1180,8 @@ ConfigDialog::ConfigDialog()
     update_note->setWordWrap(true);
     update_row->addWidget(update_button);
     update_row->addWidget(update_note, 1);
-    rwy_page_layout->addLayout(update_row);
+    QVBoxLayout* update_box = add_box();
+    update_box->addLayout(update_row);
     // 0: no update window, 1: checking, 2: downloading / installing.
     const auto update_state = []() -> int {
 #ifdef _WIN32
@@ -1163,24 +1241,93 @@ ConfigDialog::ConfigDialog()
       update_timer->start();
     }
   }
+
+  // Details for people who want them: where things are kept (file names are
+  // only named here).
+  add_heading(QStringLiteral("詳しい設定"));
+  {
+    QVBoxLayout* details = add_box();
+    add_note(
+        details,
+        QStringLiteral(
+            "覚えた内容は、Windows のユーザーフォルダーの中の sakiyomi の"
+            "フォルダーにあります。学習した内容：continuation_learned.tsv、"
+            "出さないと決めた言葉：continuation_suppress.tsv、貼って覚えさせた"
+            "言葉のつながり：continuation_personal.tsv、アプリごとの数字の書き方："
+            "number_style_learned.tsv、自分の情報：my_info.tsv、ずっと保存する"
+            "コピー：copy_pins.tsv、モジレコ：typing_history.dat、月末まとめ："
+            "monthly_recap.dat。<br>アプリごとに続きの言葉を止めるには、"
+            "app_tone_user.tsv に「off&lt;TAB&gt;実行ファイル名」と1行書きます。"),
+        0);
+  }
   rwy_page_layout->addStretch(1);
-  configDialogTabWidget->addTab(rwy_page, QStringLiteral("sakiyomi"));
+
+  {
+    auto* rwy_scroll = new QScrollArea(configDialogTabWidget);
+    rwy_scroll->setObjectName(QStringLiteral("sakiyomiScrollArea"));
+    rwy_scroll->setWidgetResizable(true);
+    rwy_scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+    rwy_scroll->setWidget(rwy_page);
+    prepare_scroll_area(rwy_scroll, rwy_page);
+    configDialogTabWidget->addTab(rwy_scroll, QStringLiteral("sakiyomi"));
+    rwy_scroll_ = rwy_scroll;
+  }
   rwy_page_ = rwy_page;
   rwy_page_layout_ = rwy_page_layout;
-  // "mozc_tool --mode=config_dialog --config_tab=run_with_you" (language bar
-  // menu) opens this tab.
-  if (!qEnvironmentVariable("RUN_WITH_YOU_CONFIG_TAB").isEmpty()) {
-    QTimer::singleShot(0, this, [this]() {
-      configDialogTabWidget->setCurrentWidget(rwy_page_);
+
+  const auto rwy_changed = [this]() { EnableApplyButton(); };
+  for (QCheckBox* box :
+       {rwy_app_learning_, rwy_learn_notice_, rwy_english_, rwy_my_info_,
+        rwy_number_format_, rwy_number_fullwidth_, rwy_number_comma_,
+        rwy_typo_, rwy_typo_fix_, rwy_inline_, rwy_rewrite_menu_,
+        rwy_kana_helpers_, rwy_zenz_topic_, rwy_small_lm_, rwy_typing_history_,
+        rwy_copy_shelf_, rwy_copy_shelf_downloads_, rwy_monthly_recap_}) {
+    QObject::connect(box, &QCheckBox::toggled, this,
+                     [rwy_changed](bool) { rwy_changed(); });
+  }
+  // Gray-out follows the master switch, the number style and the gray text.
+  for (QCheckBox* box : {rwy_master_off_, rwy_number_format_, rwy_inline_}) {
+    QObject::connect(box, &QCheckBox::toggled, this, [this, rwy_changed](bool) {
+      UpdateRunWithYouDependents();
+      rwy_changed();
     });
   }
-  QObject::connect(run_with_you_enabled_, &QCheckBox::toggled, this,
-                   [this](bool) { EnableApplyButton(); });
+  QObject::connect(rwy_inline_accept_,
+                   QOverload<int>::of(&QComboBox::currentIndexChanged), this,
+                   [rwy_changed](int) { rwy_changed(); });
+  QObject::connect(rwy_typing_history_minutes_,
+                   QOverload<int>::of(&QComboBox::currentIndexChanged), this,
+                   [rwy_changed](int) { rwy_changed(); });
+  QObject::connect(rwy_typing_history_exclude_, &QLineEdit::textChanged, this,
+                   [rwy_changed](const QString&) { rwy_changed(); });
+  QObject::connect(rwy_copy_shelf_seconds_,
+                   QOverload<int>::of(&QComboBox::currentIndexChanged), this,
+                   [rwy_changed](int) { rwy_changed(); });
+  QObject::connect(rwy_copy_size_, QOverload<int>::of(&QSpinBox::valueChanged),
+                   this, [rwy_changed](int) { rwy_changed(); });
+  QObject::connect(my_info_table_, &QTableWidget::itemChanged, this,
+                   [rwy_changed](QTableWidgetItem*) { rwy_changed(); });
+  QObject::connect(copy_pins_edit_, &QPlainTextEdit::textChanged, this,
+                   [rwy_changed]() { rwy_changed(); });
+  // "mozc_tool --mode=config_dialog --config_tab=run_with_you" opens this
+  // tab; "--config_tab=my_info" (language bar item "自分の情報") also scrolls
+  // to the table.
+  {
+    const QString wanted_tab = qEnvironmentVariable("RUN_WITH_YOU_CONFIG_TAB");
+    if (wanted_tab == QStringLiteral("my_info")) {
+      QTimer::singleShot(0, this, [this]() { ShowMyInfoField(); });
+    } else if (!wanted_tab.isEmpty()) {
+      QTimer::singleShot(0, this, [this]() {
+        configDialogTabWidget->setCurrentWidget(rwy_scroll_);
+      });
+    }
+  }
   const auto reset_file = [this](const char* file_name, const QString& what) {
     if (QMessageBox::Ok !=
         QMessageBox::question(
             this, windowTitle(),
-            QStringLiteral("%1を消して初期化しますか？（1分ほどで反映されます）")
+            QStringLiteral("%1を消して、はじめの状態に戻しますか？"
+                           "（1分ほどで反映されます）")
                 .arg(what),
             QMessageBox::Ok | QMessageBox::Cancel, QMessageBox::Cancel)) {
       return;
@@ -1199,6 +1346,49 @@ ConfigDialog::ConfigDialog()
                      reset_file("continuation_suppress.tsv",
                                 QStringLiteral("出さないと決めた言葉"));
                    });
+  // What "過去の文章を貼って覚えさせる" taught: the word pairs (their own
+  // file) and the phrases, which went into the input history together with
+  // everything typed, so they can only go with the whole input history.
+  QObject::connect(reset_pasted, &QPushButton::clicked, this, [this]() {
+    QMessageBox box(this);
+    box.setWindowTitle(windowTitle());
+    box.setIcon(QMessageBox::Question);
+    box.setText(QStringLiteral("貼って覚えさせた内容を消します。"));
+    box.setInformativeText(QStringLiteral(
+        "言葉のつながりは、それだけを消せます（1分ほどで反映されます）。"
+        "言い回しは、ふだん打った言葉といっしょに入力履歴に入っているため、"
+        "消すと入力履歴もすべて消えます。"));
+    QPushButton* pairs_only = box.addButton(
+        QStringLiteral("言葉のつながりだけ消す"), QMessageBox::AcceptRole);
+    QPushButton* with_history = box.addButton(
+        QStringLiteral("入力履歴もいっしょに消す"),
+        QMessageBox::DestructiveRole);
+    QPushButton* cancel =
+        box.addButton(QStringLiteral("やめる"), QMessageBox::RejectRole);
+    box.setDefaultButton(cancel);
+    box.exec();
+    if (box.clickedButton() != pairs_only &&
+        box.clickedButton() != with_history) {
+      return;
+    }
+    FileUtil::UnlinkIfExists(
+        FileUtil::JoinPath(SystemUtil::GetUserProfileDirectory(),
+                           "continuation_personal.tsv"))
+        .IgnoreError();
+    if (box.clickedButton() == with_history) {
+      client_->CheckVersionOrRestartServer();
+      if (!client_->ClearUserPrediction()) {
+        QMessageBox::warning(
+            this, windowTitle(),
+            QStringLiteral("言葉のつながりは消しましたが、sakiyomi が動いていない"
+                           "ため、入力履歴は消せませんでした。少し待ってから、"
+                           "もう一度押してください。"));
+        return;
+      }
+    }
+    QMessageBox::information(this, windowTitle(),
+                             QStringLiteral("消しました。"));
+  });
   QObject::connect(manage_external, &QPushButton::clicked, this, [this]() {
     bool enabled = external_dictionary_enabled_->isChecked();
     auto sources = external_dictionary_sources_;
@@ -1530,6 +1720,7 @@ bool ConfigDialog::Update() {
     return false;
   }
 
+  if (!CheckMyInfoReadings()) return false;
   SaveRunWithYouFiles();
   config::Config config;
   ConvertToProto(&config);
@@ -1552,7 +1743,13 @@ bool ConfigDialog::Update() {
   // The immutable server snapshot is independent of staged editor state.
   // Compare and save in a single server operation, not two IPC requests.
   config::Config committed;
-  const auto result = SetConfig(config, &committed);
+  auto result = SetConfig(config, &committed);
+  if (result == commands::Output::CONFIG_UPDATE_CONFLICT &&
+      AdoptOutsideChanges(&config)) {
+    // Only the copy shelf's menu or the モジレコ window changed something
+    // meanwhile: keep that (unless it was changed here too) and save again.
+    result = SetConfig(config, &committed);
+  }
   if (result == commands::Output::CONFIG_UPDATE_CONFLICT) {
     QMessageBox::warning(
         this, windowTitle(),
@@ -2687,7 +2884,7 @@ void ShowZenzFeedbackManagementDialog(QWidget* parent,
       QString::fromUtf8(
           "Zenz 補正の採用・却下・手動ブロックの記録を管理します。"
           "記録は次回以降の候補順位や自動ブロックの判定に使われます。"
-          "Mozc の通常変換履歴とは別に保存されています。"),
+          "通常の変換履歴とは別に保存されています。"),
       &dialog);
   description_label->setWordWrap(true);
 
@@ -2727,7 +2924,7 @@ void ShowZenzFeedbackManagementDialog(QWidget* parent,
                              "また、表示された Zenz 補正を通常変換へ戻した後、または"
                              "自動ブロック中の hidden Zenz 補正に対して、同じ読み全体を"
                              "最終的に同じ値で確定した場合も採用として記録されます。"
-                             "hidden match は Zenz feedback の統計だけを更新し、通常 Mozc "
+                             "hidden match は Zenz feedback の統計だけを更新し、通常の変換"
                              "履歴への追加学習は行いません。\n\n"
                              "【いつ却下として記録されるか】\n"
                              "Zenz 補正が表示された後に Space や候補移動などで"
@@ -2743,7 +2940,7 @@ void ShowZenzFeedbackManagementDialog(QWidget* parent,
                              "選択、通常変換の確定は、この画面のフィードバック学習スコアには"
                              "影響しません。hidden Zenz の読みより入力が伸びた場合も、"
                              "別の full-sequence として扱い、その古い観測は数えません。"
-                             "また、Zenz が通常 Mozc と同じ値を返した場合、"
+                             "また、Zenz が通常の変換と同じ値を返した場合、"
                              "出力検証や採用ポリシーで不採用になった場合、"
                              "password / privacy gate で止められた場合も、"
                              "表示済み Zenz 補正としては扱われません。\n\n"
@@ -2758,7 +2955,7 @@ void ShowZenzFeedbackManagementDialog(QWidget* parent,
                              "この場合、auto-block が OFF でも、Zenz feedback による"
                              "優先候補や保存済み feedback による即時補正としては使いません。"
                              "ただし hard block ではないため、Zenz が新しく同じ補正を"
-                             "返すこと自体や、通常 Mozc 候補を消すことはありません。\n"
+                             "返すこと自体や、通常の候補を消すことはありません。\n"
                              "自動ブロック中: auto-block が ON で、同じ exact 文脈クラスの"
                              "通常却下回数が最低拒否回数以上、かつ拒否割合が最低拒否割合以上"
                              "です。拒否割合は 通常却下 / (採用 + 通常却下) で計算します。"
@@ -2776,7 +2973,7 @@ void ShowZenzFeedbackManagementDialog(QWidget* parent,
                              "対象外かどうかは現在の設定から動的に決まります。\n\n"
                              "【通常の変換履歴との違い】\n"
                              "Zenz の結果を確定した場合、条件によっては通常の変換履歴にも"
-                             "反映されます。また、安全に判断できる場合は、直前の通常 Mozc "
+                             "反映されます。また、安全に判断できる場合は、直前の通常の"
                              "ライブ変換文節列へ逆投影し、文節列全体を通常変換履歴に近い形で"
                              "反映します。このとき、Zenz が実際に直した文節だけを"
                              "強い選択履歴として扱います。\n\n"
@@ -3213,7 +3410,7 @@ void ShowZenzFeedbackManagementDialog(QWidget* parent,
                      message_box.setInformativeText(
                          QString::fromUtf8(
                              "この操作は元に戻せません。\n"
-                             "Mozc の通常変換履歴に追加学習した内容は削除されません。"));
+                             "通常の変換履歴に追加学習した内容は削除されません。"));
 
                      QPushButton* clear_confirm_button =
                          message_box.addButton(QString::fromUtf8("すべて削除"),
@@ -5518,7 +5715,7 @@ void ConfigDialog::InitializeRendererAppearanceControls() {
   auto* colors = make_section(StatusUiText("Status colors", "状態別の色"));
   const struct { const char* english; const char* japanese;
                  const char* id; uint32_t rgb; } color_items[] = {
-      {"Mozc", "Mozc", "conversionStatusMozcColorButton", 0x586b85},
+      {"Normal conversion", "通常の変換", "conversionStatusMozcColorButton", 0x586b85},
       {"Zenz processing", "Zenz処理中", "conversionStatusPendingColorButton", 0x847438},
       {"Zenz applied", "Zenz適用済み", "conversionStatusZenzColorButton", 0x338d85},
       {"Reading", "入力中", "conversionStatusReadingColorButton", 0x747d8c},
@@ -6827,7 +7024,8 @@ void ConfigDialog::ConvertFromProto(const config::Config &config) {
   SET_CHECKBOX(zipcodeConversionCheckBox, use_zip_code_conversion);
   SET_CHECKBOX(spellingCorrectionCheckBox, use_spelling_correction);
   external_dictionary_enabled_->setChecked(config.enable_external_dictionary());
-  run_with_you_enabled_->setChecked(config.run_with_you_continuation());
+  // The master switch is the inverted "next word" setting (see the tab).
+  rwy_master_off_->setChecked(!config.run_with_you_continuation());
   rwy_app_learning_->setChecked(config.run_with_you_app_learning());
   rwy_english_->setChecked(config.run_with_you_english_candidates());
   rwy_learn_notice_->setChecked(config.run_with_you_learn_notice());
@@ -7293,7 +7491,7 @@ void ConfigDialog::ConvertToProto(config::Config *config) const {
   GET_CHECKBOX(spellingCorrectionCheckBox, use_spelling_correction);
   config->set_enable_external_dictionary(
       external_dictionary_enabled_->isChecked());
-  config->set_run_with_you_continuation(run_with_you_enabled_->isChecked());
+  config->set_run_with_you_continuation(!rwy_master_off_->isChecked());
   config->set_run_with_you_app_learning(rwy_app_learning_->isChecked());
   config->set_run_with_you_english_candidates(rwy_english_->isChecked());
   config->set_run_with_you_learn_notice(rwy_learn_notice_->isChecked());
@@ -10061,6 +10259,170 @@ void ConfigDialog::UpdateDependentControls() {
       static_cast<int>(historySuggestCheckBox->isChecked() ||
                        dictionarySuggestCheckBox->isChecked() ||
                        realtimeConversionCheckBox->isChecked()));
+  UpdateRunWithYouDependents();
+}
+
+void ConfigDialog::UpdateRunWithYouDependents() {
+  if (rwy_master_off_ == nullptr) return;
+  const bool on = !rwy_master_off_->isChecked();
+  for (QWidget* widget : rwy_dependents_) widget->setEnabled(on);
+  // Within the features: the number rules follow the number style, the key
+  // follows the gray text.
+  rwy_inline_accept_->setEnabled(on && rwy_inline_->isChecked());
+  rwy_number_fullwidth_->setEnabled(on && rwy_number_format_->isChecked());
+  rwy_number_comma_->setEnabled(on && rwy_number_format_->isChecked());
+}
+
+void ConfigDialog::ShowMyInfoField() {
+  if (rwy_scroll_ == nullptr || my_info_table_ == nullptr) return;
+  if (isMinimized()) showNormal();
+  configDialogTabWidget->setCurrentWidget(rwy_scroll_);
+  // After the tab is laid out: the heading of the table at the top.
+  QTimer::singleShot(30, this, [this]() {
+    if (rwy_page_ == nullptr || my_info_header_ == nullptr) return;
+    const int y = my_info_header_->mapTo(rwy_page_, QPoint(0, 0)).y();
+    rwy_scroll_->verticalScrollBar()->setValue(std::max(0, y - 4));
+    my_info_table_->setFocus(Qt::OtherFocusReason);
+    // The first empty value (氏名 when nothing is filled in yet).
+    int row = 0;
+    for (int r = 0; r < my_info_table_->rowCount(); ++r) {
+      const QTableWidgetItem* value = my_info_table_->item(r, 2);
+      if (value == nullptr || value->text().trimmed().isEmpty()) {
+        row = r;
+        break;
+      }
+    }
+    my_info_table_->setCurrentCell(row, 2);
+  });
+}
+
+void ConfigDialog::changeEvent(QEvent* event) {
+  QDialog::changeEvent(event);
+  if (event->type() == QEvent::ActivationChange && isActiveWindow() &&
+      !suppress_apply_button_update_) {
+    AdoptOutsideChanges(nullptr);
+  }
+}
+
+namespace {
+// The settings that other sakiyomi windows change by themselves (see
+// ConfigDialog::AdoptOutsideChanges), and the metadata the server writes.
+void CopyOutsideFields(const config::Config& from, config::Config* to) {
+  if (from.has_run_with_you_copy_shelf()) {
+    to->set_run_with_you_copy_shelf(from.run_with_you_copy_shelf());
+  } else {
+    to->clear_run_with_you_copy_shelf();
+  }
+  if (from.has_run_with_you_typing_history()) {
+    to->set_run_with_you_typing_history(from.run_with_you_typing_history());
+  } else {
+    to->clear_run_with_you_typing_history();
+  }
+  if (from.has_run_with_you_typing_history_exclude_apps()) {
+    to->set_run_with_you_typing_history_exclude_apps(
+        from.run_with_you_typing_history_exclude_apps());
+  } else {
+    to->clear_run_with_you_typing_history_exclude_apps();
+  }
+  if (from.has_general_config()) {
+    *to->mutable_general_config() = from.general_config();
+  } else {
+    to->clear_general_config();
+  }
+}
+}  // namespace
+
+bool ConfigDialog::AdoptOutsideChanges(config::Config* to_save) {
+  if (!server_config_snapshot_ || rwy_copy_shelf_ == nullptr) return false;
+  config::Config current;
+  if (!client_->GetConfig(&current)) return false;
+  const config::Config& snapshot = *server_config_snapshot_;
+  if (current.SerializeAsString() == snapshot.SerializeAsString()) {
+    return true;
+  }
+  {
+    config::Config normalized = current;
+    CopyOutsideFields(snapshot, &normalized);
+    if (normalized.SerializeAsString() != snapshot.SerializeAsString()) {
+      return false;  // something else changed: the usual conflict message
+    }
+  }
+  // A field the person did not change in this dialog (its control still shows
+  // what was last read or applied) follows the server.
+  const bool was_suppressed = suppress_apply_button_update_;
+  suppress_apply_button_update_ = true;
+  if (rwy_copy_shelf_->isChecked() ==
+      last_applied_config_.run_with_you_copy_shelf()) {
+    rwy_copy_shelf_->setChecked(current.run_with_you_copy_shelf());
+    if (to_save != nullptr) {
+      to_save->set_run_with_you_copy_shelf(current.run_with_you_copy_shelf());
+    }
+    last_applied_config_.set_run_with_you_copy_shelf(
+        current.run_with_you_copy_shelf());
+  }
+  if (rwy_typing_history_->isChecked() ==
+      last_applied_config_.run_with_you_typing_history()) {
+    rwy_typing_history_->setChecked(current.run_with_you_typing_history());
+    if (to_save != nullptr) {
+      to_save->set_run_with_you_typing_history(
+          current.run_with_you_typing_history());
+    }
+    last_applied_config_.set_run_with_you_typing_history(
+        current.run_with_you_typing_history());
+  }
+  if (rwy_typing_history_exclude_->text().toStdString() ==
+      last_applied_config_.run_with_you_typing_history_exclude_apps()) {
+    rwy_typing_history_exclude_->setText(QString::fromStdString(
+        current.run_with_you_typing_history_exclude_apps()));
+    if (to_save != nullptr) {
+      to_save->set_run_with_you_typing_history_exclude_apps(
+          current.run_with_you_typing_history_exclude_apps());
+    }
+    last_applied_config_.set_run_with_you_typing_history_exclude_apps(
+        current.run_with_you_typing_history_exclude_apps());
+  }
+  if (current.has_general_config()) {
+    *base_config_.mutable_general_config() = current.general_config();
+    *last_applied_config_.mutable_general_config() = current.general_config();
+    if (to_save != nullptr) {
+      *to_save->mutable_general_config() = current.general_config();
+    }
+  }
+  server_config_snapshot_ = current;
+  suppress_apply_button_update_ = was_suppressed;
+  EnableApplyButton();
+  return true;
+}
+
+bool ConfigDialog::CheckMyInfoReadings() {
+  for (int r = 0; r < my_info_table_->rowCount(); ++r) {
+    const QTableWidgetItem* readings = my_info_table_->item(r, 1);
+    const QTableWidgetItem* value = my_info_table_->item(r, 2);
+    if (value == nullptr || value->text().trimmed().isEmpty()) continue;
+    QString normalized = readings == nullptr ? QString() : readings->text();
+    normalized.replace(QStringLiteral("、"), QStringLiteral(","));
+    bool any = false;
+    for (const QString& reading : normalized.split(QLatin1Char(','))) {
+      if (!reading.trimmed().isEmpty()) any = true;
+    }
+    if (any) continue;
+    const QTableWidgetItem* label = my_info_table_->item(r, 0);
+    const QString name = label == nullptr || label->text().trimmed().isEmpty()
+                             ? QStringLiteral("%1行目").arg(r + 1)
+                             : QStringLiteral("「%1」").arg(label->text().trimmed());
+    ShowMyInfoField();
+    QTimer::singleShot(60, this, [this, r]() {
+      my_info_table_->setCurrentCell(r, 1);
+    });
+    QMessageBox::warning(
+        this, windowTitle(),
+        QStringLiteral("自分の情報に、読みが空の行があります（%1）。\n"
+                       "読みがないと候補に出せないため、まだ保存していません。"
+                       "読みを入れてから、もう一度保存してください。")
+            .arg(name));
+    return false;
+  }
+  return true;
 }
 
 void ConfigDialog::RecordCurrentStateAsApplied() {

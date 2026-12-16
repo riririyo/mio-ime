@@ -51,6 +51,7 @@
 #include <QWidget>
 #include <algorithm>
 #include <cstdint>
+#include <functional>
 #include <iterator>
 #include <set>
 #include <string>
@@ -108,18 +109,90 @@ QString RetentionText(uint32_t minutes) {
   return QStringLiteral("%1分").arg(minutes);
 }
 
+// "C:\\Apps\\KeePass.EXE " -> "keepass.exe" (as the server compares them).
+std::string NormalizeApp(const std::string& name) {
+  std::string s = name;
+  const size_t slash = s.find_last_of("\\/");
+  if (slash != std::string::npos) s = s.substr(slash + 1);
+  const size_t begin = s.find_first_not_of(" \t");
+  if (begin == std::string::npos) return std::string();
+  const size_t end = s.find_last_not_of(" \t");
+  s = s.substr(begin, end - begin + 1);
+  for (char& c : s) {
+    if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+  }
+  return s;
+}
+
+std::vector<std::string> SplitApps(const std::string& list) {
+  std::vector<std::string> out;
+  size_t pos = 0;
+  while (pos <= list.size()) {
+    size_t end = list.find_first_of(",;\n\r \t", pos);
+    if (end == std::string::npos) end = list.size();
+    const std::string item = NormalizeApp(list.substr(pos, end - pos));
+    if (!item.empty() &&
+        std::find(out.begin(), out.end(), item) == out.end()) {
+      out.push_back(item);
+    }
+    pos = end + 1;
+  }
+  return out;
+}
+
+// Changes one or two fields of the settings through the converter, the way
+// the settings window saves, so that nothing else the user changed elsewhere
+// is overwritten. Tried again when the settings changed in between.
+bool SaveThroughServer(client::ClientInterface* client,
+                       const std::function<void(config::Config*)>& change) {
+  for (int attempt = 0; attempt < 3; ++attempt) {
+    config::Config config;
+    if (!client->GetConfig(&config)) return false;
+    const config::Config before = config;
+    change(&config);
+    config::Config committed;
+    const auto result = client->CompareAndSetConfig(before, config, &committed);
+    if (result == commands::Output::CONFIG_UPDATE_SUCCESS ||
+        result == commands::Output::CONFIG_UPDATE_UNKNOWN) {
+      return true;
+    }
+    if (result != commands::Output::CONFIG_UPDATE_CONFLICT) return false;
+  }
+  return false;
+}
+
 }  // namespace
 
 TypingHistoryDialog::TypingHistoryDialog(QWidget* parent)
     : QDialog(parent), client_(client::ClientFactory::NewClient()) {
-  setWindowTitle(QStringLiteral("ドラレコ（打った文字の履歴）"));
+  setWindowTitle(QStringLiteral("モジレコ（打った文字の記録）"));
   auto* layout = new QVBoxLayout(this);
   status_ = new QLabel(this);
   status_->setWordWrap(true);
   layout->addWidget(status_);
+  // While recording is off: one button turns it on (no trip to the settings).
+  off_box_ = new QWidget(this);
+  {
+    auto* row = new QHBoxLayout(off_box_);
+    row->setContentsMargins(0, 0, 0, 0);
+    auto* turn_on = new QPushButton(QStringLiteral("モジレコをオンにする"),
+                                    off_box_);
+    turn_on->setAutoDefault(false);
+    turn_on->setMinimumHeight(36);
+    turn_on->setStyleSheet(QStringLiteral(
+        "QPushButton { background:#2F5BEA; color:white; font-weight:bold; "
+        "padding:0 18px; border-radius:6px; }"
+        "QPushButton:hover { background:#244BC8; }"));
+    row->addWidget(turn_on);
+    row->addStretch(1);
+    QObject::connect(turn_on, &QPushButton::clicked, this,
+                     [this]() { TurnOn(); });
+  }
+  off_box_->setVisible(false);
+  layout->addWidget(off_box_);
   auto* privacy = new QLabel(
-      QStringLiteral("<b>この履歴は、このPCの中だけに暗号化して保存されます。"
-                     "外には送られません。</b>"),
+      QStringLiteral("<b>この記録は、暗号化して、このPCの中だけに保存します。"
+                     "外には送りません。</b>"),
       this);
   privacy->setWordWrap(true);
   layout->addWidget(privacy);
@@ -150,6 +223,47 @@ TypingHistoryDialog::TypingHistoryDialog(QWidget* parent)
   flash_ = new QLabel(this);
   flash_->setMinimumHeight(24);
   layout->addWidget(flash_);
+
+  // 記録しないアプリ: one check box per app.
+  auto* apps_title = new QLabel(
+      QStringLiteral("<b>記録しないアプリ</b>　チェックしたアプリで打った文字は"
+                     "記録しません（そのアプリの今までの記録も消えます）。"
+                     "コピー棚と月末まとめでも、このアプリは数えません。"),
+      this);
+  apps_title->setWordWrap(true);
+  layout->addWidget(apps_title);
+  apps_ = new QListWidget(this);
+  apps_->setMaximumHeight(120);
+  apps_->setSelectionMode(QAbstractItemView::NoSelection);
+  layout->addWidget(apps_);
+  auto* add_row = new QHBoxLayout();
+  add_app_ = new QLineEdit(this);
+  add_app_->setPlaceholderText(
+      QStringLiteral("ほかのアプリを足す（例: keepass.exe）"));
+  auto* add_button = new QPushButton(QStringLiteral("足す"), this);
+  add_button->setAutoDefault(false);
+  add_row->addWidget(add_app_, 1);
+  add_row->addWidget(add_button);
+  layout->addLayout(add_row);
+  QObject::connect(add_button, &QPushButton::clicked, this,
+                   [this]() { AddApp(); });
+  QObject::connect(add_app_, &QLineEdit::returnPressed, this,
+                   [this]() { AddApp(); });
+  QObject::connect(apps_, &QListWidget::itemChanged, this,
+                   [this](QListWidgetItem* item) {
+                     const std::string app =
+                         item->data(Qt::UserRole).toString().toStdString();
+                     const bool checked = item->checkState() == Qt::Checked;
+                     const auto it =
+                         std::find(excluded_.begin(), excluded_.end(), app);
+                     if (checked == (it != excluded_.end())) return;
+                     if (checked) {
+                       excluded_.push_back(app);
+                     } else {
+                       excluded_.erase(it);
+                     }
+                     SaveExcluded();
+                   });
 
   auto* buttons = new QHBoxLayout();
   delete_button_ = new QPushButton(QStringLiteral("選んだ1件を消す"), this);
@@ -190,6 +304,7 @@ TypingHistoryDialog::TypingHistoryDialog(QWidget* parent)
   if (client_->GetConfig(&config)) {
     enabled_ = config.run_with_you_typing_history();
     minutes_ = config.run_with_you_typing_history_minutes();
+    excluded_ = SplitApps(config.run_with_you_typing_history_exclude_apps());
   }
 
   // The server writes the file shortly after typing stops; look again every
@@ -245,10 +360,16 @@ void TypingHistoryDialog::Rebuild() {
                  .arg(RetentionText(log.retention_minutes()));
   } else {
     status = QStringLiteral(
-        "記録がオフです。sakiyomi のタブで"
-        "「打った文字と消した文字の履歴を残す」をオンにすると記録を始めます。");
+        "<b style=\"color:#c62828;\">モジレコはオフです。</b>"
+        "オンにすると、打った文字と消した文字の記録を始めます。");
   }
   status_->setText(status);
+  off_box_->setVisible(!enabled_);
+  for (const TypingHistoryEntry& e : log.entries()) {
+    const std::string app = NormalizeApp(e.app);
+    if (!app.empty()) seen_apps_.insert(app);
+  }
+  RebuildApps();
 
   // The application filter keeps its choice; the list of apps is refreshed.
   const QString chosen_app = app_filter_->currentData().toString();
@@ -318,7 +439,7 @@ void TypingHistoryDialog::Rebuild() {
   }
   if (!any) {
     auto* empty = new QListWidgetItem(
-        has_data_ && last_data_.empty() ? QStringLiteral("まだ履歴はありません。")
+        has_data_ && last_data_.empty() ? QStringLiteral("まだ記録はありません。")
                                         : QStringLiteral("見つかりませんでした。"),
         list_);
     empty->setFlags(Qt::NoItemFlags);
@@ -353,7 +474,7 @@ void TypingHistoryDialog::DeleteSelected() {
 void TypingHistoryDialog::ClearHistory() {
   const QMessageBox::StandardButton answer = QMessageBox::question(
       this, windowTitle(),
-      QStringLiteral("打った文字の履歴をすべて消します。元に戻せません。"
+      QStringLiteral("モジレコの記録をすべて消します。元に戻せません。"
                      "よろしいですか？"),
       QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
   if (answer != QMessageBox::Yes) return;
@@ -368,6 +489,82 @@ void TypingHistoryDialog::ClearHistory() {
   last_data_.clear();
   deleted_starts_.clear();
   Rebuild();
+}
+
+void TypingHistoryDialog::TurnOn() {
+  const bool saved = SaveThroughServer(client_.get(), [](config::Config* c) {
+    c->set_run_with_you_typing_history(true);
+  });
+  if (!saved) {
+    QMessageBox::warning(
+        this, windowTitle(),
+        QStringLiteral("オンにできませんでした。少し待ってから、もう一度"
+                       "おしてください。"));
+    return;
+  }
+  enabled_ = true;
+  Rebuild();
+  ShowStatus(QStringLiteral("モジレコをオンにしました"), true);
+}
+
+void TypingHistoryDialog::RebuildApps() {
+  std::vector<std::string> apps = excluded_;
+  for (const std::string& app : seen_apps_) {
+    if (std::find(apps.begin(), apps.end(), app) == apps.end()) {
+      apps.push_back(app);
+    }
+  }
+  const QSignalBlocker blocker(apps_);
+  const int old_scroll = apps_->verticalScrollBar()->value();
+  apps_->clear();
+  for (const std::string& app : apps) {
+    auto* item = new QListWidgetItem(QString::fromStdString(app), apps_);
+    item->setFlags(Qt::ItemIsEnabled | Qt::ItemIsUserCheckable);
+    item->setData(Qt::UserRole, QString::fromStdString(app));
+    const bool excluded =
+        std::find(excluded_.begin(), excluded_.end(), app) != excluded_.end();
+    item->setCheckState(excluded ? Qt::Checked : Qt::Unchecked);
+  }
+  if (apps.empty()) {
+    auto* empty = new QListWidgetItem(
+        QStringLiteral("（記録したアプリが、ここに並びます）"), apps_);
+    empty->setFlags(Qt::NoItemFlags);
+  }
+  apps_->verticalScrollBar()->setValue(old_scroll);
+}
+
+void TypingHistoryDialog::AddApp() {
+  bool changed = false;
+  for (const std::string& app : SplitApps(add_app_->text().toStdString())) {
+    if (std::find(excluded_.begin(), excluded_.end(), app) == excluded_.end()) {
+      excluded_.push_back(app);
+      changed = true;
+    }
+  }
+  add_app_->clear();
+  if (!changed) return;
+  RebuildApps();
+  SaveExcluded();
+}
+
+void TypingHistoryDialog::SaveExcluded() {
+  std::string joined;
+  for (const std::string& app : excluded_) {
+    if (!joined.empty()) joined += ", ";
+    joined += app;
+  }
+  const bool saved =
+      SaveThroughServer(client_.get(), [&joined](config::Config* c) {
+        c->set_run_with_you_typing_history_exclude_apps(joined);
+      });
+  if (saved) {
+    ShowStatus(QStringLiteral("記録しないアプリを保存しました"), false);
+  } else {
+    QMessageBox::warning(
+        this, windowTitle(),
+        QStringLiteral("記録しないアプリを保存できませんでした。少し待って"
+                       "から、もう一度ためしてください。"));
+  }
 }
 
 }  // namespace gui

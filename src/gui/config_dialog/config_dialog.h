@@ -43,6 +43,7 @@ class QLabel;
 class QLineEdit;
 class QPlainTextEdit;
 class QPushButton;
+class QScrollArea;
 class QSpinBox;
 class QTableWidget;
 class QVBoxLayout;
@@ -65,6 +66,11 @@ class ConfigDialog : public QDialog, private Ui::ConfigDialog {
 
  public:
   ConfigDialog();
+
+  // sakiyomi: shows the sakiyomi tab scrolled to the "自分の情報" table and
+  // puts the cursor there (language bar item "自分の情報"; also sent to a
+  // dialog that is already open, see config_dialog_libmain.cc).
+  void ShowMyInfoField();
 
   // Methods defined in the 'slots' section (Qt's extension) will be processed
   // by Qt's moc tool (moc.exe on Windows). Unfortunately, preprocessor macros
@@ -113,6 +119,9 @@ class ConfigDialog : public QDialog, private Ui::ConfigDialog {
 
  protected:
   bool eventFilter(QObject *obj, QEvent *event) override;
+  // sakiyomi: when the dialog becomes active again, it takes over what the
+  // copy shelf's menu or the モジレコ window changed meanwhile.
+  void changeEvent(QEvent *event) override;
 
  private:
   bool GetConfig(config::Config *config);
@@ -133,13 +142,31 @@ class ConfigDialog : public QDialog, private Ui::ConfigDialog {
   // Run with you: my_info.tsv and copy_pins.tsv in the user profile folder.
   void LoadRunWithYouFiles();
   void SaveRunWithYouFiles() const;
+  // Grays out what "sakiyomi の機能をまとめてオフ" stops.
+  void UpdateRunWithYouDependents();
+  // Other sakiyomi windows change a few settings while this dialog is open
+  // (the copy shelf's tray / handle menu: "コピー棚を使う"; the モジレコ
+  // window: the recording and "記録しないアプリ"). Reads the server's
+  // settings; when only those fields differ from what the dialog read, the
+  // fields the person did not change here follow the server (controls,
+  // `to_save` when given, and the snapshot used for the next save). Returns
+  // false when anything else changed too.
+  bool AdoptOutsideChanges(config::Config* to_save);
+  // "読みが空の行があります": a row of 自分の情報 with a value and no
+  // reading. Selects it and returns false.
+  bool CheckMyInfoReadings();
 
   QWidget* conversion_status_preview_ = nullptr;
   // The settings-only controls are added to the existing Dictionary tab.
   QCheckBox* external_dictionary_enabled_ = nullptr;
   QLabel* external_dictionary_summary_ = nullptr;
   // Run with you: continuation candidates on/off and the first category.
-  QCheckBox* run_with_you_enabled_ = nullptr;
+  // "sakiyomi の機能をまとめてオフ" (= !run_with_you_continuation).
+  QCheckBox* rwy_master_off_ = nullptr;
+  // What the master switch grays out.
+  std::vector<QWidget*> rwy_dependents_;
+  QScrollArea* rwy_scroll_ = nullptr;
+  QWidget* my_info_header_ = nullptr;
   QCheckBox* rwy_app_learning_ = nullptr;
   QCheckBox* rwy_english_ = nullptr;
   QCheckBox* rwy_learn_notice_ = nullptr;

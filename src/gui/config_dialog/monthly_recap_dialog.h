@@ -1,6 +1,6 @@
 // Copyright 2026 sakiyomi contributors (BSD-3-Clause, same terms as Mozc).
 //
-// sakiyomi 月末まとめ: the small window "今月のまとめができました" (toast), the
+// sakiyomi 月末まとめ: the small window "先月のまとめができました" (toast), the
 // recap window and the picture (PNG, 1080x1350) that can be saved and shared.
 // The data part is in session/monthly_recap.h (tested on Linux); this file is
 // only the windows. The picture holds only aggregates: the month, the number
