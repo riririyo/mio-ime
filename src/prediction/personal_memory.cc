@@ -830,8 +830,8 @@ std::vector<ExtraCandidate> ComputeExtraCandidates(const ExtraRequest& request,
          history.ItemsForTopic(5, request.topic_words)) {
       ExtraCandidate c;
       c.value = text;
-      c.description = history.IsPinned(text) ? "コピー履歴（ピン留め）"
-                                             : "コピー履歴";
+      c.description = history.IsPinned(text) ? "コピー候補（ずっと保存）"
+                                             : "コピー候補";
       out.push_back(std::move(c));
     }
   }

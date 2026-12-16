@@ -4425,7 +4425,7 @@ class ConversionStatusPreviewWidget final : public QWidget {
         StatusUiText("Zenz processing", "Zenz処理中"),
         StatusUiText("Zenz applied", "Zenz適用済み")};
     const char* words[4] = {"入力中", "sakiyomi", "Zenz…", "Zenz"};
-    const char* symbols[4] = {"あ", "M", "…", "Z"};
+    const char* symbols[4] = {"あ", "s", "…", "Z"};
     const uint32_t colors[4] = {
         style_.reading_color(), style_.mozc_color(),
         style_.zenz_pending_color(), style_.zenz_color()};
