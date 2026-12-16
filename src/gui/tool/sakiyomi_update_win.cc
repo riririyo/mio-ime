@@ -1490,7 +1490,7 @@ void UpdateWindow::StartInstall() {
     return;
   }
   phase_ = Phase::kPreparing;
-  Show(QStringLiteral("インストールの準備をしています…"),
+  Show(QStringLiteral("更新の準備をしています…"),
        QStringLiteral("次に Windows の確認画面が出ます。『はい』を押してください。"),
        -1, {}, QString());
   Work([this]() {
@@ -1538,7 +1538,9 @@ void UpdateWindow::LaunchInstaller(const StopReport& report) {
     return;
   }
   phase_ = Phase::kInstalling;
-  Show(QStringLiteral("インストールしています…"),
+  // The owner's wording: say that sakiyomi is being updated (msiexec runs
+  // with /qn, so Windows Installer shows no window of its own).
+  Show(QStringLiteral("sakiyomi を更新しています…"),
        QStringLiteral("1分ほどで終わります。このまま待ってください。"), -1, {},
        QString());
   const HANDLE process = sei.hProcess;

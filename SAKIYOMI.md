@@ -2027,6 +2027,12 @@ Everything in this round (gray text display after Space, the menu, settings).
 - Checked: the gray text no longer appears while typing (round 10), so the
   owner's "Backspace brings the continuation back" loop is the pre-round-10
   behaviour. The version and build id are in 「sakiyomi について」 (round 9).
+- Update window wording: 「更新の準備をしています…」 and 「sakiyomi を更新しています…」
+  (was インストール…). The owner saw Windows Installer's own "Windows が
+  sakiyomi を構成しています" dialog: that is the pre-round-9 updater, which ran
+  msiexec with its full UI. Since round 9 msiexec runs with /qn and only this
+  window shows; the first update from an old build still runs the old updater
+  once.
 
 ## Round 11 (2026-12-16): Space goes back to the reading first
 
