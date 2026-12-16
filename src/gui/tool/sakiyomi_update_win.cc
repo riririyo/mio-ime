@@ -1196,7 +1196,9 @@ void UpdateWindow::Reposition() {
   if (screen == nullptr) return;
   // Bottom right, like the other sakiyomi notices; follow the height as long
   // as the person did not move the window.
-  if (anchored_ && pos() != anchored_at_) return;
+  // (A few pixels of difference come from the window frame becoming known
+  // after the first show; that is not the person moving it.)
+  if (anchored_ && (pos() - anchored_at_).manhattanLength() > 40) return;
   const QRect area = screen->availableGeometry();
   const QRect frame = frameGeometry();
   const QPoint target(area.right() - frame.width() - 16,
@@ -1744,7 +1746,19 @@ int RunUpdateCheck(int argc, char* argv[]) {
     ::SetErrorMode(0);
   }
   if (ShowExistingUpdateWindow()) return 0;
-  if (!runner && StartRunnerCopy()) return 0;
+  // Two quick presses: only the first one starts a window.
+  HANDLE starting = nullptr;
+  if (!runner) {
+    starting = ::CreateMutexW(nullptr, FALSE, L"Local\\SakiyomiUpdateStarting");
+    if (starting != nullptr && ::GetLastError() == ERROR_ALREADY_EXISTS) {
+      ::CloseHandle(starting);
+      return 0;
+    }
+    if (StartRunnerCopy()) {
+      if (starting != nullptr) ::CloseHandle(starting);
+      return 0;
+    }
+  }
   // The copy could not be started: show the window from here. The install
   // then replaces this program's files while they are in use, which works
   // but may leave old files for the next restart (msiexec answers 3010).
@@ -1752,6 +1766,8 @@ int RunUpdateCheck(int argc, char* argv[]) {
   app->setQuitOnLastWindowClosed(false);
   UpdateWindow window(runner);
   window.Start();
+  // The window holds the running mutex now.
+  if (starting != nullptr) ::CloseHandle(starting);
   app->exec();
   return 0;
 }
@@ -1887,7 +1903,7 @@ int RunSmallLmToggle() {
 #else  // _WIN32
 
 namespace mozc::gui {
-int RunUpdateCheck(int argc, char* argv[]) { return 1; }
+int RunUpdateCheck(int /*argc*/, char* /*argv*/[]) { return 1; }
 int RunUpdateCleanup() { return 1; }
 int RunSmallLmDownload() { return 1; }
 int RunSmallLmToggle() { return 1; }
