@@ -488,6 +488,45 @@ TEST_F(InlineCompletionSessionTest, GrayAfterSpaceEnterCommitsBoth) {
   EXPECT_FALSE(command.output().has_inline_completion());
 }
 
+// Round 11: when what is typed is already shown converted (live conversion),
+// the first Space goes back to the plain reading and the second Space starts
+// the ordinary conversion (with the gray text after it).
+TEST_F(InlineCompletionSessionTest, SpaceOnLiveConversionGoesBackToTheReading) {
+  config::Config config = config_;
+  config.set_use_live_conversion(true);
+  config.set_live_conversion_delay_msec(100);
+  session_->SetConfig(config);
+  commands::Command command;
+  SendChars("kyouha", &command);
+  // Run the live conversion the client was asked to run.
+  for (int i = 0; i < 4 && command.output().has_callback(); ++i) {
+    const commands::Output::Callback callback = command.output().callback();
+    (*clock_)->Advance(absl::Milliseconds(callback.delay_millisec()));
+    command.Clear();
+    command.mutable_input()->set_type(commands::Input::SEND_COMMAND);
+    *command.mutable_input()->mutable_command() = callback.session_command();
+    session_->SendCommand(&command);
+  }
+  ASSERT_TRUE(command.output().live_conversion()) << Dump(command.output());
+  const std::string live = Preedit(command.output(), false);
+  ASSERT_NE(live, "きょうは") << Dump(command.output());
+
+  ASSERT_TRUE(SendSpecial(commands::KeyEvent::SPACE, &command));
+  EXPECT_FALSE(command.output().has_result());
+  EXPECT_FALSE(command.output().live_conversion());
+  EXPECT_FALSE(command.output().has_inline_completion());
+  EXPECT_EQ(Preedit(command.output(), true), "きょうは")
+      << Dump(command.output());
+
+  ASSERT_TRUE(SendSpecial(commands::KeyEvent::SPACE, &command));
+  EXPECT_FALSE(command.output().has_result());
+  const std::string converted = Preedit(command.output(), false);
+  EXPECT_FALSE(converted.empty());
+  EXPECT_NE(converted, "きょうは") << Dump(command.output());
+  EXPECT_FALSE(command.output().inline_completion().empty())
+      << Dump(command.output());
+}
+
 // Typing the next character instead: the conversion is committed without the
 // gray text and the character starts the new text. No Backspace needed.
 TEST_F(InlineCompletionSessionTest, TypingDropsTheGrayText) {

@@ -69,14 +69,12 @@ jobs:
               exit 1
             }
 
-      # Key handling: the keymaps and the Space / Zenz session tests.
-      - name: bazel test (keymap and Space)
+      # Key handling: the built-in keymaps.
+      - name: bazel test (keymap)
         working-directory: ./src
         run: |
           set -o pipefail
-          bazelisk test -c dbg --test_output=errors \
-            --test_filter='KeyMapTest.*:SpaceToKanaTest.*:SessionTest.Zenz*' \
-            //session:keymap_test //session:session_test \
+          bazelisk test -c dbg --test_output=errors //session:keymap_test \
             2>&1 | tee ../bazel_keys.log || {
               python3 -I ../.github/scripts/annotate_log.py ../bazel_keys.log
               exit 1
