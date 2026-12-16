@@ -54,6 +54,7 @@
 #include <cstdint>
 #include <ctime>
 #include <cstdio>
+#include <cstring>
 #include <fstream>
 #include <iostream>
 #include <map>
@@ -307,6 +308,12 @@ struct Stats {
   int homo_topic_hit = 0;
   int homo_control = 0;
   int homo_control_ok = 0;
+  // context check (pass ctx): a sentence committed for real, then a
+  // homophone typed and converted with Space
+  std::vector<std::string> ctx_lines;
+  int ctx_cases = 0;
+  int ctx_ok = 0;
+  int ctx_base_ok = 0;
   // typo fix
   int typo_cases = 0;
   int typo_fixed = 0;
@@ -605,6 +612,10 @@ class Evaluator {
       }
       if (pass_ == "homo") {
         HomophonePass();
+        return;
+      }
+      if (pass_ == "ctx") {
+        ContextPass();
         return;
       }
       if (pass_ == "chain") {
@@ -1066,6 +1077,167 @@ class Evaluator {
     }
   }
 
+  // Context check, as a person would do it: a sentence is typed and
+  // committed unit by unit (so the topic memory, the history and the text
+  // field get it through the real commit path), then a phrase with a
+  // homophone is typed (live conversion, Zenz settled on the last key when
+  // Zenz is on) and converted with Space. Three runs per case:
+  //   none  - fresh session, empty field, empty topic memory
+  //   field - the sentence is only in the text field (preceding_text), the
+  //           topic memory is empty (what the cursor context alone does)
+  //   typed - the sentence was typed and committed before
+  // The result is the rank of `want` among the candidates of the first
+  // segment after Space (a candidate that starts with `want` counts), and
+  // the rank of `rival`.
+  struct CtxUnit {
+    const char* romaji;
+    const char* target;  // what the person picks for this unit
+  };
+  struct CtxCase {
+    const char* name;
+    std::vector<CtxUnit> before;
+    const char* probe;  // romaji of the phrase to convert
+    const char* want;
+    const char* rival;
+    bool control;  // `want` is the usual answer and must stay first
+  };
+
+  static bool IsKanaOrPunct(absl::string_view s) {
+    for (const std::string& ch : Util::SplitStringToUtf8Chars(s)) {
+      const Util::ScriptType t = Util::GetScriptType(ch);
+      if (t == Util::KANJI || t == Util::KATAKANA || t == Util::ALPHABET) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  // Types and commits one unit; returns what was committed.
+  std::string CommitUnit(const CtxUnit& u) {
+    commands::Output out;
+    for (const char* c = u.romaji; *c != '\0'; ++c) out = SendChar(*c);
+    if (!IsKanaOrPunct(u.target) && PreeditValue(out) != u.target) {
+      commands::Command conv;
+      FillContext(&conv);
+      session_->Convert(&conv);
+      int id = -1;
+      if (conv.output().preedit().segment_size() == 1) {
+        for (const auto& w : conv.output().all_candidate_words().candidates()) {
+          if (w.value() == u.target) {
+            id = static_cast<int>(w.id());
+            break;
+          }
+        }
+      }
+      if (id >= 0) {
+        SendSessionCommand(commands::SessionCommand::SELECT_CANDIDATE, id);
+      }
+    }
+    const commands::Output done = CommitNow();
+    const std::string v = done.has_result() ? done.result().value() : "";
+    field_text_ += v;
+    return v;
+  }
+
+  // Types the probe, converts it; fills a one-line summary.
+  void Probe(const CtxCase& c, const std::string& run, bool* ok_out,
+             std::string* line) {
+    commands::Output out;
+    const size_t n = strlen(c.probe);
+    for (size_t k = 0; k < n; ++k) {
+      out = SendChar(c.probe[k], zenz_ && k + 1 == n);
+    }
+    const std::string live = PreeditValue(out);
+    commands::Command conv;
+    FillContext(&conv);
+    session_->Convert(&conv);
+    std::string converted;
+    for (const auto& seg : conv.output().preedit().segment()) {
+      converted += seg.value();
+    }
+    int want_rank = -1;
+    int rival_rank = -1;
+    std::string top;
+    int r = 0;
+    for (const auto& w : conv.output().all_candidate_words().candidates()) {
+      const std::string& v = w.value();
+      if (r < 5) absl::StrAppend(&top, r == 0 ? "" : ",", v);
+      if (want_rank < 0 && absl::StartsWith(v, c.want)) want_rank = r + 1;
+      if (rival_rank < 0 && absl::StartsWith(v, c.rival)) rival_rank = r + 1;
+      ++r;
+    }
+    SendSpecial(commands::KeyEvent::ESCAPE);
+    SendSpecial(commands::KeyEvent::ESCAPE);
+    const bool ok = want_rank == 1;
+    *ok_out = ok;
+    *line = absl::StrCat(
+        c.name, "\t", run, "\t", live, "\t", converted, "\t",
+        want_rank < 0 ? std::string("-") : absl::StrCat(want_rank), "\t",
+        rival_rank < 0 ? std::string("-") : absl::StrCat(rival_rank), "\t",
+        top, "\t", ok ? "ok" : "MISS");
+  }
+
+  void ContextPass() {
+    const std::vector<CtxUnit> settings = {
+        {"settei", "設定"}, {"gamen", "画面"}, {"no", "の"},
+        {"opushon", "オプション"}, {"wo", "を"}, {"minaoshita", "見直した"},
+        {".", "。"}};
+    const std::vector<CtxUnit> app = {
+        {"atarashii", "新しい"}, {"apuri", "アプリ"}, {"wo", "を"},
+        {"ireta", "入れた"}, {".", "。"}};
+    const std::vector<CtxUnit> design = {
+        {"dezain", "デザイン"}, {"no", "の"}, {"iro", "色"}, {"to", "と"},
+        {"moji", "文字"}, {"no", "の"}, {"ookisa", "大きさ"}, {"wo", "を"},
+        {"naoshita", "直した"}, {".", "。"}};
+    const std::vector<CtxUnit> boki = {
+        {"boki", "簿記"}, {"no", "の"}, {"shiken", "試験"}, {"wo", "を"},
+        {"uketa", "受けた"}, {".", "。"}};
+    const CtxCase cases[] = {
+        {"settings>kinou", settings, "kinouwofuyashitai", "機能", "昨日", false},
+        {"app>kinou", app, "kinouwofuyashitai", "機能", "昨日", false},
+        {"settings>kinou_control", settings, "kinouhaisogashikatta", "昨日",
+         "機能", true},
+        {"design>shikakuteki", design, "shikakutekiniwakariyasui", "視覚的",
+         "資格的", false},
+        {"boki>shikakuteki", boki, "shikakutekiniyuurida", "資格的", "視覚的",
+         false},
+    };
+    for (const CtxCase& c : cases) {
+      ++stats_.ctx_cases;
+      std::string before_text;
+      for (const CtxUnit& u : c.before) before_text += u.target;
+      for (const char* run : {"none", "field", "typed"}) {
+        SetupSession();
+        prediction::TopicMemory::Global().Clear();
+        field_text_.clear();
+        app_ = "notepad.exe";
+        last_output_.Clear();
+        std::string committed;
+        if (std::string(run) == "field") {
+          field_text_ = before_text;
+          committed = before_text;
+        } else if (std::string(run) == "typed") {
+          for (const CtxUnit& u : c.before) committed += CommitUnit(u);
+        }
+        std::string topics;
+        for (const auto& [w, wt] : prediction::TopicMemory::Global().Topics(
+                 static_cast<int64_t>(std::time(nullptr)), 8, app_)) {
+          absl::StrAppend(&topics, topics.empty() ? "" : ",", w);
+        }
+        bool ok = false;
+        std::string line;
+        Probe(c, run, &ok, &line);
+        if (std::string(run) == "none" && ok) ++stats_.ctx_base_ok;
+        if (std::string(run) == "typed" && ok) ++stats_.ctx_ok;
+        stats_.ctx_lines.push_back(absl::StrCat(
+            line, "\tbefore=", committed, "\ttopics=", topics,
+            c.control ? "\t(control)" : ""));
+      }
+    }
+    prediction::TopicMemory::Global().Clear();
+    field_text_.clear();
+  }
+
   void TypoPass(const std::vector<Sentence>& sentences) {
     struct T {
       const char* romaji;
@@ -1404,6 +1576,9 @@ int main(int argc, char** argv) {
                     " with_topic_hit=", s.homo_topic_hit,
                     " controls=", s.homo_control,
                     " controls_ok=", s.homo_control_ok);
+  } else if (pass == "ctx") {
+    absl::StrAppend(&line, " cases=", s.ctx_cases, " typed_first=", s.ctx_ok,
+                    " none_first=", s.ctx_base_ok);
   } else if (pass == "typo") {
     absl::StrAppend(&line, " typos=", s.typo_cases, " fixed=", s.typo_fixed,
                     " wrong=", s.typo_wrong, " clean_sentences=",
@@ -1450,6 +1625,9 @@ int main(int argc, char** argv) {
   for (const std::string& c : s.chain_examples) {
     std::cout << "SAKIYOMI_CHAIN " << c << std::endl;
   }
+  for (const std::string& c : s.ctx_lines) {
+    std::cout << "SAKIYOMI_CTX " << c << std::endl;
+  }
   const std::string out = out_path;
   if (!out.empty()) {
     std::ofstream f(out, std::ios::app);
@@ -1458,6 +1636,7 @@ int main(int argc, char** argv) {
     for (const std::string& c : s.word_lines) f << "word " << c << "\n";
     for (const std::string& c : s.typo_examples) f << "typo " << c << "\n";
     for (const std::string& c : s.homo_lines) f << "homo " << c << "\n";
+    for (const std::string& c : s.ctx_lines) f << "ctx " << c << "\n";
   }
   return 0;
 }

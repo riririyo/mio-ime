@@ -103,6 +103,12 @@ prof=$(mktemp -d)
 "$BIN" --eval_set="$SET" --profile="$prof" --config=all --pass=homo \
   --out="$RAW" $EXTRA >/dev/null
 rm -rf "$prof"
+# Context check (a sentence committed for real, then a homophone).
+CTX=$(mktemp)
+prof=$(mktemp -d)
+"$BIN" --eval_set="$SET" --profile="$prof" --config=all --pass=ctx \
+  --out="$CTX" $EXTRA >/dev/null || true
+rm -rf "$prof"
 # Dropped-particle sweep: the converter's noun -> verb transition discount
 # (see SAKIYOMI.md), conversion sets only, configuration all.
 SWEEP=$(mktemp)
@@ -122,6 +128,7 @@ for d in ${SAKIYOMI_NV_DELTAS:-800}; do
  done
 done
 python3 -I evaluation/sakiyomi/make_report.py "$RAW" > "$REPORT"
+python3 -I evaluation/sakiyomi/make_ctx_report.py "all (Zenz off)=$CTX" >> "$REPORT"
 [ -n "$SKIPPED" ] && echo "Skipped: $SKIPPED" >> "$REPORT"
 {
   echo

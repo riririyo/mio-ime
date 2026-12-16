@@ -8,6 +8,11 @@ on:
   push:
     branches: ['sakiyomi-zenz*']
   workflow_dispatch:
+    inputs:
+      only_context:
+        description: 'Run only the context check (a sentence, then a homophone)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -108,6 +113,7 @@ jobs:
         env:
           SAKIYOMI_ZENZ_PORT: "18100"
           SAKIYOMI_ZENZ_KEY: ci-zenz-key
+          SAKIYOMI_ZENZ_ONLY_CTX: ${{ inputs.only_context && '1' || '0' }}
         run: |
           evaluation/sakiyomi/run_zenz_eval.sh ../sakiyomi_zenz_report.md
           echo "Dictionary: ${SAKIYOMI_DICT}" >> ../sakiyomi_zenz_report.md
