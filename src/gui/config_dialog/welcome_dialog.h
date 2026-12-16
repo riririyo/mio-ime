@@ -17,12 +17,20 @@ namespace mozc {
 namespace gui {
 
 // Plain widgets built in code; no Q_OBJECT (only lambdas are connected).
+// True while a full-screen app (a game, a video, a slide show) is in front.
+// sakiyomi's own windows (the tour, notices) stay hidden then.
+bool SakiyomiFullScreenAppActive();
+
 class WelcomeDialog : public QDialog {
  public:
   explicit WelcomeDialog(QWidget* parent);
   ~WelcomeDialog() override;
 
+  // From the language bar menu: a normal window.
   static void Run(QWidget* parent);
+  // Once after installing: on top without taking focus, hidden while a
+  // full-screen app is in front. Returns the Qt event loop's exit code.
+  static int RunFirstTime();
 
  private:
   void Go(int page);

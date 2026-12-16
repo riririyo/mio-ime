@@ -278,8 +278,9 @@ std::string GetMozcToolCommand(TipLangBarCallback::ItemId menu_id) {
       // tool stays in its own menu item.
       return "word_register_dialog --quick=true";
     case TipLangBarCallback::kMyInfo:
-      // Run with you: open the "Run with you" tab of the settings dialog.
-      return "config_dialog --config_tab=run_with_you";
+      // sakiyomi: the sakiyomi tab of the settings, scrolled to the
+      // "自分の情報" table (also when the settings are already open).
+      return "config_dialog --config_tab=my_info";
     case TipLangBarCallback::kSmallLm:
       // sakiyomi small AI: switch the setting (download offered first).
       return "small_lm_toggle";

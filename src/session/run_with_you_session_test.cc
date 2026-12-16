@@ -661,6 +661,22 @@ TEST_F(InlineCompletionSessionTest, OffBySettingOrWithoutClientSupport) {
   EXPECT_FALSE(command.output().has_inline_completion_callback());
 }
 
+// "sakiyomi の機能をまとめてオフ" (run_with_you_continuation off): no gray
+// text even with the gray text setting on; typing still works as before.
+TEST_F(InlineCompletionSessionTest, OffWithTheMasterSwitch) {
+  config::Config config = config_;
+  config.set_run_with_you_continuation(false);
+  config.set_run_with_you_inline_completion(true);
+  session_->SetConfig(config);
+  commands::Command command;
+  SendChars("kyouha", &command);
+  EXPECT_FALSE(command.output().has_inline_completion());
+  EXPECT_FALSE(command.output().has_inline_completion_callback());
+  EXPECT_FALSE(Pause(&command));
+  ASSERT_TRUE(SendSpecial(commands::KeyEvent::ENTER, &command));
+  EXPECT_TRUE(command.output().has_result());
+}
+
 // The "覚えました" notice prepared during a command goes into its output once.
 TEST_F(RunWithYouSessionTest, LearnedNoticeGoesToTheOutputOnce) {
   prediction::SetLearnedNotice("覚えました：かのじょ → 彼女（notepad.exe）");
@@ -747,6 +763,27 @@ TEST_F(RunWithYouSessionTest, ObviousTypoIsCorrectedAndCanBeTakenBack) {
 }
 
 // A phrase that is only half typed, a clean phrase and a name are left alone.
+// The master switch stops the typo fix too, even with its own setting on.
+TEST_F(RunWithYouSessionTest, NoTypoFixWithTheMasterSwitchOff) {
+  prediction::TypoFix::Clear();
+  prediction::TypoFix::SetPersistenceEnabled(false);
+  config::Config config = config_;
+  config.set_use_live_conversion(false);
+  config.set_run_with_you_typo_fix(true);
+  config.set_run_with_you_continuation(false);
+  session_->SetConfig(config);
+  commands::Command command;
+  for (const char c : std::string("arigatougosaimasu")) {
+    command.Clear();
+    command.mutable_input()->set_type(commands::Input::SEND_KEY);
+    command.mutable_input()->mutable_key()->set_key_code(c);
+    session_->SendKey(&command);
+  }
+  EXPECT_EQ(PreeditText(command.output()), "ありがとうごさいます");
+  EXPECT_EQ(command.output().notice().find("直しました"), std::string::npos);
+  prediction::TypoFix::Clear();
+}
+
 TEST(TypoFixTest, OnlyObviousSlipsOfCompletePhrases) {
   prediction::TypoFixResult fix;
   EXPECT_TRUE(prediction::TypoFix::Find("ありがとうごさいます", &fix));

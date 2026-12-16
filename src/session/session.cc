@@ -11435,7 +11435,10 @@ bool Session::Delete(commands::Command* command) {
 // kept for one Backspace.
 void Session::MaybeApplyTypoFix() {
   const config::Config& config = context_->GetConfig();
-  if (!config.run_with_you_typo_fix() || config.incognito_mode() ||
+  // run_with_you_continuation is the master switch ("sakiyomi の機能をまとめて
+  // オフ" in the settings turns it off): it stops this fix too.
+  if (!config.run_with_you_continuation() || !config.run_with_you_typo_fix() ||
+      config.incognito_mode() ||
       context_->state() != ImeContext::COMPOSITION ||
       context_->composer().GetInputMode() != transliteration::HIRAGANA ||
       context_->composer().GetCursor() != context_->composer().GetLength() ||

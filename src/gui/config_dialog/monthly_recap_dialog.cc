@@ -58,6 +58,7 @@
 #include <vector>
 
 #include "client/client.h"
+#include "gui/config_dialog/welcome_dialog.h"
 #include "client/client_interface.h"
 #include "protocol/commands.pb.h"
 #include "session/monthly_recap.h"
@@ -218,7 +219,7 @@ QImage MonthlyRecapDialog::RenderImage(const RecapData& data,
   p.setPen(white);
   p.setFont(MakeFont(38, true));
   p.drawText(QRect(80, 1240, 920, 56), Qt::AlignLeft | Qt::AlignVCenter,
-             QStringLiteral("サキヨミで減らせたキー入力 %1回 ／ 次の言葉を選んだ %2回")
+             QStringLiteral("sakiyomi で減らせたキー入力 %1回 ／ 次の言葉を選んだ %2回")
                  .arg(Number(data.keys_saved()))
                  .arg(Number(data.next_word_picks())));
   p.end();
@@ -279,7 +280,7 @@ MonthlyRecapDialog::MonthlyRecapDialog(QWidget* parent, bool prefer_previous)
   phrases_->setMaximumHeight(90);
   layout->addWidget(phrases_);
   auto* privacy = new QLabel(
-      QStringLiteral("<b>集計はこのPCの中だけに、暗号化して保存されます。</b>"
+      QStringLiteral("<b>集計は、暗号化して、このPCの中だけに保存します。</b>"
                      "打った文章そのものは残さず、回数だけを数えています。"),
       this);
   privacy->setWordWrap(true);
@@ -366,7 +367,7 @@ void MonthlyRecapDialog::Reload() {
           "<p style=\"font-size:11pt;\">この月に打った文字<br>"
           "<span style=\"font-size:22pt; font-weight:bold; color:#2F5BEA;\">"
           "%1字</span>　%2</p>"
-          "<p>サキヨミの予測・グレーの文字で減らせたキー入力："
+          "<p>sakiyomi の予測・グレーの文字で減らせたキー入力："
           "<b>%3回</b>　次の言葉を選んだ回数：<b>%4回</b></p>")
           .arg(Number(current_.chars()), BooksText(current_.chars()),
                Number(current_.keys_saved()),
@@ -430,7 +431,9 @@ void MonthlyRecapDialog::SaveImage() {
   }
 }
 
-// ---- the small "今月のまとめができました" window ----
+// ---- the small "先月のまとめができました" window ----
+// Like every sakiyomi notice: on top, never takes focus, and waits while a
+// full-screen app is in front.
 
 int RunMonthlyRecapToast(QWidget* parent) {
   auto* toast = new QWidget(
@@ -447,7 +450,7 @@ int RunMonthlyRecapToast(QWidget* parent) {
   layout->setContentsMargins(18, 14, 18, 14);
   auto* title = new QLabel(
       QStringLiteral("<span style=\"font-size:15px; font-weight:bold; "
-                     "color:#2F5BEA;\">今月のまとめができました</span>"),
+                     "color:#2F5BEA;\">先月のまとめができました</span>"),
       toast);
   auto* sub = new QLabel(
       QStringLiteral("先月、打った文字や使った言葉をふり返れます。"), toast);
@@ -471,15 +474,52 @@ int RunMonthlyRecapToast(QWidget* parent) {
                 area.bottom() - toast->height() - 16);
   }
   bool open_clicked = false;
+  bool closed = false;
   QObject::connect(open, &QPushButton::clicked, toast, [&]() {
     open_clicked = true;
+    closed = true;
     QApplication::quit();
   });
-  QObject::connect(later, &QPushButton::clicked, toast,
-                   []() { QApplication::quit(); });
-  QTimer::singleShot(30 * 1000, toast, []() { QApplication::quit(); });
-  toast->show();
+  QObject::connect(later, &QPushButton::clicked, toast, [&closed]() {
+    closed = true;
+    QApplication::quit();
+  });
+  // Shown for 30 seconds in all. While a full-screen app is in front the
+  // toast stays hidden and the time does not run; after waiting 2 hours it
+  // gives up (the recap can still be opened from the settings).
+  constexpr int kCheckMs = 1000;
+  constexpr int kShowMs = 30 * 1000;
+  constexpr int kGiveUpMs = 2 * 60 * 60 * 1000;
+  int shown_ms = 0;
+  int waited_ms = 0;
+  QTimer watch;
+  const auto check = [&]() {
+    if (closed) return;
+    if (SakiyomiFullScreenAppActive()) {
+      if (toast->isVisible()) toast->hide();
+      waited_ms += kCheckMs;
+      if (waited_ms >= kGiveUpMs) {
+        closed = true;
+        QApplication::quit();
+      }
+      return;
+    }
+    if (!toast->isVisible()) {
+      toast->show();
+      return;
+    }
+    shown_ms += kCheckMs;
+    if (shown_ms >= kShowMs) {
+      closed = true;
+      QApplication::quit();
+    }
+  };
+  QObject::connect(&watch, &QTimer::timeout, toast, check);
+  QApplication::setQuitOnLastWindowClosed(false);
+  watch.start(kCheckMs);
+  check();
   QApplication::exec();
+  watch.stop();
   toast->hide();
   if (open_clicked) MonthlyRecapDialog::Run(nullptr, /*prefer_previous=*/true);
   delete toast;

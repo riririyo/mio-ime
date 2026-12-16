@@ -108,10 +108,13 @@
         </font>
        </property>
        <property name="text">
-        <string>Copyright 2026 koyasi777. Portions Copyright 2010-2026 Google LLC.</string>
+        <string>Copyright 2026 SUZU (original: koyasi777 / Google). Portions Copyright 2026 koyasi777 and Copyright 2010-2026 Google LLC.</string>
        </property>
        <property name="alignment">
         <set>Qt::AlignLeading|Qt::AlignLeft|Qt::AlignVCenter</set>
+       </property>
+       <property name="wordWrap">
+        <bool>true</bool>
        </property>
       </widget>
      </item>

@@ -567,6 +567,7 @@ mozc_cc_library(
         ":typing_history",
         ":typing_history_crypto",
         "//base:clock",
+        "//base:const",
         "//base:file_util",
         "//base:process",
         "//base:system_util",
@@ -594,6 +595,7 @@ mozc_cc_library(
     hdrs = ["first_run_welcome.h"],
     visibility = ["//:__subpackages__"],
     deps = [
+        "//base:const",
         "//base:file_util",
         "//base:process",
         "//base:system_util",

@@ -272,7 +272,7 @@ TEST_F(RunWithYouRewriterTest, ReturnToKanaIsLearnedAtOnceAndAppliedToLive) {
       Request(ConversionRequest::CONVERSION, "notepad.exe", "", "", config),
       committed);
   EXPECT_EQ(RunWithYouRewriter::TakeLearnedNotice(),
-            "覚えました：かのじょ → かのじょ（notepad.exe）");
+            "notepad では、「かのじょ」を「かのじょ」にすると覚えました");
   EXPECT_EQ(RunWithYouRewriter::TakeLearnedNotice(), "");  // taken once
   Segments live = OneSegment("かのじょ", {"彼女", "かのじょ"});
   EXPECT_TRUE(rewriter_.Rewrite(
@@ -434,7 +434,7 @@ TEST_F(RunWithYouRewriterTest, NumberCorrectionsAreLearnedPerApplication) {
     const std::string taken = RunWithYouRewriter::TakeLearnedNotice();
     if (!taken.empty()) notice = taken;
   }
-  EXPECT_NE(notice.find("カンマなし"), std::string::npos);
+  EXPECT_EQ(notice, "memo では、数字にカンマを付けないと覚えました");
   Segments after = OneSegment("25000", {"25000", "25,000"});
   rewriter_.Rewrite(
       Request(ConversionRequest::CONVERSION, "memo.exe", "", "", config),
@@ -736,6 +736,46 @@ TEST_F(RunWithYouRewriterTest, KanaHelpersYieldToWhatTheUserChoseTwice) {
       Request(ConversionRequest::CONVERSION, "notepad.exe", "", "", config),
       &again);
   EXPECT_EQ(again.conversion_segment(1).candidate(0).value, "良い");
+}
+
+// "sakiyomi の機能をまとめてオフ" (run_with_you_continuation off): every
+// helper of this rewriter stays out, even with its own setting on, and nothing
+// is learned.
+TEST_F(RunWithYouRewriterTest, MasterSwitchStopsEveryHelper) {
+  CopyHistory::Global().Add("コピーした文章", 100);
+  config::Config config;
+  config.set_run_with_you_continuation(false);
+  const auto unchanged = [&](Segments segments, const std::string& exe,
+                             const std::string& raw,
+                             ConversionRequest::RequestType type) {
+    const std::vector<std::string> before = Values(segments);
+    rewriter_.Rewrite(Request(type, exe, "", raw, config), &segments);
+    return Values(segments) == before;
+  };
+  EXPECT_TRUE(unchanged(OneSegment("こぴー", {"コピー"}), "", "",
+                        ConversionRequest::SUGGESTION));
+  EXPECT_TRUE(unchanged(OneSegment("みーてぃんぐ", {"ミーティング"}),
+                        "winword.exe", "meeting",
+                        ConversionRequest::CONVERSION));
+  EXPECT_TRUE(unchanged(OneSegment("25000", {"25000", "25,000"}),
+                        "notepad.exe", "", ConversionRequest::CONVERSION));
+  EXPECT_TRUE(unchanged(OneSegment("さいよp", {"再夜p", "採用p"}),
+                        "notepad.exe", "saiyop",
+                        ConversionRequest::CONVERSION));
+  EXPECT_TRUE(
+      unchanged(TeMoIi(), "notepad.exe", "", ConversionRequest::CONVERSION));
+  // A correction is not learned either.
+  for (int i = 0; i < 2; ++i) {
+    Segments shown = OneSegment("いとう", {"伊藤", "伊東"});
+    rewriter_.Rewrite(Request(ConversionRequest::CONVERSION, "notepad.exe", "",
+                              "", config),
+                      &shown);
+    rewriter_.Finish(Request(ConversionRequest::CONVERSION, "notepad.exe", "",
+                             "", config),
+                     OneSegment("いとう", {"伊東"}));
+  }
+  EXPECT_EQ(AppConversionMemory::Global().size(), 0);
+  EXPECT_EQ(RunWithYouRewriter::TakeLearnedNotice(), "");
 }
 
 }  // namespace

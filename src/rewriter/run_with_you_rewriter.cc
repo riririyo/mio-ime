@@ -98,6 +98,32 @@ std::string AppKeyOf(const ConversionRequest& request) {
 
 int64_t NowSeconds() { return absl::ToUnixSeconds(Clock::GetAbslTime()); }
 
+// The application as people call it in a notice: "notepad.exe" -> "notepad",
+// "chrome.exe#x" (a site in the browser) -> "x（chrome）".
+std::string AppNameForNotice(absl::string_view app_key) {
+  absl::string_view exe = app_key;
+  absl::string_view site;
+  const size_t hash = app_key.find('#');
+  if (hash != absl::string_view::npos) {
+    exe = app_key.substr(0, hash);
+    site = app_key.substr(hash + 1);
+  }
+  if (exe.size() > 4 && exe.substr(exe.size() - 4) == ".exe") {
+    exe.remove_suffix(4);
+  }
+  if (site.empty()) return std::string(exe);
+  return absl::StrCat(site, "（", exe, "）");
+}
+
+// NumberStylePrefs::Learn's short answer, as a sentence.
+std::string NumberRuleForNotice(absl::string_view rule) {
+  if (rule == "カンマあり") return "4桁以上の数字にカンマを付ける";
+  if (rule == "カンマなし") return "数字にカンマを付けない";
+  if (rule == "1桁は全角") return "1桁の数字を全角にする";
+  if (rule == "1桁は半角") return "1桁の数字を半角にする";
+  return absl::StrCat("数字を", rule, "にする");
+}
+
 // What the converter itself put first for (application, reading) the last
 // time, before this rewriter changed anything. A commit is only learned when
 // the user chose something else, so that results the user did not touch stay
@@ -751,7 +777,7 @@ void LearnTypos(const ConversionRequest& request, const Segments& segments) {
         if (cost > limit) continue;
         if (TypoLearned::Global().Record(r.raw, value) &&
             request.config().run_with_you_learn_notice()) {
-          SetNotice("覚えました：" + r.raw + " → " + value + "（打ち間違い）");
+          SetNotice("「" + r.raw + "」は「" + value + "」の打ち間違いだと覚えました");
         }
         break;
       }
@@ -805,7 +831,8 @@ void LearnNumbers(const ConversionRequest& request, const Segments& segments) {
     const std::string notice = NumberStylePrefs::Global().Learn(
         app, digits, proposed, chosen, comma_allowed);
     if (!notice.empty() && config.run_with_you_learn_notice()) {
-      SetNotice("覚えました：数字は" + notice + "（" + app + "）");
+      SetNotice(AppNameForNotice(app) + " では、" + NumberRuleForNotice(notice) +
+                "と覚えました");
     }
   }
   NumberStylePrefs::FlushIfDue(NowSeconds(), /*force=*/false);
@@ -860,7 +887,8 @@ void RunWithYouRewriter::Finish(const ConversionRequest& request,
                         chosen.value == key;
     if (memory.Record(app, key, chosen.value, strong, now) &&
         config.run_with_you_learn_notice()) {
-      SetNotice("覚えました：" + key + " → " + chosen.value + "（" + app + "）");
+      SetNotice(AppNameForNotice(app) + " では、「" + key + "」を「" +
+                chosen.value + "」にすると覚えました");
     }
   }
   AppConversionMemory::FlushIfDue(now, /*force=*/false);

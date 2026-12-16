@@ -51,9 +51,9 @@ class RunWithYouRewriter final : public RewriterInterface {
  public:
   RunWithYouRewriter() = default;
 
-  // "覚えました：かのじょ → かのじょ（line.exe）": set when a correction was
-  // learned for the first time (and the setting is on), taken once by the
-  // display code. Returns "" when there is none.
+  // "line では、「かのじょ」を「かのじょ」にすると覚えました": set when a
+  // correction was learned for the first time (and the setting is on), taken
+  // once by the display code. Returns "" when there is none.
   static std::string TakeLearnedNotice();
 
   int capability(const ConversionRequest& request) const override;

@@ -437,7 +437,7 @@ Details worth knowing
   `continuation_decoder_test.cc` (copied text), all in the Linux CI job.
 
 ### Stage 3: gray text inside the input field (inline completion)
-Setting: "打っている途中に、続きを入力欄の中に灰色で先出しする" (default on),
+Setting: "打っている途中に、続きを入力欄の中に灰色で先出しする" (default on; since round 9 the heading is "グレーの文字"),
 accept key: Enter (default) / Tab / → in the same tab. Field
 `run_with_you_inline_completion`, `run_with_you_inline_accept_key`.
 
@@ -1396,7 +1396,7 @@ built. If a medium model is ever shipped it is a derivative of a CC BY-SA 4.0
 model (the converted GGUF must carry the same licence, author credit, source URL
 and a statement of the conversion).
 
-## Typing history (打った文字の履歴)
+## Typing history (モジレコ, 打った文字の記録; first called 打った文字の履歴, then ドラレコ)
 
 Owner request (2026-12-12): a setting that keeps what was typed and what was
 deleted, in time order, like a dashcam: old entries drop off as new ones come
@@ -1406,8 +1406,9 @@ the real characters; they show as "＊" (one per character).
 - Off by default: `run_with_you_typing_history` (config 1094), retention
   `run_with_you_typing_history_minutes` (1095, default 60; the settings window
   offers 30 minutes, 1 hour, 1 day; clamped to 10..1440). Settings: sakiyomi
-  tab, "打った文字の履歴". Window: "打った文字の履歴を見る…" there, or
-  language bar menu "打った文字の履歴" (`mozc_tool --mode=typing_history`).
+  tab, "モジレコ（打った文字の記録）". Window: "モジレコを見る…" there, or
+  the language bar menu (`mozc_tool --mode=typing_history`). (Round 9 names;
+  the defaults and retention choices changed in the update below.)
 - What is recorded:
   - Committed text (every `Output.result`), by the server
     (`SessionHandler::ObserveTypingHistory`).
@@ -1434,7 +1435,7 @@ the real characters; they show as "＊" (one per character).
 - Tests: `//session:typing_history_test` (Linux CI). The TIP and window parts
   are not checked on a real PC yet.
 
-### ドラレコ update (encryption, exclusion list, window)
+### モジレコ update (encryption, exclusion list, window)
 - The file is now `typing_history.dat`: "SKYH" + version byte + payload. On
   Windows the payload is DPAPI (`CryptProtectData`, current-user scope, no UI)
   of the TSV text, so another Windows account or a copy of the file on another
@@ -1453,7 +1454,8 @@ the real characters; they show as "＊" (one per character).
   case-insensitive, ".exe" optional, a path is reduced to its name). Those apps
   are never recorded; putting an app on the list also deletes its existing
   entries.
-- Window (language bar: "ドラレコ（打った文字の履歴）"): newest first,
+- Window (title "モジレコ（打った文字の記録）"; see round 9 for the on button
+  and the per-app list): newest first,
   grouped by app and time, search box, app filter, a click copies the entry
   ("コピーしました"), "選んだ1件を消す" (`typing_history_delete_start_ms`, or
   edits the file directly when the server is not running), "すべて消す", and
@@ -1487,8 +1489,9 @@ Owner request (2026-12-15), Spotify-Wrapped style. Only aggregates are kept.
 - Month end: the first commit (or the first server start) in a new month moves
   the old month to the prev file (only if at least 200 characters) and the
   server starts `mozc_tool --mode=monthly_recap_toast` once: a small
-  always-on-top window at the bottom right, "今月のまとめができました",
-  buttons 見る / あとで (closes by itself after 30 s). 見る opens the recap
+  always-on-top window at the bottom right, "先月のまとめができました" (round 9;
+  was "今月の…"), buttons 見る / あとで (closes by itself after 30 s of being
+  shown; it never takes focus and waits while a full-screen app is in front). 見る opens the recap
   window (`--mode=monthly_recap`).
 - Recap window: top words and 口ぐせ (each with a check box; unchecked ones are
   left out of the picture), the apps with shares, total characters with
@@ -1505,11 +1508,13 @@ Owner request (2026-12-15), Spotify-Wrapped style. Only aggregates are kept.
 - **はじめに** (`mozc_tool --mode=welcome`, `gui/config_dialog/welcome_dialog.*`):
   four pages (gray text / Ctrl+1-9 / Tab; 出さない and F6; paste your past
   text, with a button that opens the paste-learning window; privacy, 更新を確認,
-  コピー棚 and ドラレコ). Skip on every page, 44 px buttons, key points bold and
-  blue. Shown once after installing: the server calls
-  `session::FirstRunWelcome::MaybeShow()` on the first key and keeps
-  `welcome_shown.txt` in the profile folder (an existing install shows it once
-  too). Language bar menu: "はじめに" (`kWelcome`, `IDS_WELCOME`).
+  コピー棚, モジレコ and 月末まとめ). Skip on every page, 44 px buttons, key
+  points bold and blue. Shown once after installing: the server calls
+  `session::FirstRunWelcome::MaybeShow()` on the first key, which starts
+  `mozc_tool --mode=welcome_first_run`; the tour window writes
+  `welcome_shown.txt` in the profile folder only once it is on the screen
+  (round 9; an existing install shows it once too). Language bar menu:
+  "はじめに" (`kWelcome`, `IDS_WELCOME`).
 - **コピー棚 softer**: window opacity about 88% at rest (layered window), 100%
   while the mouse is over a card or a card is dragged (short fade, 25 ms
   steps); a shelf that appears fades in (no sliding). Cards 340x52 px (was
@@ -1681,3 +1686,141 @@ trusted-URL check accepts exactly what it accepted before (tested).
 from `%TEMP%` (policies that forbid programs in the temp folder make the
 window run from the install folder instead), stopping the processes, the
 elevated quiet install and the restart of the processes afterwards.
+
+## Round 9: words and behaviour
+
+Owner feedback after using round 8. Names, plain words, and small behaviour
+fixes in the settings, the tour, the notices and the モジレコ window. Branch
+`sakiyomi-r9-words` (on top of `sakiyomi-r9`). The installer, the .rc files,
+the service names, the language bar menu labels, the help link and the status
+badge were done in a parallel branch; leftovers there are listed at the end.
+
+**Names used in everything people see.**
+- コピー棚: the shelf. コピー候補: copied text offered as conversion
+  candidates (settings: "コピー候補の数（0でオフ）").
+- モジレコ (all katakana): the record of typed and deleted text. The first
+  mention on a screen reads "モジレコ（打った文字の記録）". Replaces ドラレコ and
+  打った文字の履歴.
+- グレーの文字: the gray text (was 灰色 / うすいグレー).
+- The product is "sakiyomi" (lower case), never サキヨミ.
+- In the settings, Mozc / Mozkey in Japanese text became "通常の変換" (the
+  ordinary conversion) or "sakiyomi" (for example "sakiyomi 標準の入力規則",
+  "Zenz 学習（通常の変換の履歴）", "sakiyomi が動いているときに使えます。", the
+  status colour item "通常の変換"). English source strings and the credit
+  lines (About: "本ソフトは Mozc / Mozkey（BSD-3）をもとにしています", the
+  license page, "せおと配列 … (Mozc-derived rules)") are kept.
+
+**Master switch (E1).** The top check box of the sakiyomi tab is now
+"sakiyomi の機能をまとめてオフ". It is the existing `run_with_you_continuation`
+(1069) shown the other way round; no new config field. Checked, it stops the
+next-word list, the グレーの文字, the typo fix, rewrite suggestions, number
+formatting, English candidates, 自分の情報, hiragana first, コピー候補 and the
+Zenz topic hint, and greys out every item below it (each item keeps its own
+setting and comes back as it was). Live conversion and Zenz correction are
+not touched. The server already checked this field everywhere except the
+typo fix (`Session::MaybeApplyTypoFix`); that check was added. Tests:
+`RunWithYouRewriterTest.MasterSwitchStopsEveryHelper`,
+`InlineCompletionSessionTest.OffWithTheMasterSwitch`,
+`RunWithYouSessionTest.NoTypoFixWithTheMasterSwitchOff`.
+
+**Settings tab layout.** The sakiyomi tab scrolls (`QScrollArea`) and is
+grouped under headings: 続きの言葉, グレーの文字, そのほかの機能, コピー棚, 月末まとめ,
+モジレコ（打った文字の記録）, 自分の情報, 更新, 詳しい設定. File names appear only
+under 詳しい設定. Reset buttons say what they reset ("学習した内容を消す…",
+"出さないと決めた言葉を消す…", "貼って覚えさせた内容を消す…").
+
+**自分の情報 from the menu (E2).** The menu item opens
+`config_dialog --config_tab=my_info`: the sakiyomi tab, scrolled so that the
+自分の情報 heading is at the top, with the first empty value selected. When the
+settings window is already open, the new process posts a registered message
+("SakiyomiConfigDialog.ShowMyInfo") to a message-only window
+("SakiyomiConfigDialogHost") of the open one, which then does the same (the
+Qt build has no QLocalSocket / QSharedMemory).
+
+**Empty readings (E9).** Saving with a 自分の情報 row that has a value but no
+reading stops with "自分の情報に、読みが空の行があります（「…」）…" and selects
+that cell; nothing is saved until it is fixed (before, the row was dropped
+silently).
+
+**Settings saved while another window changed a setting (E10).** The copy
+shelf's tray menu and the モジレコ window change `run_with_you_copy_shelf`,
+`run_with_you_typing_history` and `run_with_you_typing_history_exclude_apps`
+by themselves (compare-and-set of one field). The settings window used to
+answer "編集中に sakiyomi の設定が更新されました" on the next save. Now, when only
+those fields (and the server's metadata) differ, the window takes the new
+values for the controls the person did not change in this window and saves
+again; a value changed in the window still wins. The same happens each time
+the settings window becomes active again (`changeEvent`). Anything else that
+changed still gets the old message.
+
+**モジレコ window (E3).** Title "モジレコ（打った文字の記録）". While recording
+is off it says so in red with a button "モジレコをオンにする" (sets the one field
+through the server). Below the list, "記録しないアプリ": every app of the setting
+(checked) and every app seen in the record (not checked), one check box each,
+saved at once; a field to add another app. The settings box with the same
+list stays.
+
+**貼って覚えさせた内容を消す (E5).** A new button. Pasted phrases live in the shared
+input history, so it asks: "言葉のつながりだけ消す" (deletes
+`continuation_personal.tsv`) or "入力履歴もいっしょに消す" (also clears the
+input history through the server). The paste window no longer tells people
+to delete a file by hand.
+
+**Tour (E4, E6, E7).** Title "sakiyomi はじめに". Page 1 says "グレーの文字" and
+"キーは設定の sakiyomi タブで変えられます"; page 2 names the real menu item
+"「この候補を出さない」"; page 4 adds "月末まとめ：月末に、その月のまとめ（打った文字
+数など。打った中身は保存しません）を作ります。" The marker `welcome_shown.txt` is
+written by the tour window when it is really on the screen
+(`FirstRunWelcome::MarkShown`), not by the server when it tries to start it.
+A start that failed is tried again on a later key (3 times per server
+process), and a later server process tries again. Opening the tour from the
+menu also writes the marker.
+
+**All sakiyomi notices: on top, no focus, not over full-screen apps.** The
+automatic tour (`--mode=welcome_first_run`) and the monthly toast use
+`WindowStaysOnTopHint` + `WA_ShowWithoutActivating`, and check
+`SHQueryUserNotificationState` (busy, Direct3D full screen, presentation
+mode) every 1-2 s: hidden while such an app is in front, shown again after.
+The toast counts its 30 s only while shown and gives up after 2 hours of
+waiting; the tour gives up after 4 hours without writing the marker. The copy
+shelf already did this.
+
+**Monthly recap (E4).** Stays on by default. The toast title is
+"先月のまとめができました" (the data is last month's).
+
+**kMozcTool (E8).** The tour and the monthly toast are started with
+`kMozcTool` ("mozc_tool.exe"); "mozc_tool" without ".exe" made CreateProcess
+fail. (The copy shelf already used it.)
+
+**Small AI (E11).** Still paused. Its widgets in the settings are made but
+never added to the page, the 2-second status timer does not run, and the
+status file is not read (`kSmallLmPaused`, with a comment on how to resume).
+The language bar has no item for it, so the strings of
+`--mode=small_lm_toggle` / `small_lm_download` cannot be reached from the UI.
+
+**Plain words (F).**
+- Learned notices are sentences: "notepad では、「かのじょ」を「かのじょ」にすると
+  覚えました", "memo では、数字にカンマを付けないと覚えました", "「saiyop」は「最初」の
+  打ち間違いだと覚えました". The app name drops ".exe"; a site in a browser reads
+  "x（chrome）".
+- About: "Copyright 2026 SUZU（元: koyasi777 / Google）。一部 Copyright 2026
+  koyasi777、Copyright 2010-2026 Google LLC。"; the links open sakiyomi's GitHub
+  page and its issue list (`base/sakiyomi_urls.h`). Zenz status reads
+  "停止（予測の部品が見つかりません）" / "動作中" / "待機中（最初の変換で起動します）";
+  file names and reason counts are on a small gray "詳しく:" line below.
+- Encrypted data is described the same way everywhere: "暗号化して、このPCの
+  中だけに保存します".
+- Translations: the `.qm` files are checked in, not built. They were
+  regenerated from the `.qtts` files with Qt's `lrelease` (PySide6 6.x; it
+  reproduces the old files byte for byte).
+
+**Leftovers in the other branch's files** (not changed here): the language bar
+label `IDS_TYPING_HISTORY` "ドラレコ（打った文字の履歴）" and the unused
+`IDS_SMALL_LM` in `win32/tip/tip_resource.rc`; the description of
+`mozc_cache_service.rc` ("Mozc の辞書を…"); `custom_action.rc`
+("Mozc インストーラー"). The internal header line of the typing history file
+("# sakiyomi: typing history (打った文字の履歴).") is not shown to anyone and
+stays, so old files read the same.
+
+**Not verified on a real PC yet** (needs Windows): the message-only window for
+自分の情報, the full-screen checks, the tour without focus.

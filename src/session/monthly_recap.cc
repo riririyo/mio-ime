@@ -19,6 +19,7 @@
 #include "absl/time/clock.h"
 #include "absl/time/time.h"
 #include "base/clock.h"
+#include "base/const.h"
 #include "base/file_util.h"
 #include "base/process.h"
 #include "base/system_util.h"
@@ -343,8 +344,9 @@ struct State {
   std::function<std::string()> month_fn = CurrentMonthNow;
   std::function<void()> notice_fn = [] {
 #ifdef _WIN32
-    // The small "今月のまとめができました" window (Qt, in mozc_tool).
-    Process::SpawnMozcProcess("mozc_tool", "--mode=monthly_recap_toast");
+    // The small "先月のまとめができました" window (Qt, in mozc_tool).
+    // kMozcTool is "mozc_tool.exe": CreateProcess needs the full file name.
+    Process::SpawnMozcProcess(kMozcTool, "--mode=monthly_recap_toast");
 #endif  // _WIN32
   };
 };
