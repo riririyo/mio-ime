@@ -187,8 +187,11 @@ jobs:
         working-directory: .\src
         env:
           ANDROID_NDK_HOME: ""
+        # "call": bazelisk may be a batch file; without call, cmd never comes
+        # back to the lines below, so the log and the error annotations of a
+        # failed build were never shown.
         run: |
-          bazelisk build --config release_build package > ..\bazel.log 2>&1
+          call bazelisk build --config release_build package > ..\bazel.log 2>&1
           set RWY_RC=%errorlevel%
           type ..\bazel.log
           if not "%RWY_RC%"=="0" python -I ..\.github\scripts\annotate_log.py ..\bazel.log

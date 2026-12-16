@@ -174,14 +174,20 @@ bool IsTip32DllPath(const std::wstring& path) {
 
 // The 32-bit TIP DLL registered as the COM server (32-bit registry view).
 std::wstring ReadRegisteredTip32Path() {
+  HKEY key = nullptr;
+  if (::RegOpenKeyExW(
+          HKEY_LOCAL_MACHINE,
+          L"SOFTWARE\\Classes\\CLSID\\{10A67BC8-22FA-4A59-90DC-2546652C56BF}"
+          L"\\InprocServer32",
+          0, KEY_READ | KEY_WOW64_32KEY, &key) != ERROR_SUCCESS) {
+    return std::wstring();
+  }
   std::vector<wchar_t> buffer(32768);
   DWORD size = static_cast<DWORD>(buffer.size() * sizeof(wchar_t));
-  const LSTATUS status = ::RegGetValueW(
-      HKEY_LOCAL_MACHINE,
-      L"SOFTWARE\\Classes\\CLSID\\{10A67BC8-22FA-4A59-90DC-2546652C56BF}\\"
-      L"InprocServer32",
-      nullptr, RRF_RT_REG_SZ | RRF_SUBKEY_WOW6432KEY, nullptr, buffer.data(),
-      &size);
+  const LSTATUS status =
+      ::RegGetValueW(key, nullptr, nullptr, RRF_RT_REG_SZ, nullptr,
+                     buffer.data(), &size);
+  ::RegCloseKey(key);
   if (status != ERROR_SUCCESS) {
     return std::wstring();
   }
