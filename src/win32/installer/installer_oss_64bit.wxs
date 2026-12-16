@@ -128,6 +128,17 @@
     <Property Id="ARPNOREPAIR" Value="1" />
 
     <!--
+      sakiyomi round 9 (update guidance): never let Restart Manager offer to
+      close and restart the person's applications. The input method DLL is
+      loaded in every application with a text field, and the versioned TIP
+      copies ("Updating without a restart" in SAKIYOMI.md) mean that closing
+      them is never needed. sakiyomi's own programs are stopped by the
+      updater (gui/tool/sakiyomi_update_win.cc) and by the ShutdownServer
+      custom action. The updater also passes this on the msiexec command line.
+    -->
+    <Property Id="MSIRESTARTMANAGERCONTROL" Value="Disable" />
+
+    <!--
        TODO: Consider migrating to "MajorUpgrade" rule.
        See https://github.com/google/mozc/issues/734#issuecomment-1524294119
     -->

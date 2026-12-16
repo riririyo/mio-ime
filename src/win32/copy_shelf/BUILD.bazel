@@ -63,6 +63,7 @@ mozc_cc_library(
         ":copy_shelf_model",
         "//base:const",
         "//base:file_util",
+        "//base:sakiyomi_process_names",
         "//base:process",
         "//base:system_util",
         "//base/win32:wide_char",

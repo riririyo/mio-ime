@@ -27,12 +27,14 @@
 // (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-// sakiyomi stage 6: "更新を確認" (language bar menu). Runs only when the user
-// presses the menu item (mozc_tool --mode=update_check). It asks GitHub
-// (api.github.com, unauthenticated GET) for the latest release, and only after
-// a "yes" downloads the msi and starts msiexec. Nothing the user typed is
-// sent; the only request is the version question. On any failure it says
-// "確認できませんでした" and ends.
+// sakiyomi stage 6: "更新を確認" (language bar menu, settings dialog). Runs
+// only when the user presses it (mozc_tool --mode=update_check). It asks
+// GitHub (api.github.com, unauthenticated GET) for the latest release, and
+// only after "ダウンロードして入れる" downloads the msi; only after
+// "インストールを始める" it stops sakiyomi's own programs and runs msiexec
+// without its own window, elevated. Nothing the user typed is sent; the only
+// request is the version question. Round 9: every step is shown in one small
+// window that stays on top (see SAKIYOMI.md "Round 9: update guidance").
 
 #ifndef MOZC_GUI_TOOL_SAKIYOMI_UPDATE_WIN_H_
 #define MOZC_GUI_TOOL_SAKIYOMI_UPDATE_WIN_H_
@@ -40,7 +42,10 @@
 namespace mozc::gui {
 
 // Returns the process exit code (0 on success or "nothing to do").
-int RunUpdateCheck();
+int RunUpdateCheck(int argc, char* argv[]);
+// mozc_tool --mode=update_cleanup --update_wait_pid=N: waits for the update
+// window's process (a copy in %TEMP%) to end and removes the copy.
+int RunUpdateCleanup();
 // sakiyomi small AI: download the optional model (button in the settings),
 // and switch the setting (language bar menu item).
 int RunSmallLmDownload();

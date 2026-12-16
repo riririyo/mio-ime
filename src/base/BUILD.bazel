@@ -1182,6 +1182,7 @@ mozc_cc_library(
     visibility = ["//:__subpackages__"],
     deps = [
         ":file_util",
+        ":sakiyomi_urls",
         ":system_util",
     ],
 )
@@ -1198,6 +1199,21 @@ mozc_cc_library(
     ],
 )
 
+# sakiyomi: the one GitHub repository name; every URL is made from it.
+mozc_cc_library(
+    name = "sakiyomi_urls",
+    hdrs = ["sakiyomi_urls.h"],
+    visibility = ["//:__subpackages__"],
+)
+
+# sakiyomi: names of windows / mutexes / events shared by several programs
+# (copy shelf, update window, settings dialog).
+mozc_cc_library(
+    name = "sakiyomi_process_names",
+    hdrs = ["sakiyomi_process_names.h"],
+    visibility = ["//:__subpackages__"],
+)
+
 # sakiyomi stage 6: update check logic (no network, no Windows API).
 mozc_cc_library(
     name = "sakiyomi_update",
@@ -1207,6 +1223,7 @@ mozc_cc_library(
     ],
     hdrs = ["sakiyomi_update.h"],
     visibility = ["//:__subpackages__"],
+    deps = [":sakiyomi_urls"],
 )
 
 mozc_cc_test(
@@ -1215,6 +1232,7 @@ mozc_cc_test(
     srcs = ["sakiyomi_update_test.cc"],
     deps = [
         ":sakiyomi_update",
+        ":sakiyomi_urls",
         "//testing:gunit_main",
     ],
 )

@@ -123,6 +123,7 @@
 #include "base/const.h"
 #include "base/hash.h"
 #include "base/process.h"
+#include "base/sakiyomi_process_names.h"
 #include "base/small_lm_model.h"
 #include "client/client.h"
 #include "composer/english_input_exceptions.h"
@@ -1087,6 +1088,81 @@ ConfigDialog::ConfigDialog()
                    [rwy_changed](QTableWidgetItem*) { rwy_changed(); });
   QObject::connect(copy_pins_edit_, &QPlainTextEdit::textChanged, this,
                    [rwy_changed]() { rwy_changed(); });
+  // sakiyomi round 9: "更新を確認" here too. The update runs in its own small
+  // window (mozc_tool --mode=update_check); this button only shows whether
+  // that window is still working, from the mutexes it holds
+  // (base/sakiyomi_process_names.h). The timer runs only while it works.
+  {
+    auto* update_row = new QHBoxLayout();
+    auto* update_button =
+        new QPushButton(QStringLiteral("更新を確認"), rwy_page);
+    auto* update_note = new QLabel(
+        QStringLiteral("新しい版があるか確かめます（GitHub に版をたずねるだけで、"
+                       "打った文字は送りません）"),
+        rwy_page);
+    update_note->setWordWrap(true);
+    update_row->addWidget(update_button);
+    update_row->addWidget(update_note, 1);
+    rwy_page_layout->addLayout(update_row);
+    // 0: no update window, 1: checking, 2: downloading / installing.
+    const auto update_state = []() -> int {
+#ifdef _WIN32
+      if (HANDLE h = ::OpenMutexW(
+              SYNCHRONIZE, FALSE,
+              sakiyomi_process_names::kUpdateInstallingMutexName)) {
+        ::CloseHandle(h);
+        return 2;
+      }
+      if (HANDLE h = ::OpenMutexW(
+              SYNCHRONIZE, FALSE,
+              sakiyomi_process_names::kUpdateRunningMutexName)) {
+        ::CloseHandle(h);
+        return 1;
+      }
+#endif  // _WIN32
+      return 0;
+    };
+    auto* update_timer = new QTimer(this);
+    update_timer->setInterval(1000);
+    // Seconds since the press without seeing the window yet (it takes a
+    // moment to start).
+    auto starting = std::make_shared<int>(-1);
+    const auto refresh = [update_button, update_timer, update_state,
+                          starting]() {
+      const int state = update_state();
+      if (state == 0 && *starting >= 0 && *starting < 20) {
+        ++*starting;
+        return;
+      }
+      if (state == 0) {
+        update_button->setText(QStringLiteral("更新を確認"));
+        update_button->setEnabled(true);
+        update_timer->stop();
+        *starting = -1;
+        return;
+      }
+      *starting = -1;
+      update_button->setText(state == 2
+                                 ? QStringLiteral("更新しています…")
+                                 : QStringLiteral("更新を確認しています…"));
+      update_button->setEnabled(false);
+    };
+    QObject::connect(update_timer, &QTimer::timeout, this, refresh);
+    QObject::connect(update_button, &QPushButton::clicked, this,
+                     [update_button, update_timer, starting]() {
+                       update_button->setText(
+                           QStringLiteral("更新を確認しています…"));
+                       update_button->setEnabled(false);
+                       *starting = 0;
+                       Process::SpawnMozcProcess(kMozcTool,
+                                                 "--mode=update_check");
+                       update_timer->start();
+                     });
+    if (update_state() != 0) {
+      refresh();
+      update_timer->start();
+    }
+  }
   rwy_page_layout->addStretch(1);
   configDialogTabWidget->addTab(rwy_page, QStringLiteral("sakiyomi"));
   rwy_page_ = rwy_page;

@@ -23,6 +23,7 @@
 #include <vector>
 
 #include "base/const.h"
+#include "base/sakiyomi_process_names.h"
 #include "base/file_util.h"
 #include "base/process.h"
 #include "base/system_util.h"
@@ -32,6 +33,7 @@
 #include "config/config_handler.h"
 #include "protocol/commands.pb.h"
 #include "protocol/config.pb.h"
+#include "base/sakiyomi_process_names.h"
 #include "win32/copy_shelf/copy_shelf_ipc.h"
 #include "win32/copy_shelf/copy_shelf_model.h"
 
@@ -2838,15 +2840,39 @@ int RunCopyShelf(bool show) {
   auto shelf = std::make_unique<CopyShelf>();
   g_shelf = shelf.get();
   int result = 0;
+  // The installer and the updater set this event to ask the shelf to quit
+  // before files are replaced (base/sakiyomi_process_names.h). Manual reset;
+  // cleared here in case an old handle kept it signalled.
+  HANDLE quit_event = ::CreateEventW(
+      nullptr, TRUE, FALSE, sakiyomi_process_names::kCopyShelfQuitEventName);
+  if (quit_event != nullptr) ::ResetEvent(quit_event);
   if (shelf->Create(show)) {
-    MSG msg;
-    while (::GetMessageW(&msg, nullptr, 0, 0) > 0) {
-      ::TranslateMessage(&msg);
-      ::DispatchMessageW(&msg);
+    bool running = true;
+    while (running) {
+      const DWORD count = quit_event != nullptr ? 1 : 0;
+      const DWORD wait = ::MsgWaitForMultipleObjectsEx(
+          count, quit_event != nullptr ? &quit_event : nullptr, INFINITE,
+          QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+      if (count == 1 && wait == WAIT_OBJECT_0) {
+        // Quit the same way as WM_CLOSE (shelf->Destroy() below removes the
+        // tray icon and saves the place).
+        ::ResetEvent(quit_event);
+        ::PostQuitMessage(0);
+      }
+      MSG msg;
+      while (::PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
+        if (msg.message == WM_QUIT) {
+          running = false;
+          break;
+        }
+        ::TranslateMessage(&msg);
+        ::DispatchMessageW(&msg);
+      }
     }
   } else {
     result = 1;
   }
+  if (quit_event != nullptr) ::CloseHandle(quit_event);
   shelf->Destroy();
   g_shelf = nullptr;
   shelf.reset();

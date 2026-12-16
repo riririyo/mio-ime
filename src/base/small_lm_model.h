@@ -10,13 +10,18 @@
 #include <cstdint>
 #include <string>
 
+#include "base/sakiyomi_urls.h"
+
 namespace mozc {
 namespace small_lm_model {
 
 // Release asset of this repository (llm-jp/llm-jp-3-150m, Apache-2.0, Q4_K_M).
 inline constexpr char kUrl[] =
-    "https://github.com/riririyo/run-with-you-ime/releases/download/"
+    "https://github.com/" SAKIYOMI_GITHUB_REPOSITORY "/releases/download/"
     "small-lm-v1/llm-jp-3-150m-Q4_K_M.gguf";
+// The release page of the model (shown when the download fails).
+inline constexpr char kReleasePageUrl[] =
+    "https://github.com/" SAKIYOMI_GITHUB_REPOSITORY "/releases/tag/small-lm-v1";
 inline constexpr char kSha256[] =
     "64a2504b178000bdaa39217c35c583c5fd225387da2780dc6532771771119706";
 inline constexpr int64_t kBytes = 103276768;

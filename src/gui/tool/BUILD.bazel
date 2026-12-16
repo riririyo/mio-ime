@@ -56,18 +56,27 @@ mozc_cc_library(
     ),
 )
 
-mozc_cc_library(
+# sakiyomi: "更新を確認" (round 9: a small Qt window shows every step) and
+# the small AI model download.
+mozc_cc_qt_library(
     name = "sakiyomi_update_win",
     srcs = ["sakiyomi_update_win.cc"],
     hdrs = ["sakiyomi_update_win.h"],
     deps = [
+        "//base:const",
         "//base:file_util",
+        "//base:process",
+        "//base:sakiyomi_process_names",
         "//base:sakiyomi_update",
         "//base:small_lm_model",
+        "//base:system_util",
         "//client",
         "//client:client_interface",
+        "//gui/base:gui_base",
         "//protocol:commands_cc_proto",
         "//protocol:config_cc_proto",
+        "//renderer:renderer_client",
+        "@com_google_absl//absl/flags:flag",
     ],
 )
 
