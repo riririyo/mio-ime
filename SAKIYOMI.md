@@ -2010,6 +2010,12 @@ Everything in this round (gray text display after Space, the menu, settings).
   / 3日 / 7日 / 30日 (max 43200 minutes). At most 100,000 entries are kept, and
   a long history is written less often (0.8 s, 3 s or 8 s gather by size).
   Passwords stay ＊.
+- Notices: credits_en.html (opened from the about dialog) now also lists
+  llama.cpp (MIT), Tatoeba (CC BY 2.0 FR, continuation tables) and chiVe
+  (Apache 2.0, topic clusters), and after Qt's LGPL v3 the GPL v3 text and
+  where to get the Qt 6.9.1 source. The publisher (MSI Manufacturer, file
+  CompanyName) is "SUZU" alone; the copyright lines still name koyasi777 and
+  Google.
 
 ## Round 11 (2026-12-16): Space goes back to the reading first
 

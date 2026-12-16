@@ -60,13 +60,15 @@
   <!-- Mozkey's MSI technical version must remain greater than all released 3.33.x MSIs. -->
   <!--
     sakiyomi round 9: the publisher shown in "Apps" / "Programs and Features"
-    is SUZU; the original authors stay named as the license asks. Nothing at
+    is SUZU; the original authors stay named as the license asks (in the
+    copyright notices and credits_en.html). Round 12: the publisher is "SUZU"
+    alone, so no other name is used to promote the product. Nothing at
     run time depends on Manufacturer (registry keys use kCompanyNameInEnglish
     in base/const.h), and the UpgradeCode is unchanged, so this package still
     upgrades every earlier build.
   -->
-  <Package Name="sakiyomi" Language="1041" Codepage="932" Version="$(var.MsiVersion)" Manufacturer="SUZU（元: koyasi777 / Google）" UpgradeCode="$(var.UpgradeCode)" InstallerVersion="500">
-    <SummaryInformation Keywords="Installer" Description="sakiyomi インストーラー" Manufacturer="SUZU（元: koyasi777 / Google）" Codepage="932" />
+  <Package Name="sakiyomi" Language="1041" Codepage="932" Version="$(var.MsiVersion)" Manufacturer="SUZU" UpgradeCode="$(var.UpgradeCode)" InstallerVersion="500">
+    <SummaryInformation Keywords="Installer" Description="sakiyomi インストーラー" Manufacturer="SUZU" Codepage="932" />
 
     <!--
        While obtaining the OS build number from the registry does not seem to be officially

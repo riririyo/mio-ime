@@ -155,7 +155,7 @@ class ForwarderInfo:
     # sakiyomi round 9: the same publisher and copyright as
     # build_tools/mozc_win32_resource_template.rc.
     company_name = {
-        'Mozc': 'SUZU（元: koyasi777 / Google）',
+        'Mozc': 'SUZU',
         'GoogleJapaneseInput': 'Google LLC',
     }[self.branding]
     product_copyright = {
