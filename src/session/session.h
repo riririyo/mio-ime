@@ -800,6 +800,16 @@ class Session {
     prediction::TypoFixResult fix;
   };
   std::optional<TypoFixUndo> typo_fix_undo_;
+  // sakiyomi round 11: Space while a "もしかして" word exists for what is
+  // typed. First Space: the word; second: the reading as typed; third: the
+  // ordinary Space (conversion).
+  bool MaybeHandleSpaceDidYouMean(commands::Command* command);
+  struct SpaceCycle {
+    int step = 0;                   // 1: word shown, 2: reading shown
+    composer::Composer original;    // as typed
+    std::string shown;              // the preedit this step showed
+  };
+  std::optional<SpaceCycle> space_cycle_;
   std::string pending_session_notice_;
   // sakiyomi: topic words for the Zenz prompt (see zenz_topic_hint.h).
   void MarkZenzNamesKnownToUser(

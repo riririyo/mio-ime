@@ -527,6 +527,97 @@ TEST_F(InlineCompletionSessionTest, SpaceOnLiveConversionGoesBackToTheReading) {
       << Dump(command.output());
 }
 
+// Round 11: with a "もしかして" word for what is typed, the first Space shows
+// the word, the second gives back the reading as typed, the third converts.
+bool IsConversionPreedit(const commands::Output& output) {
+  for (const auto& segment : output.preedit().segment()) {
+    if (segment.annotation() == commands::Preedit::Segment::HIGHLIGHT) {
+      return true;
+    }
+  }
+  return false;
+}
+
+class SpaceDidYouMeanTest : public InlineCompletionSessionTest {
+ protected:
+  void SetUp() override {
+    InlineCompletionSessionTest::SetUp();
+    prediction::TypoLearned::SetPersistenceEnabled(false);
+    prediction::TypoLearned::Global().Clear();
+  }
+  void Use(bool live) {
+    config::Config config = config_;
+    config.set_run_with_you_typo_suggest(true);
+    config.set_use_live_conversion(live);
+    config.set_live_conversion_delay_msec(100);
+    session_->SetConfig(config);
+  }
+  void RunCallbacks(commands::Command* command) {
+    for (int i = 0; i < 4 && command->output().has_callback(); ++i) {
+      const commands::Output::Callback callback = command->output().callback();
+      (*clock_)->Advance(absl::Milliseconds(callback.delay_millisec()));
+      command->Clear();
+      command->mutable_input()->set_type(commands::Input::SEND_COMMAND);
+      *command->mutable_input()->mutable_command() = callback.session_command();
+      session_->SendCommand(command);
+    }
+  }
+};
+
+TEST_F(SpaceDidYouMeanTest, WordThenReadingThenConversion) {
+  Use(/*live=*/false);
+  commands::Command command;
+  SendChars("saiyop", &command);
+  const std::string typed = Preedit(command.output(), true);
+  ASSERT_TRUE(absl::StartsWith(typed, "さいよ")) << Dump(command.output());
+
+  ASSERT_TRUE(SendSpecial(commands::KeyEvent::SPACE, &command));
+  EXPECT_FALSE(command.output().has_result());
+  EXPECT_EQ(Preedit(command.output(), true), "最初") << Dump(command.output());
+
+  ASSERT_TRUE(SendSpecial(commands::KeyEvent::SPACE, &command));
+  EXPECT_FALSE(command.output().has_result());
+  EXPECT_EQ(Preedit(command.output(), true), typed) << Dump(command.output());
+  EXPECT_FALSE(IsConversionPreedit(command.output()));
+
+  ASSERT_TRUE(SendSpecial(commands::KeyEvent::SPACE, &command));
+  EXPECT_FALSE(command.output().has_result());
+  EXPECT_TRUE(IsConversionPreedit(command.output())) << Dump(command.output());
+}
+
+TEST_F(SpaceDidYouMeanTest, EnterCommitsTheWord) {
+  Use(/*live=*/false);
+  commands::Command command;
+  SendChars("saiyop", &command);
+  ASSERT_TRUE(SendSpecial(commands::KeyEvent::SPACE, &command));
+  ASSERT_EQ(Preedit(command.output(), true), "最初") << Dump(command.output());
+  ASSERT_TRUE(SendSpecial(commands::KeyEvent::ENTER, &command));
+  ASSERT_TRUE(command.output().has_result()) << Dump(command.output());
+  EXPECT_EQ(command.output().result().value(), "最初");
+}
+
+TEST_F(SpaceDidYouMeanTest, ComesBeforeTheLiveConversion) {
+  Use(/*live=*/true);
+  commands::Command command;
+  SendChars("saiyop", &command);
+  RunCallbacks(&command);
+  ASSERT_TRUE(SendSpecial(commands::KeyEvent::SPACE, &command));
+  EXPECT_FALSE(command.output().has_result());
+  EXPECT_FALSE(command.output().live_conversion());
+  EXPECT_EQ(Preedit(command.output(), true), "最初") << Dump(command.output());
+  ASSERT_TRUE(SendSpecial(commands::KeyEvent::SPACE, &command));
+  EXPECT_TRUE(absl::StartsWith(Preedit(command.output(), true), "さいよ"))
+      << Dump(command.output());
+}
+
+TEST_F(SpaceDidYouMeanTest, NoWordForACorrectTyping) {
+  Use(/*live=*/false);
+  commands::Command command;
+  SendChars("kyouha", &command);
+  ASSERT_TRUE(SendSpecial(commands::KeyEvent::SPACE, &command));
+  EXPECT_TRUE(IsConversionPreedit(command.output())) << Dump(command.output());
+}
+
 // Typing the next character instead: the conversion is committed without the
 // gray text and the character starts the new text. No Backspace needed.
 TEST_F(InlineCompletionSessionTest, TypingDropsTheGrayText) {

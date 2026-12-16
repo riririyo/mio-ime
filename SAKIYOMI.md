@@ -2015,5 +2015,12 @@ conversion (and the gray text, if on, shows after it).
   conversion. `RevertZenzToMozc` stays for custom keymaps.
 - Settings: the round 10 「その他の機能」 box is merged into the end of the
   older 「そのほかの機能」 box (one box).
+- 「もしかして」 first (owner's decision, same round): when SuggestTypos has a
+  word for what is typed (the same rule as the 「もしかして」 candidate), the
+  first Space shows that word (as composition text, before any Zenz or live
+  result; a visible Zenz result is recorded as rejected), the second Space
+  gives back the reading as typed, the third is the ordinary Space.
+  `Session::MaybeHandleSpaceDidYouMean` runs in SendKey before the keymap.
+  Any other key ends the cycle. Without such a word the rule above applies.
 
 ### Not verified on a real PC yet

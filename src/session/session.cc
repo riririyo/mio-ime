@@ -2575,6 +2575,10 @@ bool Session::SendKey(commands::Command* command) {
     DecorateInlineCompletion(command, /*from_key=*/true);
     return true;
   }
+  if (MaybeHandleSpaceDidYouMean(command)) {
+    DecorateInlineCompletion(command, /*from_key=*/true);
+    return true;
+  }
   const bool result = SendKeyImpl(command);
   DecorateInlineCompletion(command, /*from_key=*/true);
   AttachLearnedNotice(command);
@@ -8719,6 +8723,119 @@ bool Session::RevertZenzLiveCorrectionToNormalConversion(
   output->set_zenz_live_correction_pending(false);
   output->set_zenz_live_correction_applied(false);
 
+  return true;
+}
+
+// sakiyomi round 11 (owner's decision): when a "もしかして" word exists for
+// what is typed, the first Space shows that word (before a Zenz or live
+// result), the second Space gives back the reading as typed and the third is
+// the ordinary Space (conversion). Without such a word nothing changes here
+// (Space on a shown conversion goes back to the reading, see below).
+bool Session::MaybeHandleSpaceDidYouMean(commands::Command* command) {
+  if (!command->input().has_key()) return false;
+  const commands::KeyEvent& key = command->input().key();
+  const bool real_key =
+      key.has_key_code() || key.has_special_key() || key.has_key_string();
+  const bool plain_space =
+      key.has_special_key() &&
+      key.special_key() == commands::KeyEvent::SPACE &&
+      key.modifier_keys_size() == 0 &&
+      (!key.has_modifiers() || key.modifiers() == 0) && !key.has_key_code();
+  if (!plain_space) {
+    if (real_key) space_cycle_.reset();
+    return false;
+  }
+  if (space_cycle_.has_value()) {
+    SpaceCycle cycle = std::move(*space_cycle_);
+    space_cycle_.reset();
+    if (context_->state() == ImeContext::COMPOSITION &&
+        context_->composer().GetStringForPreedit() == cycle.shown) {
+      if (cycle.step == 1) {
+        // Second Space: the reading as typed, nothing converted.
+        *context_->mutable_composer() = cycle.original;
+        cycle.step = 2;
+        cycle.shown = context_->composer().GetStringForPreedit();
+        space_cycle_ = std::move(cycle);
+        command->mutable_output()->set_consumed(true);
+        ClearUndoContext();
+        OutputComposition(command);
+        return true;
+      }
+      // Third Space: the ordinary one.
+      return false;
+    }
+  }
+
+  // First Space: is there a "もしかして" word?
+  const config::Config& config = context_->GetConfig();
+  if (!config.run_with_you_continuation() ||
+      !config.run_with_you_typo_suggest() || config.incognito_mode()) {
+    return false;
+  }
+  const bool typing_live = context_->state() == ImeContext::CONVERSION &&
+                           live_conversion_active_ &&
+                           live_conversion_from_composition_;
+  if (context_->state() != ImeContext::COMPOSITION && !typing_live) {
+    return false;
+  }
+  const composer::Composer& composer = context_->composer();
+  if (composer.GetInputMode() != transliteration::HIRAGANA ||
+      composer.GetCursor() != composer.GetLength() ||
+      context_->GetRequest().special_romanji_table() !=
+          commands::Request::DEFAULT_TABLE) {
+    return false;
+  }
+  const std::string reading = composer.GetStringForPreedit();
+  prediction::TypoLearned::MaybeLoadFile();
+  prediction::TypoRequest typo;
+  typo.raw = composer.GetRawString();
+  for (const char c : reading) {
+    if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')) {
+      typo.has_leftover = true;
+      break;
+    }
+  }
+  typo.preceding = std::string(context_->client_context().preceding_text());
+  if (typo.preceding.size() > 300) {
+    typo.preceding = typo.preceding.substr(typo.preceding.size() - 300);
+  }
+  const std::string app = prediction::AppTone::NormalizeExeName(
+      context_->client_context().application_exe_name());
+  for (const auto& [word, weight] : prediction::TopicMemory::Global().Topics(
+           absl::ToUnixSeconds(Clock::GetAbslTime()), 12, app)) {
+    typo.topic_words.push_back(word);
+  }
+  typo.max_results = 1;
+  const std::vector<prediction::TypoSuggestion> found =
+      prediction::SuggestTypos(typo, prediction::TypoLearned::Global());
+  if (found.empty() || found.front().value.empty() ||
+      found.front().value == reading) {
+    return false;
+  }
+
+  SpaceCycle cycle;
+  cycle.step = 1;
+  cycle.original = composer;
+  if (context_->state() == ImeContext::CONVERSION) {
+    if (HasVisibleZenzLiveCorrection()) {
+      SetPendingZenzFeedbackRejected("space_did_you_mean");
+    }
+    ClearLiveConversionState();
+    SetSessionState(ImeContext::COMPOSITION, context_.get());
+    context_->mutable_converter()->Cancel();
+  } else {
+    CancelPendingLiveConversion();
+  }
+  ClearPendingRerankedPreeditCommitAfterConvertCancel();
+  composer::Composer* mutable_composer = context_->mutable_composer();
+  mutable_composer->EditErase();
+  mutable_composer->InsertCharacterPreedit(found.front().value);
+  cycle.shown = mutable_composer->GetStringForPreedit();
+  space_cycle_ = std::move(cycle);
+  typo_fix_undo_.reset();
+  ClearUndoContext();
+  command->mutable_output()->set_consumed(true);
+  OutputComposition(command);
   return true;
 }
 
