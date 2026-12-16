@@ -354,13 +354,20 @@ message Config {
   // run_with_you_typing_history_exclude_apps are not counted.
   optional bool run_with_you_monthly_recap = 1099 [default = true];
 
-  // sakiyomi copy shelf (コピー棚, Windows): a small always-on-top window above
-  // the notification area that shows the text the user just copied, as cards
-  // that can be dragged into any app, clicked to copy again, pinned or closed.
-  // RAM only, nothing is written to disk. Hosted in the renderer process.
+  // sakiyomi copy shelf (コピー棚, Windows): a small handle at a screen edge
+  // (bottom right at first) and, next to it, a shelf with what the user just
+  // copied (text, files, pictures) as cards that can be dragged into any app,
+  // clicked to copy again, pinned or closed. Cards are in RAM only (a file
+  // card keeps only the path). Runs in its own process, mozc_broker.exe
+  // --mode=copy_shelf.
   optional bool run_with_you_copy_shelf = 1096 [default = true];
-  // Seconds until an unpinned card fades out: 30, 60, 180, or 0 = never.
-  optional uint32 run_with_you_copy_shelf_seconds = 1097 [default = 60];
+  // Seconds the shelf stays open after a copy before it slides back to the
+  // handle: 30, 60, 180, or 0 = until it is closed. Cards stay either way.
+  optional uint32 run_with_you_copy_shelf_seconds = 1097 [default = 30];
+  // "ダウンロードしたファイルを棚に出す": finished downloads in the user's
+  // Downloads folder are added to the shelf (without opening it). The folder
+  // is watched only while this is on.
+  optional bool run_with_you_copy_shelf_downloads = 1100 [default = false];
 
   // The style of candidate selection shortcut.
   // Note that if the current Request has SpecialRomajiTable (== the keyevent

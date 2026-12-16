@@ -34,7 +34,10 @@
 #include "base/win32/win_util.h"
 #include "client/client.h"
 #include "client/client_interface.h"
+#include "config/config_handler.h"
+#include "protocol/config.pb.h"
 #include "renderer/renderer_client.h"
+#include "win32/copy_shelf/copy_shelf_ipc.h"
 
 namespace mozc {
 namespace win32 {
@@ -53,6 +56,12 @@ int RunPrelaunchProcesses(int argc, char *argv[]) {
   }
   if (is_service_process) {
     return kErrorLevelGeneralError;
+  }
+
+  // sakiyomi コピー棚 (its own detached broker process, only when it is on).
+  if (config::ConfigHandler::GetSharedConfig()->run_with_you_copy_shelf() &&
+      copy_shelf::ProcessMayStartShelf() && !copy_shelf::IsShelfRunning()) {
+    copy_shelf::StartShelfProcess(/*show=*/false);
   }
 
   {

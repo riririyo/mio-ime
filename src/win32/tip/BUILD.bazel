@@ -282,9 +282,12 @@ mozc_cc_library(
         "//base/win32:com_implements",
         "//base/win32:hresult",
         "//base/win32:hresultor",
+        "//config:config_handler",
         "//protocol:commands_cc_proto",
+        "//protocol:config_cc_proto",
         "//win32/base:msctf_dll",  # buildcleaner: keep
         "//win32/base:win32_window_util",
+        "//win32/copy_shelf:copy_shelf_ipc",
         "@com_google_absl//absl/base",
         "@com_google_absl//absl/container:flat_hash_map",
         "@com_google_absl//absl/functional:any_invocable",

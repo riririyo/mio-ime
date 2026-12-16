@@ -32,7 +32,6 @@
 #include "base/win32/scoped_com.h"
 #include "base/win32/winmain.h"
 #include "renderer/init_mozc_renderer.h"
-#include "renderer/win32/copy_shelf.h"
 #include "renderer/win32/win32_server.h"
 
 int main(int argc, char* argv[]) {
@@ -42,10 +41,7 @@ int main(int argc, char* argv[]) {
 
   mozc::renderer::win32::Win32Server server;
   server.SetRendererInterface(&server);
-  // sakiyomi copy shelf (コピー棚): runs on this thread, whose message loop is
-  // pumped by StartServer(). It does nothing if the setting is off.
-  mozc::renderer::win32::StartCopyShelf();
-  const int result = server.StartServer();
-  mozc::renderer::win32::StopCopyShelf();
-  return result;
+  // (The sakiyomi copy shelf used to run here; it is in mozc_broker.exe
+  // --mode=copy_shelf now, see win32/copy_shelf.)
+  return server.StartServer();
 }

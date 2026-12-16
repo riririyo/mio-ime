@@ -67,6 +67,8 @@
 #include <QLabel>
 #include <QLocale>
 #include <QPainter>
+#include <QPen>
+#include <QPixmap>
 #include <QPainterPath>
 #include <QPaintEvent>
 #include <QLinearGradient>
@@ -155,6 +157,7 @@
 #include "base/run_level.h"
 #include "gui/base/win_util.h"
 #include "win32/base/imm_util.h"
+#include "win32/copy_shelf/copy_shelf_ipc.h"
 #endif  // _WIN32
 
 #ifdef __APPLE__
@@ -319,6 +322,23 @@ void InitializeCandidateRubyFontComboBox(QComboBox *combo_box) {
   }
 
   combo_box->setCurrentIndex(0);
+}
+
+// The blue push pin of the copy shelf ("ずっと保存"), drawn like on the shelf:
+// a round head with a needle down to the left.
+QPixmap MakeBluePinPixmap(qreal ratio) {
+  constexpr int kSize = 18;
+  QPixmap pixmap(static_cast<int>(kSize * ratio), static_cast<int>(kSize * ratio));
+  pixmap.setDevicePixelRatio(ratio);
+  pixmap.fill(Qt::transparent);
+  QPainter painter(&pixmap);
+  painter.setRenderHint(QPainter::Antialiasing, true);
+  const QColor blue(0x2F, 0x5B, 0xEA);
+  painter.setPen(QPen(blue, 2.0, Qt::SolidLine, Qt::RoundCap));
+  painter.drawLine(QPointF(11.0, 7.0), QPointF(3.0, 15.0));
+  painter.setBrush(blue);
+  painter.drawEllipse(QPointF(11.0, 7.0), 5.0, 5.0);
+  return pixmap;
 }
 
 }  // namespace
@@ -892,33 +912,41 @@ ConfigDialog::ConfigDialog()
   helpers_layout->addLayout(copy_row);
   rwy_page_layout->addWidget(helpers);
 
-  // Copy shelf (コピー棚, Windows): cards of the text just copied, shown above
-  // the notification area. RAM only. The renderer process reads the setting.
+  // Copy shelf (コピー棚, Windows): a handle at a screen edge and a shelf of
+  // what was just copied (text, files, pictures). Cards are in RAM only. The
+  // shelf process (mozc_broker.exe --mode=copy_shelf) is told when this
+  // changes.
   rwy_page_layout->addWidget(
       new QLabel(QStringLiteral("コピー棚"), rwy_page));
   auto* shelf_box = new QFrame(rwy_page);
   auto* shelf_layout = new QVBoxLayout(shelf_box);
   shelf_layout->setContentsMargins(12, 4, 12, 4);
   rwy_copy_shelf_ = new QCheckBox(
-      QStringLiteral("コピー棚を使う（コピーした文字を画面の右下に小さく並べます。"
-                     "ドラッグして別のアプリに入れたり、クリックでもう一度コピーできます。"
-                     "保存はせず、再起動すると消えます）"),
+      QStringLiteral("コピー棚を使う（コピーした文字・ファイル・画像を、画面の端の"
+                     "小さな取っ手から開く棚に並べます。ドラッグして別のアプリに入れたり、"
+                     "クリックでもう一度コピーできます。カードは保存せず、再起動すると消えます）"),
       shelf_box);
   shelf_layout->addWidget(rwy_copy_shelf_);
   auto* shelf_row = new QHBoxLayout();
   shelf_row->addWidget(
-      new QLabel(QStringLiteral("自動で消えるまで："), shelf_box));
+      new QLabel(QStringLiteral("コピーした後、棚が開いている時間："), shelf_box));
   rwy_copy_shelf_seconds_ = new QComboBox(shelf_box);
   rwy_copy_shelf_seconds_->addItem(QStringLiteral("30秒"), 30);
   rwy_copy_shelf_seconds_->addItem(QStringLiteral("60秒"), 60);
   rwy_copy_shelf_seconds_->addItem(QStringLiteral("3分"), 180);
-  rwy_copy_shelf_seconds_->addItem(QStringLiteral("消えない"), 0);
+  rwy_copy_shelf_seconds_->addItem(QStringLiteral("閉じるまで"), 0);
   shelf_row->addWidget(rwy_copy_shelf_seconds_);
   shelf_row->addWidget(new QLabel(
-      QStringLiteral("（「固定」を押したカードは消えません。タスクトレイのアイコンからもオン/オフできます）"),
+      QStringLiteral("（赤いピンで棚に留め、青いピンでずっと保存できます。"
+                     "取っ手の右クリックやタスクトレイのアイコンからもオン/オフできます）"),
       shelf_box));
   shelf_row->addStretch(1);
   shelf_layout->addLayout(shelf_row);
+  rwy_copy_shelf_downloads_ = new QCheckBox(
+      QStringLiteral("ダウンロードしたファイルを棚に出す（ダウンロードフォルダーに"
+                     "終わったファイルを棚に加えます。棚は開かず、取っ手の数字が増えます）"),
+      shelf_box);
+  shelf_layout->addWidget(rwy_copy_shelf_downloads_);
   rwy_page_layout->addWidget(shelf_box);
 
   // Monthly recap (月末まとめ): only counts are kept, on this PC.
@@ -1006,10 +1034,21 @@ ConfigDialog::ConfigDialog()
       QStringLiteral("内容を入れた行だけが使われます。下の空の行には、自分で項目名と読みを決めて登録できます。"),
       rwy_page));
 
-  // Pinned copy-history items.
-  rwy_page_layout->addWidget(new QLabel(
-      QStringLiteral("ピン留めするコピー履歴（1行に1つ。ここに書いたものだけがファイルに保存されます）"),
-      rwy_page));
+  // Pinned copy-history items (the blue pin "ずっと保存" of the copy shelf
+  // adds and removes lines here too; shown with the same blue pin mark).
+  {
+    auto* pins_row = new QHBoxLayout();
+    auto* pin_mark = new QLabel(rwy_page);
+    pin_mark->setPixmap(MakeBluePinPixmap(pin_mark->devicePixelRatioF()));
+    pin_mark->setToolTip(QStringLiteral("コピー棚の青いピン「ずっと保存」"));
+    pins_row->addWidget(pin_mark);
+    pins_row->addWidget(new QLabel(
+        QStringLiteral("ピン留めするコピー履歴（1行に1つ。ここに書いたものだけがファイルに保存されます。"
+                       "コピー棚の青いピン「ずっと保存」もここに入ります）"),
+        rwy_page));
+    pins_row->addStretch(1);
+    rwy_page_layout->addLayout(pins_row);
+  }
   copy_pins_edit_ = new QPlainTextEdit(rwy_page);
   copy_pins_edit_->setMaximumHeight(80);
   rwy_page_layout->addWidget(copy_pins_edit_);
@@ -1023,7 +1062,7 @@ ConfigDialog::ConfigDialog()
        {rwy_number_format_, rwy_number_fullwidth_, rwy_number_comma_,
         rwy_typo_, rwy_typo_fix_, rwy_inline_, rwy_rewrite_menu_, rwy_kana_helpers_,
         rwy_zenz_topic_, rwy_small_lm_, rwy_typing_history_, rwy_copy_shelf_,
-        rwy_monthly_recap_}) {
+        rwy_copy_shelf_downloads_, rwy_monthly_recap_}) {
     QObject::connect(box, &QCheckBox::toggled, this,
                      [rwy_changed](bool) { rwy_changed(); });
   }
@@ -1614,6 +1653,12 @@ bool ConfigDialog::Update() {
     initial_zenz_live_correction_underline_color_ =
         config.zenz_live_correction_underline_color();
   }
+#endif  // _WIN32
+
+#ifdef _WIN32
+  // The copy shelf reads the settings (and copy_pins.tsv) again; it is
+  // started here when it was just turned on.
+  win32::copy_shelf::NotifySettingsChanged(config.run_with_you_copy_shelf());
 #endif  // _WIN32
 
 #ifdef _WIN32
@@ -6715,13 +6760,15 @@ void ConfigDialog::ConvertFromProto(const config::Config &config) {
   rwy_typo_fix_->setChecked(config.run_with_you_typo_fix());
   rwy_typing_history_->setChecked(config.run_with_you_typing_history());
   rwy_copy_shelf_->setChecked(config.run_with_you_copy_shelf());
+  rwy_copy_shelf_downloads_->setChecked(
+      config.run_with_you_copy_shelf_downloads());
   rwy_monthly_recap_->setChecked(config.run_with_you_monthly_recap());
   rwy_typing_history_exclude_->setText(QString::fromStdString(
       config.run_with_you_typing_history_exclude_apps()));
   {
     int index = rwy_copy_shelf_seconds_->findData(
         static_cast<int>(config.run_with_you_copy_shelf_seconds()));
-    if (index < 0) index = rwy_copy_shelf_seconds_->findData(60);
+    if (index < 0) index = rwy_copy_shelf_seconds_->findData(30);
     rwy_copy_shelf_seconds_->setCurrentIndex(index);
   }
   {
@@ -7178,6 +7225,8 @@ void ConfigDialog::ConvertToProto(config::Config *config) const {
   config->set_run_with_you_typo_suggest(rwy_typo_->isChecked());
   config->set_run_with_you_typo_fix(rwy_typo_fix_->isChecked());
   config->set_run_with_you_copy_shelf(rwy_copy_shelf_->isChecked());
+  config->set_run_with_you_copy_shelf_downloads(
+      rwy_copy_shelf_downloads_->isChecked());
   config->set_run_with_you_monthly_recap(rwy_monthly_recap_->isChecked());
   config->set_run_with_you_typing_history_exclude_apps(
       rwy_typing_history_exclude_->text().toStdString());
@@ -10108,6 +10157,7 @@ void ConfigDialog::LoadRunWithYouFiles() {
       pin_lines.push_back(QString::fromUtf8(RwyUnescape(line)));
     }
   }
+  copy_pins_loaded_ = pin_lines;
   QSignalBlocker pins_blocker(copy_pins_edit_);
   copy_pins_edit_->setPlainText(pin_lines.join(QStringLiteral("\n")));
 }
@@ -10143,19 +10193,44 @@ void ConfigDialog::SaveRunWithYouFiles() const {
     FileUtil::UnlinkIfExists(info_path).IgnoreError();
   }
 
-  // copy_pins.tsv: one pinned text per line.
-  std::string pins =
-      "# sakiyomi: pinned copy-history items (one per line).\n";
-  bool any_pin = false;
+  // copy_pins.tsv: one pinned text per line. Lines that the copy shelf's
+  // blue pin added while this dialog was open are kept (the list here was
+  // read before them); lines removed here are removed.
+  const std::string pins_path = FileUtil::JoinPath(
+      SystemUtil::GetUserProfileDirectory(), "copy_pins.tsv");
+  QStringList pin_list;
   for (const QString& line :
        copy_pins_edit_->toPlainText().split(QLatin1Char('\n'))) {
     const QString trimmed = line.trimmed();
-    if (trimmed.isEmpty()) continue;
+    if (trimmed.isEmpty() || pin_list.contains(trimmed)) continue;
+    pin_list.push_back(trimmed);
+  }
+  if (const auto now = FileUtil::GetContents(pins_path); now.ok()) {
+    size_t pos = 0;
+    const std::string& text = *now;
+    while (pos < text.size()) {
+      size_t eol = text.find('\n', pos);
+      if (eol == std::string::npos) eol = text.size();
+      std::string line = text.substr(pos, eol - pos);
+      pos = eol + 1;
+      if (!line.empty() && line.back() == '\r') line.pop_back();
+      if (line.empty() || line[0] == '#') continue;
+      const QString added = QString::fromUtf8(RwyUnescape(line)).trimmed();
+      if (added.isEmpty() || copy_pins_loaded_.contains(added) ||
+          pin_list.contains(added)) {
+        continue;
+      }
+      pin_list.push_back(added);
+    }
+  }
+  std::string pins =
+      "# sakiyomi: pinned copy-history items (one per line).\n";
+  bool any_pin = false;
+  for (const QString& trimmed : pin_list) {
     pins += RwyEscape(trimmed.toStdString()) + "\n";
     any_pin = true;
   }
-  const std::string pins_path = FileUtil::JoinPath(
-      SystemUtil::GetUserProfileDirectory(), "copy_pins.tsv");
+  copy_pins_loaded_ = pin_list;
   if (any_pin) {
     FileUtil::SetContents(pins_path, pins).IgnoreError();
   } else {

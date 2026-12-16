@@ -1,0 +1,78 @@
+# sakiyomi copy shelf (コピー棚).
+#
+# The shelf runs in mozc_broker.exe (--mode=copy_shelf). The model is plain
+# C++ and tested on Linux; the window and the IPC helpers are Windows only.
+
+load(
+    "//:build_defs.bzl",
+    "MOZC_TAGS",
+    "mozc_cc_library",
+    "mozc_cc_test",
+)
+load("//bazel/win32:build_defs.bzl", "features_gdi")
+
+package(default_visibility = ["//visibility:private"])
+
+mozc_cc_library(
+    name = "copy_shelf_model",
+    srcs = ["copy_shelf_model.cc"],
+    hdrs = ["copy_shelf_model.h"],
+)
+
+mozc_cc_test(
+    name = "copy_shelf_model_test",
+    size = "small",
+    srcs = ["copy_shelf_model_test.cc"],
+    deps = [
+        ":copy_shelf_model",
+        "//testing:gunit_main",
+    ],
+)
+
+# Finding, starting and messaging the shelf process (used by the TIP, the
+# broker's prelauncher and the settings dialog).
+mozc_cc_library(
+    name = "copy_shelf_ipc",
+    srcs = ["copy_shelf_ipc.cc"],
+    hdrs = ["copy_shelf_ipc.h"],
+    tags = MOZC_TAGS.WIN_ONLY,
+    target_compatible_with = ["@platforms//os:windows"],
+    visibility = [
+        "//gui/config_dialog:__pkg__",
+        "//win32/broker:__pkg__",
+        "//win32/tip:__pkg__",
+    ],
+    deps = [
+        "//base:const",
+        "//base:process",
+        "//bazel/win32:advapi32",
+        "//bazel/win32:user32",
+    ],
+)
+
+mozc_cc_library(
+    name = "copy_shelf",
+    srcs = ["copy_shelf.cc"],
+    hdrs = ["copy_shelf.h"],
+    features = features_gdi(),
+    tags = MOZC_TAGS.WIN_ONLY,
+    target_compatible_with = ["@platforms//os:windows"],
+    visibility = ["//win32/broker:__pkg__"],
+    deps = [
+        ":copy_shelf_ipc",
+        ":copy_shelf_model",
+        "//base:const",
+        "//base:file_util",
+        "//base:process",
+        "//base:system_util",
+        "//base/win32:wide_char",
+        "//bazel/win32:gdi32",
+        "//bazel/win32:ole32",
+        "//bazel/win32:user32",
+        "//client",
+        "//client:client_interface",
+        "//config:config_handler",
+        "//protocol:commands_cc_proto",
+        "//protocol:config_cc_proto",
+    ],
+)

@@ -58,8 +58,11 @@
 #include "base/win32/hresult.h"
 #include "base/win32/hresultor.h"
 #include "base/win32/win_util.h"
+#include "config/config_handler.h"
 #include "protocol/commands.pb.h"
+#include "protocol/config.pb.h"
 #include "win32/base/win32_window_util.h"
+#include "win32/copy_shelf/copy_shelf_ipc.h"
 #include "win32/tip/tip_display_attributes.h"
 #include "win32/tip/tip_dll_module.h"
 #include "win32/tip/tip_edit_session.h"
@@ -274,7 +277,6 @@ std::string GetMozcToolCommand(TipLangBarCallback::ItemId menu_id) {
       // sakiyomi: the small "reading + word" dialog. The detailed dictionary
       // tool stays in its own menu item.
       return "word_register_dialog --quick=true";
-    case TipLangBarCallback::kCopyHistory:
     case TipLangBarCallback::kMyInfo:
       // Run with you: open the "Run with you" tab of the settings dialog.
       return "config_dialog --config_tab=run_with_you";
@@ -732,6 +734,14 @@ class TipTextServiceImpl
       }
     }
 
+    // sakiyomi コピー棚: start the shelf process if it is on and not running
+    // (a window lookup; a start is tried at most once a minute per process,
+    // never from a sandboxed or elevated process).
+    if (!win32::copy_shelf::IsShelfRunning()) {
+      win32::copy_shelf::EnsureShelfRunning(
+          config::ConfigHandler::GetSharedConfig()->run_with_you_copy_shelf());
+    }
+
     return result;
   }
 
@@ -1015,7 +1025,6 @@ class TipTextServiceImpl
       case TipLangBarCallback::kProperty:
       case TipLangBarCallback::kDictionary:
       case TipLangBarCallback::kWordRegister:
-      case TipLangBarCallback::kCopyHistory:
       case TipLangBarCallback::kMyInfo:
       case TipLangBarCallback::kCheckUpdate:
       case TipLangBarCallback::kSmallLm:
@@ -1023,6 +1032,11 @@ class TipTextServiceImpl
       case TipLangBarCallback::kWelcome:
       case TipLangBarCallback::kAbout:
         return SpawnTool(GetMozcToolCommand(menu_id));
+      case TipLangBarCallback::kCopyHistory:
+        // sakiyomi コピー棚: show the shelf (started first if it is not
+        // running, also when the setting is off: it then says so).
+        win32::copy_shelf::OpenShelf();
+        return S_OK;
       case TipLangBarCallback::kHelp:
         // Open the about dialog.
         return Process::OpenBrowser(kHelpUrl) ? S_OK : E_FAIL;

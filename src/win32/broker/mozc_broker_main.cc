@@ -27,6 +27,8 @@
 // (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
+#include <string>
+
 #include "absl/flags/flag.h"
 #include "base/init_mozc.h"
 #include "base/system_util.h"
@@ -36,6 +38,8 @@
 
 #include "base/win32/winmain.h"
 #include "win32/broker/prelauncher.h"
+#include "win32/copy_shelf/copy_shelf.h"
+#include "win32/copy_shelf/copy_shelf_ipc.h"
 #endif  // _WIN32
 
 ABSL_FLAG(std::string, mode, "", "mozc_broker mode");
@@ -50,8 +54,15 @@ int main(int argc, char *argv[]) {
 
   int result = 0;
 #ifdef _WIN32
-  if (absl::GetFlag(FLAGS_mode) == "prelaunch_processes") {
+  const std::string mode = absl::GetFlag(FLAGS_mode);
+  if (mode == "prelaunch_processes") {
     result = mozc::win32::RunPrelaunchProcesses(argc, argv);
+  } else if (mode == mozc::win32::copy_shelf::kModeRun ||
+             mode == mozc::win32::copy_shelf::kModeShow) {
+    // sakiyomi コピー棚: stays resident (one per session) until sign-out or
+    // until the installer closes it.
+    result = mozc::win32::copy_shelf::RunCopyShelf(
+        mode == mozc::win32::copy_shelf::kModeShow);
   }
 #endif  // _WIN32
 

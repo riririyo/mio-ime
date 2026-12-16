@@ -34,6 +34,7 @@
 
 #include <QObject>
 #include <QByteArray>
+#include <QStringList>
 #include <QTimer>
 
 class QCheckBox;
@@ -147,6 +148,7 @@ class ConfigDialog : public QDialog, private Ui::ConfigDialog {
   QCheckBox* rwy_typo_ = nullptr;
   QCheckBox* rwy_typo_fix_ = nullptr;
   QCheckBox* rwy_copy_shelf_ = nullptr;
+  QCheckBox* rwy_copy_shelf_downloads_ = nullptr;
   QCheckBox* rwy_monthly_recap_ = nullptr;
   QComboBox* rwy_copy_shelf_seconds_ = nullptr;
   QCheckBox* rwy_typing_history_ = nullptr;
@@ -166,6 +168,9 @@ class ConfigDialog : public QDialog, private Ui::ConfigDialog {
   QSpinBox* rwy_copy_size_ = nullptr;
   QTableWidget* my_info_table_ = nullptr;
   QPlainTextEdit* copy_pins_edit_ = nullptr;
+  // The lines of copy_pins.tsv when they were read (or last written), to keep
+  // lines that the copy shelf adds while the dialog is open.
+  mutable QStringList copy_pins_loaded_;
   QWidget* rwy_page_ = nullptr;
   QVBoxLayout* rwy_page_layout_ = nullptr;
   std::vector<config::Config::ExternalDictionarySourceOptions>

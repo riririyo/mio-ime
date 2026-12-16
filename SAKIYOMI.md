@@ -1532,13 +1532,48 @@ Evaluation: AJIMEE-Bench is CC BY-SA 3.0 and used in CI for measurement only.
 - Sizes 16/20/24/32/40/48/64/256; 16 and 20 px are drawn on the pixel grid. Resource file names are unchanged, so no .rc / BUILD edits.
 
 ## Copy shelf (コピー棚, Windows)
-A small always-on-top window above the notification area (bottom right of the work area of the monitor that has the taskbar, so it never covers the taskbar). Every time text is copied a card appears (first two lines, ellipsized); newest at the bottom.
-- Drag a card into any app to insert the text (OLE drag source, CF_UNICODETEXT + CF_TEXT). Click the card to put the text back on the clipboard ("コピーしました" flash). 固定 keeps a card until it is closed; the cross closes it. Both buttons are 44 px tall.
-- Unpinned cards fade out after 30 s / 60 s (default) / 3 min / never (setting). Max 5 unpinned cards (oldest unpinned first); pinned cards do not count toward that, total capped at 8. The mouse over a card pauses its timer.
-- RAM only: nothing is written to disk and everything is gone on restart. Permanent items stay in the existing "ピン留めするコピー履歴" box.
-- Privacy: content marked ExcludeClipboardContentFromMonitorProcessing, CanIncludeInClipboardHistory=0 or CanUploadToCloudClipboard=0 is skipped, and so is a copy made while a standard password edit box (ES_PASSWORD) has the focus. Text over 20,000 characters is shown as a "長い文" card; text over 1,000,000 characters is not kept.
+Rebuilt in round 9 (see "Round 9: コピー棚 rebuild" below for the details). Current state in short:
+- A small handle at a screen edge (bottom right of the primary work area at first) with the number of cards; hovering it, clicking it, or dragging something onto it opens the shelf next to it. A copy opens the shelf for the chosen time (30 s default / 60 s / 3 min / until closed) and then it slides back; the cards themselves stay until they are closed, pushed out by newer ones, or the PC restarts.
+- Cards: text, files (paths only, from Explorer copies, drops or the Downloads folder) and pictures (CF_DIB, in RAM). Drag a card into any app (copy only, never a move) or click it to put it back on the clipboard.
+- Red pin "この棚に留める" keeps a card on the shelf until it is closed or the PC restarts (RAM only). Blue pin "ずっと保存" writes a text card to `copy_pins.tsv`, the same list as the settings box "ピン留めするコピー履歴" (shown there with the same blue pin), so it also becomes a conversion candidate.
+- Privacy: content marked ExcludeClipboardContentFromMonitorProcessing, CanIncludeInClipboardHistory=0 or CanUploadToCloudClipboard=0 is skipped, and so is a copy made while a standard password edit box (ES_PASSWORD) has the focus, and a copy whose clipboard owner is one of the モジレコ "記録しないアプリ". Text over 20,000 characters is shown as a "長い文" card; text over 1,000,000 characters is not kept.
 - Never takes focus (WS_EX_NOACTIVATE, MA_NOACTIVATE); hidden while a full-screen app, game or presentation is in front (SHQueryUserNotificationState).
-- Settings: sakiyomi tab, "コピー棚を使う" (default ON) and the fade time (`run_with_you_copy_shelf`, `run_with_you_copy_shelf_seconds`). Tray icon (blue sakiyomi square) menu: "コピー棚 オン/オフ", "カードをすべて閉じる", "設定を開く…".
-- Hosted in the renderer process (already started at logon by the prelauncher): code in `src/renderer/win32/copy_shelf.cc`; the card list and privacy rules are plain C++ in `copy_shelf_model.{h,cc}` with unit tests. Clipboard changes arrive through AddClipboardFormatListener, so it costs nothing while nothing is copied. A named mutex keeps a second renderer from starting a second shelf.
-- Limits: apps that refuse drops (some elevated apps, games, remote desktop windows) cannot receive the drag; click the card and paste instead. Text only (no images or files). The cards are drawn by hand, so screen readers do not see them (the window has the title "サキヨミ コピー棚"). DPI follows the taskbar monitor's DPI at the time the shelf is laid out.
-- Manual note: add a short "コピー棚" entry to the easy manual (copy, then drag the card; 固定 to keep; tray icon to switch off).
+- Runs in its own process, `mozc_broker.exe --mode=copy_shelf` (no longer in the renderer); code in `src/win32/copy_shelf/`.
+- Settings: sakiyomi tab, "コピー棚を使う" (default ON), the open time, and "ダウンロードしたファイルを棚に出す" (default OFF) (`run_with_you_copy_shelf`, `run_with_you_copy_shelf_seconds`, `run_with_you_copy_shelf_downloads`). Tray icon (blue square with two shelf boards, tooltip "sakiyomi コピー棚") and the handle's right-click menu: "棚を画面に留める", "元の場所（右下）に戻す", "カードをすべて閉じる", "コピー棚を使う", "設定を開く…" (the tray adds "コピー棚を開く").
+- Limits: apps that refuse drops (some elevated apps, games, remote desktop windows) cannot receive the drag; click the card and paste instead. The cards are drawn by hand, so screen readers do not see them (the windows have the title "sakiyomi コピー棚").
+- Manual note: add a short "コピー棚" entry to the easy manual (copy, then drag the card; red pin to keep on the shelf, blue pin to keep for good; drag the handle to move it; right-click for the menu).
+
+## Round 9: コピー棚 rebuild
+Branch `sakiyomi-r9-shelf`. The shelf was rebuilt around a handle and moved out of the renderer.
+
+Process and start
+- `mozc_broker.exe --mode=copy_shelf` (resident) or `--mode=copy_shelf_show` (start and open, or open the running one). One per session: named mutex `Local\SakiyomiCopyShelf`; the hidden host window has the class `SakiyomiCopyShelfHost` and listens to the registered messages `SakiyomiCopyShelf.Show` and `SakiyomiCopyShelf.Reload`; WM_CLOSE ends it.
+- Started detached by the prelauncher at sign-in when `run_with_you_copy_shelf` is on. The TIP also starts it on activation when it is on and not running (one FindWindow; at most one try a minute per process; never from session 0, an AppContainer or an elevated / system process, so the shelf never runs elevated). If it starts while the setting is off it quits at once (except in show mode).
+- The language bar item kCopyHistory is now "コピー棚" ("Copy shelf") and opens the shelf (starting it if needed). The settings dialog posts Reload after OK / Apply (or starts the shelf when it was just turned on); the shelf then reads the config and `copy_pins.tsv` again. Turning it off at runtime (settings or menu) empties the shelf and hides the handle; the process and the tray icon stay so that it can be turned on again from the tray.
+- The installer's ShutdownServer custom action sends WM_CLOSE to the shelf and waits up to 2 s, so mozc_broker.exe is not in use during an update.
+- Code: `src/win32/copy_shelf/` — `copy_shelf_model.{h,cc}` (plain C++, unit tests in `copy_shelf_model_test.cc`, run on Linux CI), `copy_shelf_ipc.{h,cc}` (find / start / message the process; used by the TIP, the prelauncher and the settings dialog), `copy_shelf.{h,cc}` (the windows).
+
+Handle and shelf
+- The handle (64 x 16 px at 96 DPI) sits on an edge; it shows the card count, is nearly invisible (alpha ~27%) when the shelf is empty, and glows briefly when something arrives without opening the shelf (a drop, a finished download). Hover opens the shelf (it closes ~0.9 s after the mouse leaves), a click opens / closes it, an OLE drag entering the handle opens it.
+- Drag the handle to move it anywhere on any monitor; within 48 px of an edge it snaps to that edge. The place is kept in `copy_shelf_place.txt` in the user profile (edge, center x / y, snapped, pinned-open). A place that is off screen after a monitor or resolution change is clamped back into the nearest work area. Right-click: "元の場所（右下）に戻す".
+- "棚を画面に留める" (a teal, square-headed stand pin in the shelf header, also in the menu) keeps the shelf open; a click on the handle puts it away again.
+- Soft look: layered windows at ~88% opacity (full when the mouse is over them), fades in / out, rounded corners. Topmost is re-asserted every 2 s only when something else covers the handle; hidden in full screen. Per-monitor DPI: the shelf thread uses PMv2 (dynamic SetThreadDpiAwarenessContext) and the DPI of the handle's monitor.
+- Newest card nearest the handle; as many as fit next to the handle (up to 10 cards, 6 without a pin). Button meanings are shown in the shelf header while the mouse is on a button.
+
+Files and pictures
+- Explorer copies (CF_HDROP; a cut, Preferred DropEffect = move, is skipped), drops on the handle / shelf (CF_HDROP from Explorer, Chrome's download drags, or text), and finished downloads become file cards: only paths, name, size and the shell icon are kept (no copy of the file). Network paths and missing files get the file-type icon without touching the disk. When a card is clicked, dragged or the shelf opens, the files are checked again; "元のファイルが見つかりません" is shown when they are gone.
+- A card is dragged out as CF_HDROP + "Preferred DropEffect" = copy (the drop target is never asked to move). The drop target on the shelf answers COPY (or LINK), never MOVE.
+- Bitmaps on the clipboard (CF_DIB, when there is no file list or text) become picture cards with a 96 px thumbnail; the bitmap stays in RAM (one picture at most 40 MB, all pictures at most 80 MB; older pictures go first). Click / drag gives CF_DIB.
+- Not handled: virtual files (FileGroupDescriptor, e.g. attachments dragged from some mail apps), and file cards after the files were renamed (shown as missing).
+
+Pins
+- Red pin "この棚に留める": RAM only, kept until it is closed or the PC restarts; not pushed out by new copies.
+- Blue pin "ずっと保存": text cards only, one line, at most 500 characters (what the converter reads). Adds / removes the trimmed text in `copy_pins.tsv` (written through a temporary file). Cards follow the file (Reload, or when the shelf opens). The settings box "ピン留めするコピー履歴" shows the same blue pin mark; when the dialog saves, lines that the shelf added while the dialog was open are kept.
+- "記録しないアプリ" (`run_with_you_typing_history_exclude_apps`) also applies: copies whose clipboard owner process is on the list are not shown.
+
+Downloads (off by default)
+- "ダウンロードしたファイルを棚に出す" (`run_with_you_copy_shelf_downloads`, field 1100). Only while it is on, the Downloads known folder (FOLDERID_Downloads) is watched with ReadDirectoryChangesW (overlapped, file names only, top level) on a worker thread.
+- A new name is ignored when it is a browser partial (.crdownload, .part, .partial, .tmp, .download, .opdownload, .!ut, .!qb, .filepart, .aria2, .dtapart), hidden / system / temporary, a folder, or `desktop.ini` / `~$` lock files. A candidate is added when its size has not changed for 1.5 s, no `<name>.part` / `.crdownload` sibling exists and it can be opened without write sharing (an empty file waits 6 s; it is given up after 30 min). It is added without opening the shelf; the handle count goes up and the handle glows.
+
+Settings (sakiyomi tab, コピー棚)
+- "コピー棚を使う", "コピーした後、棚が開いている時間" (30 s default / 60 s / 3 min / 閉じるまで; the default changed from 60 to 30), "ダウンロードしたファイルを棚に出す".

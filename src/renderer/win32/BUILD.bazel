@@ -60,7 +60,6 @@ mozc_win32_cc_prod_binary(
     ],
     deps = [
         ":win32_renderer_main_resources",
-        ":copy_shelf",
         ":win32_server",
         "//base/win32:scoped_com",
         "//base/win32:winmain",
@@ -508,40 +507,5 @@ mozc_cc_test(
         "@com_google_absl//absl/log:check",
         "@com_google_absl//absl/strings",
         "@com_microsoft_wil//:wil",
-    ],
-)
-
-# sakiyomi copy shelf: the card list (plain C++, testable anywhere) and the
-# Windows window that shows it.
-mozc_cc_library(
-    name = "copy_shelf_model",
-    srcs = ["copy_shelf_model.cc"],
-    hdrs = ["copy_shelf_model.h"],
-)
-
-mozc_cc_test(
-    name = "copy_shelf_model_test",
-    srcs = ["copy_shelf_model_test.cc"],
-    deps = [
-        ":copy_shelf_model",
-        "//testing:gunit_main",
-    ],
-)
-
-mozc_cc_library(
-    name = "copy_shelf",
-    srcs = ["copy_shelf.cc"],
-    hdrs = ["copy_shelf.h"],
-    tags = MOZC_TAGS.WIN_ONLY,
-    target_compatible_with = ["@platforms//os:windows"],
-    deps = [
-        ":copy_shelf_model",
-        ":win32_dpi_util",
-        "//base:process",
-        "//bazel/win32:gdi32",
-        "//bazel/win32:ole32",
-        "//bazel/win32:user32",
-        "//config:config_handler",
-        "//protocol:config_cc_proto",
     ],
 )

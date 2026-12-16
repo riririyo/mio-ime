@@ -62,6 +62,7 @@ jobs:
             //session:typing_history_test \
             //session:first_run_welcome_test \
             //session:monthly_recap_test \
+            //win32/copy_shelf:copy_shelf_model_test \
             //engine:live_confidence_test \
             2>&1 | tee ../bazel.log || {
               python3 -I ../.github/scripts/annotate_log.py ../bazel.log

@@ -63,6 +63,7 @@ mozc_win32_cc_prod_binary(
         "//base/win32:wide_char",
         "//base/win32:win_sandbox",
         "//bazel/win32:msi",
+        "//bazel/win32:user32",
         "//client",
         "//client:client_interface",
         "//renderer:renderer_client",

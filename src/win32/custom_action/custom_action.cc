@@ -173,6 +173,30 @@ void TerminateMozcProcessByImageName(const wchar_t* image_name,
   ::CloseHandle(snapshot);
 }
 
+// sakiyomi コピー棚 runs in its own mozc_broker.exe (--mode=copy_shelf) and
+// keeps it open: ask it to quit (WM_CLOSE to its hidden window, class name as
+// in win32/copy_shelf/copy_shelf_ipc.h) and wait a little for it to exit, so
+// that the installer can replace the file. It is started again by the TIP or
+// at the next sign-in.
+void ShutdownCopyShelf() {
+  constexpr wchar_t kShelfHostClass[] = L"SakiyomiCopyShelfHost";
+  for (int i = 0; i < 4; ++i) {
+    HWND host = ::FindWindowW(kShelfHostClass, nullptr);
+    if (host == nullptr) return;
+    DWORD pid = 0;
+    ::GetWindowThreadProcessId(host, &pid);
+    HANDLE process =
+        pid == 0 ? nullptr : ::OpenProcess(SYNCHRONIZE, FALSE, pid);
+    ::PostMessageW(host, WM_CLOSE, 0, 0);
+    if (process == nullptr) {
+      ::Sleep(200);
+      continue;
+    }
+    ::WaitForSingleObject(process, 2000);
+    ::CloseHandle(process);
+  }
+}
+
 void ShutdownZenzRuntimeProcesses() {
   TerminateMozcProcessByImageName(
       L"mozc_zenz_scorer.exe",
@@ -626,6 +650,7 @@ UINT __stdcall ShutdownServer(MSIHANDLE msi_handle) {
   DEBUG_BREAK_FOR_DEBUGGER();
 
   ShutdownZenzRuntimeProcesses();
+  ShutdownCopyShelf();
 
   std::unique_ptr<mozc::client::ClientInterface> server_client(
       mozc::client::ClientFactory::NewClient());
