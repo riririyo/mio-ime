@@ -1498,7 +1498,8 @@ Owner request (2026-12-15), Spotify-Wrapped style. Only aggregates are kept.
   Windows), rewritten at most every 30 s. Code: `session/monthly_recap.{h,cc}`
   (`RecapData` is pure and tested: `//session:monthly_recap_test`, Linux CI).
 - Month end: the first commit (or the first server start) in a new month moves
-  the old month to the prev file (only if at least 200 characters) and the
+  the old month to the prev file (round 12: whenever it has anything; it was
+at least 200 characters) and the
   server starts `mozc_tool --mode=monthly_recap_toast` once: a small
   always-on-top window at the bottom right, "先月のまとめができました" (round 9;
   was "今月の…"), buttons 見る / あとで (closes by itself after 30 s of being
@@ -2037,6 +2038,9 @@ Everything in this round (gray text display after Space, the menu, settings).
   msiexec with its own window (a download installed by hand, or the old
   updater) no longer asks for a restart either. The owner's restart prompt at
   00:23 was that old updater's last run.
+- 月末まとめ: every finished month with anything recorded gets its recap and
+  the notice (the 200-character minimum is gone; the owner wants the app to
+  match the site). Words and phrases are kept as before.
 
 ## Round 11 (2026-12-16): Space goes back to the reading first
 

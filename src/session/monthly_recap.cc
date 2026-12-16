@@ -493,8 +493,9 @@ bool ReadFileData(bool previous, RecapData* data) {
 // should be announced. Called with the lock held.
 bool RolloverLocked(State& s, const std::string& month) {
   bool announce = false;
-  if (!s.data.month().empty() && s.data.month() != month &&
-      s.data.chars() >= 200) {
+  // Every finished month that has anything in it gets its recap, however
+  // little was typed (the owner's decision, round 12; it was 200 characters).
+  if (!s.data.month().empty() && s.data.month() != month && !s.data.empty()) {
     RecapData finished = s.data;
     finished.set_notified(true);
     ArchiveMonth(finished);
