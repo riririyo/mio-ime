@@ -742,6 +742,7 @@ TEST_F(RunWithYouRewriterTest, KanaHelpersYieldToWhatTheUserChoseTwice) {
 // helper of this rewriter stays out, even with its own setting on, and nothing
 // is learned.
 TEST_F(RunWithYouRewriterTest, MasterSwitchStopsEveryHelper) {
+  RunWithYouRewriter::TakeLearnedNotice();  // left by an earlier test
   CopyHistory::Global().Add("コピーした文章", 100);
   config::Config config;
   config.set_run_with_you_continuation(false);
