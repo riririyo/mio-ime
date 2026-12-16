@@ -8789,7 +8789,9 @@ bool Session::MaybeHandleSpaceDidYouMean(commands::Command* command) {
   prediction::TypoLearned::MaybeLoadFile();
   prediction::TypoRequest typo;
   typo.raw = composer.GetRawString();
-  for (const char c : reading) {
+  // The query has the leftover letters half-width (the preedit may show
+  // them full-width), as the 「もしかして」 candidate sees them.
+  for (const char c : composer.GetQueryForConversion()) {
     if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')) {
       typo.has_leftover = true;
       break;
