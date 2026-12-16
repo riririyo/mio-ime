@@ -985,6 +985,18 @@ bool SessionHandler::Cleanup(commands::Command* command) {
   // Sync all data. This is a regression bug fix http://b/3033708
   engine_->Sync();
 
+  // sakiyomi 月末まとめ: the recap shows when the month ends, even with no
+  // typing (the download site says 「月末に」). Before, it waited for the
+  // first typing of the new month.
+  {
+    const config::Config& config =
+        config_ != nullptr ? *config_ : config::ConfigHandler::DefaultConfig();
+    session::MonthlyRecap::Apply(
+        config.run_with_you_monthly_recap(),
+        config.run_with_you_typing_history_exclude_apps());
+    session::MonthlyRecap::CheckMonthEnd();
+  }
+
   // timeout is enabled.
   if (absl::GetFlag(FLAGS_timeout) > 0 &&
       (current_time - last_session_empty_time_) >=

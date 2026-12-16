@@ -209,6 +209,30 @@ TEST_F(MonthlyRecapFileTest, ShortMonthIsAnnouncedToo) {
   EXPECT_EQ(RecapData::Parse(text).month(), "2026-11");
 }
 
+TEST_F(MonthlyRecapFileTest, MonthEndIsAnnouncedWithoutTyping) {
+  MonthlyRecap::Apply(true, "");
+  MonthlyRecap::RecordCommit("おはよう", "a.exe");
+  MonthlyRecap::CheckMonthEnd();
+  EXPECT_EQ(notices_, 0);
+  month_ = "2026-12";
+  MonthlyRecap::CheckMonthEnd();
+  EXPECT_EQ(notices_, 1);
+  std::string text;
+  ASSERT_TRUE(MonthlyRecap::ReadStored(true, &text));
+  EXPECT_EQ(RecapData::Parse(text).month(), "2026-11");
+  MonthlyRecap::CheckMonthEnd();
+  MonthlyRecap::RecordCommit("こんにちは", "a.exe");
+  EXPECT_EQ(notices_, 1);
+}
+
+TEST_F(MonthlyRecapFileTest, MonthEndCheckDoesNothingWhileOff) {
+  MonthlyRecap::Apply(false, "");
+  month_ = "2026-12";
+  MonthlyRecap::CheckMonthEnd();
+  EXPECT_EQ(notices_, 0);
+  EXPECT_FALSE(FileUtil::FileExists(MonthlyRecap::FilePath(false)).ok());
+}
+
 TEST_F(MonthlyRecapFileTest, ExcludedAppsAndDeleteAll) {
   MonthlyRecap::Apply(true, "bank.exe");
   MonthlyRecap::RecordCommit("ひみつのこうざばんごう", "BANK.exe");

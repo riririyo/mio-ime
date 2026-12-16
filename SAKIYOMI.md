@@ -2069,3 +2069,12 @@ conversion (and the gray text, if on, shows after it).
   Any other key ends the cycle. Without such a word the rule above applies.
 
 ### Not verified on a real PC yet
+
+## Round 13 (2026-12-17)
+
+- 月末まとめ shows at the end of the month (the download site says 「月末に」),
+  even with no typing: `MonthlyRecap::CheckMonthEnd()` runs on the server's
+  regular cleanup (`SessionHandler::Cleanup`, sent by the session watchdog
+  every few minutes), so the recap of the finished month is announced within
+  a few minutes after midnight on the 1st. If the PC was off, it shows when
+  sakiyomi starts next. Before, it waited for the first typing of the new month.

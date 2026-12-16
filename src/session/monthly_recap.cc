@@ -627,6 +627,19 @@ void MonthlyRecap::RecordNextWordPick(int64_t keys_saved) {
 }
 
 // static
+void MonthlyRecap::CheckMonthEnd() {
+  bool announce = false;
+  {
+    State& s = S();
+    std::lock_guard<std::mutex> lock(s.mu);
+    if (!s.enabled) return;
+    announce = EnsureMonthLocked(s);
+    MaybeWriteLocked(s, announce);
+  }
+  if (announce) S().notice_fn();
+}
+
+// static
 void MonthlyRecap::DeleteAll() {
   State& s = S();
   std::lock_guard<std::mutex> lock(s.mu);

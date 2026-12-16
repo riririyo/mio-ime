@@ -140,6 +140,13 @@ class MonthlyRecap {
   static void RecordKeysSaved(int64_t keys);
   static void RecordNextWordPick(int64_t keys_saved);
 
+  // Checks the clock: when the month has ended, the finished month is moved
+  // and its recap announced, without waiting for the next typing. The server
+  // calls this on its regular cleanup (every few minutes), so the recap shows
+  // at the end of the month (「月末に」, as the download site says).
+  // No-op while off.
+  static void CheckMonthEnd();
+
   // Deletes everything (memory and both files): "まとめに使ったデータを消す".
   static void DeleteAll();
 
