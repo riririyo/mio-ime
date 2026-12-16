@@ -2033,6 +2033,10 @@ Everything in this round (gray text display after Space, the menu, settings).
   msiexec with its full UI. Since round 9 msiexec runs with /qn and only this
   window shows; the first update from an old build still runs the old updater
   once.
+- The MSI sets REBOOT=ReallySuppress itself (SetProperty, not on removal), so
+  msiexec with its own window (a download installed by hand, or the old
+  updater) no longer asks for a restart either. The owner's restart prompt at
+  00:23 was that old updater's last run.
 
 ## Round 11 (2026-12-16): Space goes back to the reading first
 

@@ -148,6 +148,17 @@
     <Property Id="MSIRESTARTMANAGERCONTROL" Value="Disable" />
 
     <!--
+      sakiyomi round 12: never ask for a restart, also when msiexec runs with
+      its own window (a download installed by hand, or the update button of a
+      build older than round 9). Files that are in use are replaced at the next
+      restart, as the updater already does with /qn REBOOT=ReallySuppress; the
+      versioned TIP copies make the new version work in newly opened apps.
+      Not when sakiyomi is removed: then the restart that ScheduleReboot asks
+      for still unloads the input method from the running apps.
+    -->
+    <SetProperty Id="REBOOT" Value="ReallySuppress" Before="CostInitialize" Sequence="both" Condition="NOT (REMOVE=&quot;ALL&quot;)" />
+
+    <!--
        TODO: Consider migrating to "MajorUpgrade" rule.
        See https://github.com/google/mozc/issues/734#issuecomment-1524294119
     -->
