@@ -385,7 +385,7 @@ message Config {
   // typed shortly before in the same application). Fewer when the reading is
   // long, never fewer than zenz_live_correction_left_context_length. Used
   // only with run_with_you_continuation on.
-  optional uint32 run_with_you_zenz_left_context_chars = 1110 [default = 100];
+  optional uint32 run_with_you_zenz_left_context_chars = 1110 [default = 48];
 
   // The style of candidate selection shortcut.
   // Note that if the current Request has SpecialRomajiTable (== the keyevent

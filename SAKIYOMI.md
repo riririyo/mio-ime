@@ -1008,13 +1008,17 @@ CI), so the effect on homophone choice is not measured; only the unit tests
 and the timing test ran.** Turn it off in the settings if Zenz picks odd
 homophones.
 
-Since the topic-context branch Zenz gets up to 100 characters of left context
-(config `run_with_you_zenz_left_context_chars`, default 100, at most
+Since the topic-context branch Zenz gets up to 48 characters of left context
+(config `run_with_you_zenz_left_context_chars`, default 48, at most
 200 - 2 x reading chars so the prompt fits the 256-token window; 24 before):
 the field text first, and when the field gives less, the newest text typed in
 the same application within 30 minutes (モジレコ on only, same privacy rules as
 the converter) goes in front of it. Words from モジレコ also join the topic
-words of the hint. Latency: see the zenz report ("Zenz left context").
+words of the hint. Latency: see the zenz report ("Zenz left context"). On the
+2-CPU CI runner (180 ms timeout) 24 chars took median 77 / p95 92 ms, 48 chars
+113 / 130 ms with 2 timeouts in 418, and 100 chars 154 / 175 ms with 15
+timeouts and no better accuracy than 48, so the default is 48. The homophone
+step itself still reads the longer モジレコ window (see below).
 
 ### C. Scrolling the candidates
 - Mouse wheel over the candidate window (renderer `WM_MOUSEWHEEL` ->
