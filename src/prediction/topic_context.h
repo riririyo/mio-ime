@@ -87,13 +87,16 @@ class TopicContext {
 
   // Strength of the evidence for a homophone: the weights of the words of
   // its fine topic cluster plus the clue words (kClues) times their weight.
-  // It counts only when at least kMinSupport distinct words back it, or one
-  // clue word alone reaches kMinStrength: one word of the same cluster in an
+  // It counts only when at least kMinSupport distinct words back it (at
+  // least one of them a clue word; kMinClusterOnlySupport words of the
+  // cluster without a clue), or one clue word alone reaches kMinStrength: one word of the same cluster in an
   // unrelated sentence must not swap a homophone. Shared kanji and the coarse
   // cluster are left to the older topic-memory rule (they swapped too much in
   // long unrelated text). At kMinStrength or more the homophone gets
   // kBonusPerStrength per unit (at most kMaxBonus) off its cost.
   static constexpr int kMinSupport = 2;
+  // Without any clue word, words of the cluster alone need this many.
+  static constexpr int kMinClusterOnlySupport = 3;
   static constexpr double kMinStrength = 0.9;
   static constexpr int kBonusPerStrength = 3000;
   static constexpr int kMaxBonus = 4500;
@@ -112,6 +115,12 @@ class TopicContext {
   // Cost bonus (>= 0) for the content word `value`: the larger of the older
   // TopicMemory rule and the new one.
   static int Bonus(absl::string_view value, const Evidence& evidence);
+  // The bonus for `value` when `top` is shown first now: when `top` is
+  // hiragana only (ちょっと, どこ), only the older rule may turn it into kanji
+  // (一寸, 何処 are no topic).
+  static int BonusOver(absl::string_view value, absl::string_view top,
+                       const Evidence& evidence);
+  static bool IsHiraganaOnly(absl::string_view text);
 
   // Whether the field text and モジレコ's text may be used for `request`.
   // No in password / number / phone / non-prose / private fields, incognito,

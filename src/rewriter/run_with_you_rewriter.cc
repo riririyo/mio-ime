@@ -468,8 +468,9 @@ bool PreferTopicHomophones(const ConversionRequest& request,
     if (n < 2) continue;
     const converter::Candidate& top = segment->candidate(0);
     if (top.attributes & converter::Attribute::COMMAND_CANDIDATE) continue;
+    const absl::string_view shown = ContentOf(top);
     const int top_score =
-        top.cost - prediction::TopicContext::Bonus(ContentOf(top), evidence);
+        top.cost - prediction::TopicContext::Bonus(shown, evidence);
     int best = 0;
     int best_score = top_score;
     for (size_t i = 1; i < n; ++i) {
@@ -479,7 +480,8 @@ bool PreferTopicHomophones(const ConversionRequest& request,
                           converter::Attribute::NO_MODIFICATION)) {
         continue;
       }
-      const int bonus = prediction::TopicContext::Bonus(ContentOf(c), evidence);
+      const int bonus =
+          prediction::TopicContext::BonusOver(ContentOf(c), shown, evidence);
       if (bonus == 0) continue;
       const int score = c.cost - bonus;
       if (score < best_score) {

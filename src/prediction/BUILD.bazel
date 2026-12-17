@@ -1109,6 +1109,7 @@ mozc_cc_test(
     deps = [
         ":recent_typed_text",
         ":topic_context",
+        ":topic_clusters",
         ":topic_memory",
         "//composer",
         "//protocol:commands_cc_proto",

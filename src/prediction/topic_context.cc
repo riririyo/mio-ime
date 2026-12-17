@@ -83,12 +83,15 @@ constexpr Clue kClues[] = {
     {"講演", "学会", 0.8},
     // 公園 (a park)
     {"公園", "遊具", 1.0},
+    {"公園", "散歩", 0.7},
     {"公園", "砂場", 1.0},
     {"公園", "ブランコ", 1.0},
     {"公園", "噴水", 0.8},
     {"公園", "花見", 0.7},
     {"公園", "ベンチ", 0.6},
     // 機械 (a machine)
+    {"機械", "工場", 0.8},
+    {"機械", "製造", 0.8},
     {"機械", "部品", 0.8},
     {"機械", "設備", 0.8},
     {"機械", "ロボット", 0.8},
@@ -287,7 +290,10 @@ double TopicContext::Strength(absl::string_view value,
       ++support;
     }
   }
-  if (support >= kMinSupport) return cluster + clue;
+  const bool any_clue = clue > 0.0;
+  if (support >= (any_clue ? kMinSupport : kMinClusterOnlySupport)) {
+    return cluster + clue;
+  }
   // One word alone: only a strong clue.
   return best_clue >= kMinStrength ? best_clue : 0.0;
 }
@@ -305,6 +311,32 @@ int TopicContext::Bonus(absl::string_view value, const Evidence& evidence) {
                      static_cast<int>(strength * kBonusPerStrength));
   }
   return std::max(legacy, bonus);
+}
+
+// static
+bool TopicContext::IsHiraganaOnly(absl::string_view text) {
+  if (text.empty()) return false;
+  for (size_t i = 0; i < text.size(); i += 3) {
+    if (i + 3 > text.size()) return false;
+    const unsigned char b0 = static_cast<unsigned char>(text[i]);
+    const unsigned char b1 = static_cast<unsigned char>(text[i + 1]);
+    const unsigned char b2 = static_cast<unsigned char>(text[i + 2]);
+    if (b0 != 0xE3) return false;
+    const int code = ((b0 & 0x0F) << 12) | ((b1 & 0x3F) << 6) | (b2 & 0x3F);
+    if (!((code >= 0x3041 && code <= 0x309F) || code == 0x30FC)) return false;
+  }
+  return true;
+}
+
+// static
+int TopicContext::BonusOver(absl::string_view value, absl::string_view top,
+                            const Evidence& evidence) {
+  if (IsHiraganaOnly(top)) {
+    return evidence.legacy.empty()
+               ? 0
+               : TopicClusters::Bonus(value, evidence.legacy);
+  }
+  return Bonus(value, evidence);
 }
 
 // static

@@ -40,6 +40,7 @@
 #include "absl/strings/string_view.h"
 #include "composer/composer.h"
 #include "prediction/recent_typed_text.h"
+#include "prediction/topic_clusters.h"
 #include "prediction/topic_memory.h"
 #include "protocol/commands.pb.h"
 #include "protocol/config.pb.h"
@@ -141,6 +142,33 @@ TEST(TopicContextTest, UnrelatedTextDoesNotSwap) {
   for (const char* name : {"柳沢", "上田", "千葉", "高木", "山本", "小川"}) {
     EXPECT_EQ(evidence.words.count(name), 0u) << name;
   }
+}
+
+// Words of the cluster alone need three of them; with a clue word two do.
+TEST(TopicContextTest, ClusterWordsAloneNeedThree) {
+  // 仲間, 友人, 一緒 share the fine cluster of 機会 (none is a clue word).
+  const int fine = TopicClusters::Lookup("機会").fine;
+  ASSERT_GE(fine, 0);
+  for (const char* w : {"仲間", "友人", "一緒"}) {
+    ASSERT_EQ(TopicClusters::Lookup(w).fine, fine) << w;
+    ASSERT_EQ(TopicContext::ClueWeight("機会", w), 0.0) << w;
+  }
+  EXPECT_EQ(TopicContext::Strength("機会", FromField("仲間と友人")), 0.0);
+  EXPECT_GT(TopicContext::Strength("機会", FromField("仲間と友人と一緒")), 0.9);
+  // One cluster word and one clue word: enough.
+  EXPECT_GT(TopicContext::Strength("機能", FromField("オプションの設定")), 0.9);
+}
+
+TEST(TopicContextTest, HiraganaFirstStaysForTheNewRules) {
+  EXPECT_TRUE(TopicContext::IsHiraganaOnly("ちょっと"));
+  EXPECT_TRUE(TopicContext::IsHiraganaOnly("どこ"));
+  EXPECT_FALSE(TopicContext::IsHiraganaOnly("一寸"));
+  EXPECT_FALSE(TopicContext::IsHiraganaOnly("ライブ"));
+  EXPECT_FALSE(TopicContext::IsHiraganaOnly(""));
+  const TopicContext::Evidence evidence =
+      FromField("昨日のライブ最高だった。チケット取れてよかった。");
+  EXPECT_GT(TopicContext::BonusOver("公演", "公園", evidence), 0);
+  EXPECT_EQ(TopicContext::BonusOver("公演", "こうえん", evidence), 0);
 }
 
 TEST(TopicContextTest, OtherApplicationsAndOldTextCountLess) {

@@ -238,12 +238,22 @@ void DictionaryPredictor::MaybeBoostTopicCandidates(
     const TopicContext::Evidence evidence = TopicContext::ForRequest(
         request, ContinuationDecoder::NowSeconds() * 1000);
     if (!evidence.empty()) {
+      // The whole-reading result shown first now (ちょっと stays ちょっと).
+      const Result* first = nullptr;
+      for (const Result& result : results) {
+        if (result.cost >= Result::kInvalidCost ||
+            result.key != request.key()) {
+          continue;
+        }
+        if (first == nullptr || result.cost < first->cost) first = &result;
+      }
+      const std::string top = first == nullptr ? "" : first->value;
       for (Result& result : results) {
         if (result.cost >= Result::kInvalidCost ||
             result.key != request.key()) {
           continue;
         }
-        const int bonus = TopicContext::Bonus(result.value, evidence);
+        const int bonus = TopicContext::BonusOver(result.value, top, evidence);
         if (bonus > 0) result.cost -= bonus;
       }
     }
