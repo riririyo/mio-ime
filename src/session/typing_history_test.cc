@@ -284,6 +284,16 @@ TEST_F(TypingHistoryFileTest, DeleteOneEntry) {
   TypingHistory::FlushForTest();
 }
 
+TEST(TypingHistoryLogTest, CleanAppNameDropsGarbledNames) {
+  EXPECT_EQ(TypingHistoryLog::CleanAppName("chrome.exe"), "chrome.exe");
+  EXPECT_EQ(TypingHistoryLog::CleanAppName("メモ帳.exe"), "メモ帳.exe");
+  EXPECT_EQ(TypingHistoryLog::CleanAppName(""), "");
+  EXPECT_EQ(TypingHistoryLog::CleanAppName(std::string("`\x01R\x02", 4)), "");
+  EXPECT_EQ(TypingHistoryLog::CleanAppName("\xFF\xFEab"), "");
+  EXPECT_EQ(TypingHistoryLog::CleanAppName("\xE3\x81"), "");
+  EXPECT_EQ(TypingHistoryLog::CleanAppName("a\xEF\xBF\xBDb"), "");
+}
+
 }  // namespace
 }  // namespace session
 }  // namespace mozc

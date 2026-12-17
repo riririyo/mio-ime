@@ -88,6 +88,10 @@ class TypingHistoryLog {
   // semicolon, space or newline ("keepass.exe, 1password"). Case does not
   // matter and ".exe" may be left out. A full path is reduced to its name.
   static bool IsExcluded(absl::string_view app, absl::string_view exclude_apps);
+  // |app| when it reads as an application name (well-formed UTF-8, no
+  // control characters, at most 260 bytes), otherwise "". Older builds could
+  // store a garbled name (a dangling pointer); this keeps those out of view.
+  static std::string CleanAppName(absl::string_view app);
   bool empty() const { return entries_.empty(); }
   const std::deque<TypingHistoryEntry>& entries() const { return entries_; }
 

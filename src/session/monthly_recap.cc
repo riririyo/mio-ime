@@ -243,8 +243,9 @@ void RecapData::AddCommit(absl::string_view value, absl::string_view app) {
   }
   if (n == 0) return;
   chars_ += n;
-  if (!app.empty()) {
-    apps_[std::string(app)] += n;
+  if (const std::string clean = TypingHistoryLog::CleanAppName(app);
+      !clean.empty()) {
+    apps_[clean] += n;
     if (apps_.size() > kMaxApps) {
       // Drop the smallest.
       auto smallest = apps_.begin();
@@ -316,7 +317,11 @@ RecapData RecapData::Parse(absl::string_view data) {
     } else if (f.size() == 2 && f[0] == "notified") {
       r.notified_ = num(f[1]) != 0;
     } else if (f.size() == 3 && num(f[2]) > 0 && !f[1].empty()) {
-      if (f[0] == "app") r.apps_[Unescape(f[1])] = num(f[2]);
+      if (f[0] == "app") {
+        // Garbled names from older builds are dropped.
+        const std::string app = TypingHistoryLog::CleanAppName(Unescape(f[1]));
+        if (!app.empty()) r.apps_[app] += num(f[2]);
+      }
       if (f[0] == "word") r.words_[Unescape(f[1])] = num(f[2]);
       if (f[0] == "phrase") r.phrases_[Unescape(f[1])] = num(f[2]);
     }

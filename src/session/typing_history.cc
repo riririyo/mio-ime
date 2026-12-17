@@ -181,6 +181,48 @@ std::string NormalizeAppName(absl::string_view s) {
 }  // namespace
 
 // static
+std::string TypingHistoryLog::CleanAppName(absl::string_view app) {
+  if (app.size() > 260) return "";
+  size_t i = 0;
+  while (i < app.size()) {
+    const unsigned char c = static_cast<unsigned char>(app[i]);
+    size_t len = 0;
+    char32_t cp = 0;
+    if (c < 0x80) {
+      if (c < 0x20 || c == 0x7F) return "";
+      ++i;
+      continue;
+    } else if ((c & 0xE0) == 0xC0) {
+      len = 2;
+      cp = c & 0x1F;
+    } else if ((c & 0xF0) == 0xE0) {
+      len = 3;
+      cp = c & 0x0F;
+    } else if ((c & 0xF8) == 0xF0) {
+      len = 4;
+      cp = c & 0x07;
+    } else {
+      return "";
+    }
+    if (i + len > app.size()) return "";
+    for (size_t k = 1; k < len; ++k) {
+      const unsigned char t = static_cast<unsigned char>(app[i + k]);
+      if ((t & 0xC0) != 0x80) return "";
+      cp = (cp << 6) | (t & 0x3F);
+    }
+    // Overlong forms, surrogates, out of range, C1 controls, U+FFFD.
+    if ((len == 2 && cp < 0x80) || (len == 3 && cp < 0x800) ||
+        (len == 4 && cp < 0x10000) || cp > 0x10FFFF ||
+        (cp >= 0xD800 && cp <= 0xDFFF) || (cp >= 0x80 && cp < 0xA0) ||
+        cp == 0xFFFD) {
+      return "";
+    }
+    i += len;
+  }
+  return std::string(app);
+}
+
+// static
 bool TypingHistoryLog::IsExcluded(absl::string_view app,
                                   absl::string_view exclude_apps) {
   if (app.empty() || exclude_apps.empty()) return false;
@@ -243,7 +285,7 @@ std::vector<TypingHistoryEntry> TypingHistoryLog::Parse(
     e.last_ms = std::atoll(std::string(f[1]).c_str());
     if (e.start_ms <= 0 || e.last_ms < e.start_ms) continue;
     e.deleted = f[2] == "d";
-    e.app = Unescape(f[3]);
+    e.app = CleanAppName(Unescape(f[3]));
     e.text = Unescape(f[4]);
     result.push_back(std::move(e));
   }

@@ -105,7 +105,7 @@ PasteLearnDialog::PasteLearnDialog(QWidget* parent)
   auto* explanation = new QLabel(
       QStringLiteral(
           "自分で書いた文章（チャット、メール、メモなど）を貼り付けると、"
-          "言い回しと言葉のつながりを覚えます。このPCの中だけで使い、"
+          "言い回しと言葉のつながりを覚えます。覚えた内容は端末内で処理し、"
           "貼った文章そのものは保存しません。"
           "他の人が書いた文章は貼らないでください。"),
       this);

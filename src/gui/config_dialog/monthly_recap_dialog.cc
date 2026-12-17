@@ -321,8 +321,8 @@ MonthlyRecapDialog::MonthlyRecapDialog(QWidget* parent, bool prefer_previous)
   phrases_->setMaximumHeight(90);
   layout->addWidget(phrases_);
   auto* privacy = new QLabel(
-      QStringLiteral("<b>集計は、暗号化して、このPCの中だけに保存します。</b>"
-                     "打った文章そのものは残さず、回数だけを数えています。"),
+      QStringLiteral("<b>集計は暗号化して端末内に保存します。</b>"
+                     "入力した文章そのものは保存せず、回数のみを記録しています。"),
       this);
   privacy->setWordWrap(true);
   layout->addWidget(privacy);

@@ -191,8 +191,8 @@ TypingHistoryDialog::TypingHistoryDialog(QWidget* parent)
   off_box_->setVisible(false);
   layout->addWidget(off_box_);
   auto* privacy = new QLabel(
-      QStringLiteral("<b>この記録は、暗号化して、このPCの中だけに保存します。"
-                     "外には送りません。</b>"),
+      QStringLiteral("<b>この記録は暗号化して端末内に保存し、"
+                     "外部には送信しません。</b>"),
       this);
   privacy->setWordWrap(true);
   layout->addWidget(privacy);

@@ -157,10 +157,10 @@ WelcomeDialog::WelcomeDialog(QWidget* parent) : QDialog(parent) {
           "<p>%3：コピーした文字・ファイル・画像が、画面の端の取っ手から"
           "開く棚に並びます。ドラッグして別のアプリに入れられます。"
           "<br>%4：打った文字と消した文字をふり返れます（設定でオンにした"
-          "とき、暗号化して、このPCの中だけに保存します）。"
+          "とき、暗号化して端末内に保存します）。"
           "<br>%5：月末に、その月のまとめ（打った文字数など。打った中身は"
           "保存しません）を作ります。</p>")
-          .arg(Em(QStringLiteral("打った文字は、このPCの外に出ません。")),
+          .arg(Em(QStringLiteral("入力した文字は端末内で処理し、外部には送信しません。")),
                Em(QStringLiteral("「更新を確認」")),
                Em(QStringLiteral("コピー棚")),
                Em(QStringLiteral("モジレコ（打った文字の記録）")),

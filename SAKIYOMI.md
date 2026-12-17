@@ -2148,3 +2148,22 @@ conversion (and the gray text, if on, shows after it).
   before), はじめに and ヘルプ (new 「使い方」 section on the sakiyomi tab).
   The sakiyomi tab opens with a line on how it ties in with the menu.
 - The month-end popup of 月末まとめ is unchanged.
+
+## Round 15 (2026-12-17): first real-PC feedback
+
+- Garbled app names (月末まとめ「よく使ったアプリ」, モジレコ): in
+  `SessionHandler::ObserveTypingHistory` the app name was taken as
+  `absl::string_view app = found ? "" : it->second;`. The two branches have
+  type `const char*` and `std::string`, so the expression made a temporary
+  `std::string` that died at the end of the line; the view then pointed at
+  reused memory. Now the view is bound to the map's own string. Because of
+  this, 「記録しないアプリ」 could also fail to match in earlier builds.
+  `TypingHistoryLog::CleanAppName` drops names that are not well-formed UTF-8
+  or hold control characters, when data is read and when it is counted, so
+  the garbled names already stored disappear.
+- Settings notes (`add_note` in the sakiyomi tab) were a fixed `#5F6673`,
+  almost invisible on the dark Windows theme. They now take 70% of the
+  dialog's text color over its window color.
+- Privacy wording: 「このPCの中だけ」 and similar phrases replaced with
+  「端末内に保存します」 / 「端末内で処理し、外部には送信しません」 in the
+  settings, 月末まとめ, モジレコ, the welcome guide and the paste-learning dialog.

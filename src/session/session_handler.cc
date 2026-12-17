@@ -746,9 +746,14 @@ void SessionHandler::ObserveTypingHistory(SessionID id,
   if (input.has_context() && input.context().has_application_exe_name()) {
     typing_history_app_[id] = input.context().application_exe_name();
   }
-  const auto app_it = typing_history_app_.find(id);
-  const absl::string_view app =
-      app_it == typing_history_app_.end() ? "" : app_it->second;
+  // Bound to the stored string itself. (A "cond ? \"\" : str" expression
+  // would make a temporary std::string that dies at the end of the line,
+  // leaving the view pointing at reused memory: app names came out garbled.)
+  absl::string_view app;
+  if (const auto app_it = typing_history_app_.find(id);
+      app_it != typing_history_app_.end()) {
+    app = app_it->second;
+  }
   const bool mask = ShouldMaskTypingHistory(
       input.context(), config_.get(),
       session.context().composer().GetInputFieldType());

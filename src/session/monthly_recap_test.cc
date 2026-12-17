@@ -287,6 +287,21 @@ TEST_F(MonthlyRecapFileTest, ArchiveKeepsOneYear) {
   EXPECT_EQ(stored.back().month(), "2025-03");
 }
 
+TEST(RecapDataTest, GarbledAppNamesAreDropped) {
+  const RecapData r = RecapData::Parse(
+      "month\t2026-12\nchars\t10\n"
+      "app\tchrome.exe\t8\n"
+      "app\t`\x01R\x02\x03\t1\n"
+      "app\t\xFF\xFE\x80\t1\n");
+  const auto apps = r.TopApps(5);
+  ASSERT_EQ(apps.size(), 1u);
+  EXPECT_EQ(apps[0].first, "chrome.exe");
+  RecapData d;
+  d.AddCommit("こんにちは", std::string("\x01\x02", 2));
+  EXPECT_TRUE(d.TopApps(5).empty());
+  EXPECT_EQ(d.chars(), 5);
+}
+
 }  // namespace
 }  // namespace session
 }  // namespace mozc

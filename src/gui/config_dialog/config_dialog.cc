@@ -39,6 +39,7 @@
 #include <QAbstractSpinBox>
 #include <QByteArray>
 #include <QComboBox>
+#include <QPalette>
 #include <QCoreApplication>
 #include <QDialog>
 #include <QDialogButtonBox>
@@ -729,7 +730,18 @@ ConfigDialog::ConfigDialog()
     auto* note = new QLabel(text, layout->parentWidget());
     note->setWordWrap(true);
     note->setTextFormat(Qt::RichText);
-    note->setStyleSheet(QStringLiteral("color:#5F6673;"));
+    // Muted, but read from the dialog's own colors so that it stays easy to
+    // read on a dark Windows theme too (a fixed gray almost vanished there):
+    // 70% of the text color over the window color.
+    const QPalette pal = note->palette();
+    const QColor text = pal.color(QPalette::WindowText);
+    const QColor back = pal.color(QPalette::Window);
+    const auto mix = [](int t, int b) { return (t * 70 + b * 30) / 100; };
+    const QColor muted(mix(text.red(), back.red()),
+                       mix(text.green(), back.green()),
+                       mix(text.blue(), back.blue()));
+    note->setStyleSheet(
+        QStringLiteral("color:%1;").arg(muted.name(QColor::HexRgb)));
     note->setContentsMargins(indent, 0, 0, 2);
     layout->addWidget(note);
     return note;
@@ -865,7 +877,7 @@ ConfigDialog::ConfigDialog()
   // 2 s timer below again, and let ConvertToProto write the check box.
   rwy_small_lm_ = new QCheckBox(
       QStringLiteral("小さなAI：文字を打っている間、次に来そうな言葉の予測を良くする"
-                     "（このPCの中だけで動く小さな言語モデル。遅いPCでは自動で止まる）"),
+                     "（端末内で動く小さな言語モデル。動作が遅い端末では自動で止まる）"),
       helpers);
   rwy_small_lm_status_ = new QLabel(helpers);
   rwy_small_lm_download_ = new QPushButton(
@@ -1072,8 +1084,8 @@ ConfigDialog::ConfigDialog()
                  "いつでも開けます。"
                  "比べるために、過去1年分のまとめ（数えた結果だけ）を残します。"
                  "<b>打った文章"
-                 "そのものは残しません。</b>数えた結果は、暗号化して、このPCの"
-                 "中だけに保存します。パスワード欄と「記録しないアプリ」は"
+                 "そのものは残しません。</b>数えた結果は、暗号化して"
+                 "端末内に保存します。パスワード欄と「記録しないアプリ」は"
                  "数えません。"),
              24);
     auto* recap_row = new QHBoxLayout();
@@ -1105,8 +1117,8 @@ ConfigDialog::ConfigDialog()
     history_layout->addWidget(rwy_typing_history_);
     add_note(history_layout,
              QStringLiteral(
-                 "打った文字と消した文字を、時間の順に記録します。暗号化して、"
-                 "このPCの中だけに保存します。パスワード欄の文字は＊で"
+                 "打った文字と消した文字を、時間の順に記録します。暗号化して"
+                 "端末内に保存します。パスワード欄の文字は＊で"
                  "隠します。オフにすると、記録は消えます。"),
              24);
     auto* history_row = new QHBoxLayout();
@@ -1146,7 +1158,7 @@ ConfigDialog::ConfigDialog()
 
   // My information (the language bar item "自分の情報" scrolls here).
   my_info_header_ =
-      add_heading(QStringLiteral("自分の情報（このPCの中だけに保存します）"));
+      add_heading(QStringLiteral("自分の情報（端末内に保存します）"));
   {
     QVBoxLayout* info_layout = add_box();
     add_note(info_layout,
