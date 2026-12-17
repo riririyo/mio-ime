@@ -1013,6 +1013,15 @@ void NumberRewriter::RerankCandidates(
     }
   }
 
+  // sakiyomi (round 15): a remembered comma choice ("1,000円" once) must not
+  // put the comma form ahead of every later number, such as a student number
+  // or an ID. Only its width is kept; the comma forms stay on the list below
+  // the number as typed.
+  if (style == NumberUtil::NumberString::NUMBER_SEPARATED_ARABIC_HALFWIDTH ||
+      style == NumberUtil::NumberString::NUMBER_SEPARATED_ARABIC_FULLWIDTH) {
+    style = NumberUtil::NumberString::DEFAULT_STYLE;
+  }
+
   auto find_candidate = [&](NumberUtil::NumberString::Style target_style) {
     for (auto itr = candidates.begin(); itr != candidates.end(); ++itr) {
       if (itr->style != target_style) {

@@ -2174,3 +2174,9 @@ conversion (and the gray text, if on, shows after it).
   modifier with every key, so the first Space was not taken as a plain Space
   and the word only came with the third Space (revert, convert, next
   candidate). `MaybeHandleSpaceDidYouMean` now ignores CAPS.
+- Numbers (scholarship numbers, IDs): the number as typed is always the first
+  candidate; the comma form ("12,345") is the second. Cause: sakiyomi's own
+  number style put the comma form first for 4+ digits by default, and Mozc's
+  remembered number style (CharacterFormManager last style) then promoted the
+  comma form for every later number once one comma form had been committed.
+  Both now keep only the width part; comma choices are no longer learned.

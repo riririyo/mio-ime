@@ -1704,28 +1704,13 @@ TEST_P(NumberStyleLearningTest, NumberRewriterTest) {
     rewriter->Rewrite(convreq, &new_segments);
     ASSERT_EQ(new_segments.conversion_segments_size(), 1);
     ASSERT_GT(new_segments.conversion_segment(0).candidates_size(), 6);
-    // Learned style should be applied.
-    ASSERT_EQ(new_segments.conversion_segment(0).candidate(3).style,
-              NumberUtil::NumberString::NUMBER_SEPARATED_ARABIC_HALFWIDTH);
-    ASSERT_EQ(new_segments.conversion_segment(0).candidate(3).value, "2,000");
-    ASSERT_TRUE(new_segments.conversion_segment(0).candidate(3).attributes &
-                converter::Attribute::NO_VARIANTS_EXPANSION);
-
-    ASSERT_EQ(new_segments.conversion_segment(0).candidate(4).style,
-              NumberUtil::NumberString::DEFAULT_STYLE);
-    ASSERT_EQ(new_segments.conversion_segment(0).candidate(4).value, "2000");
-    ASSERT_EQ(new_segments.conversion_segment(0).candidate(5).style,
-              NumberUtil::NumberString::NUMBER_KANJI_ARABIC);
-    ASSERT_EQ(new_segments.conversion_segment(0).candidate(5).value,
-              "二〇〇〇");
-    ASSERT_EQ(new_segments.conversion_segment(0).candidate(6).style,
-              NumberUtil::NumberString::DEFAULT_STYLE);
-    ASSERT_EQ(new_segments.conversion_segment(0).candidate(6).value,
-              "２０００");
-    ASSERT_EQ(new_segments.conversion_segment(0).candidate(7).style,
-              NumberUtil::NumberString::NUMBER_SEPARATED_ARABIC_FULLWIDTH);
-    ASSERT_EQ(new_segments.conversion_segment(0).candidate(7).value,
-              "２，０００");
+    // sakiyomi: a learned comma style keeps the number as typed first; the
+    // comma forms stay on the list below it.
+    ASSERT_EQ(new_segments.conversion_segment(0).candidate(3).value, "2000");
+    int comma_pos = -1;
+    EXPECT_TRUE(FindCandidateId(new_segments.conversion_segment(0), "2,000",
+                                &comma_pos));
+    EXPECT_GT(comma_pos, 3);
   }
 
   {
@@ -1774,7 +1759,8 @@ TEST_F(NumberRewriterTest, NumberStyleLearningExplicitHalfWidth) {
   Segments new_segments =
       PrepareNumberSegments("1234", "1234", 3, pos_matcher_);
   EXPECT_TRUE(rewriter->Rewrite(request, &new_segments));
-  EXPECT_EQ(new_segments.conversion_segment(0).candidate(3).value, "1,234");
+  // sakiyomi: only the width of a comma choice is kept.
+  EXPECT_EQ(new_segments.conversion_segment(0).candidate(3).value, "1234");
 
   // Commit full-width Arabic+Kanji candidate: "１万"
   seg->set_key("10000");
@@ -1826,7 +1812,8 @@ TEST_F(NumberRewriterTest, NumberStyleLearningExplicitFullWidth) {
   Segments new_segments =
       PrepareNumberSegments("1234", "1234", 3, pos_matcher_);
   EXPECT_TRUE(rewriter->Rewrite(request, &new_segments));
-  EXPECT_EQ(new_segments.conversion_segment(0).candidate(3).value, "１，２３４");
+  // sakiyomi: only the width of a comma choice is kept.
+  EXPECT_EQ(new_segments.conversion_segment(0).candidate(3).value, "１２３４");
 
   // Commit half-width Arabic+Kanji candidate: "1万"
   seg->set_key("10000");

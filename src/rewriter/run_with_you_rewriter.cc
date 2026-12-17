@@ -539,6 +539,10 @@ bool RunWithYouRewriter::Rewrite(const ConversionRequest& request,
 
   // 1b. Number style: the first candidate of a typed number. The candidates
   //     of the number rewriter stay on the list; only the first changes.
+  //     The first is always the number as typed (only a single digit may
+  //     become full-width): a student number or an ID is not an amount, so
+  //     the comma form ("25,000") is offered as the second candidate and is
+  //     never put first. Round 15: it used to be put first by default.
   if (config.run_with_you_number_format() &&
       request.request_type() == ConversionRequest::CONVERSION) {
     const std::string app =
@@ -556,32 +560,56 @@ bool RunWithYouRewriter::Rewrite(const ConversionRequest& request,
           i == 0 ? std::string(request.context().preceding_text()) : "";
       const NumberStyle style =
           NumberStylePrefs::Global().Effective(app, BaseNumberStyle(config));
+      NumberStyle first_style = style;
+      first_style.comma = false;
       const std::string value =
-          prediction::FormatNumber(digits, style, preceding);
+          prediction::FormatNumber(digits, first_style, preceding);
       if (value.empty()) continue;
-      const bool comma_allowed =
-          prediction::NumberCommaAllowed(digits, preceding);
+      // The comma is never proposed first, so it is never learned either
+      // ("\t0"): only the width of a single digit is.
       {
         std::lock_guard<std::mutex> lock(NativeTopMutex());
         auto& proposals = NumberProposals();
         if (proposals.size() > 300) proposals.clear();
-        proposals[app + "\t" + digits] =
-            value + (comma_allowed ? "\t1" : "\t0");
+        proposals[app + "\t" + digits] = value + "\t0";
       }
-      if (segment->candidate(0).value == value) continue;
-      if (PutFirst(segment, value)) {
-        changed = true;
-        continue;
+      if (segment->candidate(0).value != value) {
+        if (PutFirst(segment, value)) {
+          changed = true;
+        } else {
+          converter::Candidate* inserted = segment->insert_candidate(0);
+          if (inserted == nullptr) continue;
+          const converter::Candidate base = segment->candidate(1);
+          *inserted = base;
+          inserted->value = value;
+          inserted->content_value = value;
+          inserted->description = "";
+          inserted->attributes |= converter::Attribute::NO_VARIANTS_EXPANSION |
+                                  converter::Attribute::NO_MODIFICATION;
+          changed = true;
+        }
       }
-      converter::Candidate* inserted = segment->insert_candidate(0);
-      if (inserted == nullptr) continue;
-      const converter::Candidate base = segment->candidate(1);
-      *inserted = base;
-      inserted->value = value;
-      inserted->content_value = value;
-      inserted->description = "";
-      inserted->attributes |= converter::Attribute::NO_VARIANTS_EXPANSION |
-                              converter::Attribute::NO_MODIFICATION;
+      // The comma form stays one of the candidates.
+      const std::string with_comma =
+          prediction::FormatNumber(digits, style, preceding);
+      if (!style.comma || with_comma == value) continue;
+      bool listed = false;
+      for (size_t c = 0; c < segment->candidates_size(); ++c) {
+        if (segment->candidate(c).value == with_comma) {
+          listed = true;
+          break;
+        }
+      }
+      if (listed) continue;
+      converter::Candidate* comma = segment->insert_candidate(
+          static_cast<int>(std::min<size_t>(1, segment->candidates_size())));
+      if (comma == nullptr) continue;
+      *comma = segment->candidate(0);
+      comma->value = with_comma;
+      comma->content_value = with_comma;
+      comma->description = "";
+      comma->attributes |= converter::Attribute::NO_VARIANTS_EXPANSION |
+                           converter::Attribute::NO_MODIFICATION;
       changed = true;
     }
   }

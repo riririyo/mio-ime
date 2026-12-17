@@ -916,8 +916,8 @@ ConfigDialog::ConfigDialog()
     timer->start(2000);
   }
   rwy_number_format_ = add_check(
-      helpers_layout, QStringLiteral("数字を読みやすく整える"),
-      QStringLiteral("例：25000 → 25,000"));
+      helpers_layout, QStringLiteral("数字の書き方をそろえる"),
+      QStringLiteral("打った数字は、そのままの形で1番目に出します"));
   {
     // The two rules of the number style, indented under it.
     auto* number_rules = new QFrame(helpers);
@@ -929,10 +929,12 @@ ConfigDialog::ConfigDialog()
         number_rules);
     number_layout->addWidget(rwy_number_fullwidth_);
     rwy_number_comma_ = new QCheckBox(
-        QStringLiteral("4桁以上の数字にカンマを付ける"), number_rules);
+        QStringLiteral("4桁以上の数字には、カンマ付き（25,000）も候補に出す"),
+        number_rules);
     number_layout->addWidget(rwy_number_comma_);
     add_note(number_layout,
-             QStringLiteral("年・電話番号・郵便番号・型番などには付けません。"),
+             QStringLiteral("カンマ付きは2番目の候補です。年・電話番号・郵便番号・"
+                            "型番などには出しません。"),
              24);
     rwy_number_learned_ = new QLabel(number_rules);
     rwy_number_learned_->setWordWrap(true);
@@ -962,8 +964,9 @@ ConfigDialog::ConfigDialog()
         const int comma = std::atoi(line.substr(t1 + 1, t2 - t1 - 1).c_str());
         const int full = std::atoi(line.substr(t2 + 1).c_str());
         QStringList what;
-        if (comma >= 3) what << QStringLiteral("カンマを付ける");
-        if (comma <= -3) what << QStringLiteral("カンマを付けない");
+        // The comma is no longer learned (it is never put first), so an
+        // old comma entry is not shown.
+        (void)comma;
         if (full >= 3) what << QStringLiteral("1桁は全角");
         if (full <= -3) what << QStringLiteral("1桁は半角");
         if (!what.isEmpty()) {
@@ -975,8 +978,7 @@ ConfigDialog::ConfigDialog()
     }
     rwy_number_learned_->setText(
         learned.isEmpty()
-            ? QStringLiteral("アプリごとに覚えた数字の書き方：まだありません"
-                             "（Excel などの表計算では、はじめからカンマなしです）")
+            ? QStringLiteral("アプリごとに覚えた数字の書き方：まだありません")
             : QStringLiteral("アプリごとに覚えた数字の書き方（そのアプリでは"
                              "上の設定より優先します）：\n") + learned);
   }

@@ -351,13 +351,27 @@ TEST_F(RunWithYouRewriterTest, NothingLearnedInPrivateOrPasswordFields) {
 
 TEST_F(RunWithYouRewriterTest, NumberStyleChangesOnlyTheFirstCandidate) {
   config::Config config;
-  // The number rewriter's candidates stay; the first becomes "25,000".
+  // The number as typed stays first; the comma form stays on the list.
   Segments segments = OneSegment("25000", {"25000", "25,000", "２５，０００"});
+  rewriter_.Rewrite(
+      Request(ConversionRequest::CONVERSION, "notepad.exe", "", "", config),
+      &segments);
+  EXPECT_EQ(Values(segments),
+            (std::vector<std::string>{"25000", "25,000", "２５，０００"}));
+  // A comma form that came first (for example from an old habit) goes back
+  // to second.
+  Segments id = OneSegment("12345678", {"12,345,678", "12345678"});
   EXPECT_TRUE(rewriter_.Rewrite(
       Request(ConversionRequest::CONVERSION, "notepad.exe", "", "", config),
-      &segments));
-  EXPECT_EQ(Values(segments),
-            (std::vector<std::string>{"25,000", "25000", "２５，０００"}));
+      &id));
+  EXPECT_EQ(Values(id),
+            (std::vector<std::string>{"12345678", "12,345,678"}));
+  // A missing comma form is added as the second candidate.
+  Segments bare = OneSegment("25000", {"25000"});
+  EXPECT_TRUE(rewriter_.Rewrite(
+      Request(ConversionRequest::CONVERSION, "notepad.exe", "", "", config),
+      &bare));
+  EXPECT_EQ(Values(bare), (std::vector<std::string>{"25000", "25,000"}));
   // A single digit is full-width, two digits half-width.
   Segments one = OneSegment("1", {"1", "１", "一"});
   rewriter_.Rewrite(
@@ -421,31 +435,50 @@ TEST_F(RunWithYouRewriterTest, NumberStyleSwitchesAndPrecedingText) {
 TEST_F(RunWithYouRewriterTest, NumberCorrectionsAreLearnedPerApplication) {
   config::Config config;
   std::string notice;
+  // Picking the comma form is not learned: the number as typed stays first.
   for (int i = 0; i < 3; ++i) {
     Segments shown = OneSegment("25000", {"25000", "25,000"});
     rewriter_.Rewrite(
         Request(ConversionRequest::CONVERSION, "memo.exe", "", "", config),
         &shown);
-    // The user picks the comma-less one.
-    Segments committed = OneSegment("25000", {"25000"});
+    Segments committed = OneSegment("25000", {"25,000"});
     rewriter_.Finish(
         Request(ConversionRequest::CONVERSION, "memo.exe", "", "", config),
         committed);
     const std::string taken = RunWithYouRewriter::TakeLearnedNotice();
     if (!taken.empty()) notice = taken;
   }
-  EXPECT_EQ(notice, "memo では、数字にカンマを付けないと覚えました");
+  EXPECT_EQ(notice, "");
   Segments after = OneSegment("25000", {"25000", "25,000"});
   rewriter_.Rewrite(
       Request(ConversionRequest::CONVERSION, "memo.exe", "", "", config),
       &after);
   EXPECT_EQ(Values(after).front(), "25000");
+  // The width of a single digit is still learned per application.
+  for (int i = 0; i < 3; ++i) {
+    Segments shown = OneSegment("1", {"1", "１"});
+    rewriter_.Rewrite(
+        Request(ConversionRequest::CONVERSION, "memo.exe", "", "", config),
+        &shown);
+    Segments committed = OneSegment("1", {"1"});
+    rewriter_.Finish(
+        Request(ConversionRequest::CONVERSION, "memo.exe", "", "", config),
+        committed);
+    const std::string taken = RunWithYouRewriter::TakeLearnedNotice();
+    if (!taken.empty()) notice = taken;
+  }
+  EXPECT_FALSE(notice.empty());
+  Segments one = OneSegment("1", {"１", "1"});
+  rewriter_.Rewrite(
+      Request(ConversionRequest::CONVERSION, "memo.exe", "", "", config),
+      &one);
+  EXPECT_EQ(Values(one).front(), "1");
   // Other applications are not affected.
-  Segments other = OneSegment("25000", {"25000", "25,000"});
+  Segments other = OneSegment("1", {"1", "１"});
   rewriter_.Rewrite(
       Request(ConversionRequest::CONVERSION, "slack.exe", "", "", config),
       &other);
-  EXPECT_EQ(Values(other).front(), "25,000");
+  EXPECT_EQ(Values(other).front(), "１");
   // Accepting the proposal is never a correction.
   EXPECT_EQ(AppConversionMemory::Global().size(), 0);
 }
