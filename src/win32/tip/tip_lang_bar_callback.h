@@ -65,6 +65,8 @@ class TipLangBarCallback : public IUnknown {
     kWelcome = 28,
     // sakiyomi: ふつうの変換モード on / off (run_with_you_plain_mode).
     kPlainMode = 29,
+    // sakiyomi: 月末まとめ (the recap window, any time).
+    kMonthlyRecap = 32,
 
     // Help Menu
     kHelp = 30,

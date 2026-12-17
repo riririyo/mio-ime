@@ -210,29 +210,26 @@ HRESULT TipLangBar::InitLangBar(TipLangBarCallback* text_service) {
          IDI_HALF_ALPHANUMERIC},
         {kTipLangBarItemTypeDefault, TipLangBarCallback::kDirect, IDS_DIRECT,
          IDI_DIRECT_NT, IDI_DIRECT},
+        // sakiyomi (round 14): three groups, so the menu reads at a glance.
+        // The features come in the order (and with the names) of the
+        // sakiyomi tab of the settings. 辞書ツール / 単語登録 / 自分の情報 /
+        // はじめに / ヘルプ moved into 「sakiyomi の設定」.
         {kTipLangBarItemTypeSeparator, 0, 0, 0, 0},
-        {kTipLangBarItemTypeDefault, TipLangBarCallback::kPlainMode,
-         IDS_PLAIN_MODE, 0, 0},
-        {kTipLangBarItemTypeDefault, TipLangBarCallback::kDictionary,
-         IDS_DICTIONARY, IDI_DICTIONARY_NT, IDI_DICTIONARY},
-        {kTipLangBarItemTypeDefault, TipLangBarCallback::kWordRegister,
-         IDS_WORD_REGISTER, IDI_DICTIONARY_NT, IDI_DICTIONARY},
         {kTipLangBarItemTypeDefault, TipLangBarCallback::kCopyHistory,
-         IDS_COPY_HISTORY, IDI_DICTIONARY_NT, IDI_DICTIONARY},
-        {kTipLangBarItemTypeDefault, TipLangBarCallback::kMyInfo, IDS_MY_INFO,
-         IDI_DICTIONARY_NT, IDI_DICTIONARY},
-        {kTipLangBarItemTypeDefault, TipLangBarCallback::kWelcome, IDS_WELCOME,
-         0, 0},
-        {kTipLangBarItemTypeDefault, TipLangBarCallback::kCheckUpdate,
-         IDS_CHECK_UPDATE, 0, 0},
+         IDS_COPY_HISTORY, 0, 0},
+        {kTipLangBarItemTypeDefault, TipLangBarCallback::kMonthlyRecap,
+         IDS_MONTHLY_RECAP, 0, 0},
         {kTipLangBarItemTypeDefault, TipLangBarCallback::kTypingHistory,
          IDS_TYPING_HISTORY, 0, 0},
+        {kTipLangBarItemTypeDefault, TipLangBarCallback::kPlainMode,
+         IDS_PLAIN_MODE, 0, 0},
+        {kTipLangBarItemTypeSeparator, 0, 0, 0, 0},
         {kTipLangBarItemTypeDefault, TipLangBarCallback::kProperty,
          IDS_PROPERTY, IDI_PROPERTY_NT, IDI_PROPERTY},
-        {kTipLangBarItemTypeSeparator, 0, 0, 0, 0},
+        {kTipLangBarItemTypeDefault, TipLangBarCallback::kCheckUpdate,
+         IDS_CHECK_UPDATE, 0, 0},
         {kTipLangBarItemTypeDefault, TipLangBarCallback::kAbout, IDS_ABOUT, 0,
          0},
-        {kTipLangBarItemTypeDefault, TipLangBarCallback::kHelp, IDS_HELP, 0, 0},
     };
 
     constexpr bool kNonMenuButton = false;
@@ -254,27 +251,21 @@ HRESULT TipLangBar::InitLangBar(TipLangBarCallback* text_service) {
 
   if (tool_button_menu_ == nullptr) {
     // Add the "Tool" button.
-    // TODO(yukawa): Make an Icon for kWordRegister.
     const TipLangBarMenuItem kToolMenu[] = {
-        {kTipLangBarItemTypeDefault, TipLangBarCallback::kDictionary,
-         IDS_DICTIONARY, IDI_DICTIONARY_NT, IDI_DICTIONARY},
-        {kTipLangBarItemTypeDefault, TipLangBarCallback::kWordRegister,
-         IDS_WORD_REGISTER, IDI_DICTIONARY_NT,
-         IDI_DICTIONARY},  // Use Dictionary icon temporarily
+        // Same groups as the tray menu (round 14).
         {kTipLangBarItemTypeDefault, TipLangBarCallback::kCopyHistory,
          IDS_COPY_HISTORY, IDI_DICTIONARY_NT, IDI_DICTIONARY},
-        {kTipLangBarItemTypeDefault, TipLangBarCallback::kMyInfo, IDS_MY_INFO,
-         IDI_DICTIONARY_NT, IDI_DICTIONARY},
-        {kTipLangBarItemTypeDefault, TipLangBarCallback::kWelcome, IDS_WELCOME,
-         0, 0},
-        {kTipLangBarItemTypeDefault, TipLangBarCallback::kCheckUpdate,
-         IDS_CHECK_UPDATE, 0, 0},
+        {kTipLangBarItemTypeDefault, TipLangBarCallback::kMonthlyRecap,
+         IDS_MONTHLY_RECAP, 0, 0},
         {kTipLangBarItemTypeDefault, TipLangBarCallback::kTypingHistory,
          IDS_TYPING_HISTORY, 0, 0},
         {kTipLangBarItemTypeDefault, TipLangBarCallback::kPlainMode,
          IDS_PLAIN_MODE, 0, 0},
+        {kTipLangBarItemTypeSeparator, 0, 0, 0, 0},
         {kTipLangBarItemTypeDefault, TipLangBarCallback::kProperty,
          IDS_PROPERTY, IDI_PROPERTY_NT, IDI_PROPERTY},
+        {kTipLangBarItemTypeDefault, TipLangBarCallback::kCheckUpdate,
+         IDS_CHECK_UPDATE, 0, 0},
         {kTipLangBarItemTypeSeparator, 0, 0, 0, 0},
         {kTipLangBarItemTypeDefault, TipLangBarCallback::kCancel, IDS_CANCEL, 0,
          0},

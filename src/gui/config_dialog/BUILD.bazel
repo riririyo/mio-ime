@@ -255,6 +255,7 @@ mozc_cc_qt_library(
         "//base:port",
         "//base:process",
         "//base:sakiyomi_process_names",
+        "//base:sakiyomi_urls",
         "//base:small_lm_model",
         "//base:run_level",
         "//base:system_util",

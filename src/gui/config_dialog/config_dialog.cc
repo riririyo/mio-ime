@@ -127,6 +127,7 @@
 #include "base/hash.h"
 #include "base/process.h"
 #include "base/sakiyomi_process_names.h"
+#include "base/sakiyomi_urls.h"
 #include "base/small_lm_model.h"
 #include "client/client.h"
 #include "composer/english_input_exceptions.h"
@@ -656,6 +657,22 @@ ConfigDialog::ConfigDialog()
                    SLOT(EditZenzFeedback()));
   QObject::connect(editUserDictionaryButton, SIGNAL(clicked()), this,
                    SLOT(EditUserDictionary()));
+  // sakiyomi round 14: 「単語登録」 left the あ/A menu, so it opens from here,
+  // under the dictionary tool button (「辞書ツールを開く…」).
+  {
+    auto* word_register_button =
+        new QPushButton(QStringLiteral("単語登録…"), userDictionaryGroup);
+    word_register_button->setMinimumWidth(150);
+    word_register_button->setSizePolicy(QSizePolicy::Maximum,
+                                        QSizePolicy::Fixed);
+    gridLayout_6->addWidget(word_register_button, 1, 2);
+    QObject::connect(word_register_button, &QPushButton::clicked, this,
+                     []() {
+                       Process::SpawnMozcProcess(
+                           kMozcTool,
+                           "--mode=word_register_dialog --quick=true");
+                     });
+  }
   // Keep the external overlay distinct from user_dictionary.db.
   auto* external_header = new QFrame(dictionaryTab);
   auto* header_layout = new QHBoxLayout(external_header);
@@ -745,6 +762,18 @@ ConfigDialog::ConfigDialog()
     if (!note.isEmpty()) rwy_dependents_.push_back(add_note(layout, note, 24));
     return box;
   };
+
+  // How this page ties in with the あ/A right-click menu (round 14).
+  {
+    QVBoxLayout* intro = add_box();
+    add_note(intro,
+             QStringLiteral(
+                 "あ/A の右クリックメニューの「コピー棚」「月末まとめ」"
+                 "「モジレコ」は、このページの同じ名前の項目とつながっています。"
+                 "辞書ツールと単語登録は「辞書」タブ、自分の情報と使い方の案内は"
+                 "このページの下のほうにあります。"),
+             0);
+  }
 
   // The master switch. It is the setting run_with_you_continuation, inverted:
   // the server gates every listed feature with it; each item keeps its own
@@ -1063,6 +1092,8 @@ ConfigDialog::ConfigDialog()
              QStringLiteral(
                  "月末に、その月のまとめ（打った文字の数・よく使った言葉・"
                  "アプリの割合・減らせたキー入力）を作り、前の月と比べられます。"
+                 "まとめは、あ/A の右クリックメニューの「月末まとめ」から"
+                 "いつでも開けます。"
                  "比べるために、過去1年分のまとめ（数えた結果だけ）を残します。"
                  "<b>打った文章"
                  "そのものは残しません。</b>数えた結果は、暗号化して、このPCの"
@@ -1261,6 +1292,27 @@ ConfigDialog::ConfigDialog()
     suppress_row->addWidget(reset_suppress);
     suppress_row->addStretch(1);
     more_box->addLayout(suppress_row);
+  }
+
+  // 「はじめに」 and 「ヘルプ」 left the あ/A menu (round 14): they open here.
+  add_heading(QStringLiteral("使い方"));
+  {
+    QVBoxLayout* help_box = add_box();
+    auto* help_row = new QHBoxLayout();
+    auto* welcome_button =
+        new QPushButton(QStringLiteral("はじめに（使い方の案内）"), rwy_page);
+    auto* help_button =
+        new QPushButton(QStringLiteral("ヘルプ（GitHub のページ）"), rwy_page);
+    help_row->addWidget(welcome_button);
+    help_row->addWidget(help_button);
+    help_row->addStretch(1);
+    help_box->addLayout(help_row);
+    QObject::connect(welcome_button, &QPushButton::clicked, this, []() {
+      Process::SpawnMozcProcess(kMozcTool, "--mode=welcome");
+    });
+    QObject::connect(help_button, &QPushButton::clicked, this, []() {
+      Process::OpenBrowser(::mozc::sakiyomi_urls::kRepositoryUrl);
+    });
   }
 
   // Details for people who want them: where things are kept (file names are
