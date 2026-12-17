@@ -1346,9 +1346,9 @@ class Evaluator {
         {"yoroshiku", "よろしく"}, {"onegaishimasu", "お願いします"},
         {".", "。"}};
     const CtxCase cases[] = {
-        {"walk>kouen", walk, "kouenniikitai", "公園", "公演", false},
+        {"walk>kouen", walk, "kouennniikitai", "公園", "公演", false},
         {"live>kouen", live, "kouengatanoshimi", "公演", "公園", false},
-        {"seminar>kouen", seminar, "kouennojunbiwosuru", "講演", "公園",
+        {"seminar>kouen", seminar, "kouennnojunbiwosuru", "講演", "公園",
          false},
         {"factory>kikai", factory, "kikaigaugokanai", "機械", "機会", false},
         {"meeting>kikai", meeting, "kikaiwomatsu", "機会", "機械", false},
@@ -1366,7 +1366,7 @@ class Evaluator {
          "資格的", false},
         {"boki>shikakuteki", boki, "shikakutekiniyuurida", "資格的", "視覚的",
          false},
-        {"neutral>kouen", neutral, "kouenniikou", "", "公演", false},
+        {"neutral>kouen", neutral, "kouennniikou", "", "公演", false},
         {"neutral>kikai", neutral, "kikaigaaru", "", "機会", false},
         {"greeting>kinou", greeting, "kinougaaru", "", "昨日", false},
     };

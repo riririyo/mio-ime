@@ -1314,7 +1314,7 @@ conversion (`PreferTopicHomophones`) and live prediction
   first (bonus 2500, `PreferTimeWords`) unless the topic clearly points at
   another homophone (機能 after 設定 / オプション: きのうはつかえなかった ->
   機能は). Before an adjective in the past (…かった, not …なかった) the day wins
-  even then (設定の話のあとでも きのうはいそがしかった -> 昨日は). The dictionary
+  even then (after the settings sentence too: きのうはいそがしかった -> 昨日は). The dictionary
   alone prefers 機能は by about 770.
 - Junk: commits inside one key / command are held back and only the final
   result of the command goes to the topic memory (`ScopedTopicRecordGate` in
