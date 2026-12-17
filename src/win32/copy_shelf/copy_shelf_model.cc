@@ -43,10 +43,16 @@ bool EndsWith(const std::wstring& s, const wchar_t* suffix) {
 
 // --- ShelfModel -------------------------------------------------------------
 
-uint64_t ShelfModel::MoveToNewest(size_t index, uint64_t now_ms) {
+uint64_t ShelfModel::MoveToNewest(size_t index, uint64_t now_ms,
+                                  int64_t copied_at) {
   ShelfCard card = std::move(cards_[index]);
   cards_.erase(cards_.begin() + static_cast<std::ptrdiff_t>(index));
   card.added_ms = now_ms;
+  // A card with the red pin keeps the time it first came (it is "kept" on
+  // the shelf); any other card shows the time of the latest copy.
+  if (copied_at != 0 && (!card.red_pin || card.copied_at == 0)) {
+    card.copied_at = copied_at;
+  }
   cards_.push_back(std::move(card));
   return cards_.back().id;
 }
@@ -59,11 +65,12 @@ uint64_t ShelfModel::Push(ShelfCard card) {
   return id;
 }
 
-uint64_t ShelfModel::AddText(const std::wstring& text, uint64_t now_ms) {
+uint64_t ShelfModel::AddText(const std::wstring& text, uint64_t now_ms,
+                             int64_t copied_at) {
   if (text.empty() || text.size() > kMaxKeptChars) return 0;
   for (size_t i = 0; i < cards_.size(); ++i) {
     if (cards_[i].kind == CardKind::kText && cards_[i].text == text) {
-      return MoveToNewest(i, now_ms);
+      return MoveToNewest(i, now_ms, copied_at);
     }
   }
   ShelfCard card;
@@ -71,11 +78,13 @@ uint64_t ShelfModel::AddText(const std::wstring& text, uint64_t now_ms) {
   card.text = text;
   card.long_text = text.size() > kLongTextChars;
   card.added_ms = now_ms;
+  card.copied_at = copied_at;
   return Push(std::move(card));
 }
 
 uint64_t ShelfModel::AddFiles(const std::vector<std::wstring>& paths,
-                              uint64_t now_ms, bool from_download) {
+                              uint64_t now_ms, bool from_download,
+                              int64_t copied_at) {
   std::vector<std::wstring> kept;
   for (const std::wstring& p : paths) {
     if (p.empty()) continue;
@@ -85,7 +94,7 @@ uint64_t ShelfModel::AddFiles(const std::vector<std::wstring>& paths,
   if (kept.empty()) return 0;
   for (size_t i = 0; i < cards_.size(); ++i) {
     if (cards_[i].kind == CardKind::kFiles && SamePaths(cards_[i].paths, kept)) {
-      return MoveToNewest(i, now_ms);
+      return MoveToNewest(i, now_ms, copied_at);
     }
   }
   ShelfCard card;
@@ -93,18 +102,19 @@ uint64_t ShelfModel::AddFiles(const std::vector<std::wstring>& paths,
   card.paths = std::move(kept);
   card.from_download = from_download;
   card.added_ms = now_ms;
+  card.copied_at = copied_at;
   return Push(std::move(card));
 }
 
 uint64_t ShelfModel::AddImage(std::vector<uint8_t> dib, int width, int height,
-                              uint64_t now_ms) {
+                              uint64_t now_ms, int64_t copied_at) {
   if (dib.empty() || dib.size() > kMaxImageBytes || width <= 0 ||
       height <= 0) {
     return 0;
   }
   for (size_t i = 0; i < cards_.size(); ++i) {
     if (cards_[i].kind == CardKind::kImage && cards_[i].image == dib) {
-      return MoveToNewest(i, now_ms);
+      return MoveToNewest(i, now_ms, copied_at);
     }
   }
   ShelfCard card;
@@ -113,6 +123,7 @@ uint64_t ShelfModel::AddImage(std::vector<uint8_t> dib, int width, int height,
   card.image_width = width;
   card.image_height = height;
   card.added_ms = now_ms;
+  card.copied_at = copied_at;
   return Push(std::move(card));
 }
 
@@ -151,6 +162,37 @@ void ShelfModel::Evict() {
             [](const ShelfCard& c) { return c.kind == CardKind::kImage; });
     if (!removed) break;
   }
+}
+
+bool ShelfModel::EditText(uint64_t id, const std::wstring& text) {
+  if (text.empty() || text.size() > kMaxKeptChars) return false;
+  size_t index = cards_.size();
+  for (size_t i = 0; i < cards_.size(); ++i) {
+    if (cards_[i].id == id) index = i;
+  }
+  if (index == cards_.size() || cards_[index].kind != CardKind::kText) {
+    return false;
+  }
+  bool red = cards_[index].red_pin;
+  bool blue = cards_[index].blue_pin;
+  // The same text on another card: one card is enough (as AddText does).
+  for (size_t i = 0; i < cards_.size(); ++i) {
+    if (i == index || cards_[i].kind != CardKind::kText ||
+        cards_[i].text != text) {
+      continue;
+    }
+    red = red || cards_[i].red_pin;
+    blue = blue || cards_[i].blue_pin;
+    cards_.erase(cards_.begin() + static_cast<std::ptrdiff_t>(i));
+    if (i < index) --index;
+    break;
+  }
+  ShelfCard& card = cards_[index];
+  card.text = text;
+  card.long_text = text.size() > kLongTextChars;
+  card.red_pin = red;
+  card.blue_pin = blue;
+  return true;
 }
 
 bool ShelfModel::Remove(uint64_t id) {
@@ -262,6 +304,59 @@ std::wstring FormatSize(uint64_t bytes) {
     unit *= 1024;
   }
   return std::to_wstring(bytes) + L" B";
+}
+
+namespace {
+std::wstring TwoDigits(int v) {
+  std::wstring s = std::to_wstring(v);
+  return v < 10 ? L"0" + s : s;
+}
+}  // namespace
+
+std::wstring FormatCopiedAt(const LocalDateTime& at,
+                            const LocalDateTime& now) {
+  if (at.year <= 0 || at.month <= 0 || at.day <= 0) return std::wstring();
+  const std::wstring clock =
+      std::to_wstring(at.hour) + L":" + TwoDigits(at.minute);
+  if (at.year == now.year && at.month == now.month && at.day == now.day) {
+    return L"今日 " + clock;
+  }
+  std::wstring date =
+      std::to_wstring(at.month) + L"/" + std::to_wstring(at.day);
+  if (at.year != now.year) date = std::to_wstring(at.year) + L"/" + date;
+  return date + L" " + clock;
+}
+
+std::wstring ToEditText(const std::wstring& text) {
+  std::wstring out;
+  out.reserve(text.size() + 8);
+  for (size_t i = 0; i < text.size(); ++i) {
+    const wchar_t c = text[i];
+    if (c == L'\r') {
+      out += L"\r\n";
+      if (i + 1 < text.size() && text[i + 1] == L'\n') ++i;
+    } else if (c == L'\n') {
+      out += L"\r\n";
+    } else {
+      out += c;
+    }
+  }
+  return out;
+}
+
+std::wstring FromEditText(const std::wstring& edited,
+                          const std::wstring& original) {
+  if (original.find(L"\r\n") != std::wstring::npos) return edited;
+  std::wstring out;
+  out.reserve(edited.size());
+  for (size_t i = 0; i < edited.size(); ++i) {
+    if (edited[i] == L'\r' && i + 1 < edited.size() &&
+        edited[i + 1] == L'\n') {
+      continue;  // the "\n" that follows is kept
+    }
+    out += edited[i];
+  }
+  return out;
 }
 
 bool ShouldSkipClipboard(const ClipboardPrivacyMarks& marks) {
@@ -530,12 +625,21 @@ std::string SerializePlace(const ShelfPlace& place) {
   out += "open_pinned=";
   out += place.open_pinned ? "1" : "0";
   out += "\n";
+  if (place.has_panel_pos) {
+    out += "panel_x=" + std::to_string(place.panel_x) + "\n";
+    out += "panel_y=" + std::to_string(place.panel_y) + "\n";
+  }
+  if (place.has_panel_size) {
+    out += "panel_w=" + std::to_string(place.panel_w) + "\n";
+    out += "panel_h=" + std::to_string(place.panel_h) + "\n";
+  }
   return out;
 }
 
 ShelfPlace ParsePlace(std::string_view text) {
   ShelfPlace place;
   bool has_edge = false, has_x = false, has_y = false;
+  bool has_px = false, has_py = false, has_pw = false, has_ph = false;
   ForEachRawLine(text, [&](std::string_view line) {
     if (line.empty() || line[0] == '#') return;
     const size_t eq = line.find('=');
@@ -563,8 +667,22 @@ ShelfPlace ParsePlace(std::string_view text) {
       place.snapped = value != "0";
     } else if (key == "open_pinned") {
       place.open_pinned = value == "1";
+    } else if (key == "panel_x") {
+      has_px = ParseInt(value, &place.panel_x);
+    } else if (key == "panel_y") {
+      has_py = ParseInt(value, &place.panel_y);
+    } else if (key == "panel_w") {
+      has_pw = ParseInt(value, &place.panel_w) && place.panel_w > 0 &&
+               place.panel_w <= 20000;
+    } else if (key == "panel_h") {
+      has_ph = ParseInt(value, &place.panel_h) && place.panel_h > 0 &&
+               place.panel_h <= 20000;
     }
   });
+  place.has_panel_pos = has_px && has_py;
+  if (!place.has_panel_pos) place.panel_x = place.panel_y = 0;
+  place.has_panel_size = has_pw && has_ph;
+  if (!place.has_panel_size) place.panel_w = place.panel_h = 0;
   place.has_position = has_edge && has_x && has_y;
   if (!place.has_position) {
     place.edge = Edge::kBottom;
@@ -671,6 +789,19 @@ ShelfRect PanelRect(const ShelfRect& handle, Edge edge, const ShelfRect& work,
   r.right = left + width;
   r.bottom = top + height;
   return r;
+}
+
+ShelfRect ClampRectToWork(const ShelfRect& r, const ShelfRect& work) {
+  const int w = std::max(0, std::min(r.width(), work.width()));
+  const int h = std::max(0, std::min(r.height(), work.height()));
+  const int left = std::max(work.left, std::min(r.left, work.right - w));
+  const int top = std::max(work.top, std::min(r.top, work.bottom - h));
+  ShelfRect out;
+  out.left = left;
+  out.top = top;
+  out.right = left + w;
+  out.bottom = top + h;
+  return out;
 }
 
 int PanelSpace(const ShelfRect& handle, Edge edge, const ShelfRect& work,

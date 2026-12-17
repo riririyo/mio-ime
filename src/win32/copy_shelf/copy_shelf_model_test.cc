@@ -119,6 +119,92 @@ TEST(ShelfModelTest, TextLimits) {
   EXPECT_TRUE(m.Find(id)->long_text);
 }
 
+TEST(ShelfModelTest, CopiedAtIsKeptOrRenewed) {
+  ShelfModel m;
+  const uint64_t a = m.AddText(L"a", 0, 1000);
+  const uint64_t b = m.AddText(L"b", 1, 2000);
+  EXPECT_EQ(m.Find(a)->copied_at, 1000);
+  EXPECT_EQ(m.Find(b)->copied_at, 2000);
+  // Copied again: a new time.
+  EXPECT_EQ(m.AddText(L"a", 2, 3000), a);
+  EXPECT_EQ(m.Find(a)->copied_at, 3000);
+  // A red-pinned card keeps the time it first came.
+  m.SetRedPin(b, true);
+  EXPECT_EQ(m.AddText(L"b", 3, 4000), b);
+  EXPECT_EQ(m.Find(b)->copied_at, 2000);
+  // No time given (unknown): the old time stays.
+  EXPECT_EQ(m.AddText(L"a", 4), a);
+  EXPECT_EQ(m.Find(a)->copied_at, 3000);
+  // Files and images too.
+  const uint64_t f = m.AddFiles({L"C:\\x\\a.txt"}, 5, false, 5000);
+  EXPECT_EQ(m.Find(f)->copied_at, 5000);
+  const uint64_t img =
+      m.AddImage(std::vector<uint8_t>(64, 1), 4, 4, 6, 6000);
+  EXPECT_EQ(m.Find(img)->copied_at, 6000);
+  // Pins and edits keep it.
+  m.SetBluePin(a, true);
+  ASSERT_TRUE(m.EditText(a, L"aa"));
+  EXPECT_EQ(m.Find(a)->copied_at, 3000);
+}
+
+TEST(ShelfModelTest, EditText) {
+  ShelfModel m;
+  const uint64_t apple = m.AddText(L"リンゴ", 0, 100);
+  const uint64_t other = m.AddText(L"みかん", 1, 200);
+  ASSERT_TRUE(m.EditText(apple, L"リンゴを食べる"));
+  const ShelfCard* card = m.Find(apple);
+  ASSERT_NE(card, nullptr);
+  EXPECT_EQ(card->text, L"リンゴを食べる");
+  EXPECT_EQ(card->text.size(), 7u);
+  // It keeps its place (not moved to the newest).
+  EXPECT_EQ(m.cards().front().id, apple);
+  EXPECT_EQ(m.cards().back().id, other);
+  // Empty text, unknown ids and non-text cards are refused.
+  EXPECT_FALSE(m.EditText(apple, L""));
+  EXPECT_FALSE(m.EditText(9999, L"x"));
+  const uint64_t f = m.AddFiles({L"C:\\a.txt"}, 2);
+  EXPECT_FALSE(m.EditText(f, L"x"));
+  // The same text as another card: the other card goes, its pin comes along.
+  m.SetRedPin(other, true);
+  ASSERT_TRUE(m.EditText(apple, L"みかん"));
+  EXPECT_EQ(m.Find(other), nullptr);
+  ASSERT_NE(m.Find(apple), nullptr);
+  EXPECT_TRUE(m.Find(apple)->red_pin);
+  EXPECT_EQ(m.size(), 2u);
+  // Long text.
+  ASSERT_TRUE(
+      m.EditText(apple, std::wstring(ShelfModel::kLongTextChars + 1, L'x')));
+  EXPECT_TRUE(m.Find(apple)->long_text);
+}
+
+TEST(ShelfHelpersTest, CopiedAtLabel) {
+  LocalDateTime now;
+  now.year = 2026;
+  now.month = 12;
+  now.day = 17;
+  now.hour = 13;
+  now.minute = 2;
+  LocalDateTime at = now;
+  at.hour = 12;
+  at.minute = 55;
+  EXPECT_EQ(FormatCopiedAt(at, now), L"今日 12:55");
+  at.day = 16;
+  at.hour = 9;
+  at.minute = 5;
+  EXPECT_EQ(FormatCopiedAt(at, now), L"12/16 9:05");
+  at.year = 2025;
+  EXPECT_EQ(FormatCopiedAt(at, now), L"2025/12/16 9:05");
+  EXPECT_EQ(FormatCopiedAt(LocalDateTime(), now), L"");
+}
+
+TEST(ShelfHelpersTest, EditLineBreaks) {
+  EXPECT_EQ(ToEditText(L"a\nb"), L"a\r\nb");
+  EXPECT_EQ(ToEditText(L"a\r\nb\rc"), L"a\r\nb\r\nc");
+  EXPECT_EQ(FromEditText(L"a\r\nb\r\nc", L"a\nb"), L"a\nb\nc");
+  EXPECT_EQ(FromEditText(L"a\r\nb", L"x\r\ny"), L"a\r\nb");
+  EXPECT_EQ(FromEditText(L"plain", L"plain"), L"plain");
+}
+
 TEST(ShelfHelpersTest, Preview) {
   EXPECT_EQ(MakeShelfPreview(L"\n  first line  \n\n second\nthird"),
             L"first line\nsecond");
@@ -309,6 +395,60 @@ ShelfRect Work() {
   w.right = 1920;
   w.bottom = 1040;
   return w;
+}
+
+TEST(PlaceTest, PanelPlaceAndSize) {
+  ShelfPlace p;
+  p.has_panel_pos = true;
+  p.panel_x = -1500;
+  p.panel_y = 200;
+  p.has_panel_size = true;
+  p.panel_w = 300;
+  p.panel_h = 420;
+  const ShelfPlace q = ParsePlace(SerializePlace(p));
+  EXPECT_FALSE(q.has_position);  // the handle keeps its default
+  EXPECT_TRUE(q.has_panel_pos);
+  EXPECT_EQ(q.panel_x, -1500);
+  EXPECT_EQ(q.panel_y, 200);
+  EXPECT_TRUE(q.has_panel_size);
+  EXPECT_EQ(q.panel_w, 300);
+  EXPECT_EQ(q.panel_h, 420);
+
+  // Files from before round 14 have no panel lines.
+  const ShelfPlace old =
+      ParsePlace("edge=bottom\nx=100\ny=200\nsnapped=1\nopen_pinned=0\n");
+  EXPECT_TRUE(old.has_position);
+  EXPECT_FALSE(old.has_panel_pos);
+  EXPECT_FALSE(old.has_panel_size);
+  // Half a pair, or a broken size, is ignored.
+  EXPECT_FALSE(ParsePlace("panel_x=5\n").has_panel_pos);
+  EXPECT_FALSE(ParsePlace("panel_w=0\npanel_h=100\n").has_panel_size);
+  EXPECT_FALSE(ParsePlace("panel_w=abc\npanel_h=100\n").has_panel_size);
+}
+
+TEST(PlaceTest, ClampRectToWork) {
+  ShelfRect work;
+  work.right = 1920;
+  work.bottom = 1040;
+  ShelfRect r;
+  r.left = 1800;
+  r.top = 1000;
+  r.right = 2100;
+  r.bottom = 1400;
+  ShelfRect c = ClampRectToWork(r, work);
+  EXPECT_EQ(c.width(), 300);
+  EXPECT_EQ(c.height(), 400);
+  EXPECT_EQ(c.right, 1920);
+  EXPECT_EQ(c.bottom, 1040);
+  r.left = -5000;
+  r.top = -10;
+  r.right = 0;
+  r.bottom = 5000;  // taller than the work area
+  c = ClampRectToWork(r, work);
+  EXPECT_EQ(c.left, 0);
+  EXPECT_EQ(c.top, 0);
+  EXPECT_EQ(c.width(), 1920);
+  EXPECT_EQ(c.height(), 1040);
 }
 
 TEST(PlaceTest, DefaultIsBottomRight) {

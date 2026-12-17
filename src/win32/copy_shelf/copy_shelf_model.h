@@ -45,6 +45,10 @@ struct ShelfCard {
   bool long_text = false;      // more than kLongTextChars characters
   bool from_download = false;  // added by the Downloads folder watch
   uint64_t added_ms = 0;
+  // When it was copied (wall clock, seconds since 1970-01-01 UTC); 0 when
+  // unknown (nothing is shown then). A copy of the same content again sets a
+  // new time, except on a card with the red pin, which keeps its own.
+  int64_t copied_at = 0;
 };
 
 // A card without a pin may be pushed out by newer copies.
@@ -71,11 +75,20 @@ class ShelfModel {
 
   // Each Add returns the card id (0 if nothing was added). The same content
   // already on the shelf moves to the newest place (keeping its pins).
-  uint64_t AddText(const std::wstring& text, uint64_t now_ms);
+  // |copied_at| is the wall-clock time of the copy (ShelfCard::copied_at).
+  uint64_t AddText(const std::wstring& text, uint64_t now_ms,
+                   int64_t copied_at = 0);
   uint64_t AddFiles(const std::vector<std::wstring>& paths, uint64_t now_ms,
-                    bool from_download = false);
+                    bool from_download = false, int64_t copied_at = 0);
   uint64_t AddImage(std::vector<uint8_t> dib, int width, int height,
-                    uint64_t now_ms);
+                    uint64_t now_ms, int64_t copied_at = 0);
+
+  // The shelf's in-place edit of a text card: replaces its text. The card
+  // keeps its id, place, pins and copied_at. If another text card already
+  // holds the new text, that card is removed and its pins go to this one.
+  // Returns false for an unknown id, a card that is not text, an empty text
+  // or a text longer than kMaxKeptChars.
+  bool EditText(uint64_t id, const std::wstring& text);
 
   bool Remove(uint64_t id);
   bool SetRedPin(uint64_t id, bool pinned);
@@ -93,7 +106,7 @@ class ShelfModel {
   size_t ImageBytes() const;
 
  private:
-  uint64_t MoveToNewest(size_t index, uint64_t now_ms);
+  uint64_t MoveToNewest(size_t index, uint64_t now_ms, int64_t copied_at);
   uint64_t Push(ShelfCard card);
   void Evict();
 
@@ -112,6 +125,27 @@ std::wstring BaseName(const std::wstring& path);
 
 // "512 B", "1.2 KB", "3.4 MB", "120 MB", "1.0 GB".
 std::wstring FormatSize(uint64_t bytes);
+
+// A local date and time (the window fills it from the wall clock).
+struct LocalDateTime {
+  int year = 0;
+  int month = 0;  // 1-12
+  int day = 0;    // 1-31
+  int hour = 0;   // 0-23
+  int minute = 0;
+};
+// When a card was copied, for its meta line: "今日 12:55" (same day as
+// |now|), "12/17 9:05" (same year), "2025/12/17 12:55" (another year).
+// "" when |at| has no date (year 0).
+std::wstring FormatCopiedAt(const LocalDateTime& at, const LocalDateTime& now);
+
+// The in-place edit uses a Windows EDIT control, which needs "\r\n" for a
+// line break. ToEditText turns every lone "\n" or "\r" into "\r\n";
+// FromEditText gives the edited text back with the line breaks |original|
+// used ("\n" if it had no "\r\n").
+std::wstring ToEditText(const std::wstring& text);
+std::wstring FromEditText(const std::wstring& edited,
+                          const std::wstring& original);
 
 // Decides from the clipboard format markers that password managers and
 // Windows itself use whether the copied content must be ignored.
@@ -223,6 +257,16 @@ struct ShelfPlace {
   bool snapped = true;
   bool has_position = false;  // false: use the default (bottom right)
   bool open_pinned = false;   // "棚を画面に留める"
+  // The shelf itself, once it was dragged by its header or resized by an
+  // edge (round 14). Without these it opens next to the handle, as tall as
+  // its cards. |panel_x|, |panel_y|: top left in screen pixels;
+  // |panel_w|, |panel_h|: size at 96 DPI (scaled to the monitor's DPI).
+  bool has_panel_pos = false;
+  int panel_x = 0;
+  int panel_y = 0;
+  bool has_panel_size = false;
+  int panel_w = 0;
+  int panel_h = 0;
 };
 
 bool IsHorizontal(Edge edge);
@@ -246,6 +290,9 @@ ShelfRect HandleRect(const ShelfPlace& place, const ShelfRect& work,
 // handle along it and kept inside |work|.
 ShelfRect PanelRect(const ShelfRect& handle, Edge edge, const ShelfRect& work,
                     int width, int height, int gap);
+// |r| moved (and, only if it is larger than |work|, made smaller) so that it
+// lies fully inside |work|. Used for a shelf at a saved free place.
+ShelfRect ClampRectToWork(const ShelfRect& r, const ShelfRect& work);
 // The height there is for the shelf next to the handle (the cards are always
 // stacked from top to bottom): above a bottom handle, below a top one, the
 // whole work area beside a left / right one.
