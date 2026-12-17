@@ -124,36 +124,17 @@ QString ZenzStatusLine() {
   } else if (::WaitNamedPipeW(L"\\\\.\\pipe\\mozc_zenz_scorer", 0) ||
              ::GetLastError() == ERROR_SEM_TIMEOUT) {
     state = QString::fromUtf8("動作中");
-    details = QString::fromUtf8("mozc_zenz_scorer に接続できます");
   } else {
     state = QString::fromUtf8("待機中（最初の変換で起動します）");
   }
-  // Why Zenz did or did not change a conversion (counts of reason codes
-  // since the IME process started; no typed text).
-  const std::string summary = zenz_stats::ReadSummary();
-  if (!summary.empty()) {
-    int shown = 0;
-    size_t pos = 0;
-    while (pos < summary.size() && shown < 4) {
-      size_t nl = summary.find('\n', pos);
-      if (nl == std::string::npos) nl = summary.size();
-      if (shown == 0) {
-        if (!details.isEmpty()) details += QString::fromUtf8(" / ");
-        details += QString::fromUtf8("直近の結果: ");
-      } else {
-        details += QString::fromUtf8(", ");
-      }
-      details += QString::fromUtf8(summary.substr(pos, nl - pos).c_str());
-      pos = nl + 1;
-      ++shown;
-    }
-  }
+  // sakiyomi: the reason-code counts ("直近の結果") were developer detail and
+  // did not fit the dialog; only a missing part is named now.
   QString line =
       QString::fromUtf8("<br><small>Zenz（変換の補正）: ") + state +
       QString::fromUtf8("</small>");
   if (!details.isEmpty()) {
     line += QString::fromUtf8(
-                "<br><small style=\"color:#8A91A1;\">詳しく: ") +
+                "<br><small style=\"color:#5F6673;\">") +
             details.toHtmlEscaped() + QString::fromUtf8("</small>");
   }
   return line;
@@ -197,6 +178,22 @@ AboutDialog::AboutDialog(QWidget *parent)
   version_label->setText(QLatin1String(version_info.c_str()));
 #endif
   GuiUtil::ReplaceWidgetLabels(this);
+#ifndef GOOGLE_JAPANESE_INPUT_BUILD
+  // The Japanese copyright line wraps to three lines, and the fixed layout of
+  // the .ui file left room for two: give the lower part 36 px more.
+  {
+    constexpr int kExtra = 36;
+    setMinimumSize(width(), height() + kExtra);
+    setMaximumSize(width(), height() + kExtra);
+    resize(width(), height() + kExtra);
+    color_frame->resize(color_frame->width(),
+                        color_frame->height() + kExtra);
+    gridLayoutWidget_2->resize(gridLayoutWidget_2->width(),
+                               gridLayoutWidget_2->height() + kExtra);
+    pushButton->move(pushButton->x(), pushButton->y() + kExtra);
+    label_6->setWordWrap(true);
+  }
+#endif
 
   QPalette palette;
   palette.setColor(QPalette::Window, QColor(236, 233, 216));

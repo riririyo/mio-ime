@@ -2167,3 +2167,10 @@ conversion (and the gray text, if on, shows after it).
 - Privacy wording: 「このPCの中だけ」 and similar phrases replaced with
   「端末内に保存します」 / 「端末内で処理し、外部には送信しません」 in the
   settings, 月末まとめ, モジレコ, the welcome guide and the paste-learning dialog.
+- 「sakiyomi について」: the gray 「詳しく」 line (Zenz reason-code counts) did not
+  fit and could not be scrolled; removed. Only a missing part is still named.
+  The lower part is 36 px taller so the three-line Japanese copyright shows.
+- 「もしかして」 with Caps Lock on: Windows sends the CAPS toggle state as a
+  modifier with every key, so the first Space was not taken as a plain Space
+  and the word only came with the third Space (revert, convert, next
+  candidate). `MaybeHandleSpaceDidYouMean` now ignores CAPS.

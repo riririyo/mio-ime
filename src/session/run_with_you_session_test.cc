@@ -610,6 +610,23 @@ TEST_F(SpaceDidYouMeanTest, ComesBeforeTheLiveConversion) {
       << Dump(command.output());
 }
 
+// Caps Lock on: Windows sends CAPS with the Space. The first Space still
+// shows the word.
+TEST_F(SpaceDidYouMeanTest, CapsLockDoesNotSkipTheWord) {
+  Use(/*live=*/false);
+  commands::Command command;
+  SendChars("saiyop", &command);
+  (*clock_)->Advance(absl::Milliseconds(20));
+  command.Clear();
+  command.mutable_input()->set_type(commands::Input::SEND_KEY);
+  command.mutable_input()->mutable_key()->set_special_key(
+      commands::KeyEvent::SPACE);
+  command.mutable_input()->mutable_key()->add_modifier_keys(
+      commands::KeyEvent::CAPS);
+  ASSERT_TRUE(session_->SendKey(&command));
+  EXPECT_EQ(Preedit(command.output(), true), "最初") << Dump(command.output());
+}
+
 TEST_F(SpaceDidYouMeanTest, NoWordForACorrectTyping) {
   Use(/*live=*/false);
   commands::Command command;

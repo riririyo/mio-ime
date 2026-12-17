@@ -8736,11 +8736,19 @@ bool Session::MaybeHandleSpaceDidYouMean(commands::Command* command) {
   const commands::KeyEvent& key = command->input().key();
   const bool real_key =
       key.has_key_code() || key.has_special_key() || key.has_key_string();
+  // Caps Lock being on is not a modifier here: Windows sends its toggle state
+  // with every key (CAPS), and with it the first Space used to skip the
+  // 「もしかして」 word (it then came only with the third Space).
+  bool other_modifier = key.has_modifiers() &&
+                        (key.modifiers() & ~static_cast<uint32_t>(
+                                               commands::KeyEvent::CAPS)) != 0;
+  for (const int modifier : key.modifier_keys()) {
+    if (modifier != commands::KeyEvent::CAPS) other_modifier = true;
+  }
   const bool plain_space =
       key.has_special_key() &&
-      key.special_key() == commands::KeyEvent::SPACE &&
-      key.modifier_keys_size() == 0 &&
-      (!key.has_modifiers() || key.modifiers() == 0) && !key.has_key_code();
+      key.special_key() == commands::KeyEvent::SPACE && !other_modifier &&
+      !key.has_key_code();
   if (!plain_space) {
     if (real_key) space_cycle_.reset();
     return false;
