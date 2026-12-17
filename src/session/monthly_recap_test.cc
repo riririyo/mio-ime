@@ -68,8 +68,8 @@ TEST(RecapDataTest, SerializeParseRoundTrip) {
   d.set_notified(true);
   d.AddKeysSaved(120);
   d.AddNextWordPick();
-  d.AddCommit("ありがとうございます", "a\tb.exe");
-  d.AddCommit("ありがとうございます", "a\tb.exe");
+  d.AddCommit("ありがとうございます", "a\\b.exe");
+  d.AddCommit("ありがとうございます", "a\\b.exe");
   const RecapData r = RecapData::Parse(d.Serialize());
   EXPECT_EQ(r.month(), "2026-11");
   EXPECT_TRUE(r.notified());
@@ -77,7 +77,7 @@ TEST(RecapDataTest, SerializeParseRoundTrip) {
   EXPECT_EQ(r.next_word_picks(), 1);
   EXPECT_EQ(r.chars(), d.chars());
   ASSERT_EQ(r.TopApps(3).size(), 1);
-  EXPECT_EQ(r.TopApps(3)[0].first, "a\tb.exe");
+  EXPECT_EQ(r.TopApps(3)[0].first, "a\\b.exe");
   EXPECT_EQ(r.TopPhrases(3, 2).size(), 1);
 }
 
