@@ -139,7 +139,7 @@ class ConfigDialog : public QDialog, private Ui::ConfigDialog {
   void UpdateDependentControls();
   void RecordCurrentStateAsApplied();
   bool IsModified() const;
-  // Run with you: my_info.tsv and copy_pins.tsv in the user profile folder.
+  // Run with you: my_info.tsv in the user profile folder.
   void LoadRunWithYouFiles();
   void SaveRunWithYouFiles() const;
   // Grays out what "sakiyomi の機能をまとめてオフ" stops.
@@ -194,10 +194,6 @@ class ConfigDialog : public QDialog, private Ui::ConfigDialog {
   QLabel* rwy_number_learned_ = nullptr;
   QSpinBox* rwy_copy_size_ = nullptr;
   QTableWidget* my_info_table_ = nullptr;
-  QPlainTextEdit* copy_pins_edit_ = nullptr;
-  // The lines of copy_pins.tsv when they were read (or last written), to keep
-  // lines that the copy shelf adds while the dialog is open.
-  mutable QStringList copy_pins_loaded_;
   QWidget* rwy_page_ = nullptr;
   QVBoxLayout* rwy_page_layout_ = nullptr;
   std::vector<config::Config::ExternalDictionarySourceOptions>

@@ -21,6 +21,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -54,7 +55,13 @@ constexpr wchar_t kHandleClass[] = L"SakiyomiCopyShelfHandle";
 constexpr wchar_t kPanelClass[] = L"SakiyomiCopyShelfPanel";
 constexpr wchar_t kShelfTitle[] = L"sakiyomi コピー棚";
 constexpr char kPlaceFile[] = "copy_shelf_place.txt";
-constexpr char kPinsFile[] = "copy_pins.tsv";
+// The pinned cards (round 15): the list, and the folder of their pictures.
+constexpr char kSavedPinsFile[] = "copy_shelf_pins.txt";
+constexpr char kSavedPinsDir[] = "copy_shelf_pins";
+// The old blue pins (round 14 and before): moved onto the shelf once, then
+// renamed to copy_pins.tsv.old.
+constexpr char kOldPinsFile[] = "copy_pins.tsv";
+constexpr char kOldPinsDone[] = "copy_pins.tsv.old";
 
 constexpr UINT kTrayMessage = WM_APP + 1;
 constexpr UINT kDownloadMessage = WM_APP + 2;  // lParam: new std::wstring*
@@ -95,8 +102,7 @@ constexpr UINT kCmdHome = 6;
 // The right-click menu of a card.
 constexpr UINT kCmdCardCopy = 20;
 constexpr UINT kCmdCardEdit = 21;
-constexpr UINT kCmdCardRed = 22;
-constexpr UINT kCmdCardBlue = 23;
+constexpr UINT kCmdCardPin = 22;
 constexpr UINT kCmdCardRemove = 24;
 
 // Sizes at 96 DPI.
@@ -107,7 +113,7 @@ constexpr int kGap = 4;
 constexpr int kShadow = 1;
 constexpr int kButtonW = 36;  // the close button in the header
 constexpr int kGripW = 22;    // the six-dot grip at the left of a card
-constexpr int kPinW = 26;     // each push pin at the right of a card
+constexpr int kPinW = 26;     // the push pin at the right of a card
 constexpr int kPinH = 30;
 constexpr int kResizeBand = 5;     // edges that resize the shelf
 constexpr int kResizeCorner = 14;  // corners that resize both ways
@@ -124,7 +130,6 @@ constexpr int kThumb = 40;
 constexpr int kThumbPixels = 96;  // stored thumbnail size
 
 constexpr COLORREF kBlue = RGB(0x2F, 0x5B, 0xEA);
-constexpr COLORREF kRed = RGB(0xE0, 0x45, 0x3A);
 constexpr COLORREF kTeal = RGB(0x15, 0x9A, 0x7A);
 constexpr COLORREF kText = RGB(0x4B, 0x52, 0x63);  // muted
 constexpr COLORREF kSubText = RGB(0x8A, 0x91, 0xA1);
@@ -783,14 +788,6 @@ void DrawPushPin(HDC dc, const RECT& box, double scale, COLORREF color,
   ::DeleteDC(mem);
 }
 
-// Whether the blue pin (ずっと保存) can be put on |card|, for drawing (a
-// very long text is not converted on every paint; the click checks fully).
-bool BlueLooksPossible(const ShelfCard& card) {
-  if (card.kind != CardKind::kText || card.long_text) return false;
-  if (card.text.size() > 4 * kMaxBluePinChars) return false;
-  return CanBluePin(WideToUtf8(TrimPinText(card.text)));
-}
-
 int64_t NowSeconds() { return static_cast<int64_t>(::_time64(nullptr)); }
 
 LocalDateTime ToLocalDateTime(int64_t unix_seconds) {
@@ -841,8 +838,8 @@ CopyShelf* g_shelf = nullptr;
 // kGrip: the six dots at the left of a card (click = copy, drag = drag);
 // kText: the text of a text card (click = edit in place); kBody: the rest of
 // a card that cannot be edited (files, pictures, long texts: click = copy);
-// kRedPin / kBluePin: the two push pins at the right of a card (red = この棚
-// に留める, blue = ずっと保存, text cards only; click = on / off);
+// kPin: the push pin at the right of a card (この棚に留める: kept on the
+// shelf, also after a restart; click = on / off);
 // kHeader / kBackground: drag to move the shelf; kResize: an edge or corner.
 enum class Part {
   kNone,
@@ -852,8 +849,7 @@ enum class Part {
   kGrip,
   kText,
   kBody,
-  kRedPin,
-  kBluePin,
+  kPin,
   kResize,
 };
 
@@ -921,9 +917,15 @@ class CopyShelf {
   void BuildVisual(const ShelfCard& card, CardVisual* visual) const;
   void RefreshVisuals();
   void ForgetVisual(uint64_t id);
-  void SyncBluePinsFromFile();
-  void ToggleBluePin(uint64_t id);
-  void ToggleRedPin(uint64_t id);
+  void TogglePin(uint64_t id);
+  // The pinned cards on disk (copy_shelf_pins.txt and its pictures): put
+  // back when the shelf is switched on (and the old copy_pins.tsv moved
+  // onto the shelf once), saved after every change of a pinned card.
+  void LoadPinnedCards();
+  void MigrateOldPins();
+  // Saves when the model reports a change (or always with |force|).
+  // Returns false when the file could not be written.
+  bool SavePins(bool force);
   void RemoveCard(uint64_t id);
   void ActivateCard(uint64_t id);
   void StartDrag(uint64_t id);
@@ -990,11 +992,8 @@ class CopyShelf {
   RECT BodyRect() const;
   RECT SlotRect(int slot) const;
   RECT GripRect(int slot) const;
-  // The push pins at the right of a card: red always, blue next to it on
-  // the right (drawn on text cards only; the place stays the same so that
-  // the red pins of all cards line up).
-  RECT RedPinRect(int slot) const;
-  RECT BluePinRect(int slot) const;
+  // The push pin at the right of a card.
+  RECT PinRect(int slot) const;
   RECT EditRect(int slot) const;
   int MaxScroll() const;
   void SetScroll(int value);
@@ -1110,6 +1109,9 @@ class CopyShelf {
   // Scrolling when the cards do not fit (pixels from the top).
   int scroll_ = 0;
   uint64_t last_newest_id_ = 0;
+
+  // The last SavePins failed: the next one writes even without a change.
+  bool pins_unsaved_ = false;
 
   // In-place edit.
   HWND edit_ = nullptr;
@@ -1367,12 +1369,16 @@ void CopyShelf::ApplyEnabled(bool enabled) {
   enabled_ = enabled;
   if (enabled) {
     if (!listening_) listening_ = ::AddClipboardFormatListener(host_) != FALSE;
+    LoadPinnedCards();
+    AfterModelChange();
   } else {
     if (listening_) {
       ::RemoveClipboardFormatListener(host_);
       listening_ = false;
     }
     ApplyDownloads(false);
+    // Out of RAM only: the pinned cards stay saved and come back when the
+    // shelf is switched on again.
     model_.Clear();
     AfterModelChange();
   }
@@ -1655,6 +1661,8 @@ void CopyShelf::BuildVisual(const ShelfCard& card, CardVisual* v) const {
 }
 
 void CopyShelf::AfterModelChange() {
+  // A pinned card was put on, taken off, removed, edited or copied again.
+  SavePins(false);
   // Forget what belonged to cards that are gone (closed or pushed out).
   std::vector<uint64_t> gone;
   for (const auto& [id, visual] : visuals_) {
@@ -1686,47 +1694,29 @@ void CopyShelf::RefreshVisuals() {
   }
 }
 
-void CopyShelf::SyncBluePinsFromFile() {
-  std::vector<std::wstring> saved;
-  const auto contents = FileUtil::GetContents(ProfilePath(kPinsFile));
-  if (contents.ok()) {
-    for (const std::string& line : ParsePinsFile(*contents)) {
-      saved.push_back(TrimPinText(Utf8ToWide(line)));
-    }
-  }
-  if (model_.SyncBluePins(saved)) AfterModelChange();
-}
-
-void CopyShelf::ToggleBluePin(uint64_t id) {
+void CopyShelf::TogglePin(uint64_t id) {
   const ShelfCard* card = model_.Find(id);
-  if (card == nullptr || card->kind != CardKind::kText) return;
-  const std::string text = WideToUtf8(TrimPinText(card->text));
-  const bool pin = !card->blue_pin;
-  if (pin && !CanBluePin(text)) {
-    Flash(id, L"改行のある文や長い文は、ずっと保存できません", false);
-    return;
+  if (card == nullptr) return;
+  const bool pin = !card->pinned;
+  switch (model_.SetPinned(id, pin)) {
+    case PinResult::kDone:
+      break;
+    case PinResult::kTooMany:
+      Flash(id, L"留められるのは20件までです", false);
+      return;
+    case PinResult::kImagesTooLarge:
+      Flash(id, L"大きな画像は、これ以上留められません", false);
+      return;
+    case PinResult::kNotFound:
+      return;
   }
-  const std::string path = ProfilePath(kPinsFile);
-  const auto old_contents = FileUtil::GetContents(path);
-  const std::string before = old_contents.ok() ? *old_contents : std::string();
-  const std::string after =
-      pin ? AddPinToFile(before, text) : RemovePinFromFile(before, text);
-  bool ok = true;
-  if (after != before) {
-    if (ParsePinsFile(after).empty()) {
-      ok = FileUtil::UnlinkIfExists(path).ok();
-    } else {
-      ok = WriteFileAtomically(path, after);
-    }
+  if (!SavePins(false)) {
+    Flash(id, L"保存できませんでした（この棚には留めています）", false);
+  } else {
+    Flash(id, pin ? L"この棚に留めました（再起動しても残ります）"
+                  : L"留めるのをやめました",
+          true);
   }
-  if (!ok) {
-    Flash(id, L"保存できませんでした", false);
-    return;
-  }
-  model_.SetBluePin(id, pin);
-  Flash(id, pin ? L"ずっと保存しました（変換候補にも出ます）"
-                : L"ずっと保存をやめました",
-        true);
   AfterModelChange();
 }
 
@@ -1738,13 +1728,169 @@ void CopyShelf::Flash(uint64_t id, const wchar_t* text, bool ok) {
   if (panel_ != nullptr) ::InvalidateRect(panel_, nullptr, FALSE);
 }
 
-void CopyShelf::ToggleRedPin(uint64_t id) {
-  const ShelfCard* card = model_.Find(id);
-  if (card == nullptr) return;
-  const bool pin = !card->red_pin;
-  model_.SetRedPin(id, pin);
-  Flash(id, pin ? L"この棚に留めました" : L"留めるのをやめました", true);
-  AfterModelChange();
+// --- Pinned cards on disk -----------------------------------------------------
+
+namespace {
+
+std::string PinImagePath(const std::string& name) {
+  return FileUtil::JoinPath(ProfilePath(kSavedPinsDir), name);
+}
+
+// A new name for a pinned picture's file (letters, digits and '-' only, as
+// IsPinImageFileName wants).
+std::string NewPinImageName(int64_t copied_at) {
+  static uint32_t counter = 0;
+  return "img-" + std::to_string(copied_at > 0 ? copied_at : NowSeconds()) +
+         "-" + std::to_string(::GetTickCount64() % 1000000) + "-" +
+         std::to_string(++counter) + ".dib";
+}
+
+}  // namespace
+
+void CopyShelf::LoadPinnedCards() {
+  const auto contents = FileUtil::GetContents(ProfilePath(kSavedPinsFile));
+  if (contents.ok()) {
+    const uint64_t now = ::GetTickCount64();
+    for (const SavedPin& pin : ParseSavedPins(*contents)) {
+      ShelfCard card;
+      card.kind = pin.kind;
+      card.copied_at = pin.copied_at;
+      card.added_ms = now;
+      switch (pin.kind) {
+        case CardKind::kText:
+          card.text = Utf8ToWide(pin.text);
+          break;
+        case CardKind::kFiles:
+          // Files that are gone show "元のファイルが見つかりません".
+          for (const std::string& path : pin.paths) {
+            card.paths.push_back(Utf8ToWide(path));
+          }
+          break;
+        case CardKind::kImage: {
+          const auto bytes = FileUtil::GetContents(PinImagePath(pin.image_file));
+          if (!bytes.ok() || bytes->empty() ||
+              bytes->size() > ShelfModel::kMaxImageBytes) {
+            continue;  // the picture's file is gone: the card goes too
+          }
+          card.image.assign(bytes->begin(), bytes->end());
+          DibInfo info;
+          if (!ParseDibHeader(card.image, &info)) continue;
+          card.image_width = info.width;
+          card.image_height = info.height;
+          card.image_file = pin.image_file;
+          break;
+        }
+      }
+      model_.Restore(std::move(card));
+    }
+  }
+  MigrateOldPins();
+}
+
+// The texts of the old blue pin (copy_pins.tsv, which was also a list of
+// conversion candidates) become pinned text cards, once. Their copy time is
+// not known, so they show no time and come after the cards that have one.
+// The file is then renamed to copy_pins.tsv.old (kept, not deleted); nothing
+// reads it any more.
+void CopyShelf::MigrateOldPins() {
+  const std::string old_path = ProfilePath(kOldPinsFile);
+  const auto contents = FileUtil::GetContents(old_path);
+  if (!contents.ok()) return;
+  const uint64_t now = ::GetTickCount64();
+  for (const std::string& line : ParsePinsFile(*contents)) {
+    ShelfCard card;
+    card.kind = CardKind::kText;
+    card.text = Utf8ToWide(line);
+    card.added_ms = now;
+    if (model_.Restore(std::move(card)) == 0 &&
+        model_.PinnedCount() >= ShelfModel::kMaxPinned) {
+      break;  // the rest stays in copy_pins.tsv.old only
+    }
+  }
+  if (!SavePins(/*force=*/true)) return;  // try again on the next start
+  // If it cannot be renamed (e.g. locked), the cards are saved already and
+  // the next start finds the same texts on the shelf (no duplicates).
+  FileUtil::AtomicRename(old_path, ProfilePath(kOldPinsDone)).IgnoreError();
+}
+
+bool CopyShelf::SavePins(bool force) {
+  // TakePinsChanged first, so that the flag never stays set.
+  const bool changed = model_.TakePinsChanged();
+  if (!changed && !force && !pins_unsaved_) return true;
+  const std::string dir = ProfilePath(kSavedPinsDir);
+  std::vector<SavedPin> pins;
+  std::vector<std::string> used_files;
+  bool ok = true;
+  for (const ShelfCard& card : model_.cards()) {
+    if (!card.pinned) continue;
+    SavedPin pin;
+    pin.kind = card.kind;
+    pin.copied_at = card.copied_at;
+    switch (card.kind) {
+      case CardKind::kText:
+        pin.text = WideToUtf8(card.text);
+        break;
+      case CardKind::kFiles:
+        for (const std::wstring& path : card.paths) {
+          pin.paths.push_back(WideToUtf8(path));
+        }
+        break;
+      case CardKind::kImage: {
+        std::string name = card.image_file;
+        if (name.empty()) {
+          // Written once, when the picture gets the pin.
+          name = NewPinImageName(card.copied_at);
+          FileUtil::CreateDirectory(dir).IgnoreError();
+          const std::string_view bytes(
+              reinterpret_cast<const char*>(card.image.data()),
+              card.image.size());
+          if (!WriteFileAtomically(PinImagePath(name), std::string(bytes))) {
+            ok = false;
+            continue;
+          }
+          model_.SetImageFile(card.id, name);
+        }
+        pin.image_width = card.image_width;
+        pin.image_height = card.image_height;
+        pin.image_file = name;
+        used_files.push_back(name);
+        break;
+      }
+    }
+    pins.push_back(std::move(pin));
+  }
+  const std::string list_path = ProfilePath(kSavedPinsFile);
+  if (pins.empty()) {
+    if (FileUtil::FileExists(list_path).ok()) {
+      ok = WriteFileAtomically(list_path, SerializeSavedPins(pins)) && ok;
+    }
+  } else {
+    ok = WriteFileAtomically(list_path, SerializeSavedPins(pins)) && ok;
+  }
+  pins_unsaved_ = !ok;  // tried again after the next change
+  if (!ok) return false;
+  // Pictures that no pinned card names any more (unpinned or removed).
+  // Only names the shelf writes itself are touched.
+  WIN32_FIND_DATAW found = {};
+  const std::wstring pattern = Utf8ToWide(dir) + L"\\*.dib";
+  HANDLE find = ::FindFirstFileW(pattern.c_str(), &found);
+  if (find != INVALID_HANDLE_VALUE) {
+    std::vector<std::string> stale;
+    do {
+      if (found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
+      const std::string name = WideToUtf8(found.cFileName);
+      if (!IsPinImageFileName(name)) continue;
+      if (std::find(used_files.begin(), used_files.end(), name) ==
+          used_files.end()) {
+        stale.push_back(name);
+      }
+    } while (::FindNextFileW(find, &found));
+    ::FindClose(find);
+    for (const std::string& name : stale) {
+      FileUtil::UnlinkIfExists(PinImagePath(name)).IgnoreError();
+    }
+  }
+  return true;
 }
 
 void CopyShelf::RemoveCard(uint64_t id) {
@@ -1918,39 +2064,9 @@ void CopyShelf::ApplyEdit(uint64_t id, const std::wstring& edited) {
     Flash(id, L"空にはできません（消すときは右クリック →「消す」）", false);
     return;
   }
-  bool lost_blue = false;
-  if (card->blue_pin) {
-    // ずっと保存: the saved line follows the new text (the old one goes, the
-    // new one comes, as with the blue pin itself).
-    const std::string old_key = WideToUtf8(TrimPinText(old_text));
-    const std::string new_key = WideToUtf8(TrimPinText(text));
-    const std::string path = ProfilePath(kPinsFile);
-    const auto old_contents = FileUtil::GetContents(path);
-    const std::string before =
-        old_contents.ok() ? *old_contents : std::string();
-    std::string after = RemovePinFromFile(before, old_key);
-    if (CanBluePin(new_key)) {
-      after = AddPinToFile(after, new_key);
-    } else {
-      lost_blue = true;
-    }
-    bool ok = true;
-    if (after != before) {
-      ok = ParsePinsFile(after).empty() ? FileUtil::UnlinkIfExists(path).ok()
-                                        : WriteFileAtomically(path, after);
-    }
-    if (!ok) {
-      Flash(id, L"保存できませんでした", false);
-      return;
-    }
-  }
   if (!model_.EditText(id, text)) return;
-  if (lost_blue) model_.SetBluePin(id, false);
-  SyncBluePinsFromFile();
-  Flash(id,
-        lost_blue ? L"書き換えました（改行のある文や長い文は、ずっと保存できません）"
-                  : L"書き換えました",
-        !lost_blue);
+  // A pinned card: AfterModelChange saves the new text.
+  Flash(id, L"書き換えました", true);
   AfterModelChange();
 }
 
@@ -2493,7 +2609,6 @@ void CopyShelf::OpenPanel(OpenReason reason) {
     open_reason_ = reason;
     retract_at_ = until;
     RefreshVisuals();
-    SyncBluePinsFromFile();
   } else {
     // Already open: never shorten; "never retract" (0) wins.
     if (retract_at_ != 0) {
@@ -2938,24 +3053,18 @@ RECT CopyShelf::GripRect(int slot) const {
   return RECT{r.left, r.top, r.left + S(kGripW), r.bottom};
 }
 
-RECT CopyShelf::BluePinRect(int slot) const {
+RECT CopyShelf::PinRect(int slot) const {
   const RECT r = SlotRect(slot);
   const int right = r.right - S(4);
   const int top = r.top + (S(kCardH) - S(kPinH)) / 2;
   return RECT{right - S(kPinW), top, right, top + S(kPinH)};
 }
 
-RECT CopyShelf::RedPinRect(int slot) const {
-  RECT r = BluePinRect(slot);
-  ::OffsetRect(&r, -S(kPinW), 0);
-  return r;
-}
-
 // The edit box covers the text and the meta line of the card.
 RECT CopyShelf::EditRect(int slot) const {
   const RECT r = SlotRect(slot);
   return RECT{r.left + S(kGripW) + S(2), r.top + S(8),
-              RedPinRect(slot).left - S(4), r.bottom - S(5)};
+              PinRect(slot).left - S(4), r.bottom - S(5)};
 }
 
 int CopyShelf::MaxScroll() const {
@@ -3049,12 +3158,9 @@ Hit CopyShelf::HitTest(POINT pt) const {
     if (card == nullptr) return hit;
     hit.slot = slot;
     const RECT grip = GripRect(slot);
-    const RECT red = RedPinRect(slot);
-    const RECT blue = BluePinRect(slot);
-    if (::PtInRect(&red, pt)) {
-      hit.part = Part::kRedPin;
-    } else if (card->kind == CardKind::kText && ::PtInRect(&blue, pt)) {
-      hit.part = Part::kBluePin;
+    const RECT pin = PinRect(slot);
+    if (::PtInRect(&pin, pt)) {
+      hit.part = Part::kPin;
     } else if (::PtInRect(&grip, pt)) {
       hit.part = Part::kGrip;
     } else if (CanEdit(*card)) {
@@ -3130,10 +3236,8 @@ void CopyShelf::DrawCard(HDC dc, int slot) {
   COLORREF border = kBorder;
   if (editing) {
     border = kBlue;
-  } else if (card->blue_pin) {
+  } else if (card->pinned) {
     border = Blend(kBorder, kBlue, 0.45);
-  } else if (card->red_pin) {
-    border = Blend(kBorder, kRed, 0.45);
   }
   DrawRound(dc, r, S(kRadius), (hover && !editing) ? kHoverBg : kWhite,
             border);
@@ -3170,29 +3274,18 @@ void CopyShelf::DrawCard(HDC dc, int slot) {
     ::DeleteDC(mem);
     left += box + S(8);
   }
-  // The push pins: always there, quiet grey until the mouse is on one,
-  // filled in their color while on (red = この棚に留める, blue = ずっと保存).
+  // The push pin: always there, quiet grey until the mouse is on it, blue
+  // (filled) while the card is pinned.
   {
     const COLORREF back = (hover && !editing) ? kHoverBg : kWhite;
-    const bool hot_red = hover && hover_part_ == Part::kRedPin;
-    DrawPushPin(dc, RedPinRect(slot), Scale(),
-                (card->red_pin || hot_red) ? kRed : kQuiet, card->red_pin,
+    const bool hot_pin = hover && hover_part_ == Part::kPin;
+    DrawPushPin(dc, PinRect(slot), Scale(),
+                (card->pinned || hot_pin) ? kBlue : kQuiet, card->pinned,
                 back);
-    if (card->kind == CardKind::kText) {
-      const bool hot_blue = hover && hover_part_ == Part::kBluePin;
-      const bool can_blue = card->blue_pin || BlueLooksPossible(*card);
-      COLORREF color = kQuiet;
-      if (card->blue_pin || (hot_blue && can_blue)) {
-        color = kBlue;
-      } else if (!can_blue) {
-        color = Blend(kQuiet, kWhite, 0.55);  // cannot be saved: faint
-      }
-      DrawPushPin(dc, BluePinRect(slot), Scale(), color, card->blue_pin, back);
-    }
   }
   if (editing) return;  // the edit box shows the text
 
-  const int right = RedPinRect(slot).left - S(4);
+  const int right = PinRect(slot).left - S(4);
   const int mid = r.top + S(kCardH) / 2;
   RECT title = {left, r.top + S(6), right, mid + S(2)};
   RECT sub = {left, mid + S(1), right, r.bottom - S(5)};
@@ -3496,7 +3589,11 @@ void CopyShelf::ShowMenu(bool from_tray) {
   add(kCmdKeepOpen, L"棚を画面に留める", place_.open_pinned, enabled_);
   add(kCmdHome, L"元の場所（右下）に戻す", false,
       place_.has_position || place_.has_panel_pos || place_.has_panel_size);
-  add(kCmdCloseAll, L"カードをすべて閉じる", false, !model_.empty());
+  // Pinned cards stay (they are closed one by one with 消す).
+  const size_t pinned_count = model_.PinnedCount();
+  add(kCmdCloseAll,
+      pinned_count == 0 ? L"カードをすべて閉じる" : L"留めていないカードを閉じる",
+      false, model_.size() > pinned_count);
   ::AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
   add(kCmdToggle, L"コピー棚を使う", enabled_, true);
   add(kCmdSettings, L"設定を開く…", false, true);
@@ -3531,7 +3628,7 @@ void CopyShelf::ShowMenu(bool from_tray) {
     }
     case kCmdCloseAll:
       EndEdit(false, /*relayout=*/false);
-      model_.Clear();
+      model_.ClearUnpinned();
       AfterModelChange();
       break;
     case kCmdToggle: {
@@ -3564,18 +3661,8 @@ void CopyShelf::ShowCardMenu(uint64_t id) {
   add(kCmdCardCopy, L"コピーする", true);
   if (CanEdit(*card)) add(kCmdCardEdit, L"書き換える", true);
   ::AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-  add(kCmdCardRed, card->red_pin ? L"留めるのをやめる" : L"この棚に留める",
+  add(kCmdCardPin, card->pinned ? L"留めるのをやめる" : L"この棚に留める",
       true);
-  if (card->kind == CardKind::kText) {
-    if (card->blue_pin) {
-      add(kCmdCardBlue, L"ずっと保存をやめる", true);
-    } else if (CanBluePin(WideToUtf8(TrimPinText(card->text)))) {
-      add(kCmdCardBlue, L"ずっと保存（コピー候補にも出す）", true);
-    } else {
-      add(kCmdCardBlue, L"ずっと保存（改行のある文や長い文はできません）",
-          false);
-    }
-  }
   ::AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
   add(kCmdCardRemove, L"消す", true);
 
@@ -3593,11 +3680,8 @@ void CopyShelf::ShowCardMenu(uint64_t id) {
       case kCmdCardEdit:
         StartEdit(id, nullptr);
         break;
-      case kCmdCardRed:
-        ToggleRedPin(id);
-        break;
-      case kCmdCardBlue:
-        ToggleBluePin(id);
+      case kCmdCardPin:
+        TogglePin(id);
         break;
       case kCmdCardRemove:
         RemoveCard(id);
@@ -3649,22 +3733,12 @@ void CopyShelf::UpdateTip() {
   const ShelfCard* card = hover_id_ != 0 ? model_.Find(hover_id_) : nullptr;
   const int slot = card != nullptr ? SlotOfId(card->id) : -1;
   if (slot >= 0 && !anim_ && edit_ == nullptr &&
-      (hover_part_ == Part::kRedPin || hover_part_ == Part::kBluePin)) {
+      hover_part_ == Part::kPin) {
     id = card->id;
     part = hover_part_;
-    if (part == Part::kRedPin) {
-      rect = RedPinRect(slot);
-      text = card->red_pin ? L"留めるのをやめる" : L"この棚に留める";
-    } else {
-      rect = BluePinRect(slot);
-      if (card->blue_pin) {
-        text = L"ずっと保存をやめる";
-      } else if (BlueLooksPossible(*card)) {
-        text = L"ずっと保存（コピー候補にも出ます）";
-      } else {
-        text = L"改行のある文や長い文は、ずっと保存できません";
-      }
-    }
+    rect = PinRect(slot);
+    text = card->pinned ? L"留めるのをやめる"
+                        : L"この棚に留める（再起動しても残ります）";
   }
   if (id == tip_id_ && part == tip_part_ && text == tip_text_ &&
       ::EqualRect(&rect, &tip_rect_)) {
@@ -3778,7 +3852,6 @@ LRESULT CopyShelf::OnHost(UINT msg, WPARAM wp, LPARAM lp) {
   }
   if (msg != 0 && msg == reload_msg_) {
     RefreshSettings();
-    SyncBluePinsFromFile();
     Layout();
     return 0;
   }
@@ -3933,8 +4006,7 @@ LRESULT CopyShelf::OnPanel(UINT msg, WPARAM wp, LPARAM lp) {
           case Part::kBody:
             cursor = IDC_HAND;  // drag out, or click to copy
             break;
-          case Part::kRedPin:
-          case Part::kBluePin:
+          case Part::kPin:
             cursor = IDC_HAND;  // click: pin on / off
             break;
           case Part::kText:
@@ -4058,11 +4130,8 @@ LRESULT CopyShelf::OnPanel(UINT msg, WPARAM wp, LPARAM lp) {
         case Part::kText:
           StartEdit(id, &pt);
           break;
-        case Part::kRedPin:
-          ToggleRedPin(id);
-          break;
-        case Part::kBluePin:
-          ToggleBluePin(id);  // explains it when the text cannot be saved
+        case Part::kPin:
+          TogglePin(id);
           break;
         default:
           break;

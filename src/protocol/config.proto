@@ -357,8 +357,9 @@ message Config {
   // sakiyomi copy shelf (コピー棚, Windows): a small handle at a screen edge
   // (bottom right at first) and, next to it, a shelf with what the user just
   // copied (text, files, pictures) as cards that can be dragged into any app,
-  // clicked to copy again, pinned or closed. Cards are in RAM only (a file
-  // card keeps only the path). Runs in its own process, mozc_broker.exe
+  // clicked to copy again, pinned or closed. Cards are in RAM only, except
+  // pinned ones (copy_shelf_pins.txt; a file card keeps only the path). Runs
+  // in its own process, mozc_broker.exe
   // --mode=copy_shelf.
   optional bool run_with_you_copy_shelf = 1096 [default = true];
   // Seconds the shelf stays open after a copy before it slides back to the

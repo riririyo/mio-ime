@@ -329,23 +329,6 @@ void InitializeCandidateRubyFontComboBox(QComboBox *combo_box) {
   combo_box->setCurrentIndex(0);
 }
 
-// The blue push pin of the copy shelf ("ずっと保存"), drawn like on the shelf:
-// a round head with a needle down to the left.
-QPixmap MakeBluePinPixmap(qreal ratio) {
-  constexpr int kSize = 18;
-  QPixmap pixmap(static_cast<int>(kSize * ratio), static_cast<int>(kSize * ratio));
-  pixmap.setDevicePixelRatio(ratio);
-  pixmap.fill(Qt::transparent);
-  QPainter painter(&pixmap);
-  painter.setRenderHint(QPainter::Antialiasing, true);
-  const QColor blue(0x2F, 0x5B, 0xEA);
-  painter.setPen(QPen(blue, 2.0, Qt::SolidLine, Qt::RoundCap));
-  painter.drawLine(QPointF(11.0, 7.0), QPointF(3.0, 15.0));
-  painter.setBrush(blue);
-  painter.drawEllipse(QPointF(11.0, 7.0), 5.0, 5.0);
-  return pixmap;
-}
-
 }  // namespace
 
 namespace mozc {
@@ -1016,8 +999,7 @@ ConfigDialog::ConfigDialog()
     rwy_dependents_.push_back(add_note(
         helpers_layout,
         QStringLiteral("「こぴー」と打つと、最近コピーした文が変換の候補に出ます。"
-                       "覚えておくのはメモリーの中だけで、下の「ずっと保存」だけが"
-                       "保存されます。"),
+                       "覚えておくのはメモリーの中だけで、保存はしません。"),
         0));
   }
 
@@ -1035,8 +1017,8 @@ ConfigDialog::ConfigDialog()
              QStringLiteral(
                  "コピーした文字・ファイル・画像が、画面の端の小さな取っ手から"
                  "開く棚に並びます。ドラッグして別のアプリに入れたり、クリックで"
-                 "もう一度コピーできます。棚のカードは保存せず、PCを再起動すると"
-                 "消えます。取っ手の右クリックやタスクトレイのアイコンからも"
+                 "もう一度コピーできます。画鋲で留めていないカードは保存せず、PCを"
+                 "再起動すると消えます。取っ手の右クリックやタスクトレイのアイコンからも"
                  "オン/オフできます。"),
              24);
     auto* shelf_row = new QHBoxLayout();
@@ -1058,27 +1040,12 @@ ConfigDialog::ConfigDialog()
              QStringLiteral("ダウンロードが終わったファイルを棚に加えます。"
                             "棚は開かず、取っ手の数字が増えます。"),
              24);
-    // Blue pins (コピー候補 for good; the shelf's blue pin "ずっと保存" adds
-    // and removes lines here too; shown with the same blue pin mark).
-    auto* pins_row = new QHBoxLayout();
-    auto* pin_mark = new QLabel(rwy_page);
-    pin_mark->setPixmap(MakeBluePinPixmap(pin_mark->devicePixelRatioF()));
-    pin_mark->setToolTip(QStringLiteral("コピー棚の青いピン「ずっと保存」"));
-    pins_row->addWidget(pin_mark);
-    pins_row->addWidget(new QLabel(
-        QStringLiteral("<b>ずっと保存するコピー</b>（青いピン）"), rwy_page));
-    pins_row->addStretch(1);
-    shelf_layout->addLayout(pins_row);
+    // The shelf's one pin (round 15): what it keeps is on the shelf
+    // itself (copy_shelf_pins.txt), so there is nothing to edit here.
     add_note(shelf_layout,
-             QStringLiteral(
-                 "1行に1つ書きます。コピー棚で青いピン「ずっと保存」を押した"
-                 "文もここに入ります。ここに書いた文だけが保存され、"
-                 "「こぴー」と打つとコピー候補に出ます。赤いピン「この棚に留める」"
-                 "は棚の中だけで、保存しません。"),
-             0);
-    copy_pins_edit_ = new QPlainTextEdit(rwy_page);
-    copy_pins_edit_->setMaximumHeight(80);
-    shelf_layout->addWidget(copy_pins_edit_);
+             QStringLiteral("棚の画鋲を押した項目は、再起動しても棚に残ります"
+                            "（変換候補には出ません）。"),
+             24);
   }
 
   // Monthly recap (月末まとめ): only counts are kept, on this PC.
@@ -1327,8 +1294,9 @@ ConfigDialog::ConfigDialog()
             "フォルダーにあります。学習した内容：continuation_learned.tsv、"
             "出さないと決めた言葉：continuation_suppress.tsv、貼って覚えさせた"
             "言葉のつながり：continuation_personal.tsv、アプリごとの数字の書き方："
-            "number_style_learned.tsv、自分の情報：my_info.tsv、ずっと保存する"
-            "コピー：copy_pins.tsv、モジレコ：typing_history.dat、月末まとめ："
+            "number_style_learned.tsv、自分の情報：my_info.tsv、コピー棚に"
+            "留めた項目：copy_shelf_pins.txt と copy_shelf_pins フォルダー、"
+            "モジレコ：typing_history.dat、月末まとめ："
             "monthly_recap.dat と monthly_recap_archive.dat。<br>アプリごとに続きの言葉を止めるには、"
             "app_tone_user.tsv に「off&lt;TAB&gt;実行ファイル名」と1行書きます。"),
         0);
@@ -1380,8 +1348,6 @@ ConfigDialog::ConfigDialog()
                    this, [rwy_changed](int) { rwy_changed(); });
   QObject::connect(my_info_table_, &QTableWidget::itemChanged, this,
                    [rwy_changed](QTableWidgetItem*) { rwy_changed(); });
-  QObject::connect(copy_pins_edit_, &QPlainTextEdit::textChanged, this,
-                   [rwy_changed]() { rwy_changed(); });
   // "mozc_tool --mode=config_dialog --config_tab=run_with_you" opens this
   // tab; "--config_tab=my_info" (language bar item "自分の情報") also scrolls
   // to the table.
@@ -2002,7 +1968,7 @@ bool ConfigDialog::Update() {
 #endif  // _WIN32
 
 #ifdef _WIN32
-  // The copy shelf reads the settings (and copy_pins.tsv) again; it is
+  // The copy shelf reads the settings again; it is
   // started here when it was just turned on.
   win32::copy_shelf::NotifySettingsChanged(config.run_with_you_copy_shelf());
 #endif  // _WIN32
@@ -10649,28 +10615,6 @@ void ConfigDialog::LoadRunWithYouFiles() {
         r, 2, new QTableWidgetItem(has ? custom[i].value : QString()));
   }
   my_info_table_->resizeColumnsToContents();
-
-  // Pinned copy-history items.
-  const std::string pins_path = FileUtil::JoinPath(
-      SystemUtil::GetUserProfileDirectory(), "copy_pins.tsv");
-  const auto pins = FileUtil::GetContents(pins_path);
-  QStringList pin_lines;
-  if (pins.ok()) {
-    size_t pos = 0;
-    const std::string& text = *pins;
-    while (pos < text.size()) {
-      size_t eol = text.find('\n', pos);
-      if (eol == std::string::npos) eol = text.size();
-      std::string line = text.substr(pos, eol - pos);
-      pos = eol + 1;
-      if (!line.empty() && line.back() == '\r') line.pop_back();
-      if (line.empty() || line[0] == '#') continue;
-      pin_lines.push_back(QString::fromUtf8(RwyUnescape(line)));
-    }
-  }
-  copy_pins_loaded_ = pin_lines;
-  QSignalBlocker pins_blocker(copy_pins_edit_);
-  copy_pins_edit_->setPlainText(pin_lines.join(QStringLiteral("\n")));
 }
 
 void ConfigDialog::SaveRunWithYouFiles() const {
@@ -10702,50 +10646,6 @@ void ConfigDialog::SaveRunWithYouFiles() const {
     FileUtil::SetContents(info_path, info).IgnoreError();
   } else {
     FileUtil::UnlinkIfExists(info_path).IgnoreError();
-  }
-
-  // copy_pins.tsv: one pinned text per line. Lines that the copy shelf's
-  // blue pin added while this dialog was open are kept (the list here was
-  // read before them); lines removed here are removed.
-  const std::string pins_path = FileUtil::JoinPath(
-      SystemUtil::GetUserProfileDirectory(), "copy_pins.tsv");
-  QStringList pin_list;
-  for (const QString& line :
-       copy_pins_edit_->toPlainText().split(QLatin1Char('\n'))) {
-    const QString trimmed = line.trimmed();
-    if (trimmed.isEmpty() || pin_list.contains(trimmed)) continue;
-    pin_list.push_back(trimmed);
-  }
-  if (const auto now = FileUtil::GetContents(pins_path); now.ok()) {
-    size_t pos = 0;
-    const std::string& text = *now;
-    while (pos < text.size()) {
-      size_t eol = text.find('\n', pos);
-      if (eol == std::string::npos) eol = text.size();
-      std::string line = text.substr(pos, eol - pos);
-      pos = eol + 1;
-      if (!line.empty() && line.back() == '\r') line.pop_back();
-      if (line.empty() || line[0] == '#') continue;
-      const QString added = QString::fromUtf8(RwyUnescape(line)).trimmed();
-      if (added.isEmpty() || copy_pins_loaded_.contains(added) ||
-          pin_list.contains(added)) {
-        continue;
-      }
-      pin_list.push_back(added);
-    }
-  }
-  std::string pins =
-      "# sakiyomi: pinned copy-history items (one per line).\n";
-  bool any_pin = false;
-  for (const QString& trimmed : pin_list) {
-    pins += RwyEscape(trimmed.toStdString()) + "\n";
-    any_pin = true;
-  }
-  copy_pins_loaded_ = pin_list;
-  if (any_pin) {
-    FileUtil::SetContents(pins_path, pins).IgnoreError();
-  } else {
-    FileUtil::UnlinkIfExists(pins_path).IgnoreError();
   }
 }
 
