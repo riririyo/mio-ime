@@ -1843,12 +1843,14 @@ void CopyShelf::PositionEdit() {
     EndEdit(false, /*relayout=*/false);
     return;
   }
-  RECT r = SlotRect(slot);
+  const RECT r = SlotRect(slot);
   const RECT body = BodyRect();
   if (r.top < body.top) {
-    scroll_ = std::clamp(scroll_ - (body.top - r.top), 0, MaxScroll());
+    scroll_ = std::clamp(scroll_ - static_cast<int>(body.top - r.top), 0,
+                         MaxScroll());
   } else if (r.bottom > body.bottom) {
-    scroll_ = std::clamp(scroll_ + (r.bottom - body.bottom), 0, MaxScroll());
+    scroll_ = std::clamp(scroll_ + static_cast<int>(r.bottom - body.bottom),
+                         0, MaxScroll());
   }
   const RECT er = EditRect(slot);
   ::SetWindowPos(edit_, nullptr, er.left, er.top, er.right - er.left,
