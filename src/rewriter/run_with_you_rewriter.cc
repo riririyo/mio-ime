@@ -525,10 +525,12 @@ bool AtSentenceStart(const ConversionRequest& request,
   absl::string_view before = request.context().preceding_text();
   std::string history;
   if (before.empty() && segments.history_segments_size() > 0) {
-    history = segments.history_segment(segments.history_segments_size() - 1)
-                  .candidate(0)
-                  .value;
-    before = history;
+    const Segment& last =
+        segments.history_segment(segments.history_segments_size() - 1);
+    if (last.candidates_size() > 0) {
+      history = last.candidate(0).value;
+      before = history;
+    }
   }
   while (!before.empty() && (before.back() == ' ' || before.back() == '\n' ||
                              before.back() == '\t')) {

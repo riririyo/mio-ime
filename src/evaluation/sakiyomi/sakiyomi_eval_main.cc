@@ -82,6 +82,12 @@
 #include "data_manager/oss/oss_data_manager.h"
 #include "engine/engine.h"
 #include "evaluation/sakiyomi/small_lm_http_backend.h"
+#include "absl/time/clock.h"
+#include "absl/time/time.h"
+#include "base/clock.h"
+#include "prediction/continuation_decoder.h"
+#include "prediction/personal_memory.h"
+#include "prediction/recent_typed_text.h"
 #include "prediction/small_lm.h"
 #include "prediction/topic_memory.h"
 #include "protocol/candidate_window.pb.h"
@@ -92,6 +98,7 @@
 #include <thread>
 #include "session/session.h"
 #include "session/session_handler.h"
+#include "session/typing_history.h"
 #include "session/zenz_client_factory.h"
 #include "session/zenz_live_corrector.h"
 #include "zenz_scorer/llama_http_client.h"
@@ -314,6 +321,10 @@ struct Stats {
   int ctx_cases = 0;
   int ctx_ok = 0;
   int ctx_base_ok = 0;
+  std::map<std::string, int> ctx_run_cases;
+  std::map<std::string, int> ctx_run_ok;
+  int ctx_privacy_runs = 0;
+  int ctx_privacy_same = 0;
   // typo fix
   int typo_cases = 0;
   int typo_fixed = 0;
@@ -497,8 +508,16 @@ class Evaluator {
     request.set_zero_query_suggestion(on);
     config.set_run_with_you_continuation(on);
     config.set_run_with_you_inline_completion(config_name_ != "cont" && on);
+    if (plain_mode_) {
+      // 標準変換, as SessionHandler sets it up from the language bar.
+      config.set_run_with_you_plain_mode(true);
+      request.set_zero_query_suggestion(false);
+    }
+    saved_config_ = config;
     session_->SetRequest(request);
-    session_->SetConfig(config);
+    session_->SetConfig(
+        *SessionHandler::PlainModeConfig(
+            std::make_shared<const config::Config>(config)));
     auto table = std::make_shared<composer::Table>();
     table->InitializeWithRequestAndConfig(request, config);
     session_->SetTable(table);
@@ -678,6 +697,7 @@ class Evaluator {
       *cb.mutable_input()->mutable_command() = sc;
       FillContext(&cb);
       session_->SendCommand(&cb);
+      ObserveResult(cb);
       if (!cb.output().has_preedit() && !cb.output().has_result()) break;
       *cmd = cb;
       if (sc.type() == commands::SessionCommand::APPLY_ZENZ_LIVE_CORRECTION) {
@@ -713,6 +733,7 @@ class Evaluator {
       session_->SendCommand(&cb);
       Latencies("callback").push_back(
           std::chrono::duration<double, std::micro>(SteadyClock::now() - t0).count());
+      ObserveResult(cb);
       if (!cb.output().has_preedit() && !cb.output().has_result()) return;
       *cmd = cb;
     }
@@ -728,6 +749,7 @@ class Evaluator {
     session_->SendKey(&cmd);
     Latencies("key").push_back(
         std::chrono::duration<double, std::micro>(SteadyClock::now() - t0).count());
+    ObserveResult(cmd);
     std::optional<commands::SessionCommand> inline_refresh;
     if (cmd.output().has_inline_completion_callback()) {
       inline_refresh = cmd.output().inline_completion_callback().session_command();
@@ -745,6 +767,7 @@ class Evaluator {
       *cb.mutable_input()->mutable_command() = *inline_refresh;
       FillContext(&cb);
       session_->SendCommand(&cb);
+      ObserveResult(cb);
       if (cb.output().has_preedit()) cmd = cb;
     }
     return cmd.output();
@@ -756,6 +779,7 @@ class Evaluator {
     cmd.mutable_input()->mutable_key()->set_special_key(key);
     FillContext(&cmd);
     session_->SendKey(&cmd);
+    ObserveResult(cmd);
     RunCallbacks(&cmd);
     return cmd.output();
   }
@@ -768,6 +792,7 @@ class Evaluator {
     cmd.mutable_input()->mutable_command()->set_id(id);
     FillContext(&cmd);
     session_->SendCommand(&cmd);
+    ObserveResult(cmd);
     return cmd.output();
   }
 
@@ -775,6 +800,7 @@ class Evaluator {
     commands::Command cmd;
     FillContext(&cmd);
     session_->Commit(&cmd);
+    ObserveResult(cmd);
     return cmd.output();
   }
 
@@ -1078,17 +1104,27 @@ class Evaluator {
   }
 
   // Context check, as a person would do it: a sentence is typed and
-  // committed unit by unit (so the topic memory, the history and the text
-  // field get it through the real commit path), then a phrase with a
-  // homophone is typed (live conversion, Zenz settled on the last key when
-  // Zenz is on) and converted with Space. Three runs per case:
-  //   none  - fresh session, empty field, empty topic memory
-  //   field - the sentence is only in the text field (preceding_text), the
-  //           topic memory is empty (what the cursor context alone does)
-  //   typed - the sentence was typed and committed before
+  // committed unit by unit (so the topic memory, モジレコ and the text field
+  // get it through the real commit path), then a phrase with a homophone is
+  // typed key by key (live conversion, Zenz settled on the last key when
+  // Zenz is on) and converted with Space. Runs per case:
+  //   none        fresh session, empty field, empty memories
+  //   field       the sentence is only in the text field (preceding_text)
+  //   same_field  typed and committed in the same field (the field keeps it)
+  //   same_app    typed in the same application, then a new (empty) field
+  //   other_app   typed in another application (slack.exe)
+  //   old         typed in the same application 45 minutes earlier
+  //   same_app_off  as same_app with モジレコ off (topic memory only)
+  // Privacy runs (must give the same first candidate as their baseline):
+  //   password    typed in a password field          (baseline none)
+  //   excluded    typed in an app on モジレコ's list  (baseline none)
+  //   plain_feed  typed in 標準変換                    (baseline none)
+  //   plain_field / plain_use  probe in 標準変換 with the sentence only in
+  //               the field / after typing it           (baseline plain_none)
   // The result is the rank of `want` among the candidates of the first
   // segment after Space (a candidate that starts with `want` counts), and
-  // the rank of `rival`.
+  // the rank of `rival`. A neutral case has no `want`: its first candidate
+  // must stay what it is with nothing before.
   struct CtxUnit {
     const char* romaji;
     const char* target;  // what the person picks for this unit
@@ -1097,9 +1133,16 @@ class Evaluator {
     const char* name;
     std::vector<CtxUnit> before;
     const char* probe;  // romaji of the phrase to convert
-    const char* want;
+    const char* want;   // "" for a neutral case
     const char* rival;
     bool control;  // `want` is the usual answer and must stay first
+  };
+
+  class OffsetClock : public ClockInterface {
+   public:
+    absl::Time GetAbslTime() override { return absl::Now() + offset; }
+    absl::TimeZone GetTimeZone() override { return absl::LocalTimeZone(); }
+    absl::Duration offset = absl::ZeroDuration();
   };
 
   static bool IsKanaOrPunct(absl::string_view s) {
@@ -1110,6 +1153,33 @@ class Evaluator {
       }
     }
     return true;
+  }
+
+  // モジレコ in the harness: what SessionHandler::ObserveTypingHistory does
+  // with a committed result (the harness drives the session directly).
+  void ObserveResult(const commands::Command& cmd) {
+    if (!observe_typing_) return;
+    const commands::Output& o = cmd.output();
+    if (!o.has_result() || o.result().value().empty()) return;
+    const commands::Context::InputFieldType type =
+        session_->context().composer().GetInputFieldType();
+    const bool mask = SessionHandler::ShouldMaskTypingHistory(
+        cmd.input().context(), &saved_config_, type);
+    session::TypingHistory::RecordTyped(
+        o.result().value(), app_, mask,
+        SessionHandler::TypingHistoryTopicOk(cmd.input().context(),
+                                             &saved_config_, type, app_,
+                                             mask));
+  }
+
+  void SwitchFieldType(commands::Context::InputFieldType type) {
+    commands::Command cmd;
+    cmd.mutable_input()->set_type(commands::Input::SEND_COMMAND);
+    cmd.mutable_input()->mutable_command()->set_type(
+        commands::SessionCommand::SWITCH_INPUT_FIELD_TYPE);
+    FillContext(&cmd);
+    cmd.mutable_input()->mutable_context()->set_input_field_type(type);
+    session_->SendCommand(&cmd);
   }
 
   // Types and commits one unit; returns what was committed.
@@ -1139,42 +1209,72 @@ class Evaluator {
     return v;
   }
 
-  // Types the probe, converts it; fills a one-line summary.
-  void Probe(const CtxCase& c, const std::string& run, bool* ok_out,
-             std::string* line) {
+  struct ProbeResult {
+    std::string live;
+    std::string converted;
+    std::string first;  // first candidate of the first segment
+    int want_rank = -1;
+    int rival_rank = -1;
+    std::string top;
+  };
+
+  // Types the probe and converts it.
+  ProbeResult Probe(const CtxCase& c, const std::string& want) {
+    ProbeResult r;
     commands::Output out;
     const size_t n = strlen(c.probe);
     for (size_t k = 0; k < n; ++k) {
       out = SendChar(c.probe[k], zenz_ && k + 1 == n);
     }
-    const std::string live = PreeditValue(out);
+    r.live = PreeditValue(out);
     commands::Command conv;
     FillContext(&conv);
     session_->Convert(&conv);
-    std::string converted;
     for (const auto& seg : conv.output().preedit().segment()) {
-      converted += seg.value();
+      r.converted += seg.value();
     }
-    int want_rank = -1;
-    int rival_rank = -1;
-    std::string top;
-    int r = 0;
+    int i = 0;
     for (const auto& w : conv.output().all_candidate_words().candidates()) {
       const std::string& v = w.value();
-      if (r < 5) absl::StrAppend(&top, r == 0 ? "" : ",", v);
-      if (want_rank < 0 && absl::StartsWith(v, c.want)) want_rank = r + 1;
-      if (rival_rank < 0 && absl::StartsWith(v, c.rival)) rival_rank = r + 1;
-      ++r;
+      if (i == 0) r.first = v;
+      if (i < 5) absl::StrAppend(&r.top, i == 0 ? "" : ",", v);
+      if (!want.empty() && r.want_rank < 0 && absl::StartsWith(v, want)) {
+        r.want_rank = i + 1;
+      }
+      if (r.rival_rank < 0 && absl::StartsWith(v, c.rival)) {
+        r.rival_rank = i + 1;
+      }
+      ++i;
+    }
+    if (r.first.empty() && conv.output().preedit().segment_size() > 0) {
+      r.first = conv.output().preedit().segment(0).value();
     }
     SendSpecial(commands::KeyEvent::ESCAPE);
     SendSpecial(commands::KeyEvent::ESCAPE);
-    const bool ok = want_rank == 1;
-    *ok_out = ok;
-    *line = absl::StrCat(
-        c.name, "\t", run, "\t", live, "\t", converted, "\t",
-        want_rank < 0 ? std::string("-") : absl::StrCat(want_rank), "\t",
-        rival_rank < 0 ? std::string("-") : absl::StrCat(rival_rank), "\t",
-        top, "\t", ok ? "ok" : "MISS");
+    return r;
+  }
+
+  // Forgets everything a run may have left: topic memory, モジレコ, the
+  // per-application choice, the converter's history and the clock offset.
+  void ResetContextState(OffsetClock* clock) {
+    prediction::TopicMemory::Global().Clear();
+    session::TypingHistory::Clear();
+    prediction::AppConversionMemory::Global().Clear();
+    for (const commands::Input::CommandType type :
+         {commands::Input::CLEAR_USER_HISTORY,
+          commands::Input::CLEAR_USER_PREDICTION}) {
+      commands::Command cmd;
+      cmd.mutable_input()->set_type(type);
+      handler_->EvalCommand(&cmd);
+    }
+    clock->offset = absl::ZeroDuration();
+    field_text_.clear();
+    last_output_.Clear();
+    app_ = "notepad.exe";
+  }
+
+  static std::string Rank(int r) {
+    return r < 0 ? std::string("-") : absl::StrCat(r);
   }
 
   void ContextPass() {
@@ -1192,8 +1292,44 @@ class Evaluator {
     const std::vector<CtxUnit> boki = {
         {"boki", "簿記"}, {"no", "の"}, {"shiken", "試験"}, {"wo", "を"},
         {"uketa", "受けた"}, {".", "。"}};
+    const std::vector<CtxUnit> walk = {
+        {"inu", "犬"}, {"to", "と"}, {"sanpo", "散歩"}, {"shita", "した"},
+        {".", "。"}};
+    const std::vector<CtxUnit> live = {
+        {"ongaku", "音楽"}, {"no", "の"}, {"raibu", "ライブ"}, {"no", "の"},
+        {"chiketto", "チケット"}, {"wo", "を"}, {"katta", "買った"},
+        {".", "。"}};
+    const std::vector<CtxUnit> seminar = {
+        {"semina-", "セミナー"}, {"no", "の"}, {"koushi", "講師"},
+        {"wo", "を"}, {"tanomareta", "頼まれた"}, {".", "。"}};
+    const std::vector<CtxUnit> factory = {
+        {"koujou", "工場"}, {"de", "で"}, {"seizou", "製造"},
+        {"rain", "ライン"}, {"wo", "を"}, {"mita", "見た"}, {".", "。"}};
+    const std::vector<CtxUnit> meeting = {
+        {"kaigi", "会議"}, {"de", "で"}, {"hanasu", "話す"},
+        {"chansu", "チャンス"}, {"ga", "が"}, {"kita", "来た"}, {".", "。"}};
+    const std::vector<CtxUnit> daily = {
+        {"gohan", "ご飯"}, {"wo", "を"}, {"tabeta", "食べた"}, {".", "。"}};
+    const std::vector<CtxUnit> neutral = {
+        {"ashita", "明日"}, {"no", "の"}, {"asa", "朝"}, {"eki", "駅"},
+        {"de", "で"}, {"aou", "会おう"}, {".", "。"}};
+    const std::vector<CtxUnit> greeting = {
+        {"yoroshiku", "よろしく"}, {"onegaishimasu", "お願いします"},
+        {".", "。"}};
     const CtxCase cases[] = {
+        {"walk>kouen", walk, "kouenniikitai", "公園", "公演", false},
+        {"live>kouen", live, "kouengatanoshimi", "公演", "公園", false},
+        {"seminar>kouen", seminar, "kouennojunbiwosuru", "講演", "公園",
+         false},
+        {"factory>kikai", factory, "kikaigaugokanai", "機械", "機会", false},
+        {"meeting>kikai", meeting, "kikaiwomatsu", "機会", "機械", false},
+        {"nothing>kinou_busy", {}, "kinouhaisogashikatta", "昨日", "機能",
+         true},
+        {"daily>kinou_busy", daily, "kinouhaisogashikatta", "昨日", "機能",
+         true},
         {"settings>kinou", settings, "kinouwofuyashitai", "機能", "昨日", false},
+        {"settings>kinou_past", settings, "kinouhatsukaenakatta", "機能",
+         "昨日", false},
         {"app>kinou", app, "kinouwofuyashitai", "機能", "昨日", false},
         {"settings>kinou_control", settings, "kinouhaisogashikatta", "昨日",
          "機能", true},
@@ -1201,41 +1337,109 @@ class Evaluator {
          "資格的", false},
         {"boki>shikakuteki", boki, "shikakutekiniyuurida", "資格的", "視覚的",
          false},
+        {"neutral>kouen", neutral, "kouenniikou", "", "公演", false},
+        {"neutral>kikai", neutral, "kikaigaaru", "", "機会", false},
+        {"greeting>kinou", greeting, "kinougaaru", "", "昨日", false},
     };
+    OffsetClock clock;
+    Clock::SetClockForUnitTest(&clock);
+    session::TypingHistory::Apply(true, 1440, "keepass.exe");
+    const char* const kRuns[] = {
+        "none",     "field",      "same_field", "same_app",
+        "other_app", "old",       "same_app_off", "password",
+        "excluded", "plain_feed", "plain_none", "plain_field",
+        "plain_use"};
     for (const CtxCase& c : cases) {
       ++stats_.ctx_cases;
       std::string before_text;
       for (const CtxUnit& u : c.before) before_text += u.target;
-      for (const char* run : {"none", "field", "typed"}) {
+      std::map<std::string, std::string> first_of;
+      for (const char* run_name : kRuns) {
+        const std::string run = run_name;
+        const bool plain_probe = absl::StartsWith(run, "plain_") &&
+                                 run != "plain_feed";
+        ResetContextState(&clock);
+        session::TypingHistory::Apply(run != "same_app_off", 1440,
+                                      "keepass.exe");
+        observe_typing_ = true;
+        plain_mode_ = run == "plain_feed";
         SetupSession();
-        prediction::TopicMemory::Global().Clear();
-        field_text_.clear();
-        app_ = "notepad.exe";
-        last_output_.Clear();
         std::string committed;
-        if (std::string(run) == "field") {
+        const bool types =
+            run != "none" && run != "field" && run != "plain_none" &&
+            run != "plain_field";
+        if (run == "field" || run == "plain_field") {
           field_text_ = before_text;
           committed = before_text;
-        } else if (std::string(run) == "typed") {
+        } else if (types) {
+          if (run == "other_app") app_ = "slack.exe";
+          if (run == "excluded") app_ = "keepass.exe";
+          if (run == "password") SwitchFieldType(commands::Context::PASSWORD);
           for (const CtxUnit& u : c.before) committed += CommitUnit(u);
+          if (run == "password") SwitchFieldType(commands::Context::NORMAL);
+          app_ = "notepad.exe";
+          if (run != "same_field" && run != "plain_use") field_text_.clear();
+          if (run == "old") clock.offset = absl::Minutes(45);
+        }
+        if (plain_probe || run == "plain_feed") {
+          // A new session for the probe (標準変換 on / off again); the
+          // memories are process-wide and stay.
+          plain_mode_ = plain_probe;
+          const std::string field = field_text_;
+          SetupSession();
+          field_text_ = field;
         }
         std::string topics;
         for (const auto& [w, wt] : prediction::TopicMemory::Global().Topics(
-                 static_cast<int64_t>(std::time(nullptr)), 8, app_)) {
+                 prediction::ContinuationDecoder::NowSeconds(), 8, app_)) {
           absl::StrAppend(&topics, topics.empty() ? "" : ",", w);
         }
-        bool ok = false;
-        std::string line;
-        Probe(c, run, &ok, &line);
-        if (std::string(run) == "none" && ok) ++stats_.ctx_base_ok;
-        if (std::string(run) == "typed" && ok) ++stats_.ctx_ok;
+        std::string recent;
+        for (const auto& [w, wt] :
+             prediction::RecentTypedText::Global().WeightedWords(
+                 absl::ToUnixMillis(Clock::GetAbslTime()), app_, 8)) {
+          absl::StrAppend(&recent, recent.empty() ? "" : ",", w,
+                          absl::StrFormat(":%.2f", wt));
+        }
+        // Neutral cases: the first candidate with nothing before is wanted.
+        std::string want = c.want;
+        if (want.empty() && run != "none") want = first_of["none"];
+        const ProbeResult r = Probe(c, want);
+        first_of[run] = r.first;
+        std::string verdict;
+        std::string baseline;
+        if (run == "password" || run == "excluded" || run == "plain_feed") {
+          baseline = "none";
+        } else if (run == "plain_field" || run == "plain_use") {
+          baseline = "plain_none";
+        }
+        if (!baseline.empty()) {
+          const bool same = r.first == first_of[baseline];
+          verdict = same ? "same" : "DIFF";
+          if (same) ++stats_.ctx_privacy_same;
+          ++stats_.ctx_privacy_runs;
+        } else if (want.empty()) {
+          verdict = "-";
+        } else {
+          verdict = r.want_rank == 1 ? "ok" : "MISS";
+          ++stats_.ctx_run_cases[run];
+          if (r.want_rank == 1) ++stats_.ctx_run_ok[run];
+        }
+        if (run == "none" && r.want_rank == 1) ++stats_.ctx_base_ok;
+        if (run == "same_field" && r.want_rank == 1) ++stats_.ctx_ok;
         stats_.ctx_lines.push_back(absl::StrCat(
-            line, "\tbefore=", committed, "\ttopics=", topics,
-            c.control ? "\t(control)" : ""));
+            c.name, "\t", run, "\t", r.live, "\t", r.converted, "\t",
+            Rank(r.want_rank), "\t", Rank(r.rival_rank), "\t", r.top, "\t",
+            verdict, "\tbefore=", committed, "\ttopics=", topics,
+            c.control ? "\t(control)" : "\t", "\trecent=", recent,
+            "\twant=", want));
       }
     }
-    prediction::TopicMemory::Global().Clear();
-    field_text_.clear();
+    observe_typing_ = false;
+    plain_mode_ = false;
+    ResetContextState(&clock);
+    session::TypingHistory::Apply(false, 1440, "");
+    Clock::SetClockForUnitTest(nullptr);
   }
 
   void TypoPass(const std::vector<Sentence>& sentences) {
@@ -1428,6 +1632,10 @@ class Evaluator {
   std::string config_name_;
   std::string pass_;
   std::unique_ptr<SessionHandler> handler_;
+  // Context check: feed モジレコ from committed results; 標準変換 sessions.
+  bool observe_typing_ = false;
+  bool plain_mode_ = false;
+  config::Config saved_config_;
   std::unique_ptr<session::Session> session_;
   std::string field_text_;
   std::string app_;
@@ -1578,7 +1786,13 @@ int main(int argc, char** argv) {
                     " controls_ok=", s.homo_control_ok);
   } else if (pass == "ctx") {
     absl::StrAppend(&line, " cases=", s.ctx_cases, " typed_first=", s.ctx_ok,
-                    " none_first=", s.ctx_base_ok);
+                    " none_first=", s.ctx_base_ok, " privacy_same=",
+                    s.ctx_privacy_same, "/", s.ctx_privacy_runs);
+    for (const auto& [run, n] : s.ctx_run_cases) {
+      const auto it = s.ctx_run_ok.find(run);
+      absl::StrAppend(&line, " ", run, "=",
+                      it == s.ctx_run_ok.end() ? 0 : it->second, "/", n);
+    }
   } else if (pass == "typo") {
     absl::StrAppend(&line, " typos=", s.typo_cases, " fixed=", s.typo_fixed,
                     " wrong=", s.typo_wrong, " clean_sentences=",

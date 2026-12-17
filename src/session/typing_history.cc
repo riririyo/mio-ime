@@ -566,8 +566,8 @@ void ApplyLocked(State& s, bool enabled, uint32_t retention_minutes,
   // Off: delete the file (also at the first call, in case it was switched
   // off while the server was not running).
   if (first) {
-    if (FileUtil::FileExists(FilePath()).ok() ||
-        FileUtil::FileExists(LegacyFilePath()).ok()) {
+    if (FileUtil::FileExists(TypingHistory::FilePath()).ok() ||
+        FileUtil::FileExists(TypingHistory::LegacyFilePath()).ok()) {
       s.delete_file = true;
       WakeWriterLocked(s);
     }

@@ -10053,6 +10053,9 @@ bool Session::CommitInternal(commands::Command* command,
 }
 
 bool Session::Commit(commands::Command* command) {
+  // sakiyomi: only what is really committed becomes topic words (nested
+  // inside SendKey / SendCommand the outer gate decides).
+  const prediction::ScopedTopicRecordGate topic_gate(&command->output());
   ZenzDebugOutput(absl::StrCat(
       "[zenz-feedback] Commit entered live_conversion_active=",
       ZenzBool(live_conversion_active_),
