@@ -2211,7 +2211,7 @@ void Session::EnsureIMEIsOn() {
 
 bool Session::SendCommand(commands::Command* command) {
   // sakiyomi: only what this command really commits becomes topic words.
-  const prediction::ScopedTopicRecordGate topic_gate(&command->output());
+  const prediction::ScopedTopicRecordGate topic_gate(command);
   if (command->input().has_command() &&
       command->input().command().type() ==
           commands::SessionCommand::REFRESH_INLINE_COMPLETION) {
@@ -2594,7 +2594,7 @@ bool Session::TestSendKey(commands::Command* command) {
 
 bool Session::SendKey(commands::Command* command) {
   // sakiyomi: only what this key really commits becomes topic words.
-  const prediction::ScopedTopicRecordGate topic_gate(&command->output());
+  const prediction::ScopedTopicRecordGate topic_gate(command);
   // sakiyomi: new gray text waits for a pause after the last key (a modifier
   // alone, such as a Shift press, does not count as typing).
   if (command->input().has_key()) {
@@ -10055,7 +10055,7 @@ bool Session::CommitInternal(commands::Command* command,
 bool Session::Commit(commands::Command* command) {
   // sakiyomi: only what is really committed becomes topic words (nested
   // inside SendKey / SendCommand the outer gate decides).
-  const prediction::ScopedTopicRecordGate topic_gate(&command->output());
+  const prediction::ScopedTopicRecordGate topic_gate(command);
   ZenzDebugOutput(absl::StrCat(
       "[zenz-feedback] Commit entered live_conversion_active=",
       ZenzBool(live_conversion_active_),

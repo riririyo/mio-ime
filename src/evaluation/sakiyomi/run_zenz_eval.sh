@@ -57,6 +57,35 @@ for tmo in ${SAKIYOMI_ZENZ_SWEEP:-180 300 500 800 1000}; do
   done
   SWEEP_FILES="$SWEEP_FILES $tmo=$RAW.t$tmo"
 done
+# Left context length (configuration zenz): every case of the own and the
+# colloquial set types into one long document, so Zenz gets up to N characters
+# of what came before. Zenz request latency (median / p95) and accuracy.
+LAT="$RAW.lat"
+for left in ${SAKIYOMI_ZENZ_LEFT_SWEEP:-24 100}; do
+  for spec in own:$D/conv_set.tsv colloquial_test:$D/conv_colloquial.tsv; do
+    name=${spec%%:*}; file=${spec#*:}
+    prof=$(mktemp -d)
+    "$BIN" --pass=conv --config=zenz --conv_set="$file" --conv_name="${name}@left$left" \
+      --conv_running_context --zenz_left_context="$left" \
+      --zenz_port="$PORT" --zenz_api_key="${SAKIYOMI_ZENZ_KEY:-}" --zenz_timeout_ms="${SAKIYOMI_ZENZ_TIMEOUT:-180}" \
+      --profile="$prof" --out="$LAT" 2>/dev/null >/dev/null
+    rm -rf "$prof"
+  done
+done
+{
+  echo
+  echo "### Zenz left context: latency and accuracy (one long document)"
+  echo
+  echo "| set | left chars | exact | cer | Zenz requests | timeouts | median ms | p95 ms |"
+  echo "|---|---|---|---|---|---|---|---|"
+  awk '
+    function kv(k,   i, a) { for (i = 1; i <= NF; i++) { split($i, a, "="); if (a[1] == k) return substr($i, length(k) + 2) } return "" }
+    / pass=conv / { s = kv("set"); ex[s] = kv("exact"); ce[s] = kv("cer"); order[++n] = s }
+    / pass=zenzstat / { s = kv("set"); rq[s] = kv("requests"); to[s] = kv("timeouts"); md[s] = kv("lat_med_ms"); p9[s] = kv("lat_p95_ms") }
+    END { for (i = 1; i <= n; i++) { s = order[i]; split(s, b, "@left"); printf "| %s | %s | %s | %s | %s | %s | %s | %s |\n", b[1], b[2], ex[s], ce[s], rq[s], to[s], md[s], p9[s] } }
+  ' "$LAT"
+} > "$REPORT.lat"
 python3 -I evaluation/sakiyomi/make_zenz_report.py "$RAW" $SWEEP_FILES > "$REPORT"
+cat "$REPORT.lat" >> "$REPORT"
 cat "$REPORT.ctx" >> "$REPORT"
 cat "$REPORT"

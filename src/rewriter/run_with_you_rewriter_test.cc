@@ -317,9 +317,13 @@ TEST_F(RunWithYouRewriterTest, TimeWordAtTheStartOfAPastSentence) {
   EXPECT_EQ(convert("", "べんりです"), "機能は");
   // Not at the start of a sentence.
   EXPECT_EQ(convert("この", "いそがしかった"), "機能は");
-  // About settings: the feature, even in the past tense.
+  // About settings: the feature, even in the past tense...
   EXPECT_EQ(convert("設定画面のオプションを開いた。", "つかえなかった"),
             "機能は");
+  EXPECT_EQ(convert("設定画面のオプションを開いた。", "なかった"), "機能は");
+  // ...but a busy day is still a day.
+  EXPECT_EQ(convert("設定画面のオプションを開いた。", "いそがしかった"),
+            "昨日は");
 }
 
 TEST_F(RunWithYouRewriterTest, ChoiceIsRememberedPerApplication) {

@@ -133,6 +133,12 @@ ABSL_FLAG(std::string, zenz_api_key, "",
 ABSL_FLAG(int32_t, zenz_timeout_ms, 180,
           "Timeout of one Zenz request (the IME default is 180)");
 ABSL_FLAG(std::string, tag, "", "Label written into the result line");
+ABSL_FLAG(int32_t, zenz_left_context, -1,
+          "Characters of left context Zenz may get (config "
+          "run_with_you_zenz_left_context_chars; -1 = the default)");
+ABSL_FLAG(bool, conv_running_context, false,
+          "pass=conv: a case without its own context gets the expected text "
+          "of the cases before it as the field text (a long document)");
 
 namespace mozc {
 namespace {
@@ -475,6 +481,10 @@ class Evaluator {
         config.set_run_with_you_zenz_topic(false);
       }
     }
+    if (absl::GetFlag(FLAGS_zenz_left_context) >= 0) {
+      config.set_run_with_you_zenz_left_context_chars(
+          static_cast<uint32_t>(absl::GetFlag(FLAGS_zenz_left_context)));
+    }
     // "all_s5": the same as "all" with five suggestions (the Windows default).
     shown_ = config_name_ == "all_s5" ? 5 : 3;
     config.set_suggestions_size(shown_);
@@ -544,9 +554,12 @@ class Evaluator {
                const std::string& fail_out_path, std::string* fail_lines) {
     std::ofstream fails;
     if (!fail_out_path.empty()) fails.open(fail_out_path, std::ios::app);
+    const bool running = absl::GetFlag(FLAGS_conv_running_context);
+    std::string document;
     for (const ConvCase& c : cases) {
       SetupSession();
       field_text_ = c.context;
+      if (running && field_text_.empty()) field_text_ = document;
       app_ = "notepad.exe";
       last_output_.Clear();
       last_zenz_reason_.clear();
@@ -588,6 +601,22 @@ class Evaluator {
         if (live_exact) ++st->live_exact;
         st->edits += static_cast<int64_t>(best_edits);
         st->ref_chars += static_cast<int64_t>(best_len);
+      }
+      if (running) {
+        // The document grows by what should have been typed (the last 200
+        // characters are kept; FillContext cuts there too).
+        document += c.expected[0];
+        if (!absl::EndsWith(document, "。") && !absl::EndsWith(document, "？") &&
+            !absl::EndsWith(document, "！")) {
+          document += "。";
+        }
+        const std::vector<std::string> dc =
+            Util::SplitStringToUtf8Chars(document);
+        if (dc.size() > 200) {
+          std::string cut;
+          for (size_t i = dc.size() - 200; i < dc.size(); ++i) cut += dc[i];
+          document = cut;
+        }
       }
       if (!exact) {
         const std::string row = absl::StrCat(

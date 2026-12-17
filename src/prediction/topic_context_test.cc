@@ -30,7 +30,9 @@
 
 #include "prediction/topic_context.h"
 
+#include <chrono>
 #include <cstdint>
+#include <cstdio>
 #include <string>
 #include <utility>
 #include <vector>
@@ -273,6 +275,49 @@ TEST(TopicContextTest, ModjirecoOffUsesOnlyFieldAndMemory) {
                                                  kNow)),
             0);
   global.ClearForTest();
+}
+
+
+// Cost per conversion request with a full history (400 pieces, 4000
+// characters) and a 300-character field: build the evidence once, then score
+// 20 candidates. Printed as RWY_BENCH for the CI log.
+TEST(TopicContextTest, CostWithAFullHistory) {
+  RecentTypedText text;
+  std::vector<RecentTypedText::Piece> pieces;
+  const char* kLines[] = {"工場の製造ラインで部品を交換した",
+                          "来週のセミナーの講師が決まりました",
+                          "設定画面のオプションを見直した",
+                          "犬と公園を散歩してきた"};
+  for (int i = 0; i < 400; ++i) {
+    pieces.push_back({kNow - i * 20 * 1000, i % 3 == 0 ? "slack.exe" : "notepad.exe",
+                      kLines[i % 4]});
+  }
+  text.Replace(pieces);
+  std::string field;
+  while (field.size() < 900) field += "昨日のライブ最高だった。チケット取れてよかった。";
+  const std::vector<std::string> values = {
+      "公園", "公演", "講演", "後援", "機械", "機会", "器械", "機能", "昨日",
+      "帰納", "今日", "明日", "会議", "設定", "画面", "音楽", "工場", "部品",
+      "講師", "散歩"};
+  constexpr int kRounds = 200;
+  int sink = 0;
+  const auto t0 = std::chrono::steady_clock::now();
+  for (int r = 0; r < kRounds; ++r) {
+    TopicContext::Sources sources;
+    sources.field_text = field;
+    sources.history = text.WeightedWords(kNow, "notepad.exe", 64);
+    const TopicContext::Evidence evidence = TopicContext::Build(sources);
+    for (const std::string& v : values) sink += TopicContext::Bonus(v, evidence);
+  }
+  const double us = std::chrono::duration<double, std::micro>(
+                        std::chrono::steady_clock::now() - t0)
+                        .count() /
+                    kRounds;
+  std::printf("RWY_BENCH topic_context_request avg_us=%.1f (sink %d)\n", us,
+              sink);
+  EXPECT_GT(sink, 0);
+  // A conversion request must stay far below a keystroke's budget.
+  EXPECT_LT(us, 20000.0);
 }
 
 }  // namespace

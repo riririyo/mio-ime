@@ -311,6 +311,79 @@ TEST_F(ContinuationDecoderTest, RecordDirectCommitSkipsJustRecordedText) {
   EXPECT_GT(second.size(), 0);
 }
 
+// Under a gate (one key / command of a session) only the text the command
+// finally committed is remembered, read when the gate ends.
+TEST_F(ContinuationDecoderTest, GateRemembersOnlyTheFinalResult) {
+  TopicMemory memory;
+  const ContinuationDecoder decoder(&memory);
+  composer::Composer composer;
+  const ConversionRequest request =
+      ConversionRequestBuilder().SetComposer(composer).Build();
+  const int64_t now = ContinuationDecoder::NowSeconds();
+  {
+    // The output does not exist yet when the gate starts (a fresh command).
+    commands::Command command;
+    {
+      const ScopedTopicRecordGate gate(&command);
+      decoder.RecordCommit(request, {Committed("麺画面画面画面")});
+      {
+        const ScopedTopicRecordGate inner(&command);
+        decoder.RecordCommit(request, {Committed("設定画面")});
+      }
+      EXPECT_EQ(memory.size(), 0u);  // nothing until the outermost gate ends
+      command.mutable_output()->mutable_result()->set_value("設定画面");
+    }
+    const auto topics = memory.Topics(now, 32);
+    ASSERT_EQ(topics.size(), 1u);
+    EXPECT_EQ(topics[0].first, "設定画面");
+  }
+  {
+    // The output is replaced by another message on the way.
+    memory.Clear();
+    commands::Command command;
+    {
+      const ScopedTopicRecordGate gate(&command);
+      decoder.RecordCommit(request, {Committed("札幌ドーム")});
+      commands::Command other;
+      other.mutable_output()->mutable_result()->set_value("札幌ドーム");
+      command.Swap(&other);
+    }
+    EXPECT_GT(memory.size(), 0);
+  }
+  {
+    // No result: nothing.
+    memory.Clear();
+    commands::Command command;
+    {
+      const ScopedTopicRecordGate gate(&command);
+      decoder.RecordCommit(request, {Committed("函館山")});
+    }
+    EXPECT_EQ(memory.size(), 0);
+  }
+  {
+    // A commit that broke the privacy rules drops the whole command.
+    memory.Clear();
+    composer::Composer password;
+    password.SetInputFieldType(commands::Context::PASSWORD);
+    const ConversionRequest secret =
+        ConversionRequestBuilder().SetComposer(password).Build();
+    commands::Command command;
+    {
+      const ScopedTopicRecordGate gate(&command);
+      decoder.RecordCommit(request, {Committed("合言葉")});
+      decoder.RecordCommit(secret, {Committed("合言葉")});
+      command.mutable_output()->mutable_result()->set_value("合言葉");
+    }
+    EXPECT_EQ(memory.size(), 0);
+  }
+  {
+    // Without a gate: at once, as before.
+    memory.Clear();
+    decoder.RecordCommit(request, {Committed("小樽運河")});
+    EXPECT_GT(memory.size(), 0);
+  }
+}
+
 TEST_F(ContinuationDecoderTest, RecordCommitSkipsPasswordFields) {
   TopicMemory memory;
   const ContinuationDecoder decoder(&memory);

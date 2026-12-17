@@ -76,12 +76,14 @@ struct ContinuationContext {
 // On the way the converter may "commit" inner pieces (learning of Zenz
 // segments, previews of a clone), which used to leave junk topic words
 // (麺画面画面画面). When the outermost gate ends, only the text the command
-// really committed (`output->result()`) is remembered, and only when every
+// really committed (`command->output().result()`, read when the gate ends:
+// the output may not exist yet, or be swapped in, when the gate starts) is
+// remembered, and only when every
 // commit seen on the way passed RecordCommit's privacy rules. Without a
 // gate RecordCommit records at once, as before.
 class ScopedTopicRecordGate {
  public:
-  explicit ScopedTopicRecordGate(const commands::Output* output);
+  explicit ScopedTopicRecordGate(const commands::Command* command);
   ~ScopedTopicRecordGate();
   ScopedTopicRecordGate(const ScopedTopicRecordGate&) = delete;
   ScopedTopicRecordGate& operator=(const ScopedTopicRecordGate&) = delete;
@@ -90,7 +92,7 @@ class ScopedTopicRecordGate {
   static bool Active();
 
  private:
-  const commands::Output* output_;
+  const commands::Command* command_;
   bool outermost_;
 };
 

@@ -583,10 +583,15 @@ bool PreferTimeWords(const ConversionRequest& request,
         !EndsWithAny(after, {"た"})) {  // かった, だった, ました, でした
       continue;
     }
-    // The topic points at the homophone itself: leave it.
-    if (prediction::TopicContext::Strength(ContentOf(top), evidence) >=
-            prediction::TopicContext::kMinStrength ||
-        prediction::TopicContext::Bonus(ContentOf(top), evidence) > 0) {
+    // The topic points at the homophone itself: leave it, except before an
+    // adjective in the past (いそがしかった, たのしかった, but not
+    // なかった): a feature is rarely busy or fun, a day often is.
+    const bool adjective_past =
+        EndsWithAny(after, {"かった"}) && !EndsWithAny(after, {"なかった"});
+    if (!adjective_past &&
+        (prediction::TopicContext::Strength(ContentOf(top), evidence) >=
+             prediction::TopicContext::kMinStrength ||
+         prediction::TopicContext::Bonus(ContentOf(top), evidence) > 0)) {
       continue;
     }
     for (size_t i = 1; i < n; ++i) {

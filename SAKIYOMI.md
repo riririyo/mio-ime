@@ -1008,6 +1008,14 @@ CI), so the effect on homophone choice is not measured; only the unit tests
 and the timing test ran.** Turn it off in the settings if Zenz picks odd
 homophones.
 
+Since the topic-context branch Zenz gets up to 100 characters of left context
+(config `run_with_you_zenz_left_context_chars`, default 100, at most
+200 - 2 x reading chars so the prompt fits the 256-token window; 24 before):
+the field text first, and when the field gives less, the newest text typed in
+the same application within 30 minutes (モジレコ on only, same privacy rules as
+the converter) goes in front of it. Words from モジレコ also join the topic
+words of the hint. Latency: see the zenz report ("Zenz left context").
+
 ### C. Scrolling the candidates
 - Mouse wheel over the candidate window (renderer `WM_MOUSEWHEEL` ->
   `SCROLL_SUGGESTION_NEXT/PREV` session commands, passed through the renderer
@@ -1264,6 +1272,70 @@ lookups:
   identical before and after (92.4/1.6, 86.0/4.4, 54.0/5.1).
 - Tests: `topic_memory_test`, `topic_clusters_test`,
   `HomophoneSharingAKanjiWithTheTopicWins`.
+
+### Topic from the field and from モジレコ (branch sakiyomi-zenz-topic-context)
+The audit after round 16 found that the topic barely worked: only the topic
+memory counted (same application, about 1.5 minutes), the text already in the
+field was ignored, and junk intermediate states (麺画面画面画面, appappapp)
+went into the memory. Now the evidence has three sources
+(`prediction/topic_context.{h,cc}`, `TopicContext::ForRequest`), used by Space
+conversion (`PreferTopicHomophones`) and live prediction
+(`MaybeBoostTopicCandidates`):
+
+| source | window | weight of a word |
+|---|---|---|
+| field text before the cursor | newest 100 chars / the 300 before them | 1.0 / 0.8 |
+| モジレコ (typed text, RAM copy) | every piece of the last 30 min, and the newest 1000 chars however old (within the モジレコ retention) | 0.95 x 0.5^(age / 55 min) up to 30 min (about 0.65 at 30 min); older: 0.6 x 0.5^((age - 30 min) / 24 h), at least 0.3; another app x 0.6 |
+| topic memory (as before) | 30 min, half-life 10 min | as before (another app x 0.6) |
+
+- A word typed several times counts 1 - prod(1 - w). Kanji runs of 3+ chars
+  that are not in the cluster table are split into known words (設定画面 ->
+  設定 + 画面).
+- Strength of a candidate = max(same fine cluster, 0.5 x same coarse cluster,
+  0.5 x shared kanji) + sum of clue words x weight. Clue table (small,
+  hand-written, `kClues` in `topic_context.cc`): 公演 (ライブ, コンサート, 武道館,
+  舞台, 劇場, 演劇, 千秋楽 1.0; ツアー, バンド 0.8; チケット 0.7; 音楽 0.6), 講演
+  (セミナー, 講師, 登壇, 基調, 聴講, 演題 1.0; 学会 0.8), 公園 (遊具, 砂場, ブランコ
+  1.0; 噴水 0.8; 花見 0.7; ベンチ 0.6), 機械 (部品, 設備, ロボット, モーター 0.8;
+  故障, エンジン 0.7), 機会 (チャンス, 貴重, 絶好 1.0; 面接, 交流 0.7; 発表, 会議
+  0.6), 機能 (搭載, 実装 1.0; 不具合, バグ, アップデート 0.8; 設定, アプリ 0.7).
+- Bonus = 3000 x strength when strength >= 0.9, at most 4500, only among
+  candidates of the same reading; the final bonus is the larger of this and the
+  old topic-memory rule, so everything that worked before still works. A
+  single weak word (チケット alone, 音楽 alone, the same coarse topic only)
+  is not enough; neutral sentences (よろしくお願いします, いい天気ですね, ...)
+  give no bonus.
+- 昨日 at the start of a past sentence: きのうは / きのうも / きのう、 at the
+  start of a sentence whose rest ends in た (きのうはいそがしかった) puts 昨日
+  first (bonus 2500, `PreferTimeWords`) unless the topic clearly points at
+  another homophone (機能 after 設定 / オプション). The dictionary alone prefers
+  機能は by about 770.
+- Junk: commits inside one key / command are held back and only the final
+  result of the command goes to the topic memory (`ScopedTopicRecordGate` in
+  `Session::SendKey`, `SendCommand`, `Commit`); a commit in a private field
+  inside the command drops the whole result, and a result that is only
+  NO_LEARNING text is not recorded.
+- モジレコ gives the converter only typed, not deleted pieces, newest first, at
+  most 400 pieces / 4000 chars, in RAM (`prediction/recent_typed_text.{h,cc}`,
+  published by `session/typing_history.cc` after every change). Never:
+  masked text (passwords, ＊), apps on モジレコ's exclusion list (also kept out
+  of the topic memory now), text typed with 標準変換, NO_HISTORY, number /
+  telephone fields, non-prose fields, apps that are off. The converter also
+  does not use the new context in such a field (`TopicContext::MayUseContext`,
+  `Session::ZenzMayUseRecentTypedText`). モジレコ off: the copy is empty and
+  only the topic memory and the field text count. Nothing new is written to
+  disk, nothing is sent anywhere. Known limit: the "not for the topic" mark is
+  kept in RAM only, so after the IME server restarts, 標準変換 / no-history
+  text that モジレコ already stored (unmasked text only; passwords stay ＊ and
+  excluded apps are never stored) is read back as ordinary typed text.
+- Cost: about 80 us per conversion request with a full history and a
+  300-char field (`RWY_BENCH topic_context_request` in the "Prediction tests"
+  log).
+- Tests: `recent_typed_text_test`, `topic_context_test`,
+  `typing_history_test` (GivesTheConverterOnlyTypedTopicText),
+  `run_with_you_rewriter_test` (FieldTextChoosesTheHomophoneOfTheTopic,
+  TimeWordAtTheStartOfAPastSentence), `zenz_context_assembler_test`; eval
+  `--pass=ctx` (see "Context test" in round 10).
 
 ## Dropped particles (chat-style Japanese)
 

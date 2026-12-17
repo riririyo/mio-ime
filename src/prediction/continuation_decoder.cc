@@ -639,8 +639,8 @@ TopicGateState& Gate() {
 
 }  // namespace
 
-ScopedTopicRecordGate::ScopedTopicRecordGate(const commands::Output* output)
-    : output_(output), outermost_(Gate().depth == 0) {
+ScopedTopicRecordGate::ScopedTopicRecordGate(const commands::Command* command)
+    : command_(command), outermost_(Gate().depth == 0) {
   TopicGateState& gate = Gate();
   if (outermost_) gate = TopicGateState();
   ++gate.depth;
@@ -653,11 +653,12 @@ ScopedTopicRecordGate::~ScopedTopicRecordGate() {
   const TopicGateState seen = gate;
   gate = TopicGateState();
   if (seen.allowed.empty() || seen.denied || seen.memory == nullptr ||
-      output_ == nullptr || !output_->has_result() ||
-      output_->result().value().empty()) {
+      command_ == nullptr || !command_->has_output() ||
+      !command_->output().has_result() ||
+      command_->output().result().value().empty()) {
     return;
   }
-  const std::string& result = output_->result().value();
+  const std::string& result = command_->output().result().value();
   // A candidate that must not be learned stays out, unless the same text was
   // also committed in the ordinary way.
   if (Contains(seen.not_learned, result) && !Contains(seen.allowed, result)) {
