@@ -127,6 +127,20 @@ for d in ${SAKIYOMI_NV_DELTAS:-800}; do
   done
  done
 done
+# One long document: every case of a set gets the cases before it as the
+# text of the field (unrelated sentences, i.e. ordinary context that should
+# not change a homophone). Plain Mozkey vs sakiyomi; the cases that only
+# sakiyomi gets wrong are listed.
+DOC=$(mktemp)
+for c in off all; do
+  for spec in "own:$CONV_OWN" "gibberish:$CONV_GIB" "colloquial:$CONV_COL"; do
+    name=${spec%%:*}; file=${spec#*:}
+    prof=$(mktemp -d)
+    "$BIN" --pass=conv --config="$c" --conv_set="$file" --conv_name="$name" \
+      --conv_running_context --profile="$prof" --out="$DOC.$c" $EXTRA >/dev/null 2>&1
+    rm -rf "$prof"
+  done
+done
 python3 -I evaluation/sakiyomi/make_report.py "$RAW" > "$REPORT"
 python3 -I evaluation/sakiyomi/make_ctx_report.py "all (Zenz off)=$CTX" >> "$REPORT"
 [ -n "$SKIPPED" ] && echo "Skipped: $SKIPPED" >> "$REPORT"
@@ -139,5 +153,26 @@ python3 -I evaluation/sakiyomi/make_ctx_report.py "all (Zenz off)=$CTX" >> "$REP
   sed -E 's/^delta=([0-9-]+) config=[^ ]* pass=conv set=([^ ]*) n=([0-9]+) exact=([0-9.]+) live_exact=[0-9.]* cer=([0-9.]+).*/| \1 | \2 | \3 | \4 | \5 |/' "$SWEEP"
 } >> "$REPORT"
 rm -f "$SWEEP"
+{
+  echo
+  echo "### One long document (the cases before as field text, Zenz off)"
+  echo
+  echo "| set | configuration | n | exact % | CER % |"
+  echo "|---|---|---|---|---|"
+  for c in off all; do
+    grep " pass=conv " "$DOC.$c" | sed -E 's/^config=([^ ]*) pass=conv set=([^ ]*) n=([0-9]+) exact=([0-9.]+%?) live_exact=[0-9.]*%? cer=([0-9.]+%?).*/| \2 | \1 | \3 | \4 | \5 |/'
+  done
+  echo
+  echo "Wrong only with sakiyomi (set, id, expected, plain Mozkey, sakiyomi):"
+  echo
+  awk -F'\t' 'FNR == NR { if ($1 == "fail") { off[$2 "\t" $5] = $7 } ; next }
+    $1 == "fail" { k = $2 "\t" $5; if (!(k in off)) printf "- %s %s: %s / %s / %s\n", $2, $5, $6, "(right)", $7; else if (off[k] != $7) printf "- %s %s: %s / %s / %s\n", $2, $5, $6, off[k], $7 }' "$DOC.off" "$DOC.all"
+  echo
+  echo "Right only with sakiyomi:"
+  echo
+  awk -F'\t' 'FNR == NR { if ($1 == "fail") { al[$2 "\t" $5] = 1 } ; next }
+    $1 == "fail" { k = $2 "\t" $5; if (!(k in al)) printf "- %s %s: %s (plain Mozkey: %s)\n", $2, $5, $6, $7 }' "$DOC.all" "$DOC.off"
+} >> "$REPORT"
+rm -f "$DOC" "$DOC.off" "$DOC.all"
 cat "$REPORT"
 rm -f "$RAW"

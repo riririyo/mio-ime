@@ -76,13 +76,13 @@ done
   echo
   echo "### Zenz left context: latency and accuracy (one long document)"
   echo
-  echo "| set | left chars | exact | cer | Zenz requests | timeouts | median ms | p95 ms |"
-  echo "|---|---|---|---|---|---|---|---|"
+  echo "| set | left chars | live exact (Zenz) | Space exact | Space CER | Zenz requests | timeouts | median ms | p95 ms |"
+  echo "|---|---|---|---|---|---|---|---|---|"
   awk '
     function kv(k,   i, a) { for (i = 1; i <= NF; i++) { split($i, a, "="); if (a[1] == k) return substr($i, length(k) + 2) } return "" }
-    / pass=conv / { s = kv("set"); ex[s] = kv("exact"); ce[s] = kv("cer"); order[++n] = s }
+    / pass=conv / { s = kv("set"); ex[s] = kv("exact"); lx[s] = kv("live_exact"); ce[s] = kv("cer"); order[++n] = s }
     / pass=zenzstat / { s = kv("set"); rq[s] = kv("requests"); to[s] = kv("timeouts"); md[s] = kv("lat_med_ms"); p9[s] = kv("lat_p95_ms") }
-    END { for (i = 1; i <= n; i++) { s = order[i]; split(s, b, "@left"); printf "| %s | %s | %s | %s | %s | %s | %s | %s |\n", b[1], b[2], ex[s], ce[s], rq[s], to[s], md[s], p9[s] } }
+    END { for (i = 1; i <= n; i++) { s = order[i]; split(s, b, "@left"); printf "| %s | %s | %s | %s | %s | %s | %s | %s | %s |\n", b[1], b[2], lx[s], ex[s], ce[s], rq[s], to[s], md[s], p9[s] } }
   ' "$LAT"
 } > "$REPORT.lat"
 python3 -I evaluation/sakiyomi/make_zenz_report.py "$RAW" $SWEEP_FILES > "$REPORT"
