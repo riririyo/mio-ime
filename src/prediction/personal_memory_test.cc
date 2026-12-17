@@ -182,33 +182,22 @@ TEST(CopyHistoryTest, IgnoresEmptyLongAndWhenOff) {
   EXPECT_FALSE(history.Add("x", 2));
 }
 
-TEST(CopyHistoryTest, PinnedItemsSurviveAndAreTheOnlySavedOnes) {
+TEST(CopyHistoryTest, CapacityAndNothingSaved) {
   CopyHistory history(2);
-  history.Add("keep me", 1);
-  history.Pin("keep me", true);
-  history.Add("a", 2);
-  history.Add("b", 3);
-  history.Add("c", 4);
-  // The pinned one does not count against the capacity and is not dropped.
-  const auto items = history.Items(0);
-  EXPECT_EQ(items.size(), 3);
-  EXPECT_TRUE(history.IsPinned("keep me"));
-  const std::string saved = history.SerializePins();
-  EXPECT_NE(saved.find("keep me"), std::string::npos);
-  EXPECT_EQ(saved.find("\nb\n"), std::string::npos);
-  EXPECT_EQ(saved.find("\nc\n"), std::string::npos);
-  CopyHistory restored(2);
-  EXPECT_EQ(restored.LoadPins(saved), 1);
-  EXPECT_EQ(restored.Items(0), (std::vector<std::string>{"keep me"}));
-  // Multi-line pinned text round trips.
-  CopyHistory multi(2);
-  multi.Add("line1\nline2\tx", 1);
-  multi.Pin("line1\nline2\tx", true);
-  CopyHistory again(2);
-  again.LoadPins(multi.SerializePins());
-  EXPECT_EQ(again.Items(0), (std::vector<std::string>{"line1\nline2\tx"}));
-  history.Remove("keep me");
-  EXPECT_FALSE(history.IsPinned("keep me"));
+  history.Add("a", 1);
+  history.Add("b", 2);
+  history.Add("c", 3);
+  EXPECT_EQ(history.Items(0), (std::vector<std::string>{"c", "b"}));
+  // The same text again moves to the front.
+  history.Add("b", 4);
+  EXPECT_EQ(history.Items(0), (std::vector<std::string>{"b", "c"}));
+  history.SetCapacity(1);
+  EXPECT_EQ(history.Items(0), (std::vector<std::string>{"b"}));
+  history.Remove("b");
+  EXPECT_TRUE(history.Items(0).empty());
+  // copy_pins.tsv (the old blue pins of the copy shelf) is not read: a
+  // history starts empty whatever is in the profile folder.
+  EXPECT_TRUE(CopyHistory(5).Items(0).empty());
 }
 
 TEST(CopyHistoryTest, TopicOrderPutsMatchingItemsFirst) {

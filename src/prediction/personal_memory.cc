@@ -59,7 +59,6 @@ constexpr int64_t kCheckIntervalSeconds = 60;
 constexpr int64_t kFlushIntervalSeconds = 30;
 constexpr absl::string_view kAppMemoryFile = "app_conversion_memory.tsv";
 constexpr absl::string_view kMyInfoFile = "my_info.tsv";
-constexpr absl::string_view kPinsFile = "copy_pins.tsv";
 constexpr absl::string_view kNumberFile = "number_style_learned.tsv";
 constexpr absl::string_view kTypoFile = "typo_learned.tsv";
 
@@ -188,10 +187,6 @@ FileState& TypoFileState() {
   return *s;
 }
 FileState& NumberFileState() {
-  static FileState* s = new FileState();
-  return *s;
-}
-FileState& PinsFile() {
   static FileState* s = new FileState();
   return *s;
 }
@@ -512,12 +507,6 @@ void MyInfo::MaybeLoadFile() {
 void CopyHistory::SetCapacity(size_t capacity) {
   std::lock_guard<std::mutex> lock(mutex_);
   capacity_ = capacity;
-  if (capacity_ == 0) {
-    // Off: forget everything that is not pinned.
-    for (auto it = items_.begin(); it != items_.end();) {
-      it = it->pinned ? std::next(it) : items_.erase(it);
-    }
-  }
   TrimLocked();
 }
 
@@ -527,20 +516,7 @@ size_t CopyHistory::capacity() const {
 }
 
 void CopyHistory::TrimLocked() {
-  // Pinned items do not count against the capacity.
-  size_t unpinned = 0;
-  for (auto it = items_.begin(); it != items_.end();) {
-    if (it->pinned) {
-      ++it;
-      continue;
-    }
-    if (unpinned >= capacity_) {
-      it = items_.erase(it);
-    } else {
-      ++unpinned;
-      ++it;
-    }
-  }
+  while (items_.size() > capacity_) items_.pop_back();
 }
 
 bool CopyHistory::Add(absl::string_view text, int64_t now) {
@@ -557,55 +533,24 @@ bool CopyHistory::Add(absl::string_view text, int64_t now) {
   if (!Util::IsValidUtf8(text)) return false;
   std::lock_guard<std::mutex> lock(mutex_);
   if (capacity_ == 0) return false;
-  bool pinned = false;
   for (auto it = items_.begin(); it != items_.end(); ++it) {
     if (it->text == text) {
-      pinned = it->pinned;
       items_.erase(it);
       break;
     }
   }
   Item item;
   item.text = std::string(text);
-  item.pinned = pinned;
   item.time = now;
   items_.push_front(std::move(item));
   TrimLocked();
-  if (pinned) dirty_ = true;
   return true;
-}
-
-void CopyHistory::Pin(absl::string_view text, bool pinned) {
-  std::lock_guard<std::mutex> lock(mutex_);
-  for (Item& item : items_) {
-    if (item.text == text) {
-      if (item.pinned != pinned) dirty_ = true;
-      item.pinned = pinned;
-      return;
-    }
-  }
-  if (pinned && !text.empty() && Util::CharsLen(text) <= kMaxChars) {
-    Item item;
-    item.text = std::string(text);
-    item.pinned = true;
-    items_.push_back(std::move(item));
-    dirty_ = true;
-  }
-}
-
-bool CopyHistory::IsPinned(absl::string_view text) const {
-  std::lock_guard<std::mutex> lock(mutex_);
-  for (const Item& item : items_) {
-    if (item.text == text) return item.pinned;
-  }
-  return false;
 }
 
 void CopyHistory::Remove(absl::string_view text) {
   std::lock_guard<std::mutex> lock(mutex_);
   for (auto it = items_.begin(); it != items_.end(); ++it) {
     if (it->text == text) {
-      if (it->pinned) dirty_ = true;
       items_.erase(it);
       return;
     }
@@ -614,9 +559,6 @@ void CopyHistory::Remove(absl::string_view text) {
 
 void CopyHistory::Clear() {
   std::lock_guard<std::mutex> lock(mutex_);
-  for (const Item& item : items_) {
-    if (item.pinned) dirty_ = true;
-  }
   items_.clear();
 }
 
@@ -649,96 +591,16 @@ std::vector<std::string> CopyHistory::ItemsForTopic(
   return match;
 }
 
-std::string CopyHistory::SerializePins() const {
-  std::lock_guard<std::mutex> lock(mutex_);
-  std::string out =
-      "# sakiyomi: pinned copy-history items (only pinned ones are saved).\n"
-      "# One text per line, tab and newline written as \\t and \\n.\n";
-  for (const Item& item : items_) {
-    if (item.pinned) absl::StrAppend(&out, EscapeField(item.text), "\n");
-  }
-  return out;
-}
-
-size_t CopyHistory::LoadPins(absl::string_view tsv) {
-  size_t n = 0;
-  std::vector<std::string> texts;
-  ForEachLine(tsv, [&](absl::string_view line) {
-    texts.push_back(UnescapeField(line));
-  });
-  std::lock_guard<std::mutex> lock(mutex_);
-  // Replace the pinned items; keep the unpinned ones.
-  for (auto it = items_.begin(); it != items_.end();) {
-    it = it->pinned ? items_.erase(it) : std::next(it);
-  }
-  for (const std::string& text : texts) {
-    if (text.empty() || Util::CharsLen(text) > kMaxChars) continue;
-    Item item;
-    item.text = text;
-    item.pinned = true;
-    items_.push_back(std::move(item));
-    ++n;
-  }
-  dirty_ = false;
-  return n;
-}
-
 // static
 CopyHistory& CopyHistory::Global() {
   static CopyHistory* instance = new CopyHistory();
   return *instance;
 }
 
-// static
-void CopyHistory::SetPersistenceEnabled(bool enabled) {
-  FileState& f = PinsFile();
-  std::lock_guard<std::mutex> lock(f.mutex);
-  f.persist = enabled;
-}
-
-// static
-void CopyHistory::MaybeLoadFile() {
-  FileState& f = PinsFile();
-  std::lock_guard<std::mutex> lock(f.mutex);
-  if (!f.persist) return;
-  const int64_t now = Now();
-  if (f.last_check != 0 && now - f.last_check < kCheckIntervalSeconds) return;
-  f.last_check = now;
-  std::string contents;
-  bool deleted = false;
-  if (ReadIfChanged(kPinsFile, &f.watch, &contents, &deleted)) {
-    Global().LoadPins(contents);
-  } else if (deleted) {
-    Global().LoadPins("");
-  }
-}
-
-// static
-void CopyHistory::FlushIfDue(int64_t now, bool force) {
-  FileState& f = PinsFile();
-  std::lock_guard<std::mutex> lock(f.mutex);
-  if (!f.persist) return;
-  CopyHistory& g = Global();
-  bool dirty;
-  {
-    std::lock_guard<std::mutex> inner(g.mutex_);
-    dirty = g.dirty_;
-  }
-  if (!dirty) return;
-  if (!force && f.last_flush != 0 && now - f.last_flush < kFlushIntervalSeconds) {
-    return;
-  }
-  f.last_flush = now;
-  WriteFileAndWatch(kPinsFile, g.SerializePins(), &f.watch);
-  std::lock_guard<std::mutex> inner(g.mutex_);
-  g.dirty_ = false;
-}
-
 std::string CopyHistory::RecentItem(int64_t now,
                                     int64_t within_seconds) const {
   std::lock_guard<std::mutex> lock(mutex_);
   for (const Item& item : items_) {
-    if (item.time == 0) continue;  // restored pin: not "just copied"
     if (now - item.time <= within_seconds) return item.text;
     // Newest first: the rest is older.
     break;
@@ -830,8 +692,7 @@ std::vector<ExtraCandidate> ComputeExtraCandidates(const ExtraRequest& request,
          history.ItemsForTopic(5, request.topic_words)) {
       ExtraCandidate c;
       c.value = text;
-      c.description = history.IsPinned(text) ? "コピー候補（ずっと保存）"
-                                             : "コピー候補";
+      c.description = "コピー候補";
       out.push_back(std::move(c));
     }
   }

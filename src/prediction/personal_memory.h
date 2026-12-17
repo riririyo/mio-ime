@@ -128,7 +128,10 @@ class MyInfo {
 };
 
 // ---------------------------------------------------------------------------
-// Copy history. Newest first. RAM only, except pinned items (copy_pins.tsv).
+// Copy history ("こぴー" → コピー候補). Newest first. RAM only: nothing is
+// read from or written to a file. (Until round 15 the copy shelf's blue pin
+// also kept texts here for good, in copy_pins.tsv; the shelf's one pin now
+// keeps them on the shelf only, and they are no conversion candidates.)
 class CopyHistory {
  public:
   static constexpr size_t kMaxChars = 500;
@@ -139,37 +142,28 @@ class CopyHistory {
   // Adds a copied text. Returns false when it was ignored (empty, too long,
   // only whitespace, or capacity 0). The same text moves to the front.
   bool Add(absl::string_view text, int64_t now);
-  void Pin(absl::string_view text, bool pinned);
-  bool IsPinned(absl::string_view text) const;
   void Remove(absl::string_view text);
   void Clear();
   // Newest first, at most `max` (0 = all).
   std::vector<std::string> Items(size_t max) const;
-  // The newest item that was copied at most `within_seconds` before `now`
-  // (and is not pinned-only), or "".
+  // The newest item that was copied at most `within_seconds` before `now`,
+  // or "".
   std::string RecentItem(int64_t now, int64_t within_seconds) const;
   // The items with a word of `topic_words` in them come first (stable).
   std::vector<std::string> ItemsForTopic(
       size_t max, const std::vector<std::string>& topic_words) const;
-  std::string SerializePins() const;
-  size_t LoadPins(absl::string_view tsv);
 
   static CopyHistory& Global();
-  static void MaybeLoadFile();
-  static void FlushIfDue(int64_t now, bool force);
-  static void SetPersistenceEnabled(bool enabled);
 
  private:
   struct Item {
     std::string text;
-    bool pinned = false;
     int64_t time = 0;
   };
   void TrimLocked();
   mutable std::mutex mutex_;
   size_t capacity_;
   std::deque<Item> items_;  // newest first
-  bool dirty_ = false;
 };
 
 // ---------------------------------------------------------------------------

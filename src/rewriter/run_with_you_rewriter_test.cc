@@ -67,7 +67,7 @@ class RunWithYouRewriterTest : public ::testing::Test {
   void SetUp() override {
     SystemUtil::SetUserProfileDirectory(dir_.path());
     AppConversionMemory::SetPersistenceEnabled(false);
-    CopyHistory::SetPersistenceEnabled(false);
+    CopyHistory::Global().Clear();
     NumberStylePrefs::SetPersistenceEnabled(false);
     NumberStylePrefs::Global().Clear();
     TypoLearned::SetPersistenceEnabled(false);

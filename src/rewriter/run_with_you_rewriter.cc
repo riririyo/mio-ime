@@ -681,7 +681,6 @@ bool RunWithYouRewriter::Rewrite(const ConversionRequest& request,
   if (extra.my_info) MyInfo::MaybeLoadFile();
   if (extra.copy_history) {
     CopyHistory::Global().SetCapacity(config.run_with_you_copy_history_size());
-    CopyHistory::MaybeLoadFile();
   }
 
   const std::vector<ExtraCandidate> candidates = prediction::ComputeExtraCandidates(

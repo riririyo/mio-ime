@@ -502,7 +502,6 @@ std::vector<Result> ContinuationDecoder::Decode(
       context.offset == 0) {
     CopyHistory::Global().SetCapacity(
         request.config().run_with_you_copy_history_size());
-    CopyHistory::MaybeLoadFile();
     std::vector<std::string> topic_words;
     // Only look at the topic when something was copied a moment ago.
     if (!CopyHistory::Global().RecentItem(now, 600).empty()) {

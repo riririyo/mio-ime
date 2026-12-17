@@ -1014,7 +1014,6 @@ TEST_F(ContinuationDecoderTest, OwnWordsComeBeforeCommonWords) {
 }
 
 TEST_F(ContinuationDecoderTest, JustCopiedTextIsOfferedAFewTimes) {
-  CopyHistory::SetPersistenceEnabled(false);
   CopyHistory::Global().Clear();
   CopyHistory::Global().SetCapacity(20);
   ContinuationDecoder::ResetCopiedTextCounter();
