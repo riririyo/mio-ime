@@ -70,6 +70,7 @@
 #include "session/session.h"
 #include "session/monthly_recap.h"
 #include "session/typing_history.h"
+#include "prediction/app_tone.h"
 #include "session/first_run_welcome.h"
 #include "session/zenz_context_request.h"
 
@@ -681,10 +682,17 @@ bool SessionHandler::TestSendKey(commands::Command* command) {
       state == session::ImeContext::DIRECT ||
       state == session::ImeContext::PRECOMPOSITION;
 
-  const session::ZenzContextRequest request = session::GetZenzContextRequest(
+  session::ZenzContextRequest request = session::GetZenzContextRequest(
       (*session)->context().GetConfig(),
       (*session)->context().composer().GetInputFieldType(),
       may_snapshot_client_context);
+  // sakiyomi: Zenz and the topic of the field read up to
+  // session::kSakiyomiZenzLeftContextChars characters before the cursor.
+  if (request.preceding_length > 0 &&
+      (*session)->context().GetConfig().run_with_you_continuation()) {
+    request.preceding_length = std::max<uint32_t>(
+        request.preceding_length, session::kSakiyomiZenzLeftContextChars);
+  }
   session::AttachZenzContextRequest(request, command->mutable_output());
 
   return true;
@@ -736,12 +744,10 @@ bool SessionHandler::ApplyTypingHistoryConfig() {
          config.run_with_you_monthly_recap();
 }
 
-namespace {
-
-// Password, private (IS_PRIVATE) and incognito input is kept only as "＊".
-bool ShouldMaskTypingHistory(const commands::Context& context,
-                             const config::Config* config,
-                             commands::Context::InputFieldType field_type) {
+// static
+bool SessionHandler::ShouldMaskTypingHistory(
+    const commands::Context& context, const config::Config* config,
+    commands::Context::InputFieldType field_type) {
   if (context.input_field_type() == commands::Context::PASSWORD ||
       field_type == commands::Context::PASSWORD) {
     return true;
@@ -750,7 +756,26 @@ bool ShouldMaskTypingHistory(const commands::Context& context,
   return config != nullptr && config->incognito_mode();
 }
 
-}  // namespace
+// static
+bool SessionHandler::TypingHistoryTopicOk(
+    const commands::Context& context, const config::Config* config,
+    commands::Context::InputFieldType field_type, absl::string_view app,
+    bool mask) {
+  if (mask || config == nullptr) return false;
+  if (!config->run_with_you_continuation() ||
+      config->run_with_you_plain_mode() ||
+      config->history_learning_level() == config::Config::NO_HISTORY) {
+    return false;
+  }
+  for (const commands::Context::InputFieldType type :
+       {context.input_field_type(), field_type}) {
+    if (type == commands::Context::NUMBER || type == commands::Context::TEL) {
+      return false;
+    }
+  }
+  if (context.non_prose_input_field()) return false;
+  return !prediction::AppTone::IsOff(app);
+}
 
 void SessionHandler::ObserveTypingHistory(SessionID id,
                                           absl::string_view before,
@@ -774,7 +799,11 @@ void SessionHandler::ObserveTypingHistory(SessionID id,
 
   const commands::Output& output = command.output();
   if (output.has_result() && !output.result().value().empty()) {
-    session::TypingHistory::RecordTyped(output.result().value(), app, mask);
+    session::TypingHistory::RecordTyped(
+        output.result().value(), app, mask,
+        TypingHistoryTopicOk(input.context(), config_.get(),
+                             session.context().composer().GetInputFieldType(),
+                             app, mask));
     // Password / private / incognito input is not counted in the recap.
     if (!mask) {
       session::MonthlyRecap::RecordCommit(output.result().value(), app);
@@ -834,7 +863,10 @@ void SessionHandler::RecordTypingHistoryFromClient(
     session::TypingHistory::RecordDeleted(
         cmd.text(), app, cmd.typing_history_backward(), mask);
   } else {
-    session::TypingHistory::RecordTyped(cmd.text(), app, mask);
+    session::TypingHistory::RecordTyped(
+        cmd.text(), app, mask,
+        TypingHistoryTopicOk(context, config_.get(), commands::Context::NORMAL,
+                             app, mask));
   }
 }
 

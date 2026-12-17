@@ -15,6 +15,12 @@ namespace session {
 // Acquisition budgets requested from a platform client. These are deliberately
 // capped independently from Session's semantic selector configuration so a
 // malformed/manual config cannot cause an unbounded synchronous platform read.
+// sakiyomi: with sakiyomi on, the platform is asked for at least this many
+// characters before the cursor (Zenz's left context and the topic of the
+// field; see session.cc and prediction/topic_context.h). The platform clamps
+// it to 128.
+inline constexpr uint32_t kSakiyomiZenzLeftContextChars = 100;
+
 struct ZenzContextRequest {
   uint32_t preceding_length = 0;
   uint32_t following_length = 0;

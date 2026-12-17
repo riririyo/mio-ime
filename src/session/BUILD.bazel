@@ -171,6 +171,7 @@ mozc_cc_library(
     deps = [
         ":zenz_context_sanitizer",
         ":zenz_context_selector",
+        "//base:util",
         "@com_google_absl//absl/strings",
     ],
 )
@@ -250,6 +251,7 @@ mozc_cc_library(
         "//prediction:continuation_decoder",
         "//prediction:continuation_user",
         "//prediction:personal_memory",
+        "//prediction:recent_typed_text",
         "//prediction:small_lm",
         "//prediction:topic_memory",
         "//protocol:commands_cc_proto",
@@ -547,6 +549,7 @@ mozc_cc_library(
     hdrs = ["typing_history.h"],
     visibility = ["//:__subpackages__"],
     deps = [
+        "//prediction:recent_typed_text",
         ":typing_history_crypto",
         "//base:clock",
         "//base:file_util",
@@ -619,6 +622,7 @@ mozc_cc_test(
     size = "small",
     srcs = ["typing_history_test.cc"],
     deps = [
+        "//prediction:recent_typed_text",
         ":typing_history",
         ":typing_history_crypto",
         "@com_google_absl//absl/time",
@@ -758,6 +762,7 @@ mozc_cc_library(
         "//engine",
         "//engine:engine_interface",
         "//engine:supplemental_model_interface",
+        "//prediction:app_tone",
         "//protocol:commands_cc_proto",
         "//protocol:config_cc_proto",
         "//protocol:dictionary_cost_limits",

@@ -468,6 +468,71 @@ TEST(ZenzContextAssemblerTest,
       "context_allowed");
 }
 
+TEST(ZenzContextAssemblerTest, RecentHistoryGoesBeforeTheField) {
+  ZenzContextAssemblyInput input;
+  input.preceding_text = "部品を交換した";
+  input.history_text = "工場の機械が止まった\n点検した";
+  input.left_max_chars = 96;
+  const ZenzContextAssemblyResult result =
+      ZenzContextAssembler().Assemble(input);
+  EXPECT_EQ(result.left.prompt_context,
+            "工場の機械が止まった。点検した。部品を交換した");
+  EXPECT_TRUE(result.left.allowed_for_prompt);
+  EXPECT_EQ(result.history_chars, 16);
+}
+
+TEST(ZenzContextAssemblerTest, HistoryOnlyFillsTheRoomLeft) {
+  ZenzContextAssemblyInput input;
+  input.preceding_text = "部品を交換した";  // 7 characters
+  input.history_text = "工場の機械が止まった";
+  input.left_max_chars = 14;
+  const ZenzContextAssemblyResult result =
+      ZenzContextAssembler().Assemble(input);
+  // 7 characters of room: the newest end of the history.
+  EXPECT_EQ(result.left.prompt_context, "械が止まった。部品を交換した");
+}
+
+TEST(ZenzContextAssemblerTest, WithoutHistoryNothingChanges) {
+  ZenzContextAssemblyInput input;
+  input.preceding_text = "部品を交換した";
+  input.left_max_chars = 96;
+  const ZenzContextAssemblyResult result =
+      ZenzContextAssembler().Assemble(input);
+  EXPECT_EQ(result.left.prompt_context, "部品を交換した");
+  EXPECT_EQ(result.history_chars, 0);
+}
+
+TEST(ZenzContextAssemblerTest, HistoryAloneWhenTheFieldIsEmpty) {
+  ZenzContextAssemblyInput input;
+  input.history_text = "工場の機械が止まった";
+  input.left_max_chars = 96;
+  const ZenzContextAssemblyResult result =
+      ZenzContextAssembler().Assemble(input);
+  EXPECT_EQ(result.left.prompt_context, "工場の機械が止まった");
+}
+
+TEST(ZenzContextAssemblerTest, SensitiveHistoryFallsBackToTheField) {
+  ZenzContextAssemblyInput input;
+  input.preceding_text = "部品を交換した";
+  input.history_text = "連絡は taro.yamada@example.com まで";
+  input.left_max_chars = 96;
+  const ZenzContextAssemblyResult result =
+      ZenzContextAssembler().Assemble(input);
+  EXPECT_EQ(result.left.prompt_context, "部品を交換した");
+  EXPECT_EQ(result.history_chars, 0);
+}
+
+TEST(ZenzContextAssemblerTest, HistoryNeverBringsBackARejectedField) {
+  ZenzContextAssemblyInput input;
+  input.preceding_text = "連絡は taro.yamada@example.com まで";
+  input.history_text = "工場の機械が止まった";
+  input.left_max_chars = 96;
+  const ZenzContextAssemblyResult result =
+      ZenzContextAssembler().Assemble(input);
+  EXPECT_EQ(result.left.prompt_context, "");
+  EXPECT_FALSE(result.left.allowed_for_prompt);
+}
+
 }  // namespace
 }  // namespace session
 }  // namespace mozc

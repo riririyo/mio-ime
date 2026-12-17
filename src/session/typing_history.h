@@ -37,6 +37,10 @@ struct TypingHistoryEntry {
   bool deleted = false;  // false: typed (committed), true: deleted
   std::string app;       // executable name, e.g. "notepad.exe" (may be empty)
   std::string text;      // UTF-8; "＊..." for masked input
+  // In memory only (never written to the file): text that must not be used
+  // as topic evidence (標準変換, no-history, number / phone fields, apps
+  // whose sakiyomi features are off). See prediction/recent_typed_text.h.
+  bool no_topic = false;
 
   bool operator==(const TypingHistoryEntry& other) const {
     return start_ms == other.start_ms && last_ms == other.last_ms &&
@@ -70,8 +74,10 @@ class TypingHistoryLog {
   // before the cursor (Backspace) is put in front of the previous deleted
   // piece, so repeated Backspace over "会議" reads "会議", not "議会".
   // Empty text is ignored. Returns true when something changed.
+  // |no_topic| marks the entry (see TypingHistoryEntry::no_topic); pieces
+  // with and without the mark are never merged.
   bool Add(bool deleted, absl::string_view text, absl::string_view app,
-           int64_t now_ms, bool backward = false);
+           int64_t now_ms, bool backward = false, bool no_topic = false);
 
   // Drops entries whose last change is older than the retention. Returns true
   // when something was dropped.
@@ -137,8 +143,11 @@ class TypingHistory {
 
   // Records committed text / deleted text. |mask| replaces the text by "＊"
   // (password, private or incognito input). No-op while disabled.
+  // |topic_ok| false keeps the text out of the topic evidence
+  // (prediction::RecentTypedText), which gets a copy of the newest typed
+  // text after every change.
   static void RecordTyped(absl::string_view text, absl::string_view app,
-                          bool mask);
+                          bool mask, bool topic_ok = true);
   static void RecordDeleted(absl::string_view text, absl::string_view app,
                             bool backward, bool mask);
 

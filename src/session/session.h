@@ -819,6 +819,9 @@ class Session {
       absl::string_view left_context, absl::string_view right_context,
       std::vector<ProtectedConversionSpan>* spans) const;
   std::string ZenzTopicFromMemory(absl::string_view left_context) const;
+  // sakiyomi: whether text kept by モジレコ (prediction::RecentTypedText)
+  // may go to Zenz in this field (see ZenzTopicFromMemory for the rules).
+  bool ZenzMayUseRecentTypedText() const;
   bool SendCommandImpl(commands::Command* command);
 
   // Commands like EditCancel should restore the original string used for

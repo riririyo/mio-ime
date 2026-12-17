@@ -71,6 +71,29 @@ struct ContinuationContext {
   size_t offset = 0;
 };
 
+// sakiyomi: while one of these lives on the current thread (one key or
+// command of a session), commits are not put into the topic memory at once.
+// On the way the converter may "commit" inner pieces (learning of Zenz
+// segments, previews of a clone), which used to leave junk topic words
+// (麺画面画面画面). When the outermost gate ends, only the text the command
+// really committed (`output->result()`) is remembered, and only when every
+// commit seen on the way passed RecordCommit's privacy rules. Without a
+// gate RecordCommit records at once, as before.
+class ScopedTopicRecordGate {
+ public:
+  explicit ScopedTopicRecordGate(const commands::Output* output);
+  ~ScopedTopicRecordGate();
+  ScopedTopicRecordGate(const ScopedTopicRecordGate&) = delete;
+  ScopedTopicRecordGate& operator=(const ScopedTopicRecordGate&) = delete;
+
+  // True while a gate is alive on this thread.
+  static bool Active();
+
+ private:
+  const commands::Output* output_;
+  bool outermost_;
+};
+
 class ContinuationDecoder {
  public:
   // At most this many candidates are added to a zero-query suggestion (the

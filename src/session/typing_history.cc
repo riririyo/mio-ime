@@ -21,6 +21,7 @@
 #include "base/file_util.h"
 #include "base/system_util.h"
 #include "base/util.h"
+#include "prediction/recent_typed_text.h"
 #include "session/typing_history_crypto.h"
 
 namespace mozc {
@@ -105,11 +106,12 @@ void TypingHistoryLog::SetRetentionMinutes(uint32_t minutes) {
 
 bool TypingHistoryLog::Add(bool deleted, absl::string_view text,
                            absl::string_view app, int64_t now_ms,
-                           bool backward) {
+                           bool backward, bool no_topic) {
   if (text.empty()) return false;
   if (!entries_.empty()) {
     TypingHistoryEntry& last = entries_.back();
     if (last.deleted == deleted && last.app == app &&
+        last.no_topic == no_topic &&
         now_ms >= last.last_ms && now_ms - last.last_ms <= kMergeGapMs &&
         last.text.size() + text.size() <= kMaxEntryBytes) {
       if (deleted && backward) {
@@ -127,6 +129,7 @@ bool TypingHistoryLog::Add(bool deleted, absl::string_view text,
   entry.deleted = deleted;
   entry.app = std::string(app);
   entry.text = std::string(text);
+  entry.no_topic = no_topic;
   entries_.push_back(std::move(entry));
   while (entries_.size() > kMaxEntries) entries_.pop_front();
   return true;
@@ -456,6 +459,37 @@ void WakeWriterLocked(State& s) {
   s.cv.notify_one();
 }
 
+// Gives the converter a copy of the newest typed text (RAM only; see
+// prediction/recent_typed_text.h). Deleted text, text marked no_topic and
+// (by RecentTypedText) masked text are left out. Called with the lock held
+// after every change; cheap: at most the newest few thousand characters.
+void PublishLocked(const State& s) {
+  prediction::RecentTypedText& recent = prediction::RecentTypedText::Global();
+  if (!s.enabled) {
+    recent.Disable();
+    return;
+  }
+  std::vector<prediction::RecentTypedText::Piece> pieces;
+  size_t chars = 0;
+  const auto& entries = s.log.entries();
+  for (auto it = entries.rbegin(); it != entries.rend(); ++it) {
+    if (pieces.size() >= prediction::RecentTypedText::kMaxPieces ||
+        chars >= prediction::RecentTypedText::kMaxChars) {
+      break;
+    }
+    if (it->deleted || it->no_topic) continue;
+    prediction::RecentTypedText::Piece piece;
+    piece.time_ms = it->last_ms;
+    piece.app = it->app;
+    piece.text = it->text;
+    chars += Util::CharsLen(piece.text);
+    pieces.push_back(std::move(piece));
+  }
+  std::reverse(pieces.begin(), pieces.end());
+  recent.Replace(std::move(pieces),
+                 static_cast<int64_t>(s.log.retention_minutes()) * 60 * 1000);
+}
+
 }  // namespace
 
 // static
@@ -492,11 +526,10 @@ void TypingHistory::DeleteEntryInFile(int64_t start_ms) {
   WriteNow(log.Serialize(), log.empty());
 }
 
-// static
-void TypingHistory::Apply(bool enabled, uint32_t retention_minutes,
-                          absl::string_view exclude_apps) {
-  State& s = S();
-  std::lock_guard<std::mutex> lock(s.mu);
+namespace {
+
+void ApplyLocked(State& s, bool enabled, uint32_t retention_minutes,
+                 absl::string_view exclude_apps) {
   s.log.SetRetentionMinutes(retention_minutes);
   if (s.exclude_apps != exclude_apps) {
     s.exclude_apps = std::string(exclude_apps);
@@ -506,6 +539,8 @@ void TypingHistory::Apply(bool enabled, uint32_t retention_minutes,
       WakeWriterLocked(s);
     }
   }
+  prediction::RecentTypedText::Global().SetExcludedApps(
+      s.exclude_apps, &TypingHistoryLog::IsExcluded);
   if (s.applied_once && enabled == s.enabled) return;
   const bool first = !s.applied_once;
   s.applied_once = true;
@@ -542,6 +577,17 @@ void TypingHistory::Apply(bool enabled, uint32_t retention_minutes,
   WakeWriterLocked(s);
 }
 
+}  // namespace
+
+// static
+void TypingHistory::Apply(bool enabled, uint32_t retention_minutes,
+                          absl::string_view exclude_apps) {
+  State& s = S();
+  std::lock_guard<std::mutex> lock(s.mu);
+  ApplyLocked(s, enabled, retention_minutes, exclude_apps);
+  PublishLocked(s);
+}
+
 // static
 bool TypingHistory::IsEnabled() {
   State& s = S();
@@ -552,7 +598,7 @@ bool TypingHistory::IsEnabled() {
 namespace {
 
 void Record(bool deleted, absl::string_view text, absl::string_view app,
-            bool backward, bool mask) {
+            bool backward, bool mask, bool no_topic) {
   if (text.empty()) return;
   State& s = S();
   std::lock_guard<std::mutex> lock(s.mu);
@@ -561,26 +607,30 @@ void Record(bool deleted, absl::string_view text, absl::string_view app,
   const std::string stored =
       mask ? TypingHistoryLog::Mask(text) : std::string(text);
   const int64_t now = NowMs();
-  s.log.Prune(now);
-  if (s.log.Add(deleted, stored, app, now, backward)) {
+  const bool pruned = s.log.Prune(now);
+  const bool added = s.log.Add(deleted, stored, app, now, backward, no_topic);
+  if (added) {
     s.dirty = true;
     WakeWriterLocked(s);
   }
+  // Only typed text is topic evidence: a deletion changes nothing there.
+  if (pruned || (added && !deleted)) PublishLocked(s);
 }
 
 }  // namespace
 
 // static
 void TypingHistory::RecordTyped(absl::string_view text, absl::string_view app,
-                                bool mask) {
-  Record(/*deleted=*/false, text, app, /*backward=*/false, mask);
+                                bool mask, bool topic_ok) {
+  Record(/*deleted=*/false, text, app, /*backward=*/false, mask,
+         /*no_topic=*/!topic_ok);
 }
 
 // static
 void TypingHistory::RecordDeleted(absl::string_view text,
                                   absl::string_view app, bool backward,
                                   bool mask) {
-  Record(/*deleted=*/true, text, app, backward, mask);
+  Record(/*deleted=*/true, text, app, backward, mask, /*no_topic=*/true);
 }
 
 // static
@@ -590,6 +640,7 @@ void TypingHistory::Clear() {
   s.log.Clear();
   s.delete_file = true;
   WakeWriterLocked(s);
+  PublishLocked(s);
 }
 
 // static
@@ -599,6 +650,7 @@ void TypingHistory::DeleteEntry(int64_t start_ms) {
   if (s.log.RemoveByStart(start_ms)) {
     s.dirty = true;
     WakeWriterLocked(s);
+    PublishLocked(s);
   }
 }
 

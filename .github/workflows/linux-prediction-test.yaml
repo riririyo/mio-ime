@@ -42,6 +42,10 @@ jobs:
           set -o pipefail
           bazelisk test -c dbg --test_output=errors \
             //prediction:topic_memory_test \
+            //prediction:topic_clusters_test \
+            //prediction:recent_typed_text_test \
+            //prediction:topic_context_test \
+            //session:zenz_context_assembler_test \
             //prediction:continuation_decoder_test \
             //prediction:continuation_bench_test \
             //prediction:personal_memory_test \

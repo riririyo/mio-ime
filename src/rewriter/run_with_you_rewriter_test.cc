@@ -30,6 +30,7 @@
 #include "rewriter/run_with_you_rewriter.h"
 
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <cstdint>
@@ -227,6 +228,98 @@ TEST_F(RunWithYouRewriterTest, HomophoneSharingAKanjiWithTheTopicWins) {
   run(&old);
   EXPECT_EQ(Values(old).front(), "分量");
   memory.Clear();
+}
+
+// Two segments: the time word and what follows ("きのうは" + "いそがしかった").
+static Segments KinouSentence(const std::string& rest) {
+  Segments segments;
+  Segment* first = segments.push_back_segment();
+  first->set_key("きのうは");
+  const std::vector<std::pair<std::string, int>> values = {
+      {"機能は", 5870}, {"昨日は", 6638}, {"帰納は", 9500}};
+  for (const auto& [value, cost] : values) {
+    converter::Candidate* c = first->add_candidate();
+    c->key = "きのうは";
+    c->content_key = "きのう";
+    c->value = value;
+    c->content_value = value.substr(0, value.size() - 3);
+    c->cost = cost;
+  }
+  if (!rest.empty()) {
+    Segment* second = segments.push_back_segment();
+    second->set_key(rest);
+    converter::Candidate* c = second->add_candidate();
+    c->key = rest;
+    c->content_key = rest;
+    c->value = rest;
+    c->content_value = rest;
+    c->cost = 1000;
+  }
+  return segments;
+}
+
+static ConversionRequest RequestWithField(const config::Config& config,
+                                          const std::string& exe,
+                                          const std::string& field) {
+  commands::Context context;
+  if (!exe.empty()) context.set_application_exe_name(exe);
+  if (!field.empty()) context.set_preceding_text(field);
+  composer::Composer composer;
+  return ConversionRequestBuilder()
+      .SetComposer(composer)
+      .SetContext(context)
+      .SetConfig(config)
+      .SetRequestType(ConversionRequest::CONVERSION)
+      .Build();
+}
+
+TEST_F(RunWithYouRewriterTest, FieldTextChoosesTheHomophoneOfTheTopic) {
+  config::Config config;
+  prediction::TopicMemory::Global().Clear();
+  const auto convert = [&](const std::string& field) {
+    // Dictionary order and costs of こうえん.
+    Segments segments = OneSegment("こうえん", {"公園", "公演", "講演"});
+    segments.mutable_conversion_segment(0)->mutable_candidate(0)->cost = 3696;
+    segments.mutable_conversion_segment(0)->mutable_candidate(1)->cost = 3791;
+    segments.mutable_conversion_segment(0)->mutable_candidate(2)->cost = 3946;
+    rewriter_.Rewrite(RequestWithField(config, "notepad.exe", field),
+                      &segments);
+    return Values(segments).front();
+  };
+  EXPECT_EQ(convert(""), "公園");
+  EXPECT_EQ(convert("よろしくお願いします。"), "公園");
+  EXPECT_EQ(convert("昨日のライブ、チケット取れてよかった。"), "公演");
+  EXPECT_EQ(convert("来週のセミナーの講師が決まりました。"), "講演");
+  EXPECT_EQ(convert("犬と散歩してきた。"), "公園");
+  // 標準変換 and sakiyomi off: the dictionary order.
+  config.set_run_with_you_plain_mode(true);
+  EXPECT_EQ(convert("昨日のライブ、チケット取れてよかった。"), "公園");
+  config.set_run_with_you_plain_mode(false);
+  config.set_run_with_you_continuation(false);
+  EXPECT_EQ(convert("昨日のライブ、チケット取れてよかった。"), "公園");
+}
+
+TEST_F(RunWithYouRewriterTest, TimeWordAtTheStartOfAPastSentence) {
+  config::Config config;
+  prediction::TopicMemory::Global().Clear();
+  const auto convert = [&](const std::string& field, const std::string& rest) {
+    Segments segments = KinouSentence(rest);
+    rewriter_.Rewrite(RequestWithField(config, "notepad.exe", field),
+                      &segments);
+    return Values(segments).front();
+  };
+  // 「きのうは忙しかった」: the day, with no context and ordinary context.
+  EXPECT_EQ(convert("", "いそがしかった"), "昨日は");
+  EXPECT_EQ(convert("おつかれさま。", "いそがしかった"), "昨日は");
+  EXPECT_EQ(convert("", "たのしかったね"), "昨日は");
+  EXPECT_EQ(convert("", ""), "昨日は");
+  // Not about the past: the dictionary order stays.
+  EXPECT_EQ(convert("", "べんりです"), "機能は");
+  // Not at the start of a sentence.
+  EXPECT_EQ(convert("この", "いそがしかった"), "機能は");
+  // About settings: the feature, even in the past tense.
+  EXPECT_EQ(convert("設定画面のオプションを開いた。", "つかえなかった"),
+            "機能は");
 }
 
 TEST_F(RunWithYouRewriterTest, ChoiceIsRememberedPerApplication) {

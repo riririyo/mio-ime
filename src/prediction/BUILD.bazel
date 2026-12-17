@@ -225,6 +225,7 @@ mozc_cc_library(
     deps = [
         ":app_tone",
         ":topic_clusters",
+        ":topic_context",
         ":topic_memory",
         ":continuation_decoder",
         ":small_lm",
@@ -1064,6 +1065,58 @@ mozc_cc_test(
 )
 
 mozc_cc_library(
+    name = "recent_typed_text",
+    srcs = ["recent_typed_text.cc"],
+    hdrs = ["recent_typed_text.h"],
+    visibility = ["//:__subpackages__"],
+    deps = [
+        ":topic_memory",
+        "@com_google_absl//absl/strings:string_view",
+    ],
+)
+
+mozc_cc_test(
+    name = "recent_typed_text_test",
+    srcs = ["recent_typed_text_test.cc"],
+    deps = [
+        ":recent_typed_text",
+        "//testing:gunit_main",
+    ],
+)
+
+mozc_cc_library(
+    name = "topic_context",
+    srcs = ["topic_context.cc"],
+    hdrs = ["topic_context.h"],
+    visibility = ["//:__subpackages__"],
+    deps = [
+        ":app_tone",
+        ":recent_typed_text",
+        ":topic_clusters",
+        ":topic_memory",
+        "//protocol:commands_cc_proto",
+        "//protocol:config_cc_proto",
+        "//request:conversion_request",
+        "@com_google_absl//absl/strings:string_view",
+    ],
+)
+
+mozc_cc_test(
+    name = "topic_context_test",
+    srcs = ["topic_context_test.cc"],
+    deps = [
+        ":recent_typed_text",
+        ":topic_context",
+        ":topic_memory",
+        "//composer",
+        "//protocol:commands_cc_proto",
+        "//protocol:config_cc_proto",
+        "//request:conversion_request",
+        "//testing:gunit_main",
+    ],
+)
+
+mozc_cc_library(
     name = "app_tone",
     srcs = [
         "app_tone.cc",
@@ -1201,6 +1254,7 @@ mozc_cc_library(
         ":personal_memory",
         ":result",
         ":small_lm",
+        ":recent_typed_text",
         ":topic_memory",
         "//base:clock",
         "//base:file_util",

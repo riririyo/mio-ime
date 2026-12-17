@@ -54,6 +54,7 @@
 #include "prediction/continuation_data.h"
 #include "prediction/continuation_user.h"
 #include "prediction/personal_memory.h"
+#include "prediction/recent_typed_text.h"
 #include "prediction/small_lm.h"
 #include "prediction/result.h"
 #include "prediction/topic_memory.h"
@@ -614,6 +615,60 @@ void ContinuationDecoder::RecordDirectCommit(const ConversionRequest& request,
   RecordCommit(request, absl::MakeConstSpan(&result, 1));
 }
 
+namespace {
+
+// What the commits under the gates of this thread said (see
+// ScopedTopicRecordGate).
+struct TopicGateState {
+  int depth = 0;
+  bool denied = false;  // a commit broke the privacy rules of the field
+  std::vector<std::string> allowed;      // texts that passed them
+  std::vector<std::string> not_learned;  // NO_LEARNING texts
+  std::string app;
+  TopicMemory* memory = nullptr;
+};
+
+bool Contains(const std::vector<std::string>& texts, absl::string_view text) {
+  return std::find(texts.begin(), texts.end(), text) != texts.end();
+}
+
+TopicGateState& Gate() {
+  thread_local TopicGateState state;
+  return state;
+}
+
+}  // namespace
+
+ScopedTopicRecordGate::ScopedTopicRecordGate(const commands::Output* output)
+    : output_(output), outermost_(Gate().depth == 0) {
+  TopicGateState& gate = Gate();
+  if (outermost_) gate = TopicGateState();
+  ++gate.depth;
+}
+
+ScopedTopicRecordGate::~ScopedTopicRecordGate() {
+  TopicGateState& gate = Gate();
+  --gate.depth;
+  if (!outermost_) return;
+  const TopicGateState seen = gate;
+  gate = TopicGateState();
+  if (seen.allowed.empty() || seen.denied || seen.memory == nullptr ||
+      output_ == nullptr || !output_->has_result() ||
+      output_->result().value().empty()) {
+    return;
+  }
+  const std::string& result = output_->result().value();
+  // A candidate that must not be learned stays out, unless the same text was
+  // also committed in the ordinary way.
+  if (Contains(seen.not_learned, result) && !Contains(seen.allowed, result)) {
+    return;
+  }
+  seen.memory->Record(result, ContinuationDecoder::NowSeconds(), seen.app);
+}
+
+// static
+bool ScopedTopicRecordGate::Active() { return Gate().depth > 0; }
+
 void ContinuationDecoder::RecordCommit(
     const ConversionRequest& request, absl::Span<const Result> committed) const {
   if (!IsEnabled(request)) return;
@@ -630,13 +685,16 @@ void ContinuationDecoder::RecordCommit(
   // a later commit elsewhere does not count against it.
   const auto skip = [&now]() {
     ContinuationUser::NoteShown("", {}, now);
+    if (ScopedTopicRecordGate::Active()) Gate().denied = true;
   };
   if (request.incognito_mode() || IsSuppressedField(request) ||
       // Text from a private field must not be kept, not even in RAM.
       request.context().is_private_input() ||
       request.config().history_learning_level() ==
           config::Config::NO_HISTORY ||
-      AppTone::IsOff(app)) {
+      AppTone::IsOff(app) ||
+      // Nor text from an application on モジレコ's exclusion list.
+      RecentTypedText::Global().IsExcludedApp(app)) {
     skip();
     return;
   }
@@ -645,7 +703,12 @@ void ContinuationDecoder::RecordCommit(
   for (const Result& r : committed) {
     if (r.attributes & (converter::Attribute::NO_LEARNING |
                         converter::Attribute::NO_SUGGEST_LEARNING)) {
-      skip();
+      ContinuationUser::NoteShown("", {}, now);
+      if (ScopedTopicRecordGate::Active()) {
+        std::string all;
+        for (const Result& c : committed) absl::StrAppend(&all, c.value);
+        Gate().not_learned.push_back(std::move(all));
+      }
       return;
     }
     absl::StrAppend(&text, r.value);
@@ -658,6 +721,13 @@ void ContinuationDecoder::RecordCommit(
   ContinuationUser::NoteCommit(values, now);
   ContinuationUser::FlushIfDue(now);
   // Only the application name is kept (never the window title).
+  if (ScopedTopicRecordGate::Active()) {
+    TopicGateState& gate = Gate();
+    if (gate.allowed.size() < 64) gate.allowed.push_back(text);
+    gate.app = app;
+    gate.memory = memory_;
+    return;
+  }
   memory_->Record(text, now, app);
 }
 

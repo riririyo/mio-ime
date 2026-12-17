@@ -62,6 +62,7 @@
 #include "prediction/continuation_decoder.h"
 #include "prediction/continuation_user.h"
 #include "prediction/personal_memory.h"
+#include "prediction/recent_typed_text.h"
 #include "prediction/topic_memory.h"
 #include "session/small_lm_pipe_backend.h"
 #include "session/zenz_topic_hint.h"
@@ -1299,6 +1300,21 @@ uint32_t GetZenzLiveCorrectionLeftContextLength(
   return config.zenz_live_correction_left_context_length();
 }
 
+// sakiyomi: the left-context budget of a Zenz live request. With sakiyomi on
+// up to run_with_you_zenz_left_context_chars, less for a long reading so the
+// prompt (topic, left context, reading and output) stays well inside the
+// model's 256-token context; never less than the plain setting.
+uint32_t GetSakiyomiZenzLeftContextLength(const config::Config& config,
+                                          absl::string_view key) {
+  const uint32_t plain = GetZenzLiveCorrectionLeftContextLength(config);
+  if (!config.run_with_you_continuation()) return plain;
+  const int64_t key_chars = static_cast<int64_t>(Util::CharsLen(key));
+  const int64_t room = 200 - 2 * key_chars;
+  const int64_t budget = std::min<int64_t>(
+      config.run_with_you_zenz_left_context_chars(), room);
+  return static_cast<uint32_t>(std::max<int64_t>(plain, budget));
+}
+
 uint32_t GetZenzLiveCorrectionRightContextLength(
     const config::Config& config) {
   if (!config.use_zenz_live_correction_right_context()) {
@@ -2194,6 +2210,8 @@ void Session::EnsureIMEIsOn() {
 }
 
 bool Session::SendCommand(commands::Command* command) {
+  // sakiyomi: only what this command really commits becomes topic words.
+  const prediction::ScopedTopicRecordGate topic_gate(&command->output());
   if (command->input().has_command() &&
       command->input().command().type() ==
           commands::SessionCommand::REFRESH_INLINE_COMPLETION) {
@@ -2575,6 +2593,8 @@ bool Session::TestSendKey(commands::Command* command) {
 }
 
 bool Session::SendKey(commands::Command* command) {
+  // sakiyomi: only what this key really commits becomes topic words.
+  const prediction::ScopedTopicRecordGate topic_gate(&command->output());
   // sakiyomi: new gray text waits for a pause after the last key (a modifier
   // alone, such as a Shift press, does not count as typing).
   if (command->input().has_key()) {
@@ -7731,7 +7751,7 @@ bool Session::MaybeScheduleZenzLiveCorrection(
   }
 
   const uint32_t left_context_len =
-      GetZenzLiveCorrectionLeftContextLength(config);
+      GetSakiyomiZenzLeftContextLength(config, live_conversion_key_);
   const uint32_t right_context_len =
       GetZenzLiveCorrectionRightContextLength(config);
 
@@ -7742,6 +7762,17 @@ bool Session::MaybeScheduleZenzLiveCorrection(
   context_input.following_text = zenz_client_context.following_text;
   context_input.left_max_chars = left_context_len;
   context_input.right_max_chars = right_context_len;
+  // sakiyomi: what the user typed shortly before in this application goes in
+  // front of the field's text when there is room (モジレコ on only).
+  std::string zenz_history_text;
+  if (left_context_len > GetZenzLiveCorrectionLeftContextLength(config) &&
+      ZenzMayUseRecentTypedText()) {
+    zenz_history_text = prediction::RecentTypedText::Global().RecentText(
+        absl::ToUnixMillis(Clock::GetAbslTime()),
+        context_->client_context().application_exe_name(), left_context_len,
+        zenz_client_context.preceding_text);
+    context_input.history_text = zenz_history_text;
+  }
 
   const ZenzContextAssemblyResult assembled_context =
       zenz_context_assembler_.Assemble(context_input);
@@ -12835,8 +12866,62 @@ std::string Session::ZenzTopicFromMemory(
   const std::string& app = client.application_exe_name();
   if (!app.empty() && prediction::AppTone::IsOff(app)) return "";
   const int64_t now = prediction::ContinuationDecoder::NowSeconds();
-  return BuildZenzTopicHint(
-      prediction::TopicMemory::Global().Topics(now, 8, app), left_context);
+  std::vector<std::pair<std::string, double>> topics =
+      prediction::TopicMemory::Global().Topics(now, 8, app);
+  if (ZenzMayUseRecentTypedText()) {
+    // Words of what モジレコ kept (same application heavier), merged with
+    // the topic memory, strongest first.
+    std::vector<std::pair<std::string, double>> merged = topics;
+    for (const auto& [word, weight] :
+         prediction::RecentTypedText::Global().WeightedWords(
+             absl::ToUnixMillis(Clock::GetAbslTime()), app, 16)) {
+      bool found = false;
+      for (auto& [w, current] : merged) {
+        if (w == word) {
+          current = std::max(current, weight);
+          found = true;
+        }
+      }
+      if (!found) merged.emplace_back(word, weight);
+    }
+    std::stable_sort(merged.begin(), merged.end(),
+                     [](const auto& a, const auto& b) {
+                       return a.second > b.second;
+                     });
+    topics = std::move(merged);
+  }
+  return BuildZenzTopicHint(topics, left_context);
+}
+
+bool Session::ZenzMayUseRecentTypedText() const {
+  const config::Config& config = context_->GetConfig();
+  if (!config.run_with_you_continuation() ||
+      !config.run_with_you_zenz_topic() || config.run_with_you_plain_mode() ||
+      config.incognito_mode() ||
+      config.history_learning_level() == config::Config::NO_HISTORY) {
+    return false;
+  }
+  if (!prediction::RecentTypedText::Global().enabled()) return false;
+  switch (context_->composer().GetInputFieldType()) {
+    case commands::Context::PASSWORD:
+    case commands::Context::NUMBER:
+    case commands::Context::TEL:
+      return false;
+    default:
+      break;
+  }
+  const commands::Context& client = context_->client_context();
+  if (client.is_private_input() || client.non_prose_input_field() ||
+      client.input_field_type() == commands::Context::PASSWORD) {
+    return false;
+  }
+  if (context_->GetRequest().is_incognito_mode()) return false;
+  const std::string& app = client.application_exe_name();
+  if (app.empty() || prediction::AppTone::IsOff(app) ||
+      prediction::RecentTypedText::Global().IsExcludedApp(app)) {
+    return false;
+  }
+  return true;
 }
 
 // sakiyomi: a system proper noun the user has used (in the text around the

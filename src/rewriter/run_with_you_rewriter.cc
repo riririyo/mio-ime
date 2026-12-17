@@ -32,6 +32,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <initializer_list>
 #include <map>
 #include <mutex>  // NOLINT
 #include <string>
@@ -48,6 +49,7 @@
 #include "prediction/app_tone.h"
 #include "prediction/personal_memory.h"
 #include "prediction/topic_clusters.h"
+#include "prediction/topic_context.h"
 #include "prediction/topic_memory.h"
 #include "protocol/commands.pb.h"
 #include "protocol/config.pb.h"
@@ -441,19 +443,23 @@ bool ApplyKanaHelpers(const ConversionRequest& request, Segments* segments) {
 }  // namespace
 
 namespace {
-// Homophones that share a kanji with what was typed in the last 30 minutes
-// (文量 after 文章) win over a candidate that is only a little cheaper.
+
+absl::string_view ContentOf(const converter::Candidate& c) {
+  return c.content_value.empty() ? absl::string_view(c.value)
+                                 : absl::string_view(c.content_value);
+}
+
+// Homophones that fit what the user is writing about (the field, モジレコ's
+// recent text and the short-term topic memory; see prediction/topic_context)
+// win over a candidate that is only a little cheaper: 公演 after ライブ,
+// 文量 after 文章.
 bool PreferTopicHomophones(const ConversionRequest& request,
+                           const prediction::TopicContext::Evidence& evidence,
                            Segments* segments) {
   if (request.request_type() != ConversionRequest::CONVERSION ||
       request.incognito_mode() || request.context().is_private_input()) {
     return false;
   }
-  if (TopicMemory::Global().size() == 0) return false;
-  const std::string app =
-      AppTone::NormalizeExeName(request.context().application_exe_name());
-  const prediction::TopicEvidence evidence = prediction::TopicClusters::BuildEvidence(
-      TopicMemory::Global().Topics(NowSeconds(), 32, app));
   if (evidence.empty()) return false;
   bool changed = false;
   for (size_t s = 0; s < segments->conversion_segments_size(); ++s) {
@@ -463,7 +469,7 @@ bool PreferTopicHomophones(const ConversionRequest& request,
     const converter::Candidate& top = segment->candidate(0);
     if (top.attributes & converter::Attribute::COMMAND_CANDIDATE) continue;
     const int top_score =
-        top.cost - prediction::TopicClusters::Bonus(top.value, evidence);
+        top.cost - prediction::TopicContext::Bonus(ContentOf(top), evidence);
     int best = 0;
     int best_score = top_score;
     for (size_t i = 1; i < n; ++i) {
@@ -473,7 +479,7 @@ bool PreferTopicHomophones(const ConversionRequest& request,
                           converter::Attribute::NO_MODIFICATION)) {
         continue;
       }
-      const int bonus = prediction::TopicClusters::Bonus(c.value, evidence);
+      const int bonus = prediction::TopicContext::Bonus(ContentOf(c), evidence);
       if (bonus == 0) continue;
       const int score = c.cost - bonus;
       if (score < best_score) {
@@ -487,6 +493,115 @@ bool PreferTopicHomophones(const ConversionRequest& request,
     }
   }
   return changed;
+}
+
+bool EndsWithAny(absl::string_view s,
+                 std::initializer_list<absl::string_view> suffixes) {
+  for (const absl::string_view suffix : suffixes) {
+    if (s.size() >= suffix.size() &&
+        s.substr(s.size() - suffix.size()) == suffix) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// A time word at the start of a sentence that talks about the past
+// (「きのうは忙しかった」) is the day, not the homophone that is a little
+// cheaper in the dictionary (機能は). Skipped when the topic is about that
+// homophone (「設定画面のオプション…きのうは使えなかった」 stays 機能).
+struct TimeWord {
+  absl::string_view reading;
+  absl::string_view value;
+};
+constexpr TimeWord kTimeWords[] = {
+    {"きのう", "昨日"},
+};
+// Kept small: the time word itself costs this much less.
+constexpr int kTimeWordBonus = 2500;
+
+bool AtSentenceStart(const ConversionRequest& request,
+                     const Segments& segments) {
+  absl::string_view before = request.context().preceding_text();
+  std::string history;
+  if (before.empty() && segments.history_segments_size() > 0) {
+    history = segments.history_segment(segments.history_segments_size() - 1)
+                  .candidate(0)
+                  .value;
+    before = history;
+  }
+  while (!before.empty() && (before.back() == ' ' || before.back() == '\n' ||
+                             before.back() == '\t')) {
+    before.remove_suffix(1);
+  }
+  if (before.empty()) return true;
+  return EndsWithAny(before, {"。", "、", "！", "？", "!", "?", "　", "」",
+                              "）", ")", "…", "♪", "w"});
+}
+
+bool PreferTimeWords(const ConversionRequest& request,
+                     const prediction::TopicContext::Evidence& evidence,
+                     Segments* segments) {
+  if (request.request_type() != ConversionRequest::CONVERSION ||
+      segments->conversion_segments_size() == 0) {
+    return false;
+  }
+  Segment* segment = segments->mutable_conversion_segment(0);
+  const size_t n = std::min<size_t>(segment->candidates_size(), 8);
+  if (n < 2) return false;
+  const converter::Candidate& top = segment->candidate(0);
+  if (top.attributes & converter::Attribute::COMMAND_CANDIDATE) return false;
+  for (const TimeWord& word : kTimeWords) {
+    if (top.content_key != word.reading || ContentOf(top) == word.value) {
+      continue;
+    }
+    // 「きのう」「きのうは」「きのうも」「きのう、」 only.
+    const absl::string_view rest =
+        absl::string_view(top.key).substr(word.reading.size());
+    if (!(rest.empty() || rest == "は" || rest == "も" || rest == "、")) {
+      continue;
+    }
+    if (!AtSentenceStart(request, *segments)) continue;
+    // What follows talks about the past, or nothing follows yet.
+    std::string after;
+    for (size_t s = 1; s < segments->conversion_segments_size(); ++s) {
+      after.append(segments->conversion_segment(s).key());
+    }
+    while (EndsWithAny(after, {"。", "、", "！", "？", "!", "?", "よ", "ね",
+                               "な", "わ", "けど", "し", "から"})) {
+      if (EndsWithAny(after, {"けど", "から"})) {
+        after.resize(after.size() - 6);
+      } else if (EndsWithAny(after, {"!", "?"})) {
+        after.resize(after.size() - 1);
+      } else {
+        after.resize(after.size() - 3);
+      }
+    }
+    if (!after.empty() &&
+        !EndsWithAny(after, {"た"})) {  // かった, だった, ました, でした
+      continue;
+    }
+    // The topic points at the homophone itself: leave it.
+    if (prediction::TopicContext::Strength(ContentOf(top), evidence) >=
+            prediction::TopicContext::kMinStrength ||
+        prediction::TopicContext::Bonus(ContentOf(top), evidence) > 0) {
+      continue;
+    }
+    for (size_t i = 1; i < n; ++i) {
+      const converter::Candidate& c = segment->candidate(i);
+      if (c.key != top.key || ContentOf(c) != word.value) continue;
+      if (c.attributes & (converter::Attribute::COMMAND_CANDIDATE |
+                          converter::Attribute::NO_MODIFICATION)) {
+        continue;
+      }
+      if (c.cost - kTimeWordBonus < top.cost) {
+        segment->move_candidate(static_cast<int>(i), 0);
+        return true;
+      }
+      break;
+    }
+  }
+  return false;
 }
 }  // namespace
 
@@ -511,8 +626,15 @@ bool RunWithYouRewriter::Rewrite(const ConversionRequest& request,
     if (ApplyKanaHelpers(request, segments)) changed = true;
   }
 
-  // 0c. Homophones that share a kanji with the recent topic.
-  if (PreferTopicHomophones(request, segments)) changed = true;
+  // 0c. Homophones that fit the topic (field, モジレコ, topic memory), then
+  //     time words at the start of a sentence about the past.
+  if (request.request_type() == ConversionRequest::CONVERSION) {
+    const prediction::TopicContext::Evidence evidence =
+        prediction::TopicContext::ForRequest(
+            request, absl::ToUnixMillis(Clock::GetAbslTime()));
+    if (PreferTopicHomophones(request, evidence, segments)) changed = true;
+    if (PreferTimeWords(request, evidence, segments)) changed = true;
+  }
 
   // 1. The usual choice of this application (conversion, including live
   //    conversion, only).

@@ -9,6 +9,7 @@
 #include "absl/time/clock.h"
 #include "absl/time/time.h"
 #include "base/file_util.h"
+#include "prediction/recent_typed_text.h"
 #include "testing/gunit.h"
 #include "testing/mozctest.h"
 
@@ -282,6 +283,68 @@ TEST_F(TypingHistoryFileTest, DeleteOneEntry) {
   EXPECT_FALSE(TypingHistory::ReadStored(&stored));
   TypingHistory::Apply(false, 60);
   TypingHistory::FlushForTest();
+}
+
+
+TEST(TypingHistoryLogTest, NoTopicPiecesAreNotMergedWithOthers) {
+  TypingHistoryLog log;
+  log.Add(false, "工場の", "a.exe", kT0);
+  log.Add(false, "機械", "a.exe", kT0 + 100, false, /*no_topic=*/true);
+  log.Add(false, "です", "a.exe", kT0 + 200);
+  ASSERT_EQ(log.entries().size(), 3);
+  EXPECT_FALSE(log.entries()[0].no_topic);
+  EXPECT_TRUE(log.entries()[1].no_topic);
+  // The mark is never written to the file.
+  EXPECT_EQ(log.Serialize().find("no_topic"), std::string::npos);
+  const std::vector<TypingHistoryEntry> parsed =
+      TypingHistoryLog::Parse(log.Serialize());
+  ASSERT_EQ(parsed.size(), 3);
+  EXPECT_EQ(parsed[1].text, "機械");
+}
+
+std::string RecentWords(absl::string_view app) {
+  std::string out;
+  for (const auto& [word, weight] :
+       prediction::RecentTypedText::Global().WeightedWords(
+           absl::ToUnixMillis(absl::Now()), app, 64)) {
+    out += word + ",";
+  }
+  return out;
+}
+
+TEST_F(TypingHistoryFileTest, GivesTheConverterOnlyTypedTopicText) {
+  TypingHistory::Apply(false, 60);
+  TypingHistory::FlushForTest();
+  EXPECT_FALSE(prediction::RecentTypedText::Global().enabled());
+  // Off: nothing reaches the converter.
+  TypingHistory::RecordTyped("工場の機械", "a.exe", false);
+  EXPECT_EQ(RecentWords("a.exe"), "");
+
+  TypingHistory::Apply(true, 60, "bank.exe");
+  EXPECT_TRUE(prediction::RecentTypedText::Global().enabled());
+  TypingHistory::RecordTyped("工場の機械", "a.exe", false);
+  // Deleted text, masked text, no-topic text and excluded apps are left out.
+  TypingHistory::RecordDeleted("武道館", "a.exe", true, false);
+  TypingHistory::RecordTyped("パスワード", "a.exe", /*mask=*/true);
+  TypingHistory::RecordTyped("ライブ", "a.exe", false, /*topic_ok=*/false);
+  TypingHistory::RecordTyped("口座番号", "bank.exe", false);
+  EXPECT_EQ(RecentWords("a.exe"), "工場,機械,");
+  // Typing in an excluded application: nothing is used.
+  EXPECT_EQ(RecentWords("bank.exe"), "");
+  EXPECT_TRUE(prediction::RecentTypedText::Global().IsExcludedApp("Bank.EXE"));
+
+  // What was stored is read back after a restart of the server.
+  TypingHistory::FlushForTest();
+  TypingHistory::Apply(true, 60, "bank.exe");
+  EXPECT_NE(RecentWords("a.exe").find("機械"), std::string::npos);
+
+  // 履歴を消す: gone at once.
+  TypingHistory::Clear();
+  EXPECT_EQ(RecentWords("a.exe"), "");
+  TypingHistory::Apply(false, 60);
+  TypingHistory::FlushForTest();
+  EXPECT_FALSE(prediction::RecentTypedText::Global().enabled());
+  EXPECT_FALSE(prediction::RecentTypedText::Global().IsExcludedApp("bank.exe"));
 }
 
 TEST(TypingHistoryLogTest, CleanAppNameDropsGarbledNames) {

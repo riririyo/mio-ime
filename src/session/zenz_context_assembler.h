@@ -28,11 +28,20 @@ struct ZenzContextAssemblyInput {
   absl::string_view following_text;
   size_t left_max_chars = 0;
   size_t right_max_chars = 0;
+  // sakiyomi: text the user typed shortly before in the same application
+  // (prediction::RecentTypedText::RecentText; pieces separated by "\n"),
+  // already cleared by the caller's privacy rules. When the field leaves
+  // room in left_max_chars, its newest part goes in front of the field's
+  // text. If the joined text does not pass the sanitizer, the field's text
+  // alone is used, exactly as without history.
+  absl::string_view history_text;
 };
 
 struct ZenzContextAssemblyResult {
   ZenzContextAssemblySide left;
   ZenzContextAssemblySide right;
+  // Characters of history_text that went into left.prompt_context.
+  size_t history_chars = 0;
 };
 
 // Selects and sanitizes surrounding context for Zenz.
@@ -55,6 +64,9 @@ class ZenzContextAssembler {
  private:
   static ZenzContextAssemblySide ToAssemblySide(
       const ZenzContextSanitizationResult& result);
+  // History pieces joined into one line for the prompt ("A\nB" -> "A。B").
+  static std::string JoinHistory(absl::string_view history,
+                                 size_t max_chars, bool before_field);
 
   ZenzContextSelector selector_;
   ZenzContextSanitizer sanitizer_;
