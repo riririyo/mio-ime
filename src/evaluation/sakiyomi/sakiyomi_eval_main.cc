@@ -89,6 +89,7 @@
 #include "prediction/personal_memory.h"
 #include "prediction/recent_typed_text.h"
 #include "prediction/small_lm.h"
+#include "prediction/topic_context.h"
 #include "prediction/topic_memory.h"
 #include "protocol/candidate_window.pb.h"
 #include "protocol/commands.pb.h"
@@ -136,6 +137,9 @@ ABSL_FLAG(std::string, tag, "", "Label written into the result line");
 ABSL_FLAG(int32_t, zenz_left_context, -1,
           "Characters of left context Zenz may get (config "
           "run_with_you_zenz_left_context_chars; -1 = the default)");
+ABSL_FLAG(bool, topic_context, true,
+          "false: homophones by the older topic-memory rule only (no field "
+          "text / モジレコ evidence, no 昨日 rule), to compare");
 ABSL_FLAG(bool, conv_running_context, false,
           "pass=conv: a case without its own context gets the expected text "
           "of the cases before it as the field text (a long document)");
@@ -1702,6 +1706,9 @@ int main(int argc, char** argv) {
     // Ignore "already exists"; the run script makes a fresh directory.
     mozc::FileUtil::CreateDirectory(profile).IgnoreError();
     mozc::SystemUtil::SetUserProfileDirectory(profile);
+  }
+  if (!absl::GetFlag(FLAGS_topic_context)) {
+    mozc::prediction::TopicContext::SetNewRulesEnabledForEval(false);
   }
   if (absl::GetFlag(FLAGS_nn_penalty) >= 0) {
     mozc::Connector::SetNameNounPenaltyOverrideForEval(

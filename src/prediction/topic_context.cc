@@ -31,6 +31,7 @@
 #include "prediction/topic_context.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
@@ -341,6 +342,18 @@ bool TopicContext::MayUseContext(const ConversionRequest& request) {
 }
 
 // static
+namespace {
+std::atomic<bool> g_new_rules_enabled{true};
+}  // namespace
+
+// static
+void TopicContext::SetNewRulesEnabledForEval(bool enabled) {
+  g_new_rules_enabled.store(enabled);
+}
+
+// static
+bool TopicContext::NewRulesEnabled() { return g_new_rules_enabled.load(); }
+
 TopicContext::Evidence TopicContext::ForRequest(
     const ConversionRequest& request, int64_t now_ms) {
   const std::string app =
@@ -349,6 +362,11 @@ TopicContext::Evidence TopicContext::ForRequest(
   if (TopicMemory::Global().size() > 0) {
     sources.memory =
         TopicMemory::Global().Topics(NowSecondsOf(now_ms), 32, app);
+  }
+  if (!g_new_rules_enabled.load()) {
+    Evidence evidence;
+    evidence.legacy = TopicClusters::BuildEvidence(sources.memory);
+    return evidence;
   }
   if (MayUseContext(request)) {
     sources.field_text = FieldTextOf(request);

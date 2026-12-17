@@ -132,12 +132,16 @@ done
 # not change a homophone). Plain Mozkey vs sakiyomi; the cases that only
 # sakiyomi gets wrong are listed.
 DOC=$(mktemp)
-for c in off all; do
+# "before" = sakiyomi with the older topic rule only (as before the field /
+# モジレコ evidence), to tell what the new rules changed.
+for c in off all before; do
+  cfg=$c; more=""
+  [ "$c" = before ] && { cfg=all; more="--topic_context=false"; }
   for spec in "own:$CONV_OWN" "gibberish:$CONV_GIB" "colloquial:$CONV_COL"; do
     name=${spec%%:*}; file=${spec#*:}
     prof=$(mktemp -d)
-    "$BIN" --pass=conv --config="$c" --conv_set="$file" --conv_name="$name" \
-      --conv_running_context --profile="$prof" --out="$DOC.$c" $EXTRA >/dev/null 2>&1
+    "$BIN" --pass=conv --config="$cfg" --conv_set="$file" --conv_name="$name" \
+      --conv_running_context $more --profile="$prof" --out="$DOC.$c" $EXTRA >/dev/null 2>&1
     rm -rf "$prof"
   done
 done
@@ -159,20 +163,28 @@ rm -f "$SWEEP"
   echo
   echo "| set | configuration | n | exact % | CER % |"
   echo "|---|---|---|---|---|"
-  for c in off all; do
-    grep " pass=conv " "$DOC.$c" | sed -E 's/^config=([^ ]*) pass=conv set=([^ ]*) n=([0-9]+) exact=([0-9.]+%?) live_exact=[0-9.]*%? cer=([0-9.]+%?).*/| \2 | \1 | \3 | \4 | \5 |/'
+  for c in off before all; do
+    grep " pass=conv " "$DOC.$c" | sed -E "s/^config=([^ ]*) pass=conv set=([^ ]*) n=([0-9]+) exact=([0-9.]+%?) live_exact=[0-9.]*%? cer=([0-9.]+%?).*/| \\2 | $c | \\3 | \\4 | \\5 |/"
   done
+  echo
+  echo "(off = plain Mozkey, before = sakiyomi with the older topic rule only, all = sakiyomi now)"
   echo
   echo "Wrong only with sakiyomi (set, id, expected, plain Mozkey, sakiyomi):"
   echo
   awk -F'\t' 'FNR == NR { if ($1 == "fail") { off[$2 "\t" $5] = $7 } ; next }
     $1 == "fail" { k = $2 "\t" $5; if (!(k in off)) printf "- %s %s: %s / %s / %s\n", $2, $5, $6, "(right)", $7; else if (off[k] != $7) printf "- %s %s: %s / %s / %s\n", $2, $5, $6, off[k], $7 }' "$DOC.off" "$DOC.all"
   echo
+  echo "What the new rules changed (expected / before / now):"
+  echo
+  awk -F'\t' 'FNR == NR { if ($1 == "fail") { b[$2 "\t" $5] = $7 } ; next }
+    $1 == "fail" { k = $2 "\t" $5; if (!(k in b)) printf "- worse %s %s: %s / (right) / %s\n", $2, $5, $6, $7; else if (b[k] != $7) printf "- changed %s %s: %s / %s / %s\n", $2, $5, $6, b[k], $7; seen[k] = 1 }
+    END { for (k in b) if (!(k in seen)) { split(k, a, "\t"); printf "- better %s %s (before: %s)\n", a[1], a[2], b[k] } }' "$DOC.before" "$DOC.all"
+  echo
   echo "Right only with sakiyomi:"
   echo
   awk -F'\t' 'FNR == NR { if ($1 == "fail") { al[$2 "\t" $5] = 1 } ; next }
     $1 == "fail" { k = $2 "\t" $5; if (!(k in al)) printf "- %s %s: %s (plain Mozkey: %s)\n", $2, $5, $6, $7 }' "$DOC.all" "$DOC.off"
 } >> "$REPORT"
-rm -f "$DOC" "$DOC.off" "$DOC.all"
+rm -f "$DOC" "$DOC.off" "$DOC.all" "$DOC.before"
 cat "$REPORT"
 rm -f "$RAW"

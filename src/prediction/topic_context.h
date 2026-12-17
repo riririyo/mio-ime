@@ -122,6 +122,10 @@ class TopicContext {
   // The evidence for `request` at `now_ms`. Without MayUseContext only the
   // TopicMemory part (as before).
   static Evidence ForRequest(const ConversionRequest& request, int64_t now_ms);
+  // Evaluation only (sakiyomi_eval --topic_context=false): ForRequest gives
+  // only the older topic-memory rule, as before this change.
+  static void SetNewRulesEnabledForEval(bool enabled);
+  static bool NewRulesEnabled();
   // The longer of preceding_text and zenz_preceding_text.
   static absl::string_view FieldTextOf(const ConversionRequest& request);
 };

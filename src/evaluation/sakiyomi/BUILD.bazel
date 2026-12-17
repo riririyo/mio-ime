@@ -30,6 +30,7 @@ mozc_cc_binary(
         "//prediction:continuation_decoder",
         "//prediction:personal_memory",
         "//prediction:recent_typed_text",
+        "//prediction:topic_context",
         "//prediction:small_lm",
         "//prediction:topic_memory",
         "//protocol:candidate_window_cc_proto",

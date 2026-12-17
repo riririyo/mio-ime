@@ -545,7 +545,8 @@ bool PreferTimeWords(const ConversionRequest& request,
                      const prediction::TopicContext::Evidence& evidence,
                      Segments* segments) {
   if (request.request_type() != ConversionRequest::CONVERSION ||
-      segments->conversion_segments_size() == 0) {
+      segments->conversion_segments_size() == 0 ||
+      !prediction::TopicContext::NewRulesEnabled()) {
     return false;
   }
   Segment* segment = segments->mutable_conversion_segment(0);
