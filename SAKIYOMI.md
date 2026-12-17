@@ -2074,8 +2074,8 @@ Everything in this round (gray text display after Space, the menu, settings).
   where to get the Qt 6.9.1 source. The publisher (MSI Manufacturer, file
   CompanyName) is "SUZU" alone; the copyright lines still name koyasi777 and
   Google.
-- ふつうの変換モード (`run_with_you_plain_mode`, 1101): an item in the あ / A
-  menu and in the tool menu (「ふつうの変換モード（オン/オフ）」, mozc_tool
+- 標準変換 (was ふつうの変換モード; `run_with_you_plain_mode`, 1101): an item in the あ / A
+  menu and in the tool menu (「標準変換（オン/オフ）」, mozc_tool
   `--mode=plain_mode_toggle`, which says in a message box what it did). While
   on, `SessionHandler::PlainModeConfig` gives the sessions and the engine a copy
   of the config with the master switch, live conversion, Zenz and
@@ -2180,3 +2180,25 @@ conversion (and the gray text, if on, shows after it).
   remembered number style (CharacterFormManager last style) then promoted the
   comma form for every later number once one comma form had been committed.
   Both now keep only the width part; comma choices are no longer learned.
+
+## Round 16: 英数 (Caps Lock) / 変換 key cycle, 標準変換
+
+- The plain mode is now called 標準変換 everywhere it is shown (あ / A menu
+  item, its message boxes). Normal typing stays in sakiyomi; 標準変換 is for
+  the odd word.
+- ms-ime.tsv, Precomposition only: `Eisu CycleSakiyomiMode` (was
+  ToggleAlphanumericMode) and `Henkan ReconvertSelectionOrCycleSakiyomiMode`
+  (was Reconvert). Both go round あ → A → 標準変換 → あ. While typing or
+  converting the keys keep their old work (変換 converts, 英数 toggles あ/A).
+- `Session::CycleSakiyomiMode`: あ → A is only the input mode. A → 標準変換 and
+  標準変換 → あ set `Output.sakiyomi_plain_mode` (2004) and a notice
+  (「標準変換にしました」/「sakiyomi に戻しました」).
+  `SessionHandler::ApplyPlainModeRequest` turns it into Output.config (a copy
+  of the saved config, not the plain session copy) for MaybeUpdateConfig, so
+  the setting is saved and all sessions follow it.
+- 変換 with selected text still reconverts (the rewrite menu): the session
+  answers with the callback RECONVERT_SELECTION_OR_CYCLE_SAKIYOMI_MODE; the TIP
+  checks the selection like the Space callback, and only with nothing selected
+  sends SessionCommand CYCLE_SAKIYOMI_MODE and applies that output.
+- Gray inline text color: a change was made and reverted before any release
+  (the owner had not asked for it). It is still COLOR_GRAYTEXT.

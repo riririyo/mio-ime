@@ -211,6 +211,9 @@ class Session {
   // Run with you: Ctrl+Delete while the "next word" list is shown adds the
   // first candidate to continuation_suppress.tsv and refreshes the list.
   bool SuppressFirstSuggestion(mozc::commands::Command* command);
+  bool CycleSakiyomiMode(mozc::commands::Command* command);
+  bool RequestReconvertSelectionOrCycleSakiyomiMode(
+      mozc::commands::Command* command);
   // Select a candidate located by input.command.id and commit.
   bool CommitCandidate(mozc::commands::Command* command);
 

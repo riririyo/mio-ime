@@ -703,6 +703,37 @@ bool OnOutputReceivedImpl(TipTextService* text_service,
           }
           return result == ReconvertSelectionResult::kHandledSuccessfully;
         }
+        case SessionCommand::RECONVERT_SELECTION_OR_CYCLE_SAKIYOMI_MODE: {
+          // sakiyomi: the 変換 key. Selected text is reconverted as before;
+          // otherwise the server goes on to the next mode
+          // (あ → A → 標準変換 → あ) and that output is applied.
+          const ReconvertSelectionResult result =
+              ReconvertSelectionOrKeepFallbackOutput(text_service, context,
+                                                      &new_output);
+          if (result == ReconvertSelectionResult::kUseFallback) {
+            new_output.clear_callback();
+            TipPrivateContext* private_context =
+                text_service->GetPrivateContext(context);
+            if (private_context != nullptr) {
+              SessionCommand cycle;
+              cycle.set_type(SessionCommand::CYCLE_SAKIYOMI_MODE);
+              Output cycled;
+              if (private_context->GetClient()->SendCommand(cycle, &cycled) &&
+                  !(cycled.has_callback() &&
+                    cycled.callback().has_session_command())) {
+                new_output = std::move(cycled);
+              }
+            }
+            if (should_consume_key_event != nullptr) {
+              *should_consume_key_event = true;
+            }
+            break;
+          }
+          if (should_consume_key_event != nullptr) {
+            *should_consume_key_event = true;
+          }
+          return result == ReconvertSelectionResult::kHandledSuccessfully;
+        }
         case SessionCommand::UNDO:
           return UndoCommint(text_service, context);
         default:

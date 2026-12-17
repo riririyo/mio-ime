@@ -63,7 +63,7 @@ class SessionHandler {
   // Wildcard entry allowing all engine and supplemental-model reload paths.
   static constexpr absl::string_view kAllowAllEngineReloadPaths = "*";
 
-  // sakiyomi ふつうの変換モード (run_with_you_plain_mode, switched from the
+  // sakiyomi 標準変換 (run_with_you_plain_mode, switched from the
   // language bar): the config the sessions use. When the mode is on, a copy
   // with everything sakiyomi adds to conversion turned off (the master switch
   // run_with_you_continuation, live conversion, Zenz, whole past phrases as
@@ -112,6 +112,9 @@ class SessionHandler {
 
   // Updates the config, if the |command| contains the config.
   void MaybeUpdateConfig(commands::Command* command);
+  // sakiyomi: turns a session's request to switch 標準変換 (the 英数 / 変換
+  // key) into a config update for MaybeUpdateConfig.
+  void ApplyPlainModeRequest(commands::Command* command);
 
   bool CreateSession(commands::Command* command);
   bool DeleteSession(commands::Command* command);
@@ -199,7 +202,7 @@ class SessionHandler {
   // std::shared_ptr when implementing shared objects.
   std::shared_ptr<const commands::Request> request_;
   std::shared_ptr<const config::Config> config_;
-  // sakiyomi ふつうの変換モード: what the sessions and the engine use. Same
+  // sakiyomi 標準変換: what the sessions and the engine use. Same
   // object as config_ unless run_with_you_plain_mode is on; then a copy with
   // the sakiyomi features off (see PlainModeConfig). config_ stays what the
   // user saved, so the settings dialog still reads and writes that.

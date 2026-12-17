@@ -374,7 +374,7 @@ message Config {
   // up and glows, and the shelf stays closed. Off: the shelf opens on a copy.
   optional bool run_with_you_copy_shelf_stay_closed = 1102 [default = false];
 
-  // sakiyomi ふつうの変換モード: switched from the language bar (the あ / A
+  // sakiyomi 標準変換: switched from the language bar (the あ / A
   // menu). While on, the converter works like a plain IME: the sakiyomi
   // features (the master switch run_with_you_continuation), live conversion,
   // Zenz and whole past phrases as predictions are off, without changing the

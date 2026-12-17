@@ -63,6 +63,7 @@
 #include "protocol/config.pb.h"
 #include "session/session.h"
 #include "session/inline_completion.h"
+#include "session/keymap.h"
 #include "session/session_handler.h"
 #include "testing/gunit.h"
 #include "testing/mozctest.h"
@@ -823,7 +824,7 @@ TEST(TypoFixTest, OnlyObviousSlipsOfCompletePhrases) {
   EXPECT_FALSE(prediction::TypoFix::Find("ありがとうごさいますが", &fix));
 }
 
-// ふつうの変換モード: the sessions get a copy with the sakiyomi features off,
+// 標準変換: the sessions get a copy with the sakiyomi features off,
 // and the saved settings stay as they were.
 TEST(PlainModeConfigTest, TurnsTheSakiyomiFeaturesOffInACopy) {
   auto saved = std::make_shared<config::Config>();
@@ -853,6 +854,76 @@ TEST(PlainModeConfigTest, TurnsTheSakiyomiFeaturesOffInACopy) {
   EXPECT_TRUE(saved->use_live_conversion());
   EXPECT_TRUE(saved->use_zenz_live_correction());
   EXPECT_TRUE(saved->use_history_suggest());
+}
+
+// 英数 (Caps Lock) and 変換 keys: あ → A → 標準変換 → あ.
+TEST_F(RunWithYouSessionTest, EisuAndHenkanGoRoundThreeModes) {
+  config::Config msime = config_;
+  msime.set_session_keymap(config::Config::MSIME);
+  const keymap::KeyMapManager manager(msime);
+  {
+    commands::KeyEvent event;
+    ASSERT_TRUE(KeyParser::ParseKey("Eisu", &event));
+    keymap::PrecompositionState::Commands found;
+    ASSERT_TRUE(manager.GetCommandPrecomposition(event, &found));
+    EXPECT_EQ(found, keymap::PrecompositionState::CYCLE_SAKIYOMI_MODE);
+  }
+  {
+    // 変換 reconverts selected text first (the client checks), as before.
+    commands::KeyEvent event;
+    ASSERT_TRUE(KeyParser::ParseKey("Henkan", &event));
+    keymap::PrecompositionState::Commands found;
+    ASSERT_TRUE(manager.GetCommandPrecomposition(event, &found));
+    EXPECT_EQ(
+        found,
+        keymap::PrecompositionState::RECONVERT_SELECTION_OR_CYCLE_SAKIYOMI_MODE);
+  }
+
+  commands::Command command;
+  // あ → A: only the input mode.
+  ASSERT_TRUE(session_->CycleSakiyomiMode(&command));
+  EXPECT_TRUE(command.output().consumed());
+  EXPECT_EQ(command.output().mode(), commands::HALF_ASCII);
+  EXPECT_FALSE(command.output().has_sakiyomi_plain_mode());
+
+  // A → 標準変換: hiragana again, and the mode is asked for.
+  command.Clear();
+  ASSERT_TRUE(session_->CycleSakiyomiMode(&command));
+  EXPECT_EQ(command.output().mode(), commands::HIRAGANA);
+  ASSERT_TRUE(command.output().has_sakiyomi_plain_mode());
+  EXPECT_TRUE(command.output().sakiyomi_plain_mode());
+  EXPECT_EQ(command.output().notice(), "標準変換にしました");
+
+  // 標準変換 → あ (SessionHandler has saved the mode in the meantime).
+  config::Config plain = config_;
+  plain.set_run_with_you_plain_mode(true);
+  session_->SetConfig(plain);
+  command.Clear();
+  ASSERT_TRUE(session_->CycleSakiyomiMode(&command));
+  EXPECT_EQ(command.output().mode(), commands::HIRAGANA);
+  ASSERT_TRUE(command.output().has_sakiyomi_plain_mode());
+  EXPECT_FALSE(command.output().sakiyomi_plain_mode());
+  EXPECT_EQ(command.output().notice(), "sakiyomi に戻しました");
+}
+
+// 変換 key: the mode does not change until the client has found no selected
+// text and sent CYCLE_SAKIYOMI_MODE.
+TEST_F(RunWithYouSessionTest, HenkanAsksTheClientBeforeChangingTheMode) {
+  commands::Command command;
+  ASSERT_TRUE(session_->RequestReconvertSelectionOrCycleSakiyomiMode(&command));
+  EXPECT_TRUE(command.output().consumed());
+  EXPECT_EQ(command.output().mode(), commands::HIRAGANA);
+  EXPECT_FALSE(command.output().has_sakiyomi_plain_mode());
+  ASSERT_TRUE(command.output().has_callback());
+  EXPECT_EQ(command.output().callback().session_command().type(),
+            commands::SessionCommand::RECONVERT_SELECTION_OR_CYCLE_SAKIYOMI_MODE);
+
+  command.Clear();
+  command.mutable_input()->set_type(commands::Input::SEND_COMMAND);
+  command.mutable_input()->mutable_command()->set_type(
+      commands::SessionCommand::CYCLE_SAKIYOMI_MODE);
+  ASSERT_TRUE(session_->SendCommand(&command));
+  EXPECT_EQ(command.output().mode(), commands::HALF_ASCII);
 }
 
 }  // namespace

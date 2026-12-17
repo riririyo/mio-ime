@@ -497,6 +497,14 @@ message SessionCommand {
     // a password field (text is "＊"). Uses |text|, |typing_history_deleted|
     // and |typing_history_backward|. Changes no session state.
     RECORD_TYPING_HISTORY = 38;
+
+    // sakiyomi: the 英数 (Caps Lock) / 変換 key in precomposition goes round
+    // あ → A → 標準変換 → あ. CYCLE_SAKIYOMI_MODE does it on the server.
+    // RECONVERT_SELECTION_OR_CYCLE_SAKIYOMI_MODE is a client-side callback
+    // for the 変換 key: selected application text is reconverted as before;
+    // with no selection the client sends CYCLE_SAKIYOMI_MODE.
+    CYCLE_SAKIYOMI_MODE = 39;
+    RECONVERT_SELECTION_OR_CYCLE_SAKIYOMI_MODE = 40;
   }
   required CommandType type = 1;
 
@@ -1681,6 +1689,10 @@ message Output {
   // delay_millisec, independently of `callback` (live conversion / Zenz keep
   // their own timing). Clients without inline completion never get it.
   optional Callback inline_completion_callback = 2003;
+
+  // sakiyomi: the 英数 / 変換 key asked to switch 標準変換
+  // (config run_with_you_plain_mode) on or off. SessionHandler saves it.
+  optional bool sakiyomi_plain_mode = 2004;
 
   reserved 19;  // Deprecated storage_entry
   reserved 20;  // Deprecated cloud_sync_status

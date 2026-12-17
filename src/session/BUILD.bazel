@@ -671,6 +671,7 @@ mozc_cc_test(
     srcs = ["run_with_you_session_test.cc"],
     deps = [
         ":inline_completion",
+        ":keymap",
         ":session",
         ":session_handler",
         "//base:clock",

@@ -2366,6 +2366,19 @@ bool Session::SendCommandImpl(commands::Command* command) {
       result = ResumeCommandSequence(command);
       break;
 
+    case commands::SessionCommand::CYCLE_SAKIYOMI_MODE:
+      // sakiyomi: the 変換 key with nothing selected (see
+      // RequestReconvertSelectionOrCycleSakiyomiMode).
+      if (context_->state() != ImeContext::PRECOMPOSITION) {
+        result = DoNothing(command);
+        break;
+      }
+      result = CycleSakiyomiMode(command);
+      break;
+    case commands::SessionCommand::RECONVERT_SELECTION_OR_CYCLE_SAKIYOMI_MODE:
+      result = DoNothing(command);
+      break;
+
     case commands::SessionCommand::RECONVERT_SELECTION_OR_INSERT_SPACE:
       // This command is a client-side callback command.  It should normally be
       // handled by the TSF client from Output::Callback.  If it reaches the
@@ -3001,6 +3014,10 @@ bool Session::ExecutePrecompositionCommand(
       return ScrollZeroQuerySuggestion(false, command);
     case keymap::PrecompositionState::SUPPRESS_FIRST_SUGGESTION:
       return SuppressFirstSuggestion(command);
+    case keymap::PrecompositionState::CYCLE_SAKIYOMI_MODE:
+      return CycleSakiyomiMode(command);
+    case keymap::PrecompositionState::RECONVERT_SELECTION_OR_CYCLE_SAKIYOMI_MODE:
+      return RequestReconvertSelectionOrCycleSakiyomiMode(command);
     case keymap::PrecompositionState::PREDICT_AND_CONVERT:
       return PredictAndConvert(command);
 
@@ -10047,6 +10064,51 @@ bool Session::CommitHead(size_t count, commands::Command* command) {
                                             &committed_size);
   context_->mutable_composer()->DeleteRange(0, committed_size);
   Output(command);
+  return true;
+}
+
+// sakiyomi: the 英数 (Caps Lock) and 変換 keys go round three modes:
+// あ (sakiyomi) → A (alphanumeric) → 標準変換 (plain conversion) → あ.
+// The mode itself is the setting run_with_you_plain_mode; the session only
+// asks for it in the output, and SessionHandler saves it.
+bool Session::CycleSakiyomiMode(commands::Command* command) {
+  command->mutable_output()->set_consumed(true);
+  const bool plain = context_->GetConfig().run_with_you_plain_mode();
+  composer::Composer* composer = context_->mutable_composer();
+  std::optional<bool> next_plain;
+  if (composer->GetInputMode() != transliteration::HIRAGANA) {
+    // A → 標準変換 (or back to あ when A was reached from 標準変換).
+    composer->SetInputMode(transliteration::HIRAGANA);
+    next_plain = !plain;
+  } else if (plain) {
+    // 標準変換 → あ.
+    next_plain = false;
+  } else {
+    // あ → A.
+    composer->ToggleInputMode();
+  }
+  OutputFromState(command);
+  if (next_plain.has_value()) {
+    command->mutable_output()->set_sakiyomi_plain_mode(*next_plain);
+    command->mutable_output()->set_notice(*next_plain ? "標準変換にしました"
+                                                      : "sakiyomi に戻しました");
+  }
+  return true;
+}
+
+// sakiyomi: the 変換 key. The client looks for selected text first (as for
+// Space); only when there is none does it send CYCLE_SAKIYOMI_MODE, so that
+// the mode never changes when the key reconverts.
+bool Session::RequestReconvertSelectionOrCycleSakiyomiMode(
+    commands::Command* command) {
+  if (context_->state() != ImeContext::PRECOMPOSITION) {
+    return DoNothing(command);
+  }
+  command->mutable_output()->set_consumed(true);
+  OutputFromState(command);
+  command->mutable_output()->mutable_callback()->mutable_session_command()
+      ->set_type(
+          commands::SessionCommand::RECONVERT_SELECTION_OR_CYCLE_SAKIYOMI_MODE);
   return true;
 }
 

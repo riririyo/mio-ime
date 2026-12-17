@@ -1900,7 +1900,7 @@ int RunSmallLmToggle() {
   return 0;
 }
 
-// sakiyomi ふつうの変換モード: the language bar item. Switches the setting
+// sakiyomi 標準変換: the language bar item. Switches the setting
 // and says what it did. The other settings are not changed, so the sakiyomi
 // features come back as they were when the mode is turned off.
 int RunPlainModeToggle() {
@@ -1922,11 +1922,13 @@ int RunPlainModeToggle() {
     return 0;
   }
   Say(turn_on
-          ? L"ふつうの変換モードにしました。\n"
+          ? L"標準変換にしました。\n"
             L"変換は Space だけで、sakiyomi の予測、グレーの文字、Zenz、"
             L"前に打った文の候補は出ません。\n"
-            L"もう一度選ぶと元に戻ります。"
-          : L"ふつうの変換モードを終わりにしました。\n"
+            L"もう一度選ぶと元に戻ります。\n"
+            L"英数キー（Caps Lock）や変換キーでも、"
+            L"あ → A → 標準変換 の順に切り替えられます。"
+          : L"標準変換を終わりにしました。\n"
             L"sakiyomi の機能は前の設定のとおりに戻っています。");
   return 0;
 }

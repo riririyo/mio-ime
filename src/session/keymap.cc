@@ -715,6 +715,11 @@ void KeyMapManager::InitCommandData() {
                                 PrecompositionState::SCROLL_SUGGESTION_PREV);
   RegisterPrecompositionCommand("SuppressFirstSuggestion",
                                 PrecompositionState::SUPPRESS_FIRST_SUGGESTION);
+  RegisterPrecompositionCommand("CycleSakiyomiMode",
+                                PrecompositionState::CYCLE_SAKIYOMI_MODE);
+  RegisterPrecompositionCommand(
+      "ReconvertSelectionOrCycleSakiyomiMode",
+      PrecompositionState::RECONVERT_SELECTION_OR_CYCLE_SAKIYOMI_MODE);
   RegisterPrecompositionCommand("PredictAndConvert",
                                 PrecompositionState::PREDICT_AND_CONVERT);
 

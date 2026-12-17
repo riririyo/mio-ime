@@ -142,10 +142,10 @@ Precomposition	ASCII	InsertCharacter
 Precomposition	Backspace	Revert
 Precomposition	Ctrl Backspace	Undo
 Precomposition	Ctrl Shift Space	InsertFullSpace
-Precomposition	Eisu	ToggleAlphanumericMode
+Precomposition	Eisu	CycleSakiyomiMode
 Precomposition	Hankaku/Zenkaku	IMEOff
 Precomposition	Hiragana	CompositionModeHiragana
-Precomposition	Henkan	Reconvert
+Precomposition	Henkan	ReconvertSelectionOrCycleSakiyomiMode
 Precomposition	Kanji	IMEOff
 Precomposition	Katakana	CompositionModeFullKatakana
 Precomposition	Muhenkan	CompositionModeSwitchKanaType

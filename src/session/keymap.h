@@ -106,6 +106,10 @@ struct PrecompositionState {
     SCROLL_SUGGESTION_NEXT,   // Run with you: Alt+Down / Alt+Up
     SCROLL_SUGGESTION_PREV,
     SUPPRESS_FIRST_SUGGESTION,  // Run with you: Ctrl+Delete, never offer it again
+    // sakiyomi: 英数 (Caps Lock) / 変換 key: あ → A → 標準変換 → あ.
+    CYCLE_SAKIYOMI_MODE,
+    // 変換 key: reconvert selected text, otherwise the same as above.
+    RECONVERT_SELECTION_OR_CYCLE_SAKIYOMI_MODE,
     PREDICT_AND_CONVERT,
 
     // For search button on mobile device.
