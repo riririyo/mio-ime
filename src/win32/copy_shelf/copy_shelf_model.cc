@@ -48,10 +48,11 @@ uint64_t ShelfModel::MoveToNewest(size_t index, uint64_t now_ms,
   ShelfCard card = std::move(cards_[index]);
   cards_.erase(cards_.begin() + static_cast<std::ptrdiff_t>(index));
   card.added_ms = now_ms;
-  // A card with the red pin keeps the time it first came (it is "kept" on
-  // the shelf); any other card shows the time of the latest copy.
-  if (copied_at != 0 && (!card.red_pin || card.copied_at == 0)) {
+  // The time of the latest copy, so that the cards stay in the order they
+  // were copied in (also after a restart, for the pinned ones).
+  if (copied_at != 0 && copied_at != card.copied_at) {
     card.copied_at = copied_at;
+    if (card.pinned) pins_changed_ = true;
   }
   cards_.push_back(std::move(card));
   return cards_.back().id;
@@ -142,8 +143,23 @@ size_t ShelfModel::ImageBytes() const {
   return total;
 }
 
+size_t ShelfModel::PinnedCount() const {
+  return static_cast<size_t>(
+      std::count_if(cards_.begin(), cards_.end(), IsPinned));
+}
+
+size_t ShelfModel::PinnedImageBytes() const {
+  size_t total = 0;
+  for (const ShelfCard& c : cards_) {
+    if (c.pinned) total += c.image.size();
+  }
+  return total;
+}
+
 void ShelfModel::Evict() {
-  // The newest card (last) is never removed here.
+  // The newest card (last) is never removed here, and pinned cards never
+  // (they are limited when the pin is put on: kMaxPinned and
+  // kMaxPinnedImageBytes).
   const auto erase_oldest = [this](auto&& match) {
     for (size_t i = 0; i + 1 < cards_.size(); ++i) {
       if (match(cards_[i])) {
@@ -154,22 +170,23 @@ void ShelfModel::Evict() {
     return false;
   };
   const auto unpinned = [](const ShelfCard& c) { return !IsPinned(c); };
-  const auto any = [](const ShelfCard&) { return true; };
   while (static_cast<size_t>(std::count_if(cards_.begin(), cards_.end(),
                                            unpinned)) > kMaxUnpinned) {
     if (!erase_oldest(unpinned)) break;
   }
-  while (cards_.size() > kMaxTotal) {
-    if (!erase_oldest(unpinned) && !erase_oldest(any)) break;
-  }
-  while (ImageBytes() > kMaxImageBytesTotal) {
-    const bool removed =
-        erase_oldest([](const ShelfCard& c) {
+  const auto unpinned_image_bytes = [this]() {
+    size_t total = 0;
+    for (const ShelfCard& c : cards_) {
+      if (!c.pinned) total += c.image.size();
+    }
+    return total;
+  };
+  while (unpinned_image_bytes() > kMaxImageBytesTotal) {
+    if (!erase_oldest([](const ShelfCard& c) {
           return c.kind == CardKind::kImage && !IsPinned(c);
-        }) ||
-        erase_oldest(
-            [](const ShelfCard& c) { return c.kind == CardKind::kImage; });
-    if (!removed) break;
+        })) {
+      break;
+    }
   }
 }
 
@@ -182,31 +199,32 @@ bool ShelfModel::EditText(uint64_t id, const std::wstring& text) {
   if (index == cards_.size() || cards_[index].kind != CardKind::kText) {
     return false;
   }
-  bool red = cards_[index].red_pin;
-  bool blue = cards_[index].blue_pin;
+  bool pinned = cards_[index].pinned;
   // The same text on another card: one card is enough (as AddText does).
   for (size_t i = 0; i < cards_.size(); ++i) {
     if (i == index || cards_[i].kind != CardKind::kText ||
         cards_[i].text != text) {
       continue;
     }
-    red = red || cards_[i].red_pin;
-    blue = blue || cards_[i].blue_pin;
+    if (cards_[i].pinned) pins_changed_ = true;
+    pinned = pinned || cards_[i].pinned;
     cards_.erase(cards_.begin() + static_cast<std::ptrdiff_t>(i));
     if (i < index) --index;
     break;
   }
   ShelfCard& card = cards_[index];
+  if (card.text == text && card.pinned == pinned) return true;
   card.text = text;
   card.long_text = text.size() > kLongTextChars;
-  card.red_pin = red;
-  card.blue_pin = blue;
+  card.pinned = pinned;
+  if (pinned) pins_changed_ = true;
   return true;
 }
 
 bool ShelfModel::Remove(uint64_t id) {
   for (size_t i = 0; i < cards_.size(); ++i) {
     if (cards_[i].id == id) {
+      if (cards_[i].pinned) pins_changed_ = true;
       cards_.erase(cards_.begin() + static_cast<std::ptrdiff_t>(i));
       return true;
     }
@@ -214,41 +232,83 @@ bool ShelfModel::Remove(uint64_t id) {
   return false;
 }
 
-bool ShelfModel::SetRedPin(uint64_t id, bool pinned) {
+PinResult ShelfModel::SetPinned(uint64_t id, bool pinned) {
   for (ShelfCard& card : cards_) {
     if (card.id != id) continue;
-    card.red_pin = pinned;
-    if (!pinned) Evict();
-    return true;
-  }
-  return false;
-}
-
-bool ShelfModel::SetBluePin(uint64_t id, bool pinned) {
-  for (ShelfCard& card : cards_) {
-    if (card.id != id) continue;
-    if (card.kind != CardKind::kText) return false;
-    card.blue_pin = pinned;
-    if (!pinned) Evict();
-    return true;
-  }
-  return false;
-}
-
-bool ShelfModel::SyncBluePins(const std::vector<std::wstring>& saved_texts) {
-  bool changed = false;
-  for (ShelfCard& card : cards_) {
-    if (card.kind != CardKind::kText) continue;
-    const std::wstring key = TrimPinText(card.text);
-    const bool saved =
-        !key.empty() && std::find(saved_texts.begin(), saved_texts.end(),
-                                  key) != saved_texts.end();
-    if (saved != card.blue_pin) {
-      card.blue_pin = saved;
-      changed = true;
+    if (card.pinned == pinned) return PinResult::kDone;
+    if (pinned) {
+      if (PinnedCount() >= kMaxPinned) return PinResult::kTooMany;
+      if (PinnedImageBytes() + card.image.size() > kMaxPinnedImageBytes) {
+        return PinResult::kImagesTooLarge;
+      }
     }
+    card.pinned = pinned;
+    // Off: its saved image file is no longer needed (the window deletes
+    // files nothing names).
+    if (!pinned) card.image_file.clear();
+    pins_changed_ = true;
+    return PinResult::kDone;
   }
-  if (changed) Evict();
+  return PinResult::kNotFound;
+}
+
+uint64_t ShelfModel::Restore(ShelfCard card) {
+  switch (card.kind) {
+    case CardKind::kText:
+      if (card.text.empty() || card.text.size() > kMaxKeptChars) return 0;
+      card.long_text = card.text.size() > kLongTextChars;
+      break;
+    case CardKind::kFiles:
+      if (card.paths.empty()) return 0;
+      if (card.paths.size() > kMaxPaths) card.paths.resize(kMaxPaths);
+      break;
+    case CardKind::kImage:
+      if (card.image.empty() || card.image.size() > kMaxImageBytes ||
+          card.image_width <= 0 || card.image_height <= 0 ||
+          PinnedImageBytes() + card.image.size() > kMaxPinnedImageBytes) {
+        return 0;
+      }
+      break;
+  }
+  if (PinnedCount() >= kMaxPinned) return 0;
+  // The same content on the shelf already: that card gets the pin.
+  for (ShelfCard& c : cards_) {
+    const bool same =
+        c.kind == card.kind &&
+        ((card.kind == CardKind::kText && c.text == card.text) ||
+         (card.kind == CardKind::kFiles && SamePaths(c.paths, card.paths)) ||
+         (card.kind == CardKind::kImage && c.image == card.image));
+    if (!same) continue;
+    if (!c.pinned) {
+      c.pinned = true;
+      if (c.image_file.empty()) c.image_file = card.image_file;
+    }
+    return c.id;
+  }
+  card.pinned = true;
+  card.id = next_id_++;
+  size_t at = 0;
+  while (at < cards_.size() && cards_[at].copied_at <= card.copied_at) ++at;
+  cards_.insert(cards_.begin() + static_cast<std::ptrdiff_t>(at),
+                std::move(card));
+  return cards_[at].id;
+}
+
+void ShelfModel::SetImageFile(uint64_t id, const std::string& name) {
+  for (ShelfCard& card : cards_) {
+    if (card.id == id) card.image_file = name;
+  }
+}
+
+void ShelfModel::ClearUnpinned() {
+  cards_.erase(std::remove_if(cards_.begin(), cards_.end(),
+                              [](const ShelfCard& c) { return !c.pinned; }),
+               cards_.end());
+}
+
+bool ShelfModel::TakePinsChanged() {
+  const bool changed = pins_changed_;
+  pins_changed_ = false;
   return changed;
 }
 
@@ -416,12 +476,9 @@ bool IsAppExcluded(std::string_view app, std::string_view exclude_apps) {
   return false;
 }
 
-// --- Blue pin -------------------------------------------------------------------
+// --- Pinned cards on disk / the old copy_pins.tsv ------------------------------
 
 namespace {
-constexpr char kPinsHeader[] =
-    "# sakiyomi: pinned copy-history items (one per line).\n";
-
 // Calls |fn| with every line (without "\n" / "\r\n").
 template <typename Fn>
 void ForEachRawLine(std::string_view text, Fn&& fn) {
@@ -436,12 +493,12 @@ void ForEachRawLine(std::string_view text, Fn&& fn) {
   }
 }
 
-bool IsPinLine(std::string_view line) {
-  return !line.empty() && line[0] != '#';
-}
-}  // namespace
+constexpr char kSavedPinsHeader[] =
+    "# sakiyomi copy shelf: the cards kept on the shelf with the pin.\n"
+    "# One card per line: t/f/i <TAB> copied_at <TAB> ...  Written by the "
+    "shelf.\n";
 
-std::string EscapePinLine(std::string_view text) {
+std::string EscapeField(std::string_view text) {
   std::string out;
   out.reserve(text.size());
   for (char c : text) {
@@ -453,6 +510,7 @@ std::string EscapePinLine(std::string_view text) {
         out += "\\n";
         break;
       case '\r':
+        out += "\\r";
         break;
       case '\\':
         out += "\\\\";
@@ -462,6 +520,132 @@ std::string EscapePinLine(std::string_view text) {
     }
   }
   return out;
+}
+
+std::string UnescapeField(std::string_view field) {
+  std::string out;
+  out.reserve(field.size());
+  for (size_t i = 0; i < field.size(); ++i) {
+    if (field[i] == '\\' && i + 1 < field.size()) {
+      const char n = field[i + 1];
+      if (n == 't' || n == 'n' || n == 'r' || n == '\\') {
+        out += n == 't' ? '\t' : n == 'n' ? '\n' : n == 'r' ? '\r' : '\\';
+        ++i;
+        continue;
+      }
+    }
+    out += field[i];
+  }
+  return out;
+}
+
+std::vector<std::string_view> SplitTabs(std::string_view line) {
+  std::vector<std::string_view> out;
+  size_t pos = 0;
+  while (true) {
+    const size_t tab = line.find('\t', pos);
+    if (tab == std::string_view::npos) {
+      out.push_back(line.substr(pos));
+      return out;
+    }
+    out.push_back(line.substr(pos, tab - pos));
+    pos = tab + 1;
+  }
+}
+
+bool ParseInt64(std::string_view s, int64_t* out) {
+  if (s.empty()) return false;
+  int64_t value = 0;
+  const auto result = std::from_chars(s.data(), s.data() + s.size(), value);
+  if (result.ec != std::errc() || result.ptr != s.data() + s.size()) {
+    return false;
+  }
+  *out = value;
+  return true;
+}
+}  // namespace
+
+std::string SerializeSavedPins(const std::vector<SavedPin>& pins) {
+  std::string out = kSavedPinsHeader;
+  for (const SavedPin& p : pins) {
+    const std::string when = std::to_string(p.copied_at);
+    switch (p.kind) {
+      case CardKind::kText:
+        out += "t\t" + when + "\t" + EscapeField(p.text) + "\n";
+        break;
+      case CardKind::kFiles:
+        if (p.paths.empty()) break;
+        out += "f\t" + when;
+        for (const std::string& path : p.paths) {
+          out += "\t" + EscapeField(path);
+        }
+        out += "\n";
+        break;
+      case CardKind::kImage:
+        if (!IsPinImageFileName(p.image_file)) break;
+        out += "i\t" + when + "\t" + std::to_string(p.image_width) + "\t" +
+               std::to_string(p.image_height) + "\t" + p.image_file + "\n";
+        break;
+    }
+  }
+  return out;
+}
+
+std::vector<SavedPin> ParseSavedPins(std::string_view contents) {
+  std::vector<SavedPin> out;
+  ForEachRawLine(contents, [&](std::string_view line) {
+    if (line.empty() || line[0] == '#') return;
+    const std::vector<std::string_view> f = SplitTabs(line);
+    if (f.size() < 3) return;
+    SavedPin pin;
+    if (!ParseInt64(f[1], &pin.copied_at) || pin.copied_at < 0) {
+      pin.copied_at = 0;
+    }
+    if (f[0] == "t") {
+      pin.kind = CardKind::kText;
+      pin.text = UnescapeField(f[2]);
+      for (size_t i = 3; i < f.size(); ++i) {  // never written; be kind
+        pin.text += '\t';
+        pin.text += UnescapeField(f[i]);
+      }
+      if (pin.text.empty()) return;
+    } else if (f[0] == "f") {
+      pin.kind = CardKind::kFiles;
+      for (size_t i = 2; i < f.size(); ++i) {
+        std::string path = UnescapeField(f[i]);
+        if (!path.empty()) pin.paths.push_back(std::move(path));
+      }
+      if (pin.paths.empty()) return;
+    } else if (f[0] == "i") {
+      if (f.size() < 5) return;
+      pin.kind = CardKind::kImage;
+      int64_t w = 0, h = 0;
+      if (!ParseInt64(f[2], &w) || !ParseInt64(f[3], &h) || w <= 0 ||
+          h <= 0 || w > 100000 || h > 100000) {
+        return;
+      }
+      pin.image_width = static_cast<int>(w);
+      pin.image_height = static_cast<int>(h);
+      pin.image_file = std::string(f[4]);
+      if (!IsPinImageFileName(pin.image_file)) return;
+    } else {
+      return;
+    }
+    out.push_back(std::move(pin));
+  });
+  return out;
+}
+
+bool IsPinImageFileName(std::string_view name) {
+  constexpr std::string_view kExt = ".dib";
+  if (name.size() <= kExt.size() || name.size() > 80) return false;
+  if (name.substr(name.size() - kExt.size()) != kExt) return false;
+  for (char c : name.substr(0, name.size() - kExt.size())) {
+    const bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+                    (c >= '0' && c <= '9') || c == '-' || c == '_';
+    if (!ok) return false;
+  }
+  return true;
 }
 
 std::string UnescapePinLine(std::string_view line) {
@@ -484,57 +668,11 @@ std::string UnescapePinLine(std::string_view line) {
 std::vector<std::string> ParsePinsFile(std::string_view contents) {
   std::vector<std::string> out;
   ForEachRawLine(contents, [&](std::string_view line) {
-    if (!IsPinLine(line)) return;
+    if (line.empty() || line[0] == '#') return;
     std::string text = UnescapePinLine(line);
     if (!text.empty()) out.push_back(std::move(text));
   });
   return out;
-}
-
-std::string AddPinToFile(std::string_view contents, std::string_view text) {
-  if (text.empty()) return std::string(contents);
-  for (const std::string& t : ParsePinsFile(contents)) {
-    if (t == text) return std::string(contents);
-  }
-  std::string out(contents);
-  if (out.find_first_not_of(" \t\r\n") == std::string::npos) {
-    out = kPinsHeader;
-  } else if (out.back() != '\n') {
-    out += '\n';
-  }
-  out += EscapePinLine(text);
-  out += '\n';
-  return out;
-}
-
-std::string RemovePinFromFile(std::string_view contents,
-                              std::string_view text) {
-  std::string out;
-  ForEachRawLine(contents, [&](std::string_view line) {
-    if (IsPinLine(line) && UnescapePinLine(line) == text) return;
-    out.append(line.data(), line.size());
-    out += '\n';
-  });
-  return out;
-}
-
-bool CanBluePin(std::string_view text) {
-  if (text.empty()) return false;
-  if (text.find_first_of("\r\n") != std::string_view::npos) return false;
-  if (text.find_first_not_of(" \t") == std::string_view::npos) return false;
-  size_t code_points = 0;
-  for (char c : text) {
-    if ((static_cast<unsigned char>(c) & 0xC0) != 0x80) ++code_points;
-  }
-  return code_points <= kMaxBluePinChars;
-}
-
-std::wstring TrimPinText(const std::wstring& text) {
-  const wchar_t* ws = L" \t\r\n\u3000";
-  const size_t first = text.find_first_not_of(ws);
-  if (first == std::wstring::npos) return std::wstring();
-  const size_t last = text.find_last_not_of(ws);
-  return text.substr(first, last - first + 1);
 }
 
 // --- Downloads ----------------------------------------------------------------

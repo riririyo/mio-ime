@@ -1,13 +1,14 @@
 // sakiyomi copy shelf (コピー棚): the parts behind the shelf window that do
-// not need Windows: the card list (text, files, images), the two kinds of
-// pin, the place of the handle on the screen, the copy_pins.tsv lines of the
-// blue pin, the filter of unfinished downloads and the list of apps whose
-// copies are not shown. Plain C++ (no Windows headers) so that it is tested
-// on Linux.
+// not need Windows: the card list (text, files, images), the pin, the file of
+// the pinned cards, the place of the handle on the screen, the reading of the
+// old copy_pins.tsv (moved onto the shelf once), the filter of unfinished
+// downloads and the list of apps whose copies are not shown. Plain C++ (no
+// Windows headers) so that it is tested on Linux.
 //
-// Cards live in RAM only. A file card keeps only the paths (never a copy of
-// the file); an image card keeps the bitmap in memory until it is closed or
-// the PC restarts.
+// Cards without the pin live in RAM only. Pinned cards ("この棚に留める",
+// round 15) are also saved in the profile folder, so that they come back
+// after a restart or an update. A file card keeps only the paths (never a
+// copy of the file); a pinned image card's bitmap is saved as a file.
 
 #ifndef MOZC_WIN32_COPY_SHELF_COPY_SHELF_MODEL_H_
 #define MOZC_WIN32_COPY_SHELF_COPY_SHELF_MODEL_H_
@@ -36,32 +37,41 @@ struct ShelfCard {
   std::vector<uint8_t> image;       // kImage
   int image_width = 0;
   int image_height = 0;
-  // Red pin "この棚に留める": kept on the shelf (not pushed out by new
-  // copies) until it is closed or the PC restarts. RAM only.
-  bool red_pin = false;
-  // Blue pin "ずっと保存": the text is in copy_pins.tsv (settings, "コピー
-  // 候補"). Text cards only. Mirrors the file; the window keeps it in sync.
-  bool blue_pin = false;
+  // The pin "この棚に留める" (round 15; one pin, drawn blue): kept on the
+  // shelf (never pushed out by new copies) and saved in the profile folder,
+  // so that it is back after a restart or an update. Text, files and
+  // images. Not a conversion candidate.
+  bool pinned = false;
+  // A pinned image: the name of its file in the copy_shelf_pins folder, set
+  // by the window once the file is written ("" until then).
+  std::string image_file;
   bool long_text = false;      // more than kLongTextChars characters
   bool from_download = false;  // added by the Downloads folder watch
   uint64_t added_ms = 0;
   // When it was copied (wall clock, seconds since 1970-01-01 UTC); 0 when
   // unknown (nothing is shown then). A copy of the same content again sets a
-  // new time, except on a card with the red pin, which keeps its own.
+  // new time (also on a pinned card, which is then saved with it). Editing
+  // the text keeps it.
   int64_t copied_at = 0;
 };
 
-// A card without a pin may be pushed out by newer copies.
-inline bool IsPinned(const ShelfCard& card) {
-  return card.red_pin || card.blue_pin;
-}
+// A card without the pin may be pushed out by newer copies.
+inline bool IsPinned(const ShelfCard& card) { return card.pinned; }
+
+enum class PinResult {
+  kDone,
+  kNotFound,
+  kTooMany,        // kMaxPinned cards are pinned already
+  kImagesTooLarge,  // the pinned images would pass kMaxPinnedImageBytes
+};
 
 class ShelfModel {
  public:
-  // Cards without a pin kept on the shelf; older ones go first.
+  // Cards without the pin kept on the shelf; older ones go first.
   static constexpr size_t kMaxUnpinned = 6;
-  // All cards. Pinned cards do not count toward kMaxUnpinned.
-  static constexpr size_t kMaxTotal = 10;
+  // Pinned cards (they do not count toward kMaxUnpinned). The shelf shows
+  // the pinned ones and up to kMaxUnpinned others.
+  static constexpr size_t kMaxPinned = 20;
   // Text longer than this is shown as a "long text" card (still usable).
   static constexpr size_t kLongTextChars = 20000;
   // Text longer than this is not kept at all (RAM safety).
@@ -72,6 +82,8 @@ class ShelfModel {
   // kMaxImageBytesTotal (older image cards go first).
   static constexpr size_t kMaxImageBytes = 40u * 1024 * 1024;
   static constexpr size_t kMaxImageBytesTotal = 80u * 1024 * 1024;
+  // All pinned images together (they are also written to disk).
+  static constexpr size_t kMaxPinnedImageBytes = 80u * 1024 * 1024;
 
   // Each Add returns the card id (0 if nothing was added). The same content
   // already on the shelf moves to the newest place (keeping its pins).
@@ -84,26 +96,41 @@ class ShelfModel {
                     uint64_t now_ms, int64_t copied_at = 0);
 
   // The shelf's in-place edit of a text card: replaces its text. The card
-  // keeps its id, place, pins and copied_at. If another text card already
-  // holds the new text, that card is removed and its pins go to this one.
+  // keeps its id, place, pin and copied_at. If another text card already
+  // holds the new text, that card is removed and its pin goes to this one.
   // Returns false for an unknown id, a card that is not text, an empty text
   // or a text longer than kMaxKeptChars.
   bool EditText(uint64_t id, const std::wstring& text);
 
   bool Remove(uint64_t id);
-  bool SetRedPin(uint64_t id, bool pinned);
-  bool SetBluePin(uint64_t id, bool pinned);
-  // Sets blue_pin of every text card from the texts saved in copy_pins.tsv.
-  // Returns true if any card changed.
-  bool SyncBluePins(const std::vector<std::wstring>& saved_texts);
+  // Puts the pin on or takes it off. A card that loses the pin stays where
+  // it is until the next copy pushes the oldest unpinned card out.
+  PinResult SetPinned(uint64_t id, bool pinned);
+  // Puts back a card saved on disk, pinned, at its place by copied_at among
+  // the cards already there (oldest first; an unknown time, 0, counts as the
+  // oldest). Returns its id, or 0 when kMaxPinned cards are pinned already or
+  // the card is empty. Does not count as a change of the pinned cards.
+  uint64_t Restore(ShelfCard card);
+  // A pinned image's file name (see ShelfCard::image_file).
+  void SetImageFile(uint64_t id, const std::string& name);
+  // "カードをすべて閉じる": the cards without the pin.
+  void ClearUnpinned();
+  // Everything out of RAM (the shelf is switched off). The saved cards stay
+  // on disk: this does not count as a change of the pinned cards.
   void Clear() { cards_.clear(); }
+  // Whether the pinned cards changed (pinned, unpinned, removed, edited,
+  // copied again) since the last call; the window then saves them.
+  bool TakePinsChanged();
+  size_t PinnedCount() const;
+  size_t PinnedImageBytes() const;
 
   const ShelfCard* Find(uint64_t id) const;
   // Oldest first, newest last.
   const std::vector<ShelfCard>& cards() const { return cards_; }
   // The order the shelf shows the cards in (round 14b): newest on top,
-  // older ones below, pinned cards in the same order as the others. A copy
-  // of something already on the shelf brings that card back to the top.
+  // older ones below, pinned cards in the same order as the others (by the
+  // time they were copied). A copy of something already on the shelf brings
+  // that card back to the top.
   std::vector<uint64_t> IdsNewestFirst() const;
   size_t size() const { return cards_.size(); }
   bool empty() const { return cards_.empty(); }
@@ -116,6 +143,7 @@ class ShelfModel {
 
   std::vector<ShelfCard> cards_;
   uint64_t next_id_ = 1;
+  bool pins_changed_ = false;
 };
 
 // The first |max_lines| non-empty lines, each trimmed, joined with '\n' and
@@ -169,31 +197,39 @@ bool ShouldSkipClipboard(const ClipboardPrivacyMarks& marks);
 // |app| is the executable name or path (UTF-8) of the clipboard owner.
 bool IsAppExcluded(std::string_view app, std::string_view exclude_apps);
 
-// --- Blue pin: copy_pins.tsv -------------------------------------------------
-// The file of the settings item "ずっと保存するコピー" (read by the converter,
-// prediction/personal_memory.cc): UTF-8, one text per line, tab / newline /
-// backslash written as \t, \n and \\, lines starting with '#' are comments.
+// --- Pinned cards on disk -----------------------------------------------------
+// copy_shelf_pins.txt in the profile folder, UTF-8, one card per line, fields
+// separated by tabs; tab, newline, carriage return and backslash inside a
+// field are written as \t, \n, \r and \\. Lines starting with '#' are
+// comments, unknown lines are skipped:
+//   t <TAB> copied_at <TAB> text
+//   f <TAB> copied_at <TAB> path <TAB> path ...
+//   i <TAB> copied_at <TAB> width <TAB> height <TAB> file name
+// The image itself is the packed DIB in copy_shelf_pins/<file name>.
+struct SavedPin {
+  CardKind kind = CardKind::kText;
+  int64_t copied_at = 0;
+  std::string text;                // UTF-8
+  std::vector<std::string> paths;  // UTF-8
+  int image_width = 0;
+  int image_height = 0;
+  std::string image_file;
+};
+std::string SerializeSavedPins(const std::vector<SavedPin>& pins);
+std::vector<SavedPin> ParseSavedPins(std::string_view contents);
+// A name the window wrote itself ("img-....dib"): letters, digits, '-', '_'
+// and one ".dib" at the end. Anything else read from the file is ignored, so
+// that no other file is ever read or deleted.
+bool IsPinImageFileName(std::string_view name);
 
-// The longest text that can be saved there (the converter skips longer
-// lines; counted in Unicode code points).
-inline constexpr size_t kMaxBluePinChars = 500;
-
-std::string EscapePinLine(std::string_view text);
+// --- The old blue pins: copy_pins.tsv -------------------------------------------
+// Until round 15 the blue pin ("keep for good") kept texts there (UTF-8, one per
+// line, tab / newline / backslash as \t, \n and \\, '#' comments) and the
+// converter showed them as コピー候補. On the first start of round 15 the
+// shelf turns them into pinned text cards and renames the file to
+// copy_pins.tsv.old; nothing reads it for conversion any more.
 std::string UnescapePinLine(std::string_view line);
 std::vector<std::string> ParsePinsFile(std::string_view contents);
-// Returns the new contents with |text| added at the end (unchanged if it is
-// already there). A header comment is written when the file was empty.
-std::string AddPinToFile(std::string_view contents, std::string_view text);
-// Returns the new contents without |text| (other lines, comments included,
-// are kept as they are).
-std::string RemovePinFromFile(std::string_view contents, std::string_view text);
-// Whether |text| (UTF-8, already trimmed) may get a blue pin: not empty, no
-// line break (the settings list has one text per line) and at most
-// kMaxBluePinChars code points.
-bool CanBluePin(std::string_view text);
-// The text as it is saved for the blue pin: white space (also U+3000) at both
-// ends removed. Cards and saved lines are compared in this form.
-std::wstring TrimPinText(const std::wstring& text);
 
 // --- Downloads ----------------------------------------------------------------
 

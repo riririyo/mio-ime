@@ -19,33 +19,156 @@ TEST(ShelfModelTest, NewestIsLastAndUnpinnedAreCapped) {
   EXPECT_EQ(m.cards().back().text, L"t8");
 }
 
-TEST(ShelfModelTest, PinnedCardsSurviveAndTotalIsCapped) {
+TEST(ShelfModelTest, PinnedCardsSurviveAndAreCappedAtTwenty) {
   ShelfModel m;
-  const uint64_t red = m.AddText(L"red", 0);
-  const uint64_t blue = m.AddText(L"blue", 0);
-  ASSERT_TRUE(m.SetRedPin(red, true));
-  ASSERT_TRUE(m.SetBluePin(blue, true));
+  const uint64_t a = m.AddText(L"a", 0);
+  const uint64_t f = m.AddFiles({L"C:\\x\\a.txt"}, 0);
+  const uint64_t img = m.AddImage(std::vector<uint8_t>(64, 1), 4, 4, 0);
+  EXPECT_EQ(m.SetPinned(a, true), PinResult::kDone);
+  EXPECT_EQ(m.SetPinned(f, true), PinResult::kDone);   // files too
+  EXPECT_EQ(m.SetPinned(img, true), PinResult::kDone);  // and pictures
+  EXPECT_TRUE(m.TakePinsChanged());
+  EXPECT_FALSE(m.TakePinsChanged());
   for (int i = 0; i < 20; ++i) m.AddText(L"t" + std::to_wstring(i), 10 + i);
-  ASSERT_NE(m.Find(red), nullptr);
-  ASSERT_NE(m.Find(blue), nullptr);
-  EXPECT_EQ(m.size(), 2 + ShelfModel::kMaxUnpinned);
-  for (int i = 0; i < 15; ++i) {
+  ASSERT_NE(m.Find(a), nullptr);
+  ASSERT_NE(m.Find(f), nullptr);
+  ASSERT_NE(m.Find(img), nullptr);
+  EXPECT_EQ(m.size(), 3 + ShelfModel::kMaxUnpinned);
+  EXPECT_FALSE(m.TakePinsChanged());  // unpinned copies only
+  // Up to 20 pinned cards; the 21st is refused and stays unpinned.
+  for (int i = 3; i < 20; ++i) {
     const uint64_t id = m.AddText(L"p" + std::to_wstring(i), 100 + i);
     ASSERT_NE(id, 0u);
-    m.SetRedPin(id, true);
+    ASSERT_EQ(m.SetPinned(id, true), PinResult::kDone);
   }
-  EXPECT_LE(m.size(), ShelfModel::kMaxTotal);
-  EXPECT_EQ(m.cards().back().text, L"p14");
+  EXPECT_EQ(m.PinnedCount(), ShelfModel::kMaxPinned);
+  const uint64_t extra = m.AddText(L"extra", 200);
+  EXPECT_EQ(m.SetPinned(extra, true), PinResult::kTooMany);
+  EXPECT_FALSE(m.Find(extra)->pinned);
+  EXPECT_EQ(m.SetPinned(9999, true), PinResult::kNotFound);
+  // Shown: all pinned cards and up to 6 others.
+  for (int i = 0; i < 10; ++i) m.AddText(L"u" + std::to_wstring(i), 300 + i);
+  EXPECT_EQ(m.size(), ShelfModel::kMaxPinned + ShelfModel::kMaxUnpinned);
+  // A card that loses the pin stays until the next copy pushes it out.
+  m.TakePinsChanged();
+  EXPECT_EQ(m.SetPinned(a, false), PinResult::kDone);
+  EXPECT_TRUE(m.TakePinsChanged());
+  EXPECT_NE(m.Find(a), nullptr);
+  m.AddText(L"next", 400);
+  EXPECT_EQ(m.Find(a), nullptr);
+  EXPECT_EQ(m.size(), ShelfModel::kMaxPinned - 1 + ShelfModel::kMaxUnpinned);
+  // Now there is room for one more pin.
+  EXPECT_EQ(m.SetPinned(m.cards().back().id, true), PinResult::kDone);
+}
+
+TEST(ShelfModelTest, PinnedImagesAreCapped) {
+  ShelfModel m;
+  const size_t big = ShelfModel::kMaxImageBytes;
+  const uint64_t a = m.AddImage(std::vector<uint8_t>(big, 1), 1, 1, 0);
+  const uint64_t b = m.AddImage(std::vector<uint8_t>(big, 2), 1, 1, 1);
+  ASSERT_EQ(m.SetPinned(a, true), PinResult::kDone);
+  ASSERT_EQ(m.SetPinned(b, true), PinResult::kDone);
+  EXPECT_EQ(m.PinnedImageBytes(), 2 * big);
+  const uint64_t c = m.AddImage(std::vector<uint8_t>(16, 3), 1, 1, 2);
+  EXPECT_EQ(m.SetPinned(c, true), PinResult::kImagesTooLarge);
+  // Pinned pictures are not pushed out by new ones.
+  m.AddImage(std::vector<uint8_t>(big, 4), 1, 1, 3);
+  m.AddImage(std::vector<uint8_t>(big, 5), 1, 1, 4);
+  const uint64_t last = m.AddImage(std::vector<uint8_t>(big, 6), 1, 1, 5);
+  EXPECT_NE(m.Find(a), nullptr);
+  EXPECT_NE(m.Find(b), nullptr);
+  EXPECT_EQ(m.cards().back().id, last);
+  EXPECT_LE(m.ImageBytes() - m.PinnedImageBytes(),
+            ShelfModel::kMaxImageBytesTotal);
+  // A file name is kept only while the pin is on.
+  m.SetImageFile(a, "img-1.dib");
+  EXPECT_EQ(m.Find(a)->image_file, "img-1.dib");
+  m.SetPinned(a, false);
+  EXPECT_EQ(m.Find(a)->image_file, "");
+}
+
+TEST(ShelfModelTest, RestoreKeepsTheCopiedOrder) {
+  ShelfModel m;
+  const uint64_t now = m.AddText(L"now", 0, 5000);
+  ShelfCard old_text;
+  old_text.kind = CardKind::kText;
+  old_text.text = L"old";
+  old_text.copied_at = 1000;
+  const uint64_t o = m.Restore(old_text);
+  ASSERT_NE(o, 0u);
+  ShelfCard mid;
+  mid.kind = CardKind::kFiles;
+  mid.paths = {L"C:\\gone\\a.txt"};
+  mid.copied_at = 3000;
+  const uint64_t f = m.Restore(mid);
+  ShelfCard unknown;  // migrated from copy_pins.tsv: no time
+  unknown.kind = CardKind::kText;
+  unknown.text = L"from the old list";
+  const uint64_t u = m.Restore(unknown);
+  EXPECT_EQ(m.IdsNewestFirst(), (std::vector<uint64_t>{now, f, o, u}));
+  EXPECT_TRUE(m.Find(o)->pinned);
+  EXPECT_TRUE(m.Find(u)->pinned);
+  EXPECT_FALSE(m.Find(now)->pinned);
+  EXPECT_FALSE(m.TakePinsChanged());  // putting back is not a change
+  // The same text again: one card, pinned.
+  ShelfCard dup;
+  dup.kind = CardKind::kText;
+  dup.text = L"now";
+  EXPECT_EQ(m.Restore(dup), now);
+  EXPECT_TRUE(m.Find(now)->pinned);
+  EXPECT_EQ(m.size(), 4u);
+  // Empty cards and more than 20 are refused.
+  ShelfCard empty;
+  EXPECT_EQ(m.Restore(empty), 0u);
+  for (int i = 0; i < 30; ++i) {
+    ShelfCard c;
+    c.kind = CardKind::kText;
+    c.text = L"x" + std::to_wstring(i);
+    c.copied_at = 10 + i;
+    m.Restore(c);
+  }
+  EXPECT_EQ(m.PinnedCount(), ShelfModel::kMaxPinned);
+}
+
+TEST(ShelfModelTest, PinChangesAreReported) {
+  ShelfModel m;
+  const uint64_t a = m.AddText(L"a", 0, 100);
+  m.AddText(L"b", 1, 200);
+  EXPECT_FALSE(m.TakePinsChanged());
+  m.SetPinned(a, true);
+  EXPECT_TRUE(m.TakePinsChanged());
+  // Copied again: a new time, saved.
+  EXPECT_EQ(m.AddText(L"a", 2, 300), a);
+  EXPECT_EQ(m.Find(a)->copied_at, 300);
+  EXPECT_TRUE(m.TakePinsChanged());
+  // Edited: saved.
+  ASSERT_TRUE(m.EditText(a, L"a2"));
+  EXPECT_TRUE(m.TakePinsChanged());
+  ASSERT_TRUE(m.EditText(a, L"a2"));  // same text: nothing to save
+  EXPECT_FALSE(m.TakePinsChanged());
+  // Closing the unpinned ones: nothing to save; the pinned one stays.
+  m.ClearUnpinned();
+  EXPECT_FALSE(m.TakePinsChanged());
+  EXPECT_EQ(m.size(), 1u);
+  // Switching the shelf off clears RAM only.
+  m.Clear();
+  EXPECT_FALSE(m.TakePinsChanged());
+  // Removing a pinned card: saved.
+  const uint64_t c = m.AddText(L"c", 3);
+  m.SetPinned(c, true);
+  m.TakePinsChanged();
+  EXPECT_TRUE(m.Remove(c));
+  EXPECT_TRUE(m.TakePinsChanged());
 }
 
 TEST(ShelfModelTest, SameContentMovesToNewestAndKeepsPins) {
   ShelfModel m;
   const uint64_t a = m.AddText(L"a", 0);
-  m.SetRedPin(a, true);
+  m.SetPinned(a, true);
   m.AddText(L"b", 1);
   EXPECT_EQ(m.AddText(L"a", 2), a);
   EXPECT_EQ(m.cards().back().id, a);
-  EXPECT_TRUE(m.cards().back().red_pin);
+  EXPECT_TRUE(m.cards().back().pinned);
   EXPECT_EQ(m.size(), 2u);
 
   const uint64_t f = m.AddFiles({L"C:\\x\\Report.pdf"}, 3);
@@ -70,15 +193,15 @@ TEST(ShelfModelTest, ShownNewestFirst) {
   EXPECT_EQ(m.IdsNewestFirst(), (std::vector<uint64_t>{f, a, c, b}));
 
   // Pinned cards keep their place among the others (not put apart).
-  ASSERT_TRUE(m.SetRedPin(c, true));
-  ASSERT_TRUE(m.SetBluePin(b, true));
+  ASSERT_EQ(m.SetPinned(c, true), PinResult::kDone);
+  ASSERT_EQ(m.SetPinned(b, true), PinResult::kDone);
   EXPECT_EQ(m.IdsNewestFirst(), (std::vector<uint64_t>{f, a, c, b}));
   const uint64_t d = m.AddText(L"d", 6);
   EXPECT_EQ(m.IdsNewestFirst(), (std::vector<uint64_t>{d, f, a, c, b}));
   // A pinned card copied again also comes back to the top, pins kept.
   EXPECT_EQ(m.AddText(L"b", 7), b);
   EXPECT_EQ(m.IdsNewestFirst(), (std::vector<uint64_t>{b, d, f, a, c}));
-  EXPECT_TRUE(m.Find(b)->blue_pin);
+  EXPECT_TRUE(m.Find(b)->pinned);
 
   // Editing a card in place does not move it.
   ASSERT_TRUE(m.EditText(a, L"a2"));
@@ -106,9 +229,7 @@ TEST(ShelfModelTest, FilesAndImages) {
   ASSERT_NE(f, 0u);
   EXPECT_TRUE(m.Find(f)->from_download);
   EXPECT_EQ(m.Find(f)->paths.size(), 2u);
-  // A blue pin is for text only.
-  EXPECT_FALSE(m.SetBluePin(f, true));
-  EXPECT_TRUE(m.SetRedPin(f, true));
+  EXPECT_EQ(m.SetPinned(f, true), PinResult::kDone);
 
   EXPECT_EQ(m.AddImage({}, 1, 1, 2), 0u);
   EXPECT_EQ(m.AddImage({1, 2, 3}, 0, 1, 2), 0u);
@@ -128,18 +249,6 @@ TEST(ShelfModelTest, ImageMemoryIsCapped) {
   const uint64_t last = m.AddImage(std::vector<uint8_t>(big, 3), 1, 1, 3);
   EXPECT_LE(m.ImageBytes(), ShelfModel::kMaxImageBytesTotal);
   EXPECT_EQ(m.cards().back().id, last);
-}
-
-TEST(ShelfModelTest, SyncBluePinsUsesTrimmedText) {
-  ShelfModel m;
-  const uint64_t a = m.AddText(L"  住所です ", 0);
-  const uint64_t b = m.AddText(L"other", 1);
-  EXPECT_TRUE(m.SyncBluePins({L"住所です"}));
-  EXPECT_TRUE(m.Find(a)->blue_pin);
-  EXPECT_FALSE(m.Find(b)->blue_pin);
-  EXPECT_FALSE(m.SyncBluePins({L"住所です"}));
-  EXPECT_TRUE(m.SyncBluePins({}));
-  EXPECT_FALSE(m.Find(a)->blue_pin);
 }
 
 TEST(ShelfModelTest, RemoveAndClear) {
@@ -172,10 +281,10 @@ TEST(ShelfModelTest, CopiedAtIsKeptOrRenewed) {
   // Copied again: a new time.
   EXPECT_EQ(m.AddText(L"a", 2, 3000), a);
   EXPECT_EQ(m.Find(a)->copied_at, 3000);
-  // A red-pinned card keeps the time it first came.
-  m.SetRedPin(b, true);
+  // A pinned card too (it moves to the top, so the time follows).
+  m.SetPinned(b, true);
   EXPECT_EQ(m.AddText(L"b", 3, 4000), b);
-  EXPECT_EQ(m.Find(b)->copied_at, 2000);
+  EXPECT_EQ(m.Find(b)->copied_at, 4000);
   // No time given (unknown): the old time stays.
   EXPECT_EQ(m.AddText(L"a", 4), a);
   EXPECT_EQ(m.Find(a)->copied_at, 3000);
@@ -186,7 +295,7 @@ TEST(ShelfModelTest, CopiedAtIsKeptOrRenewed) {
       m.AddImage(std::vector<uint8_t>(64, 1), 4, 4, 6, 6000);
   EXPECT_EQ(m.Find(img)->copied_at, 6000);
   // Pins and edits keep it.
-  m.SetBluePin(a, true);
+  m.SetPinned(a, true);
   ASSERT_TRUE(m.EditText(a, L"aa"));
   EXPECT_EQ(m.Find(a)->copied_at, 3000);
 }
@@ -209,11 +318,11 @@ TEST(ShelfModelTest, EditText) {
   const uint64_t f = m.AddFiles({L"C:\\a.txt"}, 2);
   EXPECT_FALSE(m.EditText(f, L"x"));
   // The same text as another card: the other card goes, its pin comes along.
-  m.SetRedPin(other, true);
+  m.SetPinned(other, true);
   ASSERT_TRUE(m.EditText(apple, L"みかん"));
   EXPECT_EQ(m.Find(other), nullptr);
   ASSERT_NE(m.Find(apple), nullptr);
-  EXPECT_TRUE(m.Find(apple)->red_pin);
+  EXPECT_TRUE(m.Find(apple)->pinned);
   EXPECT_EQ(m.size(), 2u);
   // Long text.
   ASSERT_TRUE(
@@ -295,42 +404,80 @@ TEST(ShelfHelpersTest, ExcludedApps) {
   EXPECT_FALSE(IsAppExcluded("keepass.exe", ""));
 }
 
-TEST(BluePinTest, EscapeRoundTrip) {
-  const std::string text = "a\tb\\c\nd";
-  EXPECT_EQ(EscapePinLine(text), "a\\tb\\\\c\\nd");
-  EXPECT_EQ(UnescapePinLine(EscapePinLine(text)), text);
-  EXPECT_EQ(EscapePinLine("x\r\ny"), "x\\ny");
-}
-
-TEST(BluePinTest, AddAndRemoveLines) {
-  std::string file = AddPinToFile("", "住所");
+TEST(SavedPinsTest, RoundTrip) {
+  std::vector<SavedPin> pins(3);
+  pins[0].kind = CardKind::kText;
+  pins[0].copied_at = 1765900000;
+  pins[0].text = "two\r\nlines\tand \\ a tab";
+  pins[1].kind = CardKind::kFiles;
+  pins[1].copied_at = 0;
+  pins[1].paths = {"C:\\Users\\a\\report.pdf", "D:\\写真\\b.png"};
+  pins[2].kind = CardKind::kImage;
+  pins[2].copied_at = 42;
+  pins[2].image_width = 640;
+  pins[2].image_height = 480;
+  pins[2].image_file = "img-42-1.dib";
+  const std::string file = SerializeSavedPins(pins);
   EXPECT_EQ(file.rfind("#", 0), 0u);  // header first
-  EXPECT_EQ(ParsePinsFile(file), std::vector<std::string>({"住所"}));
-  EXPECT_EQ(AddPinToFile(file, "住所"), file);  // already there
-  file = AddPinToFile(file, "tab\there");
-  EXPECT_EQ(ParsePinsFile(file),
-            std::vector<std::string>({"住所", "tab\there"}));
-  // A file written by hand without the last newline.
-  EXPECT_EQ(ParsePinsFile(AddPinToFile("# c\nold", "new")),
-            std::vector<std::string>({"old", "new"}));
-  file = RemovePinFromFile(file, "住所");
-  EXPECT_EQ(ParsePinsFile(file), std::vector<std::string>({"tab\there"}));
-  EXPECT_EQ(file.rfind("#", 0), 0u);  // comments are kept
-  EXPECT_EQ(RemovePinFromFile("a\r\nb\r\n", "a"), "b\n");
+  const std::vector<SavedPin> back = ParseSavedPins(file);
+  ASSERT_EQ(back.size(), 3u);
+  EXPECT_EQ(back[0].kind, CardKind::kText);
+  EXPECT_EQ(back[0].copied_at, 1765900000);
+  EXPECT_EQ(back[0].text, pins[0].text);
+  EXPECT_EQ(back[1].kind, CardKind::kFiles);
+  EXPECT_EQ(back[1].paths, pins[1].paths);
+  EXPECT_EQ(back[1].copied_at, 0);
+  EXPECT_EQ(back[2].kind, CardKind::kImage);
+  EXPECT_EQ(back[2].image_width, 640);
+  EXPECT_EQ(back[2].image_height, 480);
+  EXPECT_EQ(back[2].image_file, "img-42-1.dib");
+  // One card per line, whatever the text holds.
+  size_t lines = 0;
+  for (char c : file) lines += c == '\n';
+  EXPECT_EQ(lines, 2u + 3u);
 }
 
-TEST(BluePinTest, CanBluePin) {
-  EXPECT_TRUE(CanBluePin("メールアドレス"));
-  EXPECT_FALSE(CanBluePin(""));
-  EXPECT_FALSE(CanBluePin("   "));
-  EXPECT_FALSE(CanBluePin("two\nlines"));
-  std::string long_text;
-  for (size_t i = 0; i < kMaxBluePinChars; ++i) long_text += "あ";
-  EXPECT_TRUE(CanBluePin(long_text));
-  long_text += "あ";
-  EXPECT_FALSE(CanBluePin(long_text));
-  EXPECT_EQ(TrimPinText(L"\u3000 abc \t"), L"abc");
-  EXPECT_EQ(TrimPinText(L" \n"), L"");
+TEST(SavedPinsTest, BrokenLinesAreSkipped) {
+  const std::vector<SavedPin> pins = ParseSavedPins(
+      "# comment\n"
+      "x\t1\tunknown kind\n"
+      "t\t1\t\n"                       // empty text
+      "t\tabc\tno time\r\n"           // a bad time counts as unknown
+      "f\t2\n"                          // no path
+      "i\t3\t10\t10\t..\\evil.dib\n"  // not a name the shelf wrote
+      "i\t3\t0\t10\timg-1.dib\n"      // no width
+      "i\t3\t10\t10\timg-1.dib\n");
+  ASSERT_EQ(pins.size(), 2u);
+  EXPECT_EQ(pins[0].text, "no time");
+  EXPECT_EQ(pins[0].copied_at, 0);
+  EXPECT_EQ(pins[1].image_file, "img-1.dib");
+  EXPECT_TRUE(ParseSavedPins("").empty());
+  // A name that is no image file name is not written either.
+  std::vector<SavedPin> bad(1);
+  bad[0].kind = CardKind::kImage;
+  bad[0].image_width = bad[0].image_height = 1;
+  bad[0].image_file = "../x.dib";
+  EXPECT_TRUE(ParseSavedPins(SerializeSavedPins(bad)).empty());
+}
+
+TEST(SavedPinsTest, ImageFileNames) {
+  EXPECT_TRUE(IsPinImageFileName("img-1765900000-3.dib"));
+  EXPECT_TRUE(IsPinImageFileName("a_b.dib"));
+  EXPECT_FALSE(IsPinImageFileName(".dib"));
+  EXPECT_FALSE(IsPinImageFileName("img.png"));
+  EXPECT_FALSE(IsPinImageFileName("..\\img.dib"));
+  EXPECT_FALSE(IsPinImageFileName("a/b.dib"));
+  EXPECT_FALSE(IsPinImageFileName("a.b.dib"));
+  EXPECT_FALSE(IsPinImageFileName(""));
+}
+
+TEST(OldPinsTest, ReadsCopyPinsTsv) {
+  // copy_pins.tsv as round 14 (and the settings dialog) wrote it.
+  EXPECT_EQ(ParsePinsFile("# sakiyomi: pinned copy-history items (one per "
+                          "line).\n住所\ntab\\there\r\n\nback\\\\slash"),
+            std::vector<std::string>({"住所", "tab\there", "back\\slash"}));
+  EXPECT_TRUE(ParsePinsFile("").empty());
+  EXPECT_EQ(UnescapePinLine("a\\nb"), "a\nb");
 }
 
 TEST(DownloadTest, PartialNames) {
