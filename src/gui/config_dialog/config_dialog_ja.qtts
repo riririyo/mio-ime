@@ -286,7 +286,7 @@
     <message>
         <location filename="config_dialog.ui" line="364"/>
         <source>Edit user dictionary...</source>
-        <translation>ユーザ辞書の編集...</translation>
+        <translation>辞書ツールを開く...</translation>
     </message>
     <message>
         <location filename="config_dialog.ui" line="199"/>

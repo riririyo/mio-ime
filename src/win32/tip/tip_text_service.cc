@@ -296,6 +296,9 @@ std::string GetMozcToolCommand(TipLangBarCallback::ItemId menu_id) {
     case TipLangBarCallback::kWelcome:
       // sakiyomi: the short "はじめに" tour.
       return "welcome";
+    case TipLangBarCallback::kMonthlyRecap:
+      // sakiyomi: 月末まとめ, any time (the popup still comes at month end).
+      return "monthly_recap";
     case TipLangBarCallback::kCheckUpdate:
       // sakiyomi: ask GitHub for the latest release (only when pressed).
       return "update_check";
@@ -1038,6 +1041,7 @@ class TipTextServiceImpl
       case TipLangBarCallback::kPlainMode:
       case TipLangBarCallback::kTypingHistory:
       case TipLangBarCallback::kWelcome:
+      case TipLangBarCallback::kMonthlyRecap:
       case TipLangBarCallback::kAbout:
         return SpawnTool(GetMozcToolCommand(menu_id));
       case TipLangBarCallback::kCopyHistory:

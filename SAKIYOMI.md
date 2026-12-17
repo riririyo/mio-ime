@@ -2117,3 +2117,16 @@ conversion (and the gray text, if on, shows after it).
   every few minutes), so the recap of the finished month is announced within
   a few minutes after midnight on the 1st. If the PC was off, it shows when
   sakiyomi starts next. Before, it waited for the first typing of the new month.
+
+## Round 14 (2026-12-17)
+
+- あ/A right-click menu (tray, `tip_lang_bar.cc` kInputMenu for Win8+, and the
+  old language bar's tool button) in three groups: input modes | コピー棚,
+  月末まとめ (new, `kMonthlyRecap` → `mozc_tool --mode=monthly_recap`),
+  モジレコ, ふつうの変換モード | sakiyomi の設定, 更新を確認, sakiyomi について.
+  The features follow the order and names of the sakiyomi tab.
+- Moved into the settings: 辞書ツール (辞書 tab, button now 「辞書ツールを開く...」),
+  単語登録 (new 「単語登録…」 button under it), 自分の情報 (sakiyomi tab, as
+  before), はじめに and ヘルプ (new 「使い方」 section on the sakiyomi tab).
+  The sakiyomi tab opens with a line on how it ties in with the menu.
+- The month-end popup of 月末まとめ is unchanged.
