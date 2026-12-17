@@ -1458,9 +1458,12 @@ TEST_F(KeyMapTest, Reconvert) {
     KeyParser::ParseKey("Henkan", &key_event);
     EXPECT_TRUE(manager.GetCommandDirect(key_event, &direct_command));
     EXPECT_EQ(direct_command, DirectInputState::RECONVERT);
+    // sakiyomi: selected text is reconverted (the client checks); with
+    // nothing selected the key goes on to the next mode.
     EXPECT_TRUE(
         manager.GetCommandPrecomposition(key_event, &precomposition_command));
-    EXPECT_EQ(precomposition_command, PrecompositionState::RECONVERT);
+    EXPECT_EQ(precomposition_command,
+              PrecompositionState::RECONVERT_SELECTION_OR_CYCLE_SAKIYOMI_MODE);
   }
   {  // KOTOERI
     KeyMapManager manager(GetDefaultConfig(config::Config::KOTOERI));
