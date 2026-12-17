@@ -2,13 +2,13 @@
 
 #include <windows.h>
 
+#include <commctrl.h>
 #include <ole2.h>
 #include <shellapi.h>
 #include <shlobj.h>
 
 #include <algorithm>
 #include <atomic>
-#include <climits>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -43,6 +43,7 @@
 #pragma comment(lib, "gdi32.lib")
 #pragma comment(lib, "shell32.lib")
 #pragma comment(lib, "ole32.lib")
+#pragma comment(lib, "comctl32.lib")  // the tooltip of the pins
 
 namespace mozc {
 namespace win32 {
@@ -106,6 +107,8 @@ constexpr int kGap = 4;
 constexpr int kShadow = 1;
 constexpr int kButtonW = 36;  // the close button in the header
 constexpr int kGripW = 22;    // the six-dot grip at the left of a card
+constexpr int kPinW = 26;     // each push pin at the right of a card
+constexpr int kPinH = 30;
 constexpr int kResizeBand = 5;     // edges that resize the shelf
 constexpr int kResizeCorner = 14;  // corners that resize both ways
 constexpr int kMinPanelW = 240;
@@ -711,6 +714,83 @@ void DrawGrip(HDC dc, const RECT& box, int unit, COLORREF color) {
   }
 }
 
+// A push pin (thumbtack) as on a notice board, the way "pin" buttons look:
+// a flat cap, a narrow neck, a wide plate and a thin needle, tilted so that
+// the needle points down to the left. |filled| draws it solid (the pin is
+// on), otherwise only its outline. Drawn four times larger and scaled down,
+// so that the slanted edges are smooth; |back| is the color behind it.
+void DrawPushPin(HDC dc, const RECT& box, double scale, COLORREF color,
+                 bool filled, COLORREF back) {
+  const int bw = box.right - box.left;
+  const int bh = box.bottom - box.top;
+  if (bw <= 0 || bh <= 0) return;
+  constexpr int kSuper = 4;
+  HDC mem = ::CreateCompatibleDC(dc);
+  HBITMAP bmp = ::CreateCompatibleBitmap(dc, bw * kSuper, bh * kSuper);
+  if (mem == nullptr || bmp == nullptr) {
+    if (bmp != nullptr) ::DeleteObject(bmp);
+    if (mem != nullptr) ::DeleteDC(mem);
+    return;
+  }
+  HGDIOBJ old_bmp = ::SelectObject(mem, bmp);
+  RECT all = {0, 0, bw * kSuper, bh * kSuper};
+  HBRUSH back_brush = ::CreateSolidBrush(back);
+  ::FillRect(mem, &all, back_brush);
+  ::DeleteObject(back_brush);
+
+  // The pin standing up (needle down), in 96 DPI units around (0, 0).
+  static constexpr double kBody[][2] = {
+      {-4.5, -9.0}, {4.5, -9.0},  {4.5, -6.5}, {2.4, -6.5},
+      {2.4, -2.6},  {5.6, -2.6},  {5.6, -0.6}, {-5.6, -0.6},
+      {-5.6, -2.6}, {-2.4, -2.6}, {-2.4, -6.5}, {-4.5, -6.5},
+  };
+  const double k = scale * kSuper;
+  const double cx = bw * kSuper / 2.0;
+  const double cy = bh * kSuper / 2.0;
+  // 40 degrees clockwise: the head up to the right, the needle down left.
+  const double c = std::cos(0.698);
+  const double sn = std::sin(0.698);
+  const auto at = [&](double x, double y) {
+    y += 0.2;  // the middle of the drawing
+    return POINT{static_cast<LONG>(std::lround(cx + (x * c - y * sn) * k)),
+                 static_cast<LONG>(std::lround(cy + (x * sn + y * c) * k))};
+  };
+  const int line = std::max(1, static_cast<int>(std::lround(1.4 * k)));
+  HPEN needle = ::CreatePen(PS_SOLID, line, color);
+  HGDIOBJ old_pen = ::SelectObject(mem, needle);
+  const POINT n0 = at(0, -0.6);
+  const POINT n1 = at(0, 8.6);
+  ::MoveToEx(mem, n0.x, n0.y, nullptr);
+  ::LineTo(mem, n1.x, n1.y);
+  POINT pts[std::size(kBody)];
+  for (size_t i = 0; i < std::size(kBody); ++i) {
+    pts[i] = at(kBody[i][0], kBody[i][1]);
+  }
+  HBRUSH fill = ::CreateSolidBrush(filled ? color : back);
+  HGDIOBJ old_brush = ::SelectObject(mem, fill);
+  ::Polygon(mem, pts, static_cast<int>(std::size(kBody)));
+  ::SelectObject(mem, old_brush);
+  ::SelectObject(mem, old_pen);
+  ::DeleteObject(fill);
+  ::DeleteObject(needle);
+
+  ::SetStretchBltMode(dc, HALFTONE);
+  ::SetBrushOrgEx(dc, 0, 0, nullptr);
+  ::StretchBlt(dc, box.left, box.top, bw, bh, mem, 0, 0, bw * kSuper,
+               bh * kSuper, SRCCOPY);
+  ::SelectObject(mem, old_bmp);
+  ::DeleteObject(bmp);
+  ::DeleteDC(mem);
+}
+
+// Whether the blue pin (ずっと保存) can be put on |card|, for drawing (a
+// very long text is not converted on every paint; the click checks fully).
+bool BlueLooksPossible(const ShelfCard& card) {
+  if (card.kind != CardKind::kText || card.long_text) return false;
+  if (card.text.size() > 4 * kMaxBluePinChars) return false;
+  return CanBluePin(WideToUtf8(TrimPinText(card.text)));
+}
+
 int64_t NowSeconds() { return static_cast<int64_t>(::_time64(nullptr)); }
 
 LocalDateTime ToLocalDateTime(int64_t unix_seconds) {
@@ -724,6 +804,14 @@ LocalDateTime ToLocalDateTime(int64_t unix_seconds) {
   out.hour = lt.tm_hour;
   out.minute = lt.tm_min;
   return out;
+}
+
+// Whether any mouse button is held down now (physical buttons, so also
+// for swapped buttons).
+bool AnyMouseButtonDown() {
+  return ((::GetAsyncKeyState(VK_LBUTTON) | ::GetAsyncKeyState(VK_RBUTTON) |
+           ::GetAsyncKeyState(VK_MBUTTON)) &
+          0x8000) != 0;
 }
 
 // Whether Windows wants window animations ("アニメーションを表示する").
@@ -753,6 +841,8 @@ CopyShelf* g_shelf = nullptr;
 // kGrip: the six dots at the left of a card (click = copy, drag = drag);
 // kText: the text of a text card (click = edit in place); kBody: the rest of
 // a card that cannot be edited (files, pictures, long texts: click = copy);
+// kRedPin / kBluePin: the two push pins at the right of a card (red = この棚
+// に留める, blue = ずっと保存, text cards only; click = on / off);
 // kHeader / kBackground: drag to move the shelf; kResize: an edge or corner.
 enum class Part {
   kNone,
@@ -762,6 +852,8 @@ enum class Part {
   kGrip,
   kText,
   kBody,
+  kRedPin,
+  kBluePin,
   kResize,
 };
 
@@ -798,6 +890,7 @@ class CopyShelf {
   // Drop target callbacks.
   bool CanAccept(IDataObject* data) const;
   void OnDragEnter();
+  void OnDragOver();
   void OnDragLeave();
   void OnDrop(IDataObject* data);
 
@@ -858,6 +951,10 @@ class CopyShelf {
   void CloseFromButton();
   void Layout();
   void OnTick();
+  // States that keep the shelf from going back into the handle but may be
+  // left over when Windows did not send their end (a lost mouse capture, a
+  // drag that ended elsewhere, an edit box without the keyboard).
+  void ClearLeftovers(uint64_t now, bool over);
   void OnWatch();
   void UpdateTickTimer();
   void StartFade();
@@ -893,6 +990,11 @@ class CopyShelf {
   RECT BodyRect() const;
   RECT SlotRect(int slot) const;
   RECT GripRect(int slot) const;
+  // The push pins at the right of a card: red always, blue next to it on
+  // the right (drawn on text cards only; the place stays the same so that
+  // the red pins of all cards line up).
+  RECT RedPinRect(int slot) const;
+  RECT BluePinRect(int slot) const;
   RECT EditRect(int slot) const;
   int MaxScroll() const;
   void SetScroll(int value);
@@ -918,11 +1020,22 @@ class CopyShelf {
   UINT TrackMenu(HMENU menu);
   void ShowMenu(bool from_tray);
   void ShowCardMenu(uint64_t id);
+
+  // The small tooltip over a push pin (what it does).
+  void CreateTip();
+  void UpdateTip();
+  void HideTip();
+  void RelayToTip(UINT msg, WPARAM wp, LPARAM lp);
   void OpenSettings();
 
   HWND host_ = nullptr;
   HWND handle_ = nullptr;
   HWND panel_ = nullptr;
+  HWND tip_ = nullptr;
+  uint64_t tip_id_ = 0;
+  Part tip_part_ = Part::kNone;
+  std::wstring tip_text_;
+  RECT tip_rect_ = {0, 0, 0, 0};
   ShelfDropTarget* drop_target_ = nullptr;
   bool drop_registered_handle_ = false;
   bool drop_registered_panel_ = false;
@@ -953,6 +1066,10 @@ class CopyShelf {
   bool hidden_for_fullscreen_ = false;
   bool in_drag_ = false;     // a card is being dragged out
   bool drag_over_ = false;   // something is being dragged over the shelf
+  uint64_t drag_seen_ms_ = 0;  // the last DragEnter / DragOver
+  // Ticks in a row in which a press, a drag of the shelf or an edit looked
+  // left over (no mouse button down, no keyboard focus): cleared after two.
+  int stale_ticks_ = 0;
   bool menu_open_ = false;
   bool handle_hover_ = false;
   bool handle_tracking_ = false;
@@ -993,7 +1110,6 @@ class CopyShelf {
   // Scrolling when the cards do not fit (pixels from the top).
   int scroll_ = 0;
   uint64_t last_newest_id_ = 0;
-  bool newest_last_ = false;
 
   // In-place edit.
   HWND edit_ = nullptr;
@@ -1058,6 +1174,7 @@ class ShelfDropTarget : public IDropTarget {
   }
   STDMETHODIMP DragOver(DWORD, POINTL, DWORD* effect) override {
     if (effect != nullptr) *effect = accept_ ? Choose(*effect) : DROPEFFECT_NONE;
+    if (shelf_ != nullptr) shelf_->OnDragOver();
     return S_OK;
   }
   STDMETHODIMP DragLeave() override {
@@ -1149,6 +1266,7 @@ bool CopyShelf::Create(bool show) {
                              nullptr, inst, nullptr);
   if (handle_ == nullptr || panel_ == nullptr) return false;
   edit_brush_ = ::CreateSolidBrush(kWhite);
+  CreateTip();
   ::SetLayeredWindowAttributes(handle_, 0, 0, LWA_ALPHA);
   ::SetLayeredWindowAttributes(panel_, 0, 0, LWA_ALPHA);
 
@@ -1183,7 +1301,7 @@ void CopyShelf::Destroy() {
     drop_target_->Release();
     drop_target_ = nullptr;
   }
-  for (HWND* w : {&panel_, &handle_, &host_}) {
+  for (HWND* w : {&tip_, &panel_, &handle_, &host_}) {
     if (*w != nullptr) ::DestroyWindow(*w);
     *w = nullptr;
   }
@@ -1738,6 +1856,8 @@ void CopyShelf::StartEdit(uint64_t id, const POINT* click) {
   ::SetFocus(edit_);
   hover_id_ = 0;
   hover_part_ = Part::kNone;
+  HideTip();
+  UpdateTip();
   ::InvalidateRect(panel_, nullptr, FALSE);
   StartFade();
   UpdateTickTimer();
@@ -1979,8 +2099,11 @@ bool CopyShelf::CanAccept(IDataObject* data) const {
          data->QueryGetData(&text) == S_OK;
 }
 
+void CopyShelf::OnDragOver() { drag_seen_ms_ = ::GetTickCount64(); }
+
 void CopyShelf::OnDragEnter() {
   drag_over_ = true;
+  drag_seen_ms_ = ::GetTickCount64();
   if (in_drag_ || !enabled_) return;
   OpenPanel(OpenReason::kDrag);
 }
@@ -2145,17 +2268,19 @@ ShelfPlace CopyShelf::EffectivePlace(const ShelfRect& work) const {
   return def;
 }
 
+// Measured on where the windows really are now (after a move, a resize or
+// in the middle of the animation), with a small slack: the gap between the
+// handle and the shelf next to it.
 bool CopyShelf::CursorOverShelf() const {
   POINT pt;
   if (!::GetCursorPos(&pt)) return false;
-  const int slack = S(kHandleGap) + S(4);
-  RECT h = handle_rect_;
-  ::InflateRect(&h, slack, slack);
-  if (::PtInRect(&h, pt)) return true;
-  if (panel_ != nullptr && ::IsWindowVisible(panel_)) {
-    RECT p = panel_rect_;
-    ::InflateRect(&p, slack, slack);
-    if (::PtInRect(&p, pt)) return true;
+  const int slack = S(kHandleGap) + S(2);
+  for (HWND w : {handle_, panel_}) {
+    if (w == nullptr || !::IsWindowVisible(w)) continue;
+    RECT r = {};
+    if (!::GetWindowRect(w, &r)) continue;
+    ::InflateRect(&r, slack, slack);
+    if (::PtInRect(&r, pt)) return true;
   }
   return false;
 }
@@ -2211,15 +2336,10 @@ void CopyShelf::Layout() {
   const ShelfRect handle = HandleRect(place, work, S(kHandleLen),
                                       S(kHandleThick));
 
-  // All cards, in drawing order. Next to a handle at the bottom the newest
-  // card is the lowest one (nearest the handle); otherwise it is on top.
-  newest_last_ = !free_panel && edge_ == Edge::kBottom;
-  visible_.clear();
+  // All cards, in drawing order: the newest on top, older ones below,
+  // wherever the handle is (pinned cards are not put apart).
+  visible_ = model_.IdsNewestFirst();
   const auto& cards = model_.cards();
-  for (auto it = cards.rbegin(); it != cards.rend(); ++it) {
-    visible_.push_back(it->id);
-  }
-  if (newest_last_) std::reverse(visible_.begin(), visible_.end());
 
   const int pad = S(8);
   const int slot_h = S(kCardH) + S(kGap);
@@ -2265,12 +2385,12 @@ void CopyShelf::Layout() {
   handle_rect_ = new_handle;
   panel_rect_ = new_panel;
 
-  // A new card: show it (scrolled to the newest end), except while a card
-  // is being edited.
+  // A new card: show it (scrolled to the top, where the newest is), except
+  // while a card is being edited.
   const uint64_t newest = cards.empty() ? 0 : cards.back().id;
   if (newest != last_newest_id_) {
     last_newest_id_ = newest;
-    if (edit_ == nullptr) scroll_ = newest_last_ ? INT_MAX : 0;
+    if (edit_ == nullptr) scroll_ = 0;
   }
   scroll_ = std::clamp(scroll_, 0, MaxScroll());
 
@@ -2393,6 +2513,8 @@ void CopyShelf::ClosePanel() {
   retract_at_ = 0;
   hover_id_ = 0;
   hover_part_ = Part::kNone;
+  HideTip();
+  UpdateTip();
   Layout();
   UpdateTickTimer();
 }
@@ -2408,8 +2530,9 @@ void CopyShelf::CloseFromButton() {
 }
 
 void CopyShelf::UpdateTickTimer() {
-  const bool need = open_ || place_.open_pinned ||
-                    glow_until_ > ::GetTickCount64() || handle_hover_;
+  const bool need = open_ || place_.open_pinned || edit_ != nullptr ||
+                    drag_over_ || glow_until_ > ::GetTickCount64() ||
+                    handle_hover_;
   if (need) {
     ::SetTimer(host_, kTimerTick, 250, nullptr);
   } else {
@@ -2420,6 +2543,7 @@ void CopyShelf::UpdateTickTimer() {
 void CopyShelf::OnTick() {
   const uint64_t now = ::GetTickCount64();
   const bool over = CursorOverShelf();
+  ClearLeftovers(now, over);
   if (open_ && !place_.open_pinned) {
     const bool busy = over || drag_over_ || menu_open_ || in_drag_ ||
                       down_id_ != 0 || moving_ || edit_ != nullptr ||
@@ -2444,6 +2568,43 @@ void CopyShelf::OnTick() {
   UpdateTickTimer();
 }
 
+void CopyShelf::ClearLeftovers(uint64_t now, bool over) {
+  const bool button = AnyMouseButtonDown();
+  // Something dragged over the shelf: an OLE drag always holds a button;
+  // with none held, or no word from the drag for a second while the mouse
+  // is away, the drag is over (DragLeave did not come).
+  if (drag_over_ && !in_drag_ &&
+      (!button || (now > drag_seen_ms_ + 1000 && !over))) {
+    OnDragLeave();
+    ::InvalidateRect(panel_, nullptr, FALSE);
+  }
+  // A press on a card, a move / resize of the shelf, an edit that no
+  // longer has the keyboard: cleared when it looks left over two ticks in
+  // a row (the end of a real press always comes before the timer).
+  const bool press_left =
+      !in_drag_ && !menu_open_ && !button &&
+      (down_id_ != 0 || down_part_ != Part::kNone ||
+       panel_drag_ != PanelDrag::kNone);
+  const bool edit_left = edit_ != nullptr && !over &&
+                         ::GetForegroundWindow() != panel_;
+  if (!press_left && !edit_left) {
+    stale_ticks_ = 0;
+    return;
+  }
+  if (++stale_ticks_ < 2) return;
+  stale_ticks_ = 0;
+  if (press_left) {
+    down_id_ = 0;
+    down_part_ = Part::kNone;
+    if (panel_drag_ != PanelDrag::kNone) {
+      EndPanelDrag();
+    } else if (panel_ != nullptr && ::GetCapture() == panel_) {
+      ::ReleaseCapture();
+    }
+  }
+  if (edit_left) EndEdit(true);
+}
+
 void CopyShelf::OnWatch() {
   const bool full_screen = FullScreenAppActive();
   if (full_screen != hidden_for_fullscreen_) {
@@ -2459,10 +2620,12 @@ void CopyShelf::OnWatch() {
   // Other top-most windows (a game overlay, the taskbar after Explorer
   // restarts) may have gone over the handle: put it on top again, without
   // activating anything.
-  const auto reassert = [](HWND w, const RECT& r) {
+  const auto reassert = [this](HWND w, const RECT& r) {
     if (w == nullptr || !::IsWindowVisible(w)) return;
     const POINT center = {(r.left + r.right) / 2, (r.top + r.bottom) / 2};
-    if (::WindowFromPoint(center) != w) {
+    const HWND top = ::WindowFromPoint(center);
+    // (Under the pins' own tooltip it is on top already.)
+    if (top != w && (tip_ == nullptr || top != tip_)) {
       ::SetWindowPos(w, HWND_TOPMOST, 0, 0, 0, 0,
                      SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE |
                          SWP_NOOWNERZORDER);
@@ -2674,6 +2837,8 @@ void CopyShelf::StartPanelAnim(bool opening, const RECT& from, const RECT& to) {
                            : 0;
   hover_id_ = 0;
   hover_part_ = Part::kNone;
+  HideTip();
+  UpdateTip();
   ::KillTimer(host_, kTimerFade);
   ApplyAnimFrame(from, anim_alpha_from_);
   ::SetTimer(host_, kTimerAnim, 15, nullptr);
@@ -2773,11 +2938,24 @@ RECT CopyShelf::GripRect(int slot) const {
   return RECT{r.left, r.top, r.left + S(kGripW), r.bottom};
 }
 
+RECT CopyShelf::BluePinRect(int slot) const {
+  const RECT r = SlotRect(slot);
+  const int right = r.right - S(4);
+  const int top = r.top + (S(kCardH) - S(kPinH)) / 2;
+  return RECT{right - S(kPinW), top, right, top + S(kPinH)};
+}
+
+RECT CopyShelf::RedPinRect(int slot) const {
+  RECT r = BluePinRect(slot);
+  ::OffsetRect(&r, -S(kPinW), 0);
+  return r;
+}
+
 // The edit box covers the text and the meta line of the card.
 RECT CopyShelf::EditRect(int slot) const {
   const RECT r = SlotRect(slot);
-  return RECT{r.left + S(kGripW) + S(2), r.top + S(8), r.right - S(10),
-              r.bottom - S(5)};
+  return RECT{r.left + S(kGripW) + S(2), r.top + S(8),
+              RedPinRect(slot).left - S(4), r.bottom - S(5)};
 }
 
 int CopyShelf::MaxScroll() const {
@@ -2871,7 +3049,13 @@ Hit CopyShelf::HitTest(POINT pt) const {
     if (card == nullptr) return hit;
     hit.slot = slot;
     const RECT grip = GripRect(slot);
-    if (::PtInRect(&grip, pt)) {
+    const RECT red = RedPinRect(slot);
+    const RECT blue = BluePinRect(slot);
+    if (::PtInRect(&red, pt)) {
+      hit.part = Part::kRedPin;
+    } else if (card->kind == CardKind::kText && ::PtInRect(&blue, pt)) {
+      hit.part = Part::kBluePin;
+    } else if (::PtInRect(&grip, pt)) {
       hit.part = Part::kGrip;
     } else if (CanEdit(*card)) {
       hit.part = Part::kText;
@@ -2986,9 +3170,29 @@ void CopyShelf::DrawCard(HDC dc, int slot) {
     ::DeleteDC(mem);
     left += box + S(8);
   }
+  // The push pins: always there, quiet grey until the mouse is on one,
+  // filled in their color while on (red = この棚に留める, blue = ずっと保存).
+  {
+    const COLORREF back = (hover && !editing) ? kHoverBg : kWhite;
+    const bool hot_red = hover && hover_part_ == Part::kRedPin;
+    DrawPushPin(dc, RedPinRect(slot), Scale(),
+                (card->red_pin || hot_red) ? kRed : kQuiet, card->red_pin,
+                back);
+    if (card->kind == CardKind::kText) {
+      const bool hot_blue = hover && hover_part_ == Part::kBluePin;
+      const bool can_blue = card->blue_pin || BlueLooksPossible(*card);
+      COLORREF color = kQuiet;
+      if (card->blue_pin || (hot_blue && can_blue)) {
+        color = kBlue;
+      } else if (!can_blue) {
+        color = Blend(kQuiet, kWhite, 0.55);  // cannot be saved: faint
+      }
+      DrawPushPin(dc, BluePinRect(slot), Scale(), color, card->blue_pin, back);
+    }
+  }
   if (editing) return;  // the edit box shows the text
 
-  const int right = r.right - S(10);
+  const int right = RedPinRect(slot).left - S(4);
   const int mid = r.top + S(kCardH) / 2;
   RECT title = {left, r.top + S(6), right, mid + S(2)};
   RECT sub = {left, mid + S(1), right, r.bottom - S(5)};
@@ -3024,20 +3228,6 @@ void CopyShelf::DrawCard(HDC dc, int slot) {
   if (flashing) {
     sub_text = flash_text_;
     sub_color = flash_ok_ ? kTeal : kWarnText;
-  } else {
-    // Pins, quietly: a small dot before the meta line (red = この棚に留める,
-    // blue = ずっと保存).
-    const int d = std::max(4, S(6));
-    const int dot_top = (sub.top + sub.bottom - d) / 2;
-    if (card->red_pin) {
-      DrawDot(dc, sub.left, dot_top, d, kRed);
-      sub.left += d + S(3);
-    }
-    if (card->blue_pin) {
-      DrawDot(dc, sub.left, dot_top, d, kBlue);
-      sub.left += d + S(3);
-    }
-    if (card->red_pin || card->blue_pin) sub.left += S(2);
   }
   ::SelectObject(dc, font_);
   ::SetTextColor(dc, missing ? kSubText : kText);
@@ -3422,6 +3612,95 @@ void CopyShelf::ShowCardMenu(uint64_t id) {
   UpdateTickTimer();
 }
 
+// --- Tooltip of the pins ---------------------------------------------------------------
+
+void CopyShelf::CreateTip() {
+  INITCOMMONCONTROLSEX icc = {static_cast<DWORD>(sizeof(icc)),
+                              ICC_BAR_CLASSES};
+  ::InitCommonControlsEx(&icc);
+  // TTS_ALWAYSTIP: the shelf is never the active window.
+  tip_ = ::CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW, TOOLTIPS_CLASSW,
+                           nullptr, WS_POPUP | TTS_NOPREFIX | TTS_ALWAYSTIP,
+                           CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT,
+                           CW_USEDEFAULT, panel_, nullptr,
+                           ::GetModuleHandleW(nullptr), nullptr);
+  if (tip_ == nullptr) return;
+  // One tool, moved over the pin under the mouse (no rectangle: no tip).
+  TOOLINFOW ti = {};
+  ti.cbSize = TTTOOLINFOW_V2_SIZE;
+  ti.hwnd = panel_;
+  ti.uId = 1;
+  ti.lpszText = const_cast<wchar_t*>(L"");
+  if (!::SendMessageW(tip_, TTM_ADDTOOLW, 0, reinterpret_cast<LPARAM>(&ti))) {
+    ::DestroyWindow(tip_);
+    tip_ = nullptr;
+    return;
+  }
+  ::SendMessageW(tip_, TTM_SETMAXTIPWIDTH, 0, 400);
+  ::SendMessageW(tip_, TTM_SETDELAYTIME, TTDT_INITIAL, 400);
+}
+
+void CopyShelf::UpdateTip() {
+  if (tip_ == nullptr) return;
+  uint64_t id = 0;
+  Part part = Part::kNone;
+  RECT rect = {0, 0, 0, 0};
+  std::wstring text;
+  const ShelfCard* card = hover_id_ != 0 ? model_.Find(hover_id_) : nullptr;
+  const int slot = card != nullptr ? SlotOfId(card->id) : -1;
+  if (slot >= 0 && !anim_ && edit_ == nullptr &&
+      (hover_part_ == Part::kRedPin || hover_part_ == Part::kBluePin)) {
+    id = card->id;
+    part = hover_part_;
+    if (part == Part::kRedPin) {
+      rect = RedPinRect(slot);
+      text = card->red_pin ? L"留めるのをやめる" : L"この棚に留める";
+    } else {
+      rect = BluePinRect(slot);
+      if (card->blue_pin) {
+        text = L"ずっと保存をやめる";
+      } else if (BlueLooksPossible(*card)) {
+        text = L"ずっと保存（コピー候補にも出ます）";
+      } else {
+        text = L"改行のある文や長い文は、ずっと保存できません";
+      }
+    }
+  }
+  if (id == tip_id_ && part == tip_part_ && text == tip_text_ &&
+      ::EqualRect(&rect, &tip_rect_)) {
+    return;
+  }
+  tip_id_ = id;
+  tip_part_ = part;
+  tip_text_ = text;
+  tip_rect_ = rect;
+  ::SendMessageW(tip_, TTM_POP, 0, 0);
+  TOOLINFOW ti = {};
+  ti.cbSize = TTTOOLINFOW_V2_SIZE;
+  ti.hwnd = panel_;
+  ti.uId = 1;
+  ti.rect = rect;
+  ::SendMessageW(tip_, TTM_NEWTOOLRECTW, 0, reinterpret_cast<LPARAM>(&ti));
+  ti.lpszText = const_cast<wchar_t*>(tip_text_.c_str());
+  ::SendMessageW(tip_, TTM_UPDATETIPTEXTW, 0, reinterpret_cast<LPARAM>(&ti));
+}
+
+void CopyShelf::HideTip() {
+  if (tip_ != nullptr) ::SendMessageW(tip_, TTM_POP, 0, 0);
+}
+
+void CopyShelf::RelayToTip(UINT msg, WPARAM wp, LPARAM lp) {
+  if (tip_ == nullptr) return;
+  MSG m = {};
+  m.hwnd = panel_;
+  m.message = msg;
+  m.wParam = wp;
+  m.lParam = lp;
+  m.time = static_cast<DWORD>(::GetMessageTime());
+  ::GetCursorPos(&m.pt);
+  ::SendMessageW(tip_, TTM_RELAYEVENT, 0, reinterpret_cast<LPARAM>(&m));
+}
+
 // --- Window procedures -----------------------------------------------------------------
 
 LRESULT CopyShelf::OnHost(UINT msg, WPARAM wp, LPARAM lp) {
@@ -3654,6 +3933,10 @@ LRESULT CopyShelf::OnPanel(UINT msg, WPARAM wp, LPARAM lp) {
           case Part::kBody:
             cursor = IDC_HAND;  // drag out, or click to copy
             break;
+          case Part::kRedPin:
+          case Part::kBluePin:
+            cursor = IDC_HAND;  // click: pin on / off
+            break;
           case Part::kText:
             cursor = IDC_IBEAM;  // click to edit
             break;
@@ -3684,6 +3967,8 @@ LRESULT CopyShelf::OnPanel(UINT msg, WPARAM wp, LPARAM lp) {
         hover_part_ = hit.part;
         ::InvalidateRect(panel_, nullptr, FALSE);
       }
+      UpdateTip();
+      RelayToTip(msg, wp, lp);
       StartFade();
       // A press that moves starts the drag out, from anywhere on the card
       // (never an edit).
@@ -3706,17 +3991,22 @@ LRESULT CopyShelf::OnPanel(UINT msg, WPARAM wp, LPARAM lp) {
         hover_part_ = Part::kNone;
         ::InvalidateRect(panel_, nullptr, FALSE);
       }
+      HideTip();
+      UpdateTip();
       StartFade();
       return 0;
     case WM_MOUSEWHEEL: {
       if (anim_ || MaxScroll() == 0) return 0;
       if (edit_ != nullptr) EndEdit(true);
+      HideTip();
       const int delta = GET_WHEEL_DELTA_WPARAM(wp);
       SetScroll(scroll_ - delta * (S(kCardH) + S(kGap)) / WHEEL_DELTA);
       return 0;
     }
     case WM_LBUTTONDOWN: {
       if (anim_) return 0;
+      HideTip();
+      RelayToTip(msg, wp, lp);
       // A click anywhere on the shelf outside the edit box saves the edit.
       if (edit_ != nullptr) EndEdit(true);
       const POINT pt = {static_cast<short>(LOWORD(lp)),
@@ -3742,16 +4032,18 @@ LRESULT CopyShelf::OnPanel(UINT msg, WPARAM wp, LPARAM lp) {
         EndPanelDrag();
         return 0;
       }
+      // Read the press before letting the mouse go (WM_CAPTURECHANGED
+      // clears it).
+      const Part part = down_part_;
+      const uint64_t down_id = down_id_;
+      down_id_ = 0;
+      down_part_ = Part::kNone;
       if (::GetCapture() == panel_) ::ReleaseCapture();
       const POINT pt = {static_cast<short>(LOWORD(lp)),
                         static_cast<short>(HIWORD(lp))};
       const Hit hit = HitTest(pt);
       const ShelfCard* card = CardAtSlot(hit.slot);
       const uint64_t id = card == nullptr ? 0 : card->id;
-      const Part part = down_part_;
-      const uint64_t down_id = down_id_;
-      down_id_ = 0;
-      down_part_ = Part::kNone;
       if (anim_ || hit.part != part) return 0;
       if (part == Part::kHeaderClose) {
         CloseFromButton();
@@ -3766,19 +4058,40 @@ LRESULT CopyShelf::OnPanel(UINT msg, WPARAM wp, LPARAM lp) {
         case Part::kText:
           StartEdit(id, &pt);
           break;
+        case Part::kRedPin:
+          ToggleRedPin(id);
+          break;
+        case Part::kBluePin:
+          ToggleBluePin(id);  // explains it when the text cannot be saved
+          break;
         default:
           break;
       }
+      UpdateTip();
       return 0;
     }
     case WM_CAPTURECHANGED:
-      if (panel_drag_ != PanelDrag::kNone &&
-          reinterpret_cast<HWND>(lp) != panel_) {
-        EndPanelDrag();
+      if (reinterpret_cast<HWND>(lp) != panel_) {
+        if (panel_drag_ != PanelDrag::kNone) EndPanelDrag();
+        // A press whose WM_LBUTTONUP will never come (another window took
+        // the mouse): forget it, or the shelf would count as busy for good.
+        // (The drag out of a card ends its own press.)
+        if (!in_drag_) {
+          down_id_ = 0;
+          down_part_ = Part::kNone;
+        }
       }
       return 0;
+    case WM_ACTIVATE:
+      // The person went to another window while a card was being edited:
+      // save it (as a click elsewhere does).
+      if (LOWORD(wp) == WA_INACTIVE && edit_ != nullptr) {
+        ::PostMessageW(panel_, kEditDoneMessage, 1, edit_serial_);
+      }
+      break;
     case WM_RBUTTONUP: {
       if (anim_ || panel_drag_ != PanelDrag::kNone) return 0;
+      HideTip();
       if (edit_ != nullptr) EndEdit(true);
       const POINT pt = {static_cast<short>(LOWORD(lp)),
                         static_cast<short>(HIWORD(lp))};
