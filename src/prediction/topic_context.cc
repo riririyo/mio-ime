@@ -290,9 +290,10 @@ double TopicContext::Strength(absl::string_view value,
       ++support;
     }
   }
-  const bool any_clue = clue > 0.0;
-  if (support >= (any_clue ? kMinSupport : kMinClusterOnlySupport)) {
-    return cluster + clue;
+  if (clue > 0.0 && support >= kMinSupport) return cluster + clue;
+  if (clue == 0.0 && support >= kMinClusterOnlySupport &&
+      TopicClusters::FineSize(ids.fine) <= kMaxClusterOnlySize) {
+    return cluster;
   }
   // One word alone: only a strong clue.
   return best_clue >= kMinStrength ? best_clue : 0.0;

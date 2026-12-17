@@ -95,8 +95,11 @@ class TopicContext {
   // long unrelated text). At kMinStrength or more the homophone gets
   // kBonusPerStrength per unit (at most kMaxBonus) off its cost.
   static constexpr int kMinSupport = 2;
-  // Without any clue word, words of the cluster alone need this many.
+  // Without any clue word, words of the cluster alone need this many, and
+  // only in a cluster of at most kMaxClusterOnlySize words (the median
+  // cluster has about 40; loose ones with 100+ say little).
   static constexpr int kMinClusterOnlySupport = 3;
+  static constexpr size_t kMaxClusterOnlySize = 100;
   static constexpr double kMinStrength = 0.9;
   static constexpr int kBonusPerStrength = 3000;
   static constexpr int kMaxBonus = 4500;

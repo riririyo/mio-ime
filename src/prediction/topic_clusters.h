@@ -61,6 +61,9 @@ class TopicClusters {
   // Cluster ids of `word`; fine == -1 when the word is not in the table.
   static Ids Lookup(absl::string_view word);
   static size_t Size();
+  // Number of words in the fine cluster `fine` (0 when unknown). Large
+  // clusters are loose (機会 shares one with 仲間, 友人).
+  static size_t FineSize(int fine);
 
   // From the live topic words (word, weight in [0,1]): kanji-sharing evidence
   // plus the summed weight of each cluster the words belong to.

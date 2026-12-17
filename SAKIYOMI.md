@@ -1295,9 +1295,10 @@ conversion (`PreferTopicHomophones`) and live prediction
 - Strength of a candidate = weights of the words of its fine cluster + clue
   words x their weight. It counts only when at least 2 distinct words back it
   and one of them is a clue word, when 3 words of the cluster back it without
-  a clue, or when one clue word alone reaches 0.9 (ライブ just typed -> 公演).
-  The clusters are broad (機会 shares one with 仲間 and 友人), so the clue
-  table carries most of the work. A first candidate in hiragana only
+  a clue (only in a cluster of at most 100 words; the median has about 40),
+  or when one clue word alone reaches 0.9 (ライブ just typed -> 公演). Some
+  clusters are loose (機会 shares one of 117 words with 仲間 and 友人, 提示 one
+  of 174 with 以上 and 了解), so the clue table carries most of the work. A first candidate in hiragana only
   (ちょっと, どこ) is never turned into kanji (一寸, 何処) by the new rules. One word of the same cluster, shared
   kanji or the same coarse cluster are not enough for the new sources (in a
   long unrelated text they swapped names and common words: 小川 -> 緒川,
@@ -1305,7 +1306,7 @@ conversion (`PreferTopicHomophones`) and live prediction
   (small, hand-written, `kClues` in `topic_context.cc`): 公演 (ライブ, コンサート,
   武道館, 舞台, 劇場, 演劇, 千秋楽 1.0; ツアー, バンド 0.8; チケット 0.7; 音楽 0.6),
   講演 (セミナー, 講師, 登壇, 基調, 聴講, 演題 1.0; 学会 0.8), 公園 (遊具, 砂場,
-  ブランコ 1.0; 噴水 0.8; 花見 0.7; 散歩, ベンチ 0.6-0.7), 機械 (工場, 製造,
+  ブランコ 1.0; 噴水 0.8; 花見, 散歩 0.7; ベンチ 0.6), 機械 (工場, 製造,
   部品, 設備, ロボット, モーター 0.8; 故障, エンジン 0.7), 機会 (チャンス, 貴重, 絶好 1.0; 面接, 交流 0.7; 発表,
   会議 0.6), 機能 (搭載, 実装 1.0; 不具合, バグ, アップデート 0.8; 設定, アプリ 0.7).
 - Bonus = 3000 x strength when strength >= 0.9, at most 4500, only among

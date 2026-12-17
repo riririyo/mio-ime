@@ -76,6 +76,20 @@ TopicClusters::Ids TopicClusters::Lookup(absl::string_view word) {
 
 size_t TopicClusters::Size() { return std::size(kEntries); }
 
+size_t TopicClusters::FineSize(int fine) {
+  // Counted once (100,000 entries, about 0.2 ms).
+  static const std::vector<uint32_t>* const kSizes = [] {
+    auto* sizes = new std::vector<uint32_t>();
+    for (const Entry& e : kEntries) {
+      if (e.fine >= sizes->size()) sizes->resize(e.fine + 1, 0);
+      ++(*sizes)[e.fine];
+    }
+    return sizes;
+  }();
+  if (fine < 0 || static_cast<size_t>(fine) >= kSizes->size()) return 0;
+  return (*kSizes)[fine];
+}
+
 TopicEvidence TopicClusters::BuildEvidence(
     const std::vector<std::pair<std::string, double>>& topics) {
   TopicEvidence evidence;

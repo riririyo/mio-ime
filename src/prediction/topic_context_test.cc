@@ -153,8 +153,19 @@ TEST(TopicContextTest, ClusterWordsAloneNeedThree) {
     ASSERT_EQ(TopicClusters::Lookup(w).fine, fine) << w;
     ASSERT_EQ(TopicContext::ClueWeight("機会", w), 0.0) << w;
   }
+  // ...but that cluster is loose (100+ words): not even three of them count.
+  EXPECT_GT(TopicClusters::FineSize(fine), TopicContext::kMaxClusterOnlySize);
   EXPECT_EQ(TopicContext::Strength("機会", FromField("仲間と友人")), 0.0);
-  EXPECT_GT(TopicContext::Strength("機会", FromField("仲間と友人と一緒")), 0.9);
+  EXPECT_EQ(TopicContext::Strength("機会", FromField("仲間と友人と一緒")), 0.0);
+  // A tight cluster: three of its words do, two do not.
+  const int tight = TopicClusters::Lookup("公園").fine;
+  ASSERT_LE(TopicClusters::FineSize(tight), TopicContext::kMaxClusterOnlySize);
+  for (const char* w : {"広場", "芝生", "並木"}) {
+    ASSERT_EQ(TopicClusters::Lookup(w).fine, tight) << w;
+    ASSERT_EQ(TopicContext::ClueWeight("公園", w), 0.0) << w;
+  }
+  EXPECT_EQ(TopicContext::Strength("公園", FromField("広場と芝生")), 0.0);
+  EXPECT_GT(TopicContext::Strength("公園", FromField("広場と芝生と並木")), 0.9);
   // One cluster word and one clue word: enough.
   EXPECT_GT(TopicContext::Strength("機能", FromField("オプションの設定")), 0.9);
 }
