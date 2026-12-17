@@ -1555,16 +1555,20 @@ Evaluation: AJIMEE-Bench is CC BY-SA 3.0 and used in CI for measurement only.
 - Sizes 16/20/24/32/40/48/64/256; 16 and 20 px are drawn on the pixel grid. Resource file names are unchanged, so no .rc / BUILD edits.
 
 ## Copy shelf (コピー棚, Windows)
-Rebuilt in round 9 (see "Round 9: コピー棚 rebuild" below for the details). Current state in short:
-- A small handle at a screen edge (bottom right of the primary work area at first) with the number of cards; hovering it, clicking it, or dragging something onto it opens the shelf next to it. A copy opens the shelf for the chosen time (30 s default / 60 s / 3 min / until closed) and then it slides back; the cards themselves stay until they are closed, pushed out by newer ones, or the PC restarts.
-- Cards: text, files (paths only, from Explorer copies, drops or the Downloads folder) and pictures (CF_DIB, in RAM). Drag a card into any app (copy only, never a move) or click it to put it back on the clipboard.
-- Red pin "この棚に留める" keeps a card on the shelf until it is closed or the PC restarts (RAM only). Blue pin "ずっと保存" writes a text card to `copy_pins.tsv`, the same list as the settings box "ピン留めするコピー履歴" (shown there with the same blue pin), so it also becomes a conversion candidate.
+Rebuilt in round 9 (see "Round 9: コピー棚 rebuild" below), reworked like a normal small window in round 14 (see "Round 14: コピー棚 like a normal window"). Current state in short:
+- A small handle at a screen edge (bottom right of the primary work area at first) with the number of cards; hovering it, clicking it, or dragging something onto it opens the shelf. A copy opens the shelf for the chosen time (30 s default / 60 s / 3 min / until closed) and then it goes back into the handle; the cards themselves stay until they are removed, pushed out by newer ones, or the PC restarts.
+- The shelf can be dragged by its header (or the empty space between cards) anywhere on any monitor, and resized by its edges and corners like a window. Place and size are kept in `copy_shelf_place.txt` and used every time it opens, also after a restart. "元の場所（右下）に戻す" puts the handle and the shelf back and forgets the size.
+- Header: "コピー棚 N" on the left, a window-style close button × on the right (the shelf shrinks into the handle; the handle stays). It grows out of the handle again when the handle is clicked (also after a copy, and it shrinks back when it retracts by itself). With Windows' "アニメーションを表示する" off, it only appears / disappears.
+- Cards: text, files (paths only, from Explorer copies, drops or the Downloads folder) and pictures (CF_DIB, in RAM). Each card has a six-dot grip at its left (hand cursor) and a meta line with the time of the copy ("8文字 ・ 今日 12:55", "12/16 9:05", "2025/12/16 9:05"). Drag a card (from anywhere on it) into any app (copy only, never a move). A click on the grip copies it again; on a file / picture card (and a "長い文" card) a click anywhere copies.
+- A click on the text of a text card edits it in place (an EDIT box over the card, caret where it was clicked): Enter saves, Shift+Enter is a new line, Esc cancels, clicking elsewhere saves. The clipboard is not changed by an edit. A "ずっと保存" card's line in `copy_pins.tsv` follows the new text.
+- Right-click on a card: "コピーする", "書き換える" (text), "この棚に留める" / "留めるのをやめる", "ずっと保存（コピー候補にも出す）" / "ずっと保存をやめる" (text only), "消す". A pinned card shows a small dot before its meta line (red = この棚に留める, blue = ずっと保存) and a tinted border.
+- Red pin "この棚に留める" keeps a card on the shelf until it is removed or the PC restarts (RAM only). Blue pin "ずっと保存" writes a text card to `copy_pins.tsv`, the same list as the settings box "ピン留めするコピー履歴", so it also becomes a conversion candidate.
 - Privacy: content marked ExcludeClipboardContentFromMonitorProcessing, CanIncludeInClipboardHistory=0 or CanUploadToCloudClipboard=0 is skipped, and so is a copy made while a standard password edit box (ES_PASSWORD) has the focus, and a copy whose clipboard owner is one of the モジレコ "記録しないアプリ". Text over 20,000 characters is shown as a "長い文" card; text over 1,000,000 characters is not kept.
-- Never takes focus (WS_EX_NOACTIVATE, MA_NOACTIVATE); hidden while a full-screen app, game or presentation is in front (SHQueryUserNotificationState).
+- Takes the keyboard focus only while a card is edited (WS_EX_NOACTIVATE / MA_NOACTIVATE otherwise); hidden while a full-screen app, game or presentation is in front (SHQueryUserNotificationState).
 - Runs in its own process, `mozc_broker.exe --mode=copy_shelf` (no longer in the renderer); code in `src/win32/copy_shelf/`.
-- Settings: sakiyomi tab, "コピー棚を使う" (default ON), the open time, and "ダウンロードしたファイルを棚に出す" (default OFF) (`run_with_you_copy_shelf`, `run_with_you_copy_shelf_seconds`, `run_with_you_copy_shelf_downloads`). Tray icon (blue square with two shelf boards, tooltip "sakiyomi コピー棚") and the handle's right-click menu: "棚を画面に留める", "元の場所（右下）に戻す", "カードをすべて閉じる", "コピー棚を使う", "設定を開く…" (the tray adds "コピー棚を開く").
-- Limits: apps that refuse drops (some elevated apps, games, remote desktop windows) cannot receive the drag; click the card and paste instead. The cards are drawn by hand, so screen readers do not see them (the windows have the title "sakiyomi コピー棚").
-- Manual note: add a short "コピー棚" entry to the easy manual (copy, then drag the card; red pin to keep on the shelf, blue pin to keep for good; drag the handle to move it; right-click for the menu).
+- Settings: sakiyomi tab, "コピー棚を使う" (default ON), the open time, and "ダウンロードしたファイルを棚に出す" (default OFF) (`run_with_you_copy_shelf`, `run_with_you_copy_shelf_seconds`, `run_with_you_copy_shelf_downloads`). Tray icon (blue square with two shelf boards, tooltip "sakiyomi コピー棚"); the right-click menu of the handle and of the shelf's header / background: "棚を画面に留める", "元の場所（右下）に戻す", "カードをすべて閉じる", "コピー棚を使う", "設定を開く…" (the tray adds "コピー棚を開く").
+- Limits: apps that refuse drops (some elevated apps, games, remote desktop windows) cannot receive the drag; click the grip and paste instead. The cards are drawn by hand, so screen readers do not see them (the windows have the title "sakiyomi コピー棚").
+- Manual note: add a short "コピー棚" entry to the easy manual (copy, then drag the card by its dots; click the text to change it; right-click a card to keep it or remove it; drag the header to move the shelf, its edges to resize it; × puts it back into the blue handle, a click on the handle brings it out).
 
 ## Round 9: コピー棚 rebuild
 Branch `sakiyomi-r9-shelf`. The shelf was rebuilt around a handle and moved out of the renderer.
@@ -1600,6 +1604,32 @@ Downloads (off by default)
 
 Settings (sakiyomi tab, コピー棚)
 - "コピー棚を使う", "コピーした後、棚が開いている時間" (30 s default / 60 s / 3 min / 閉じるまで; the default changed from 60 to 30), "ダウンロードしたファイルを棚に出す".
+
+## Round 14: コピー棚 like a normal window
+Branch `sakiyomi-r14-shelf`. Owner's feedback on round 9: the shelf was stuck at the bottom right (covering what is there), too big, the two pins on each card looked like two magnifying glasses, the hint texts in the header were in the way, a normal close button was missing, and the copied text should be editable.
+
+Moving and size
+- Drag the header (or the background between cards) to move the shelf; drag an edge or a corner (a 5 px band, 14 px corners, at 96 DPI) to resize it, with size cursors. Minimum 240 x 112 (the header and one card). Done by hand (mouse capture, SetWindowPos), not with the system move / size loop, so the shelf never activates.
+- `copy_shelf_place.txt` gets `panel_x`, `panel_y` (top left, screen pixels) and `panel_w`, `panel_h` (size at 96 DPI, scaled by the DPI of the monitor the shelf is on). Older files without these lines load as before. Until the shelf was moved or resized it opens next to the handle as before (as tall as its cards).
+- A saved place that is on no monitor any more is ignored (the shelf opens next to the handle); one partly off screen is moved fully into the work area of its monitor (`ClampRectToWork`). "元の場所（右下）に戻す" clears the handle place and the shelf's place and size.
+- The cards reflow to the width; when they do not fit, the mouse wheel scrolls them (a thin bar on the right shows where). The newest card is on top, except next to a bottom handle at its first place, where it stays the lowest (nearest the handle); a new card scrolls into view.
+
+Cards
+- The red pin, blue pin and × buttons of each card are gone; their functions are in the card's right-click menu ("コピーする", "書き換える", "この棚に留める" / "留めるのをやめる", "ずっと保存（コピー候補にも出す）" / "ずっと保存をやめる", "消す"). Pins show as a small red / blue dot before the meta line (and the tinted border as before).
+- The hover hints that replaced the header ("クリックでコピー、ドラッグで貼り付け先へ" and the button meanings) are gone. Instead each card has a grip of six dots at its left (hand cursor); text shows an I-beam cursor; the header and background show the move cursor.
+- Clicks: grip = copy; text of a text card = edit; anywhere on a file / picture / long-text card = copy. A press that moves past the drag threshold starts the drag out, from anywhere on a card (never an edit). A copy from the shelf does not come back as a new card (the clipboard sequence number of our own copy is ignored, as before).
+- Meta line: "N文字 ・ 今日 12:55" / "12/16 9:05" / "2025/12/16 9:05" (files: size or count, pictures: W × H, then the time). The time is `ShelfCard::copied_at` (wall clock, set when the item comes onto the shelf; a copy of the same content again renews it, except on a red-pinned card). Cards are RAM only, so there is no saved time; `copy_pins.tsv` is unchanged.
+
+Editing in place
+- A child EDIT control (multiline, ES_AUTOVSCROLL, the card font, no margins) over the text and meta line of the card, caret at the clicked character (EM_CHARFROMPOS, then EM_POSFROMCHAR to step behind a character clicked on its right half or after the end of a line). Enter saves, Shift+Enter new line, Esc cancels, Ctrl+A selects all, losing the focus (clicking another app, the shelf, its header, the wheel) saves. Line breaks: "\r\n" in the box, given back in the card's own style (`ToEditText` / `FromEditText`).
+- Only while editing: WS_EX_NOACTIVATE is taken off the shelf and it is made the foreground window so that the box gets the keyboard; afterwards the style comes back and, when the shelf still has the foreground, the window that had it before gets it back. The shelf never retracts while editing.
+- Saving: `ShelfModel::EditText` (keeps id, place, pins, time; a card that already had the same text is merged). An empty text is not saved. A "ずっと保存" card: its old line is removed from `copy_pins.tsv` and the new text added (a text that cannot be saved there, with a line break or over 500 characters, loses the blue pin, with a note on the card). The clipboard is not touched.
+
+Closing and opening
+- Header: "コピー棚 N" (and "画面に留めています" in small teal while "棚を画面に留める" is on, which is now only in the right-click menu of the header / background, the handle and the tray). On the right a close button × (red under the mouse, like a window's). It also turns "棚を画面に留める" off.
+- The shelf shrinks into the handle (180 ms, ease-in, fading out) when it is closed (×, a click on the handle, the automatic retract) and grows out of the handle (ease-out) when it opens (a click or hover on the handle, a copy, the tray / language bar). It is drawn once at its full size into a bitmap that is stretched while its window rect moves (SetWindowPos + window region + layered alpha, 15 ms timer that stops at the end). The handle stays. With SPI_GETCLIENTAREAANIMATION off there is no animation (the old fade).
+
+Not verified on a real PC yet (no Windows build here): the whole round, in particular the focus hand-over while editing (and the input method in the edit box), the animation smoothness, and dragging the shelf across monitors with different DPI (the shelf and the handle share one scale: that of the shelf's monitor once it has its own place).
 
 ## Round 9: update guidance
 Owner's report: after "新しい版があります。ダウンロードして入れますか？" → はい,
