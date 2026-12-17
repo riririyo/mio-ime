@@ -369,6 +369,10 @@ message Config {
   // Downloads folder are added to the shelf (without opening it). The folder
   // is watched only while this is on.
   optional bool run_with_you_copy_shelf_downloads = 1100 [default = false];
+  // "コピーしたときに棚を開かない" (the shelf's right-click menu and the
+  // settings dialog): a copy only goes on the shelf; the handle's count goes
+  // up and glows, and the shelf stays closed. Off: the shelf opens on a copy.
+  optional bool run_with_you_copy_shelf_stay_closed = 1102 [default = false];
 
   // sakiyomi ふつうの変換モード: switched from the language bar (the あ / A
   // menu). While on, the converter works like a plain IME: the sakiyomi

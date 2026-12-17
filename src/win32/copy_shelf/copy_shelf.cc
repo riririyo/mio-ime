@@ -99,6 +99,8 @@ constexpr UINT kCmdCloseAll = 3;
 constexpr UINT kCmdSettings = 4;
 constexpr UINT kCmdKeepOpen = 5;
 constexpr UINT kCmdHome = 6;
+constexpr UINT kCmdStayClosed = 7;
+constexpr UINT kCmdHideHandle = 8;
 // The right-click menu of a card.
 constexpr UINT kCmdCardCopy = 20;
 constexpr UINT kCmdCardEdit = 21;
@@ -904,6 +906,10 @@ class CopyShelf {
   void RefreshSettings();
   void ApplyEnabled(bool enabled);
   void SaveEnabled(bool enabled);
+  void SaveStayClosed(bool stay_closed);
+  // Writes one field of the settings through the converter (as the settings
+  // dialog does), else into the file.
+  void SaveSettingField(void (*set)(config::Config*, bool), bool value);
   void LoadPlace();
   void SavePlace();
 
@@ -1063,6 +1069,16 @@ class CopyShelf {
   OpenReason open_reason_ = OpenReason::kHover;
   uint64_t retract_at_ = 0;  // 0: no automatic retract
   bool hidden_for_fullscreen_ = false;
+  // "青いボタンをしばらく隠す": the handle (and the shelf) hidden until the
+  // next copy or until the shelf is opened on purpose (OpenReason::kShow).
+  // Not saved.
+  bool hidden_by_user_ = false;
+  bool HandleHidden() const {
+    return hidden_for_fullscreen_ || hidden_by_user_;
+  }
+  void HideHandleForNow();
+  // "コピーしたときに棚を開かない" (run_with_you_copy_shelf_stay_closed).
+  bool stay_closed_ = false;
   bool in_drag_ = false;     // a card is being dragged out
   bool drag_over_ = false;   // something is being dragged over the shelf
   uint64_t drag_seen_ms_ = 0;  // the last DragEnter / DragOver
@@ -1360,6 +1376,7 @@ void CopyShelf::RefreshSettings() {
   seconds_ = seconds;
   exclude_apps_ = config->run_with_you_typing_history_exclude_apps();
   downloads_ = config->run_with_you_copy_shelf_downloads();
+  stay_closed_ = config->run_with_you_copy_shelf_stay_closed();
   const bool enabled = config->run_with_you_copy_shelf();
   if (enabled != enabled_) ApplyEnabled(enabled);
   ApplyDownloads(enabled_ && downloads_);
@@ -1377,6 +1394,7 @@ void CopyShelf::ApplyEnabled(bool enabled) {
       listening_ = false;
     }
     ApplyDownloads(false);
+    hidden_by_user_ = false;  // switched off: the temporary hide ends too
     // Out of RAM only: the pinned cards stay saved and come back when the
     // shelf is switched on again.
     model_.Clear();
@@ -1386,6 +1404,21 @@ void CopyShelf::ApplyEnabled(bool enabled) {
 }
 
 void CopyShelf::SaveEnabled(bool enabled) {
+  SaveSettingField(
+      [](config::Config* c, bool v) { c->set_run_with_you_copy_shelf(v); },
+      enabled);
+}
+
+void CopyShelf::SaveStayClosed(bool stay_closed) {
+  SaveSettingField(
+      [](config::Config* c, bool v) {
+        c->set_run_with_you_copy_shelf_stay_closed(v);
+      },
+      stay_closed);
+}
+
+void CopyShelf::SaveSettingField(void (*set)(config::Config*, bool),
+                                 bool value) {
   // Through the converter, as the settings dialog does, so that its copy of
   // the settings stays right. Only this one field changes.
   std::unique_ptr<client::ClientInterface> client =
@@ -1394,7 +1427,7 @@ void CopyShelf::SaveEnabled(bool enabled) {
   config::Config config;
   if (client->CheckVersionOrRestartServer() && client->GetConfig(&config)) {
     const config::Config before = config;
-    config.set_run_with_you_copy_shelf(enabled);
+    set(&config, value);
     config::Config committed;
     const auto result = client->CompareAndSetConfig(before, config, &committed);
     if (result == commands::Output::CONFIG_UPDATE_SUCCESS ||
@@ -1405,7 +1438,7 @@ void CopyShelf::SaveEnabled(bool enabled) {
   // No converter: write the file (read again right before, one field only).
   config::ConfigHandler::Reload();
   config::Config local = config::ConfigHandler::GetCopiedConfig();
-  local.set_run_with_you_copy_shelf(enabled);
+  set(&local, value);
   config::ConfigHandler::SetConfig(local);
 }
 
@@ -1528,7 +1561,17 @@ void CopyShelf::OnClipboardUpdate() {
                          when);
   }
   if (id == 0) return;
+  // A copy brings back a handle hidden with "青いボタンをしばらく隠す".
+  hidden_by_user_ = false;
   AfterModelChange();
+  if (stay_closed_) {
+    // "コピーしたときに棚を開かない": only the handle's count goes up and
+    // glows (as for a download); an open shelf stays open.
+    glow_until_ = now + kGlowMs;
+    UpdateTickTimer();
+    StartFade();
+    return;
+  }
   OpenPanel(OpenReason::kCopy);
 }
 
@@ -2518,7 +2561,7 @@ void CopyShelf::Layout() {
                    FALSE);
   }
 
-  const bool show_handle = enabled_ && !hidden_for_fullscreen_;
+  const bool show_handle = enabled_ && !HandleHidden();
   const UINT flags = SWP_NOACTIVATE | SWP_NOOWNERZORDER;
   ::SetWindowPos(handle_, HWND_TOPMOST, handle.left, handle.top,
                  handle.width(), handle.height(),
@@ -2527,7 +2570,7 @@ void CopyShelf::Layout() {
   // the panel shows only when asked for (the language bar, the tray). It
   // never goes away while a card is being edited.
   const bool show_panel =
-      !hidden_for_fullscreen_ &&
+      !HandleHidden() &&
       (open_ || edit_ != nullptr || (place_.open_pinned && enabled_));
   const bool visible_now = ::IsWindowVisible(panel_) != FALSE;
   const bool animate = AnimationsOn();
@@ -2551,7 +2594,7 @@ void CopyShelf::Layout() {
       ::SetWindowPos(panel_, HWND_TOPMOST, panel.left, panel.top,
                      panel.width(), panel.height(), flags | SWP_SHOWWINDOW);
     }
-  } else if (hidden_for_fullscreen_) {
+  } else if (HandleHidden()) {
     StopPanelAnim(false);
     panel_alpha_ = 0;
     ::SetLayeredWindowAttributes(panel_, 0, 0, LWA_ALPHA);
@@ -2580,12 +2623,14 @@ void CopyShelf::Layout() {
 }
 
 void CopyShelf::OpenPanel(OpenReason reason) {
-  if (hidden_for_fullscreen_ && reason != OpenReason::kShow) return;
+  if (HandleHidden() && reason != OpenReason::kShow) return;
   if (!enabled_ && reason != OpenReason::kShow && reason != OpenReason::kClick) {
     return;
   }
-  if (hidden_for_fullscreen_) {
-    hidden_for_fullscreen_ = false;  // asked for on purpose
+  if (reason == OpenReason::kShow) {
+    // Asked for on purpose: also ends "青いボタンをしばらく隠す".
+    hidden_for_fullscreen_ = false;
+    hidden_by_user_ = false;
   }
   const uint64_t now = ::GetTickCount64();
   uint64_t until = 0;
@@ -2645,7 +2690,8 @@ void CopyShelf::CloseFromButton() {
 }
 
 void CopyShelf::UpdateTickTimer() {
-  const bool need = open_ || place_.open_pinned || edit_ != nullptr ||
+  const bool need = open_ || (place_.open_pinned && !HandleHidden()) ||
+                    edit_ != nullptr ||
                     drag_over_ || glow_until_ > ::GetTickCount64() ||
                     handle_hover_;
   if (need) {
@@ -2752,7 +2798,7 @@ void CopyShelf::OnWatch() {
 
 void CopyShelf::StartFade() {
   const bool over = CursorOverShelf();
-  if (!enabled_ || hidden_for_fullscreen_) {
+  if (!enabled_ || HandleHidden()) {
     handle_alpha_target_ = 0;
   } else if (handle_hover_ || open_ || place_.open_pinned || moving_ ||
              glow_until_ != 0 || drag_over_) {
@@ -2762,7 +2808,7 @@ void CopyShelf::StartFade() {
   } else {
     handle_alpha_target_ = kHandleRestAlpha;
   }
-  if (panel_hiding_ || hidden_for_fullscreen_ ||
+  if (panel_hiding_ || HandleHidden() ||
       (!anim_ && !::IsWindowVisible(panel_))) {
     panel_alpha_target_ = 0;
   } else {
@@ -3587,6 +3633,7 @@ void CopyShelf::ShowMenu(bool from_tray) {
     ::AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
   }
   add(kCmdKeepOpen, L"棚を画面に留める", place_.open_pinned, enabled_);
+  add(kCmdStayClosed, L"コピーしたときに棚を開かない", stay_closed_, enabled_);
   add(kCmdHome, L"元の場所（右下）に戻す", false,
       place_.has_position || place_.has_panel_pos || place_.has_panel_size);
   // Pinned cards stay (they are closed one by one with 消す).
@@ -3595,6 +3642,8 @@ void CopyShelf::ShowMenu(bool from_tray) {
       pinned_count == 0 ? L"カードをすべて閉じる" : L"留めていないカードを閉じる",
       false, model_.size() > pinned_count);
   ::AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+  add(kCmdHideHandle, L"青いボタンをしばらく隠す", false,
+      enabled_ && !HandleHidden());
   add(kCmdToggle, L"コピー棚を使う", enabled_, true);
   add(kCmdSettings, L"設定を開く…", false, true);
 
@@ -3614,6 +3663,13 @@ void CopyShelf::ShowMenu(bool from_tray) {
       }
       SavePlace();
       Layout();
+      break;
+    case kCmdStayClosed:
+      stay_closed_ = !stay_closed_;
+      SaveStayClosed(stay_closed_);
+      break;
+    case kCmdHideHandle:
+      HideHandleForNow();
       break;
     case kCmdHome: {
       // The handle back to the bottom right, and the shelf next to it at
@@ -3646,6 +3702,21 @@ void CopyShelf::ShowMenu(bool from_tray) {
       break;
   }
   UpdateTickTimer();
+}
+
+// "青いボタンをしばらく隠す": the handle and the shelf go away until the next
+// copy, or until the shelf is opened on purpose (the language bar's
+// 「コピー棚」, the tray). A shelf "pinned open" comes back with the handle.
+void CopyShelf::HideHandleForNow() {
+  if (!enabled_) return;
+  hidden_by_user_ = true;
+  handle_hover_ = false;
+  handle_down_ = false;
+  if (moving_) FinishMove();
+  if (::GetCapture() == handle_) ::ReleaseCapture();
+  EndPanelDrag();
+  ClosePanel();  // ends an edit; Layout() hides both windows
+  StartFade();
 }
 
 // The right-click menu of a card: what the pins and the × on the card used

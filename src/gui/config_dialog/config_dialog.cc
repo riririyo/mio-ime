@@ -1033,6 +1033,15 @@ ConfigDialog::ConfigDialog()
     shelf_row->addWidget(rwy_copy_shelf_seconds_);
     shelf_row->addStretch(1);
     shelf_layout->addLayout(shelf_row);
+    // Also on the shelf's right-click menu (the shelf writes it through the
+    // converter; AdoptOutsideChanges picks that up here).
+    rwy_copy_shelf_stay_closed_ = new QCheckBox(
+        QStringLiteral("コピーしたときに棚を開かない"), rwy_page);
+    shelf_layout->addWidget(rwy_copy_shelf_stay_closed_);
+    add_note(shelf_layout,
+             QStringLiteral("コピーした物は棚に加わり、取っ手の数字が増えます。"
+                            "棚は取っ手をクリックすると開きます。"),
+             24);
     rwy_copy_shelf_downloads_ = new QCheckBox(
         QStringLiteral("ダウンロードしたファイルを棚に出す"), rwy_page);
     shelf_layout->addWidget(rwy_copy_shelf_downloads_);
@@ -1322,7 +1331,8 @@ ConfigDialog::ConfigDialog()
         rwy_number_format_, rwy_number_fullwidth_, rwy_number_comma_,
         rwy_typo_, rwy_typo_fix_, rwy_inline_, rwy_rewrite_menu_,
         rwy_kana_helpers_, rwy_zenz_topic_, rwy_small_lm_, rwy_typing_history_,
-        rwy_copy_shelf_, rwy_copy_shelf_downloads_, rwy_monthly_recap_}) {
+        rwy_copy_shelf_, rwy_copy_shelf_downloads_,
+        rwy_copy_shelf_stay_closed_, rwy_monthly_recap_}) {
     QObject::connect(box, &QCheckBox::toggled, this,
                      [rwy_changed](bool) { rwy_changed(); });
   }
@@ -7075,6 +7085,8 @@ void ConfigDialog::ConvertFromProto(const config::Config &config) {
   rwy_copy_shelf_->setChecked(config.run_with_you_copy_shelf());
   rwy_copy_shelf_downloads_->setChecked(
       config.run_with_you_copy_shelf_downloads());
+  rwy_copy_shelf_stay_closed_->setChecked(
+      config.run_with_you_copy_shelf_stay_closed());
   rwy_monthly_recap_->setChecked(config.run_with_you_monthly_recap());
   rwy_typing_history_exclude_->setText(QString::fromStdString(
       config.run_with_you_typing_history_exclude_apps()));
@@ -7540,6 +7552,8 @@ void ConfigDialog::ConvertToProto(config::Config *config) const {
   config->set_run_with_you_copy_shelf(rwy_copy_shelf_->isChecked());
   config->set_run_with_you_copy_shelf_downloads(
       rwy_copy_shelf_downloads_->isChecked());
+  config->set_run_with_you_copy_shelf_stay_closed(
+      rwy_copy_shelf_stay_closed_->isChecked());
   config->set_run_with_you_monthly_recap(rwy_monthly_recap_->isChecked());
   config->set_run_with_you_typing_history_exclude_apps(
       rwy_typing_history_exclude_->text().toStdString());
@@ -10352,6 +10366,12 @@ void CopyOutsideFields(const config::Config& from, config::Config* to) {
   } else {
     to->clear_run_with_you_copy_shelf();
   }
+  if (from.has_run_with_you_copy_shelf_stay_closed()) {
+    to->set_run_with_you_copy_shelf_stay_closed(
+        from.run_with_you_copy_shelf_stay_closed());
+  } else {
+    to->clear_run_with_you_copy_shelf_stay_closed();
+  }
   if (from.has_run_with_you_typing_history()) {
     to->set_run_with_you_typing_history(from.run_with_you_typing_history());
   } else {
@@ -10398,6 +10418,17 @@ bool ConfigDialog::AdoptOutsideChanges(config::Config* to_save) {
     }
     last_applied_config_.set_run_with_you_copy_shelf(
         current.run_with_you_copy_shelf());
+  }
+  if (rwy_copy_shelf_stay_closed_->isChecked() ==
+      last_applied_config_.run_with_you_copy_shelf_stay_closed()) {
+    rwy_copy_shelf_stay_closed_->setChecked(
+        current.run_with_you_copy_shelf_stay_closed());
+    if (to_save != nullptr) {
+      to_save->set_run_with_you_copy_shelf_stay_closed(
+          current.run_with_you_copy_shelf_stay_closed());
+    }
+    last_applied_config_.set_run_with_you_copy_shelf_stay_closed(
+        current.run_with_you_copy_shelf_stay_closed());
   }
   if (rwy_typing_history_->isChecked() ==
       last_applied_config_.run_with_you_typing_history()) {

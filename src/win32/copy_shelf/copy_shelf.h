@@ -12,7 +12,7 @@
 // started at logon. Takes the keyboard focus only while a card is being
 // edited; hidden while a full-screen app is in front. Settings:
 // run_with_you_copy_shelf, run_with_you_copy_shelf_seconds,
-// run_with_you_copy_shelf_downloads.
+// run_with_you_copy_shelf_downloads, run_with_you_copy_shelf_stay_closed.
 
 #ifndef MOZC_WIN32_COPY_SHELF_COPY_SHELF_H_
 #define MOZC_WIN32_COPY_SHELF_COPY_SHELF_H_
