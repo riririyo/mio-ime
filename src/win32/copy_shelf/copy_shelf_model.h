@@ -101,6 +101,10 @@ class ShelfModel {
   const ShelfCard* Find(uint64_t id) const;
   // Oldest first, newest last.
   const std::vector<ShelfCard>& cards() const { return cards_; }
+  // The order the shelf shows the cards in (round 14b): newest on top,
+  // older ones below, pinned cards in the same order as the others. A copy
+  // of something already on the shelf brings that card back to the top.
+  std::vector<uint64_t> IdsNewestFirst() const;
   size_t size() const { return cards_.size(); }
   bool empty() const { return cards_.empty(); }
   size_t ImageBytes() const;

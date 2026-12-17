@@ -54,6 +54,50 @@ TEST(ShelfModelTest, SameContentMovesToNewestAndKeepsPins) {
   EXPECT_EQ(m.cards().back().kind, CardKind::kFiles);
 }
 
+TEST(ShelfModelTest, ShownNewestFirst) {
+  ShelfModel m;
+  EXPECT_TRUE(m.IdsNewestFirst().empty());
+  const uint64_t a = m.AddText(L"a", 0);
+  const uint64_t b = m.AddText(L"b", 1);
+  const uint64_t f = m.AddFiles({L"C:\\x\\Report.pdf"}, 2);
+  const uint64_t c = m.AddText(L"c", 3);
+  EXPECT_EQ(m.IdsNewestFirst(), (std::vector<uint64_t>{c, f, b, a}));
+
+  // A copy of something already on the shelf goes back to the top.
+  EXPECT_EQ(m.AddText(L"a", 4), a);
+  EXPECT_EQ(m.IdsNewestFirst(), (std::vector<uint64_t>{a, c, f, b}));
+  EXPECT_EQ(m.AddFiles({L"c:\\X\\report.PDF"}, 5), f);
+  EXPECT_EQ(m.IdsNewestFirst(), (std::vector<uint64_t>{f, a, c, b}));
+
+  // Pinned cards keep their place among the others (not put apart).
+  ASSERT_TRUE(m.SetRedPin(c, true));
+  ASSERT_TRUE(m.SetBluePin(b, true));
+  EXPECT_EQ(m.IdsNewestFirst(), (std::vector<uint64_t>{f, a, c, b}));
+  const uint64_t d = m.AddText(L"d", 6);
+  EXPECT_EQ(m.IdsNewestFirst(), (std::vector<uint64_t>{d, f, a, c, b}));
+  // A pinned card copied again also comes back to the top, pins kept.
+  EXPECT_EQ(m.AddText(L"b", 7), b);
+  EXPECT_EQ(m.IdsNewestFirst(), (std::vector<uint64_t>{b, d, f, a, c}));
+  EXPECT_TRUE(m.Find(b)->blue_pin);
+
+  // Editing a card in place does not move it.
+  ASSERT_TRUE(m.EditText(a, L"a2"));
+  EXPECT_EQ(m.IdsNewestFirst(), (std::vector<uint64_t>{b, d, f, a, c}));
+
+  // The oldest card without a pin is the one pushed out (the last one
+  // shown, pinned ones skipped).
+  ShelfModel n;
+  std::vector<uint64_t> ids;
+  for (int i = 0; i < 7; ++i) {
+    ids.push_back(n.AddText(L"t" + std::to_wstring(i), 10 + i));
+  }
+  const std::vector<uint64_t> shown = n.IdsNewestFirst();
+  ASSERT_EQ(shown.size(), ShelfModel::kMaxUnpinned);
+  EXPECT_EQ(shown.front(), ids.back());
+  EXPECT_EQ(shown.back(), ids[1]);
+  EXPECT_EQ(n.Find(ids[0]), nullptr);
+}
+
 TEST(ShelfModelTest, FilesAndImages) {
   ShelfModel m;
   EXPECT_EQ(m.AddFiles({}, 0), 0u);

@@ -127,6 +127,15 @@ uint64_t ShelfModel::AddImage(std::vector<uint8_t> dib, int width, int height,
   return Push(std::move(card));
 }
 
+std::vector<uint64_t> ShelfModel::IdsNewestFirst() const {
+  std::vector<uint64_t> ids;
+  ids.reserve(cards_.size());
+  for (auto it = cards_.rbegin(); it != cards_.rend(); ++it) {
+    ids.push_back(it->id);
+  }
+  return ids;
+}
+
 size_t ShelfModel::ImageBytes() const {
   size_t total = 0;
   for (const ShelfCard& c : cards_) total += c.image.size();
