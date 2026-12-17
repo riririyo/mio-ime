@@ -433,6 +433,7 @@ TEST_F(RunWithYouRewriterTest, NumberStyleSwitchesAndPrecedingText) {
 }
 
 TEST_F(RunWithYouRewriterTest, NumberCorrectionsAreLearnedPerApplication) {
+  RunWithYouRewriter::TakeLearnedNotice();  // left by an earlier test
   config::Config config;
   std::string notice;
   // Picking the comma form is not learned: the number as typed stays first.
