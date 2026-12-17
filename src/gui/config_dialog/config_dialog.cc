@@ -734,12 +734,12 @@ ConfigDialog::ConfigDialog()
     // read on a dark Windows theme too (a fixed gray almost vanished there):
     // 70% of the text color over the window color.
     const QPalette pal = note->palette();
-    const QColor text = pal.color(QPalette::WindowText);
+    const QColor fore = pal.color(QPalette::WindowText);
     const QColor back = pal.color(QPalette::Window);
     const auto mix = [](int t, int b) { return (t * 70 + b * 30) / 100; };
-    const QColor muted(mix(text.red(), back.red()),
-                       mix(text.green(), back.green()),
-                       mix(text.blue(), back.blue()));
+    const QColor muted(mix(fore.red(), back.red()),
+                       mix(fore.green(), back.green()),
+                       mix(fore.blue(), back.blue()));
     note->setStyleSheet(
         QStringLiteral("color:%1;").arg(muted.name(QColor::HexRgb)));
     note->setContentsMargins(indent, 0, 0, 2);
