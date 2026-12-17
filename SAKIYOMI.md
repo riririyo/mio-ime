@@ -2180,3 +2180,6 @@ conversion (and the gray text, if on, shows after it).
   remembered number style (CharacterFormManager last style) then promoted the
   comma form for every later number once one comma form had been committed.
   Both now keep only the width part; comma choices are no longer learned.
+- Gray predictive text while typing (inline completion): no longer the system
+  gray (#6D6D6D, hard to read on dark backgrounds). It follows the
+  application theme (AppsUseLightTheme): #555555 on light, #A8A8A8 on dark.

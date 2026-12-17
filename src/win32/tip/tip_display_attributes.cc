@@ -490,10 +490,35 @@ const GUID& TipDisplayAttributePendingRoman::guid() {
 }
 
 namespace {
+// Whether applications use the light theme (Settings > Personalization >
+// Colors). Read at most every few seconds: GetAttributeInfo is called often.
+bool AppsUseLightTheme() {
+  thread_local ULONGLONG checked_at = 0;
+  thread_local bool light = true;
+  const ULONGLONG now = ::GetTickCount64();
+  if (checked_at != 0 && now - checked_at < 5000) {
+    return light;
+  }
+  checked_at = now;
+  DWORD value = 1;
+  DWORD size = sizeof(value);
+  const LSTATUS status = ::RegGetValueW(
+      HKEY_CURRENT_USER,
+      L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+      L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &value, &size);
+  light = status != ERROR_SUCCESS || size != sizeof(value) || value != 0;
+  return light;
+}
+
 // Gray text, no underline: it is not typed yet.
+// Round 15: the system gray (COLOR_GRAYTEXT, about #6D6D6D) was hard to read,
+// above all on dark backgrounds. The color now follows the application theme:
+// a dark gray on light backgrounds and a light gray on dark ones. Both are
+// clearly lighter (or darker) than committed text, so the two stay distinct.
 TF_DISPLAYATTRIBUTE CreateInlineCompletionAttribute() {
   TF_DISPLAYATTRIBUTE attr = kInputAttribute;
-  attr.crText = SystemColor(COLOR_GRAYTEXT);
+  attr.crText = ColorRefColor(AppsUseLightTheme() ? RGB(0x55, 0x55, 0x55)
+                                                  : RGB(0xA8, 0xA8, 0xA8));
   attr.crBk = NoColor();
   attr.lsStyle = TF_LS_NONE;
   attr.fBoldLine = FALSE;
