@@ -8,11 +8,14 @@
 
 #include <algorithm>
 #include <atomic>
+#include <climits>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
 #include <cwchar>
 #include <iterator>
 #include <map>
@@ -33,7 +36,6 @@
 #include "config/config_handler.h"
 #include "protocol/commands.pb.h"
 #include "protocol/config.pb.h"
-#include "base/sakiyomi_process_names.h"
 #include "win32/copy_shelf/copy_shelf_ipc.h"
 #include "win32/copy_shelf/copy_shelf_model.h"
 
@@ -55,6 +57,9 @@ constexpr char kPinsFile[] = "copy_pins.tsv";
 
 constexpr UINT kTrayMessage = WM_APP + 1;
 constexpr UINT kDownloadMessage = WM_APP + 2;  // lParam: new std::wstring*
+// Posted to the shelf by the in-place edit box: wParam 1 = save, 0 = cancel;
+// lParam = the edit's serial number (older edits are ignored).
+constexpr UINT kEditDoneMessage = WM_APP + 3;
 constexpr UINT kTrayId = 1;
 
 constexpr UINT_PTR kTimerRetry = 1;      // clipboard busy: read again
@@ -63,11 +68,14 @@ constexpr UINT_PTR kTimerFade = 3;       // 25 ms opacity steps
 constexpr UINT_PTR kTimerFlash = 4;      // end of a card message
 constexpr UINT_PTR kTimerWatch = 5;      // 2 s: full screen, top-most
 constexpr UINT_PTR kTimerDownloads = 6;  // 1 s while downloads are pending
+constexpr UINT_PTR kTimerAnim = 7;       // 15 ms steps while opening / closing
 
 constexpr int kMaxReadRetries = 6;
 constexpr uint64_t kLeaveDelayMs = 900;
 constexpr uint64_t kGlowMs = 1600;
 constexpr uint64_t kShowMinMs = 8000;
+// The shelf grows out of the handle / shrinks back into it.
+constexpr uint64_t kAnimMs = 180;
 
 // Opacity (0-255).
 constexpr int kPanelRestAlpha = 224;  // about 88%
@@ -83,6 +91,12 @@ constexpr UINT kCmdCloseAll = 3;
 constexpr UINT kCmdSettings = 4;
 constexpr UINT kCmdKeepOpen = 5;
 constexpr UINT kCmdHome = 6;
+// The right-click menu of a card.
+constexpr UINT kCmdCardCopy = 20;
+constexpr UINT kCmdCardEdit = 21;
+constexpr UINT kCmdCardRed = 22;
+constexpr UINT kCmdCardBlue = 23;
+constexpr UINT kCmdCardRemove = 24;
 
 // Sizes at 96 DPI.
 constexpr int kCardW = 372;
@@ -90,8 +104,12 @@ constexpr int kCardH = 52;
 constexpr int kHeaderH = 36;
 constexpr int kGap = 4;
 constexpr int kShadow = 1;
-constexpr int kButtonW = 40;  // hit areas are 40 x 44
-constexpr int kButtonH = 44;
+constexpr int kButtonW = 36;  // the close button in the header
+constexpr int kGripW = 22;    // the six-dot grip at the left of a card
+constexpr int kResizeBand = 5;     // edges that resize the shelf
+constexpr int kResizeCorner = 14;  // corners that resize both ways
+constexpr int kMinPanelW = 240;
+constexpr int kMinPanelH = 112;  // the header and one card
 constexpr int kRadius = 10;
 constexpr int kHandleLen = 64;
 constexpr int kHandleThick = 16;
@@ -116,6 +134,14 @@ constexpr COLORREF kHoverBg = RGB(0xF2, 0xF5, 0xFF);
 constexpr COLORREF kHandleEmpty = RGB(0xC3, 0xC8, 0xD3);
 constexpr COLORREF kHandleRest = RGB(0x7F, 0x97, 0xE6);
 constexpr COLORREF kGlow = RGB(0x4E, 0x82, 0xFF);
+constexpr COLORREF kCloseHot = RGB(0xE8, 0x11, 0x23);  // as a window's ×
+constexpr COLORREF kScrollBar = RGB(0xCF, 0xD4, 0xDE);
+
+// Resize zones of the shelf (bits).
+constexpr int kZoneLeft = 1;
+constexpr int kZoneRight = 2;
+constexpr int kZoneTop = 4;
+constexpr int kZoneBottom = 8;
 
 // FOLDERID_Downloads, written out so that no extra GUID library is needed.
 constexpr GUID kFolderIdDownloads = {
@@ -642,71 +668,79 @@ void DrawRound(HDC dc, const RECT& r, int radius, COLORREF fill,
   ::DeleteObject(pen);
 }
 
-// A push pin seen from the side: a round head and a needle going down to the
-// left. |filled| draws the head solid, otherwise only its outline.
-void DrawPushPin(HDC dc, const RECT& box, int unit, COLORREF color,
-                 bool filled) {
-  const int cx = (box.left + box.right) / 2;
-  const int cy = (box.top + box.bottom) / 2;
-  const int r = std::max(3, unit * 5);
-  const int hx = cx + unit * 2;
-  const int hy = cy - unit * 2;
-  HPEN needle = ::CreatePen(PS_SOLID, std::max(1, unit * 2), color);
-  HGDIOBJ old_pen = ::SelectObject(dc, needle);
-  ::MoveToEx(dc, hx, hy, nullptr);
-  ::LineTo(dc, cx - unit * 6, cy + unit * 6);
-  ::SelectObject(dc, old_pen);
-  ::DeleteObject(needle);
-  HBRUSH brush = ::CreateSolidBrush(filled ? color : kWhite);
-  HPEN edge = ::CreatePen(PS_SOLID, std::max(1, unit * 2), color);
-  HGDIOBJ ob = ::SelectObject(dc, brush);
-  HGDIOBJ op = ::SelectObject(dc, edge);
-  ::Ellipse(dc, hx - r, hy - r, hx + r + 1, hy + r + 1);
-  ::SelectObject(dc, ob);
-  ::SelectObject(dc, op);
-  ::DeleteObject(brush);
-  ::DeleteObject(edge);
-}
-
-// The "棚を画面に留める" button: a standing pin with a square head (a
-// different shape from the round card pins).
-void DrawStandPin(HDC dc, const RECT& box, int unit, COLORREF color,
-                  bool filled) {
-  const int cx = (box.left + box.right) / 2;
-  const int cy = (box.top + box.bottom) / 2;
-  const int half = std::max(3, unit * 5);
-  HPEN needle = ::CreatePen(PS_SOLID, std::max(1, unit * 2), color);
-  HGDIOBJ old_pen = ::SelectObject(dc, needle);
-  ::MoveToEx(dc, cx, cy - unit * 2, nullptr);
-  ::LineTo(dc, cx, cy + unit * 8);
-  ::MoveToEx(dc, cx - half - unit * 2, cy + unit * 1, nullptr);
-  ::LineTo(dc, cx + half + unit * 2 + 1, cy + unit * 1);
-  ::SelectObject(dc, old_pen);
-  ::DeleteObject(needle);
-  HBRUSH brush = ::CreateSolidBrush(filled ? color : kWhite);
-  HPEN edge = ::CreatePen(PS_SOLID, std::max(1, unit * 2), color);
-  HGDIOBJ ob = ::SelectObject(dc, brush);
-  HGDIOBJ op = ::SelectObject(dc, edge);
-  ::RoundRect(dc, cx - half, cy - unit * 9, cx + half + 1, cy + unit * 1 + 1,
-              unit * 3, unit * 3);
-  ::SelectObject(dc, ob);
-  ::SelectObject(dc, op);
-  ::DeleteObject(brush);
-  ::DeleteObject(edge);
-}
-
-void DrawCross(HDC dc, const RECT& box, int unit, COLORREF color) {
-  HPEN pen = ::CreatePen(PS_SOLID, std::max(2, unit * 2), color);
+// A thin × of |half| pixels each way from the center of |box|.
+void DrawCross(HDC dc, const RECT& box, int half, int width, COLORREF color) {
+  HPEN pen = ::CreatePen(PS_SOLID, std::max(1, width), color);
   HGDIOBJ old_pen = ::SelectObject(dc, pen);
   const int cx = (box.left + box.right) / 2;
   const int cy = (box.top + box.bottom) / 2;
-  const int d = unit * 6;
+  const int d = half;
   ::MoveToEx(dc, cx - d, cy - d, nullptr);
   ::LineTo(dc, cx + d + 1, cy + d + 1);
   ::MoveToEx(dc, cx + d, cy - d, nullptr);
   ::LineTo(dc, cx - d - 1, cy + d + 1);
   ::SelectObject(dc, old_pen);
   ::DeleteObject(pen);
+}
+
+void DrawDot(HDC dc, int left, int top, int size, COLORREF color) {
+  HBRUSH brush = ::CreateSolidBrush(color);
+  HPEN pen = ::CreatePen(PS_SOLID, 1, color);
+  HGDIOBJ ob = ::SelectObject(dc, brush);
+  HGDIOBJ op = ::SelectObject(dc, pen);
+  ::Ellipse(dc, left, top, left + size, top + size);
+  ::SelectObject(dc, ob);
+  ::SelectObject(dc, op);
+  ::DeleteObject(brush);
+  ::DeleteObject(pen);
+}
+
+// The grip of a card: six dots in two columns (as "⠿"), the sign that the
+// card can be picked up and dragged.
+void DrawGrip(HDC dc, const RECT& box, int unit, COLORREF color) {
+  const int d = std::max(2, unit * 3);
+  const int step = d + std::max(2, unit * 3);
+  const int total_w = d + step;
+  const int total_h = d + 2 * step;
+  const int x0 = (box.left + box.right - total_w) / 2;
+  const int y0 = (box.top + box.bottom - total_h) / 2;
+  for (int col = 0; col < 2; ++col) {
+    for (int row = 0; row < 3; ++row) {
+      DrawDot(dc, x0 + col * step, y0 + row * step, d, color);
+    }
+  }
+}
+
+int64_t NowSeconds() { return static_cast<int64_t>(::_time64(nullptr)); }
+
+LocalDateTime ToLocalDateTime(int64_t unix_seconds) {
+  LocalDateTime out;
+  const __time64_t t = static_cast<__time64_t>(unix_seconds);
+  struct tm lt = {};
+  if (_localtime64_s(&lt, &t) != 0) return out;
+  out.year = lt.tm_year + 1900;
+  out.month = lt.tm_mon + 1;
+  out.day = lt.tm_mday;
+  out.hour = lt.tm_hour;
+  out.minute = lt.tm_min;
+  return out;
+}
+
+// Whether Windows wants window animations ("アニメーションを表示する").
+bool AnimationsOn() {
+  BOOL on = TRUE;
+  if (!::SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &on, 0)) {
+    return true;
+  }
+  return on != FALSE;
+}
+
+RECT LerpRect(const RECT& a, const RECT& b, double t) {
+  const auto mix = [t](LONG x, LONG y) {
+    return static_cast<LONG>(std::lround(x + (y - x) * t));
+  };
+  return RECT{mix(a.left, b.left), mix(a.top, b.top), mix(a.right, b.right),
+              mix(a.bottom, b.bottom)};
 }
 
 // ---------------------------------------------------------------------------
@@ -716,12 +750,28 @@ void DrawCross(HDC dc, const RECT& box, int unit, COLORREF color) {
 class CopyShelf;
 CopyShelf* g_shelf = nullptr;
 
-enum class Part { kNone, kHeader, kKeepOpen, kBody, kRedPin, kBluePin, kClose };
+// kGrip: the six dots at the left of a card (click = copy, drag = drag);
+// kText: the text of a text card (click = edit in place); kBody: the rest of
+// a card that cannot be edited (files, pictures, long texts: click = copy);
+// kHeader / kBackground: drag to move the shelf; kResize: an edge or corner.
+enum class Part {
+  kNone,
+  kHeader,
+  kHeaderClose,
+  kBackground,
+  kGrip,
+  kText,
+  kBody,
+  kResize,
+};
 
 struct Hit {
   int slot = -1;  // index into visible_ (cards), -1 for the header / none
   Part part = Part::kNone;
+  int zone = 0;  // kZone* bits for kResize
 };
+
+enum class PanelDrag { kNone, kMove, kResize };
 
 enum class OpenReason { kCopy, kHover, kDrag, kClick, kShow };
 
@@ -755,9 +805,11 @@ class CopyShelf {
   static LRESULT CALLBACK HostProc(HWND, UINT, WPARAM, LPARAM);
   static LRESULT CALLBACK HandleProc(HWND, UINT, WPARAM, LPARAM);
   static LRESULT CALLBACK PanelProc(HWND, UINT, WPARAM, LPARAM);
+  static LRESULT CALLBACK EditProc(HWND, UINT, WPARAM, LPARAM);
   LRESULT OnHost(UINT msg, WPARAM wp, LPARAM lp);
   LRESULT OnHandle(UINT msg, WPARAM wp, LPARAM lp);
   LRESULT OnPanel(UINT msg, WPARAM wp, LPARAM lp);
+  LRESULT OnEdit(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
 
   // Settings.
   void RefreshSettings();
@@ -778,10 +830,22 @@ class CopyShelf {
   void ForgetVisual(uint64_t id);
   void SyncBluePinsFromFile();
   void ToggleBluePin(uint64_t id);
+  void ToggleRedPin(uint64_t id);
+  void RemoveCard(uint64_t id);
   void ActivateCard(uint64_t id);
   void StartDrag(uint64_t id);
   std::vector<std::wstring> ExistingPaths(const ShelfCard& card) const;
   void Flash(uint64_t id, const wchar_t* text, bool ok);
+  std::wstring TimeLabel(const ShelfCard& card) const;
+
+  // In-place edit of a text card.
+  static bool CanEdit(const ShelfCard& card);
+  void StartEdit(uint64_t id, const POINT* click);
+  // Ends the edit (saving the text when |save|). |relayout| false: the
+  // caller lays the windows out itself.
+  void EndEdit(bool save, bool relayout = true);
+  void ApplyEdit(uint64_t id, const std::wstring& edited);
+  void PositionEdit();
 
   // Downloads.
   void ApplyDownloads(bool on);
@@ -791,6 +855,7 @@ class CopyShelf {
   // Showing.
   void OpenPanel(OpenReason reason);
   void ClosePanel();
+  void CloseFromButton();
   void Layout();
   void OnTick();
   void OnWatch();
@@ -804,21 +869,43 @@ class CopyShelf {
   void MoveHandleTo(POINT cursor);
   void FinishMove();
 
+  // Moving and resizing the shelf with the mouse.
+  void BeginPanelDrag(PanelDrag kind, int zone);
+  void UpdatePanelDrag();
+  void EndPanelDrag();
+  void SetPanelRegion(int width, int height, int radius);
+
+  // Opening / closing animation (grows out of / shrinks into the handle).
+  void StartPanelAnim(bool opening, const RECT& from, const RECT& to);
+  void ApplyAnimFrame(const RECT& r, int alpha);
+  void OnAnim();
+  void StopPanelAnim(bool finished);
+
   // Geometry of the panel (client coordinates).
   double Scale() const { return dpi_ / 96.0; }
   int S(int v) const { return static_cast<int>(v * Scale() + 0.5); }
+  // Pixels back to 96 DPI units (the saved size of the shelf).
+  int Unscale(int px) const { return static_cast<int>(px / Scale() + 0.5); }
+  int PanelWidth() const { return panel_rect_.right - panel_rect_.left; }
+  int PanelHeight() const { return panel_rect_.bottom - panel_rect_.top; }
   RECT HeaderRect() const;
-  RECT KeepOpenRect() const;
+  RECT HeaderCloseRect() const;
+  RECT BodyRect() const;
   RECT SlotRect(int slot) const;
-  RECT CloseRect(int slot) const;
-  RECT BluePinRect(int slot) const;
-  RECT RedPinRect(int slot) const;
+  RECT GripRect(int slot) const;
+  RECT EditRect(int slot) const;
+  int MaxScroll() const;
+  void SetScroll(int value);
+  int ResizeZoneAt(POINT pt) const;
   Hit HitTest(POINT pt) const;
   const ShelfCard* CardAtSlot(int slot) const;
+  int SlotOfId(uint64_t id) const;
 
   // Painting.
   void MakeFonts();
   void PaintPanel(HDC dc);
+  void DrawPanelContent(HDC dc, int width, int height);
+  HBITMAP RenderPanelBitmap(int width, int height);
   void PaintHandle(HDC dc);
   void DrawHeader(HDC dc);
   void DrawHint(HDC dc);
@@ -828,7 +915,9 @@ class CopyShelf {
   void AddTrayIcon();
   void RemoveTrayIcon();
   HICON MakeTrayIcon() const;
+  UINT TrackMenu(HMENU menu);
   void ShowMenu(bool from_tray);
+  void ShowCardMenu(uint64_t id);
   void OpenSettings();
 
   HWND host_ = nullptr;
@@ -892,6 +981,40 @@ class CopyShelf {
   uint64_t flash_id_ = 0;
   std::wstring flash_text_;
   bool flash_ok_ = true;
+
+  // Moving / resizing the shelf.
+  PanelDrag panel_drag_ = PanelDrag::kNone;
+  bool panel_drag_started_ = false;
+  int resize_zone_ = 0;
+  POINT panel_drag_pt_ = {0, 0};
+  RECT panel_drag_rect_ = {0, 0, 0, 0};
+  int region_w_ = 0;
+  int region_h_ = 0;
+  // Scrolling when the cards do not fit (pixels from the top).
+  int scroll_ = 0;
+  uint64_t last_newest_id_ = 0;
+  bool newest_last_ = false;
+
+  // In-place edit.
+  HWND edit_ = nullptr;
+  uint64_t edit_id_ = 0;
+  LPARAM edit_serial_ = 0;
+  WNDPROC edit_proc_ = nullptr;
+  HWND edit_prev_foreground_ = nullptr;
+  HBRUSH edit_brush_ = nullptr;
+
+  // Opening / closing animation.
+  bool anim_ = false;
+  bool anim_opening_ = false;
+  uint64_t anim_start_ = 0;
+  RECT anim_from_ = {0, 0, 0, 0};
+  RECT anim_to_ = {0, 0, 0, 0};
+  RECT anim_rect_ = {0, 0, 0, 0};
+  int anim_alpha_from_ = 0;
+  int anim_alpha_to_ = 0;
+  HBITMAP anim_bitmap_ = nullptr;  // the shelf drawn at its full size
+  int anim_bitmap_w_ = 0;
+  int anim_bitmap_h_ = 0;
 
   ShelfModel model_;
   std::map<uint64_t, CardVisual> visuals_;
@@ -1020,9 +1143,12 @@ bool CopyShelf::Create(bool show) {
                    WS_EX_LAYERED;
   handle_ = ::CreateWindowExW(ex, kHandleClass, kShelfTitle, WS_POPUP, 0, 0,
                               0, 0, nullptr, nullptr, inst, nullptr);
-  panel_ = ::CreateWindowExW(ex, kPanelClass, kShelfTitle, WS_POPUP, 0, 0, 0,
-                             0, nullptr, nullptr, inst, nullptr);
+  // WS_CLIPCHILDREN: the in-place edit box is a child of the shelf.
+  panel_ = ::CreateWindowExW(ex, kPanelClass, kShelfTitle,
+                             WS_POPUP | WS_CLIPCHILDREN, 0, 0, 0, 0, nullptr,
+                             nullptr, inst, nullptr);
   if (handle_ == nullptr || panel_ == nullptr) return false;
+  edit_brush_ = ::CreateSolidBrush(kWhite);
   ::SetLayeredWindowAttributes(handle_, 0, 0, LWA_ALPHA);
   ::SetLayeredWindowAttributes(panel_, 0, 0, LWA_ALPHA);
 
@@ -1041,6 +1167,8 @@ bool CopyShelf::Create(bool show) {
 }
 
 void CopyShelf::Destroy() {
+  EndEdit(false, /*relayout=*/false);
+  StopPanelAnim(false);
   watcher_.Stop();
   RemoveTrayIcon();
   if (listening_ && host_ != nullptr) {
@@ -1064,6 +1192,8 @@ void CopyShelf::Destroy() {
     if (*f != nullptr) ::DeleteObject(*f);
     *f = nullptr;
   }
+  if (edit_brush_ != nullptr) ::DeleteObject(edit_brush_);
+  edit_brush_ = nullptr;
 }
 
 LRESULT CALLBACK CopyShelf::HostProc(HWND hwnd, UINT msg, WPARAM wp,
@@ -1089,6 +1219,14 @@ LRESULT CALLBACK CopyShelf::PanelProc(HWND hwnd, UINT msg, WPARAM wp,
     return g_shelf->OnPanel(msg, wp, lp);
   }
   if (msg == WM_MOUSEACTIVATE) return MA_NOACTIVATE;
+  return ::DefWindowProcW(hwnd, msg, wp, lp);
+}
+
+LRESULT CALLBACK CopyShelf::EditProc(HWND hwnd, UINT msg, WPARAM wp,
+                                     LPARAM lp) {
+  if (g_shelf != nullptr && g_shelf->edit_proc_ != nullptr) {
+    return g_shelf->OnEdit(hwnd, msg, wp, lp);
+  }
   return ::DefWindowProcW(hwnd, msg, wp, lp);
 }
 
@@ -1254,14 +1392,16 @@ void CopyShelf::OnClipboardUpdate() {
   ::CloseClipboard();
 
   const uint64_t now = ::GetTickCount64();
+  const int64_t when = NowSeconds();
   uint64_t id = 0;
   if (!paths.empty()) {
-    id = model_.AddFiles(paths, now);
+    id = model_.AddFiles(paths, now, /*from_download=*/false, when);
   } else if (!text.empty()) {
     if (FocusLooksLikePassword()) return;
-    id = model_.AddText(text, now);
+    id = model_.AddText(text, now, when);
   } else if (!dib.empty()) {
-    id = model_.AddImage(std::move(dib), dib_info.width, dib_info.height, now);
+    id = model_.AddImage(std::move(dib), dib_info.width, dib_info.height, now,
+                         when);
   }
   if (id == 0) return;
   AfterModelChange();
@@ -1480,6 +1620,283 @@ void CopyShelf::Flash(uint64_t id, const wchar_t* text, bool ok) {
   if (panel_ != nullptr) ::InvalidateRect(panel_, nullptr, FALSE);
 }
 
+void CopyShelf::ToggleRedPin(uint64_t id) {
+  const ShelfCard* card = model_.Find(id);
+  if (card == nullptr) return;
+  const bool pin = !card->red_pin;
+  model_.SetRedPin(id, pin);
+  Flash(id, pin ? L"この棚に留めました" : L"留めるのをやめました", true);
+  AfterModelChange();
+}
+
+void CopyShelf::RemoveCard(uint64_t id) {
+  if (edit_ != nullptr && edit_id_ == id) EndEdit(false, /*relayout=*/false);
+  model_.Remove(id);
+  AfterModelChange();
+}
+
+std::wstring CopyShelf::TimeLabel(const ShelfCard& card) const {
+  if (card.copied_at <= 0) return std::wstring();
+  return FormatCopiedAt(ToLocalDateTime(card.copied_at),
+                        ToLocalDateTime(NowSeconds()));
+}
+
+// --- In-place edit ---------------------------------------------------------------
+
+bool CopyShelf::CanEdit(const ShelfCard& card) {
+  // A long text (over 20,000 characters) is not edited in the small box;
+  // a click copies it, as files and pictures.
+  return card.kind == CardKind::kText && !card.long_text;
+}
+
+void CopyShelf::StartEdit(uint64_t id, const POINT* click) {
+  const ShelfCard* card = model_.Find(id);
+  if (card == nullptr || !CanEdit(*card) || panel_ == nullptr || anim_) return;
+  if (edit_ != nullptr) EndEdit(true, /*relayout=*/false);
+  card = model_.Find(id);
+  if (card == nullptr) return;
+  int slot = SlotOfId(id);
+  if (slot < 0) return;
+  // The whole card in view.
+  POINT pt = click != nullptr ? *click : POINT{0, 0};
+  {
+    const RECT r = SlotRect(slot);
+    const RECT body = BodyRect();
+    const int before = scroll_;
+    if (r.top < body.top) {
+      SetScroll(scroll_ - (body.top - r.top));
+    } else if (r.bottom > body.bottom) {
+      SetScroll(scroll_ + (r.bottom - body.bottom));
+    }
+    pt.y -= scroll_ - before;
+  }
+  const RECT er = EditRect(slot);
+  edit_ = ::CreateWindowExW(
+      0, L"EDIT", L"", WS_CHILD | WS_VISIBLE | ES_MULTILINE | ES_AUTOVSCROLL,
+      er.left, er.top, er.right - er.left, er.bottom - er.top, panel_, nullptr,
+      ::GetModuleHandleW(nullptr), nullptr);
+  if (edit_ == nullptr) return;
+  edit_id_ = id;
+  ++edit_serial_;
+  ::SendMessageW(edit_, WM_SETFONT, reinterpret_cast<WPARAM>(font_), FALSE);
+  ::SendMessageW(edit_, EM_SETMARGINS, EC_LEFTMARGIN | EC_RIGHTMARGIN,
+                 MAKELPARAM(0, 0));
+  ::SendMessageW(edit_, EM_SETLIMITTEXT, 65000, 0);
+  const std::wstring text = ToEditText(card->text);
+  ::SetWindowTextW(edit_, text.c_str());
+  ::SendMessageW(edit_, EM_EMPTYUNDOBUFFER, 0, 0);
+  edit_proc_ = reinterpret_cast<WNDPROC>(::SetWindowLongPtrW(
+      edit_, GWLP_WNDPROC,
+      reinterpret_cast<LONG_PTR>(&CopyShelf::EditProc)));
+
+  // The caret where the text was clicked.
+  const int length = static_cast<int>(text.size());
+  int caret = length;
+  if (click != nullptr && length > 0) {
+    POINT p = pt;
+    ::MapWindowPoints(panel_, edit_, &p, 1);
+    const LRESULT pos =
+        ::SendMessageW(edit_, EM_CHARFROMPOS, 0, MAKELPARAM(p.x, p.y));
+    int index = static_cast<int>(LOWORD(pos));
+    if (index >= 0 && index < length) {
+      // EM_CHARFROMPOS gives the character under the point (the last one
+      // when the point is after the end): step behind it when the click
+      // was on its right half.
+      const LRESULT here = ::SendMessageW(
+          edit_, EM_POSFROMCHAR, static_cast<WPARAM>(index), 0);
+      const int x0 = static_cast<short>(LOWORD(here));
+      const int y0 = static_cast<short>(HIWORD(here));
+      int x1 = -1;
+      if (index + 1 < length) {
+        const LRESULT next =
+            ::SendMessageW(edit_, EM_POSFROMCHAR,
+                           static_cast<WPARAM>(index + 1), 0);
+        if (next != -1 && static_cast<short>(HIWORD(next)) == y0) {
+          x1 = static_cast<short>(LOWORD(next));
+        }
+      }
+      const wchar_t c = text[static_cast<size_t>(index)];
+      if (c != L'\r' && c != L'\n') {
+        if (x1 > x0) {
+          if (p.x >= (x0 + x1) / 2) ++index;
+        } else if (p.x > x0 + S(4)) {
+          ++index;
+        }
+      }
+    }
+    caret = std::clamp(index, 0, length);
+  }
+  ::SendMessageW(edit_, EM_SETSEL, static_cast<WPARAM>(caret),
+                 static_cast<LPARAM>(caret));
+  ::SendMessageW(edit_, EM_SCROLLCARET, 0, 0);
+
+  // Only while editing may the shelf take the keyboard focus.
+  edit_prev_foreground_ = ::GetForegroundWindow();
+  const LONG_PTR ex = ::GetWindowLongPtrW(panel_, GWL_EXSTYLE);
+  ::SetWindowLongPtrW(panel_, GWL_EXSTYLE, ex & ~WS_EX_NOACTIVATE);
+  ::SetForegroundWindow(panel_);
+  ::SetFocus(edit_);
+  hover_id_ = 0;
+  hover_part_ = Part::kNone;
+  ::InvalidateRect(panel_, nullptr, FALSE);
+  StartFade();
+  UpdateTickTimer();
+}
+
+void CopyShelf::EndEdit(bool save, bool relayout) {
+  if (edit_ == nullptr) return;
+  const HWND edit = edit_;
+  const uint64_t id = edit_id_;
+  std::wstring edited;
+  if (save) {
+    const int n = ::GetWindowTextLengthW(edit);
+    if (n > 0) {
+      edited.resize(static_cast<size_t>(n) + 1);
+      const int got = ::GetWindowTextW(edit, edited.data(), n + 1);
+      edited.resize(static_cast<size_t>(std::max(0, got)));
+    }
+  }
+  const bool had_foreground = ::GetForegroundWindow() == panel_;
+  // From here on the edit box's messages (WM_KILLFOCUS on its way out) are
+  // ignored: edit_ is cleared and the serial number moves on.
+  edit_ = nullptr;
+  edit_id_ = 0;
+  ++edit_serial_;
+  ::DestroyWindow(edit);
+  edit_proc_ = nullptr;
+  if (panel_ != nullptr) {
+    const LONG_PTR ex = ::GetWindowLongPtrW(panel_, GWL_EXSTYLE);
+    ::SetWindowLongPtrW(panel_, GWL_EXSTYLE, ex | WS_EX_NOACTIVATE);
+  }
+  // Give the keyboard back to the app that had it, unless the person has
+  // already gone to another window.
+  const HWND previous = edit_prev_foreground_;
+  edit_prev_foreground_ = nullptr;
+  if (had_foreground && previous != nullptr && previous != panel_ &&
+      ::IsWindow(previous)) {
+    ::SetForegroundWindow(previous);
+  }
+  if (open_ && retract_at_ != 0) {
+    retract_at_ = std::max(retract_at_, ::GetTickCount64() + kLeaveDelayMs);
+  }
+  if (save) ApplyEdit(id, edited);
+  if (relayout) {
+    Layout();
+    UpdateTickTimer();
+  } else if (panel_ != nullptr) {
+    ::InvalidateRect(panel_, nullptr, FALSE);
+  }
+}
+
+void CopyShelf::ApplyEdit(uint64_t id, const std::wstring& edited) {
+  const ShelfCard* card = model_.Find(id);
+  if (card == nullptr || card->kind != CardKind::kText) return;
+  const std::wstring old_text = card->text;
+  const std::wstring text = FromEditText(edited, old_text);
+  if (text == old_text) return;
+  if (text.empty()) {
+    Flash(id, L"空にはできません（消すときは右クリック →「消す」）", false);
+    return;
+  }
+  bool lost_blue = false;
+  if (card->blue_pin) {
+    // ずっと保存: the saved line follows the new text (the old one goes, the
+    // new one comes, as with the blue pin itself).
+    const std::string old_key = WideToUtf8(TrimPinText(old_text));
+    const std::string new_key = WideToUtf8(TrimPinText(text));
+    const std::string path = ProfilePath(kPinsFile);
+    const auto old_contents = FileUtil::GetContents(path);
+    const std::string before =
+        old_contents.ok() ? *old_contents : std::string();
+    std::string after = RemovePinFromFile(before, old_key);
+    if (CanBluePin(new_key)) {
+      after = AddPinToFile(after, new_key);
+    } else {
+      lost_blue = true;
+    }
+    bool ok = true;
+    if (after != before) {
+      ok = ParsePinsFile(after).empty() ? FileUtil::UnlinkIfExists(path).ok()
+                                        : WriteFileAtomically(path, after);
+    }
+    if (!ok) {
+      Flash(id, L"保存できませんでした", false);
+      return;
+    }
+  }
+  if (!model_.EditText(id, text)) return;
+  if (lost_blue) model_.SetBluePin(id, false);
+  SyncBluePinsFromFile();
+  Flash(id,
+        lost_blue ? L"書き換えました（改行のある文や長い文は、ずっと保存できません）"
+                  : L"書き換えました",
+        !lost_blue);
+  AfterModelChange();
+}
+
+// Keeps the edit box over its card (cards move when others come or go).
+void CopyShelf::PositionEdit() {
+  if (edit_ == nullptr) return;
+  const ShelfCard* card = model_.Find(edit_id_);
+  int slot = SlotOfId(edit_id_);
+  if (card == nullptr || slot < 0 || !CanEdit(*card)) {
+    EndEdit(false, /*relayout=*/false);
+    return;
+  }
+  RECT r = SlotRect(slot);
+  const RECT body = BodyRect();
+  if (r.top < body.top) {
+    scroll_ = std::clamp(scroll_ - (body.top - r.top), 0, MaxScroll());
+  } else if (r.bottom > body.bottom) {
+    scroll_ = std::clamp(scroll_ + (r.bottom - body.bottom), 0, MaxScroll());
+  }
+  const RECT er = EditRect(slot);
+  ::SetWindowPos(edit_, nullptr, er.left, er.top, er.right - er.left,
+                 er.bottom - er.top, SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
+LRESULT CopyShelf::OnEdit(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+  const WNDPROC old_proc = edit_proc_;
+  if (hwnd == edit_) {
+    const bool shift = ::GetKeyState(VK_SHIFT) < 0;
+    const bool ctrl = ::GetKeyState(VK_CONTROL) < 0;
+    switch (msg) {
+      case WM_KEYDOWN:
+        // Enter saves, Shift+Enter is a new line, Esc cancels. (While the
+        // input method is converting, it takes these keys itself.)
+        if (wp == VK_RETURN && !shift) {
+          ::PostMessageW(panel_, kEditDoneMessage, 1, edit_serial_);
+          return 0;
+        }
+        if (wp == VK_ESCAPE) {
+          ::PostMessageW(panel_, kEditDoneMessage, 0, edit_serial_);
+          return 0;
+        }
+        if (ctrl && wp == 'A') {
+          ::SendMessageW(hwnd, EM_SETSEL, 0, -1);
+          return 0;
+        }
+        break;
+      case WM_CHAR:
+        // No beep and no line break for the keys handled above (0x01 is
+        // Ctrl+A).
+        if ((wp == L'\r' && !shift) || wp == 0x1B || wp == 0x01) return 0;
+        break;
+      case WM_KILLFOCUS:
+        // Clicking somewhere else saves.
+        ::PostMessageW(panel_, kEditDoneMessage, 1, edit_serial_);
+        break;
+      default:
+        break;
+    }
+  }
+  if (msg == WM_NCDESTROY) {
+    ::SetWindowLongPtrW(hwnd, GWLP_WNDPROC,
+                        reinterpret_cast<LONG_PTR>(old_proc));
+  }
+  return ::CallWindowProcW(old_proc, hwnd, msg, wp, lp);
+}
+
 void CopyShelf::ActivateCard(uint64_t id) {
   const ShelfCard* card = model_.Find(id);
   if (card == nullptr) return;
@@ -1581,7 +1998,7 @@ void CopyShelf::OnDrop(IDataObject* data) {
   if (data->GetData(&files, &medium) == S_OK) {
     if (medium.tymed == TYMED_HGLOBAL) {
       id = model_.AddFiles(PathsFromHDrop(static_cast<HDROP>(medium.hGlobal)),
-                           now);
+                           now, /*from_download=*/false, NowSeconds());
     }
     ::ReleaseStgMedium(&medium);
   }
@@ -1598,7 +2015,7 @@ void CopyShelf::OnDrop(IDataObject* data) {
           const size_t max_chars = bytes.size() / sizeof(wchar_t);
           size_t n = 0;
           while (n < max_chars && p[n] != L'\0') ++n;
-          id = model_.AddText(std::wstring(p, n), now);
+          id = model_.AddText(std::wstring(p, n), now, NowSeconds());
         }
       }
       ::ReleaseStgMedium(&tm);
@@ -1676,7 +2093,8 @@ void CopyShelf::CheckDownloads() {
       continue;
     }
     if (decision == DownloadDecision::kReady &&
-        model_.AddFiles({p.path}, now, /*from_download=*/true) != 0) {
+        model_.AddFiles({p.path}, now, /*from_download=*/true,
+                        NowSeconds()) != 0) {
       added = true;
     }
     pending_downloads_.erase(pending_downloads_.begin() +
@@ -1740,62 +2158,125 @@ bool CopyShelf::CursorOverShelf() const {
   return false;
 }
 
+void CopyShelf::SetPanelRegion(int width, int height, int radius) {
+  if (panel_ == nullptr) return;
+  region_w_ = width;
+  region_h_ = height;
+  ::SetWindowRgn(panel_,
+                 ::CreateRoundRectRgn(0, 0, width + 1, height + 1, radius * 2,
+                                      radius * 2),
+                 TRUE);
+}
+
 void CopyShelf::Layout() {
   if (handle_ == nullptr || panel_ == nullptr) return;
   ShelfRect work;
   const HMONITOR monitor = MonitorForPlace(&work);
-  const uint32_t dpi = DpiOfMonitor(monitor);
+
+  // A shelf that was dragged or resized has its own place, on the monitor
+  // it is on. A place that is on no monitor any more (a monitor was
+  // unplugged, the resolution changed) is not used: the shelf opens next to
+  // the handle again.
+  HMONITOR panel_monitor = monitor;
+  ShelfRect panel_work = work;
+  bool free_panel = false;
+  if (place_.has_panel_pos) {
+    const int guess_w = place_.has_panel_size ? S(place_.panel_w)
+                                              : S(kCardW + 16);
+    const int guess_h = place_.has_panel_size ? S(place_.panel_h) : S(160);
+    const RECT guess = {place_.panel_x, place_.panel_y,
+                        place_.panel_x + std::max(1, guess_w),
+                        place_.panel_y + std::max(1, guess_h)};
+    const HMONITOR m = ::MonitorFromRect(&guess, MONITOR_DEFAULTTONULL);
+    MONITORINFO mi = {};
+    mi.cbSize = sizeof(mi);
+    if (m != nullptr && ::GetMonitorInfoW(m, &mi)) {
+      panel_monitor = m;
+      panel_work = ToShelfRect(mi.rcWork);
+      free_panel = true;
+    }
+  }
+  const uint32_t dpi = DpiOfMonitor(free_panel ? panel_monitor : monitor);
   if (dpi != dpi_ || font_ == nullptr) {
     dpi_ = dpi;
     MakeFonts();
+    if (edit_ != nullptr) {
+      ::SendMessageW(edit_, WM_SETFONT, reinterpret_cast<WPARAM>(font_), TRUE);
+    }
   }
   const ShelfPlace place = EffectivePlace(work);
   edge_ = place.edge;
   const ShelfRect handle = HandleRect(place, work, S(kHandleLen),
                                       S(kHandleThick));
 
-  // Which cards fit, newest first, then in drawing order.
-  const int pad = S(8);
-  const int slot_h = S(kCardH) + S(kGap);
-  const int space = PanelSpace(handle, edge_, work, S(kHandleGap));
-  const int fit =
-      std::max(1, (space - 2 * pad - S(kHeaderH)) / std::max(1, slot_h));
-  std::vector<uint64_t> newest_first;
+  // All cards, in drawing order. Next to a handle at the bottom the newest
+  // card is the lowest one (nearest the handle); otherwise it is on top.
+  newest_last_ = !free_panel && edge_ == Edge::kBottom;
+  visible_.clear();
   const auto& cards = model_.cards();
   for (auto it = cards.rbegin(); it != cards.rend(); ++it) {
-    if (static_cast<int>(newest_first.size()) >= fit) break;
-    newest_first.push_back(it->id);
+    visible_.push_back(it->id);
   }
-  // The newest card is the one nearest the handle.
-  visible_ = newest_first;
-  if (edge_ == Edge::kBottom) std::reverse(visible_.begin(), visible_.end());
+  if (newest_last_) std::reverse(visible_.begin(), visible_.end());
 
-  const int slots = std::max<int>(1, static_cast<int>(visible_.size()));
-  const int width = S(kCardW) + 2 * pad;
-  const int height = pad + S(kHeaderH) + slots * slot_h - S(kGap) + pad;
-  const ShelfRect panel =
-      PanelRect(handle, edge_, work, width, height, S(kHandleGap));
+  const int pad = S(8);
+  const int slot_h = S(kCardH) + S(kGap);
+  const ShelfRect& area = free_panel ? panel_work : work;
+  const int space =
+      free_panel ? area.height() : PanelSpace(handle, edge_, work,
+                                              S(kHandleGap));
+  int width = 0;
+  int height = 0;
+  if (place_.has_panel_size) {
+    // The size the person gave it, every time.
+    width = S(place_.panel_w);
+    height = S(place_.panel_h);
+  } else {
+    const int slots = std::max<int>(1, static_cast<int>(visible_.size()));
+    width = S(kCardW) + 2 * pad;
+    height = pad + S(kHeaderH) + slots * slot_h - S(kGap) + pad;
+    height = std::min(height, std::max(S(kMinPanelH), space));
+  }
+  const int max_w = std::max(1, area.width());
+  const int max_h = std::max(1, area.height());
+  width = std::clamp(width, std::min(S(kMinPanelW), max_w), max_w);
+  height = std::clamp(height, std::min(S(kMinPanelH), max_h), max_h);
+
+  ShelfRect panel;
+  if (panel_drag_ != PanelDrag::kNone && panel_drag_started_) {
+    panel = ToShelfRect(panel_rect_);  // being moved / resized right now
+  } else if (free_panel) {
+    ShelfRect r;
+    r.left = place_.panel_x;
+    r.top = place_.panel_y;
+    r.right = r.left + width;
+    r.bottom = r.top + height;
+    panel = ClampRectToWork(r, panel_work);
+  } else {
+    panel = PanelRect(handle, edge_, work, width, height, S(kHandleGap));
+  }
 
   const RECT new_handle = {handle.left, handle.top, handle.right,
                            handle.bottom};
   const RECT new_panel = {panel.left, panel.top, panel.right, panel.bottom};
   const bool handle_moved = !::EqualRect(&new_handle, &handle_rect_);
-  const bool panel_moved = !::EqualRect(&new_panel, &panel_rect_);
   handle_rect_ = new_handle;
   panel_rect_ = new_panel;
+
+  // A new card: show it (scrolled to the newest end), except while a card
+  // is being edited.
+  const uint64_t newest = cards.empty() ? 0 : cards.back().id;
+  if (newest != last_newest_id_) {
+    last_newest_id_ = newest;
+    if (edit_ == nullptr) scroll_ = newest_last_ ? INT_MAX : 0;
+  }
+  scroll_ = std::clamp(scroll_, 0, MaxScroll());
 
   if (handle_moved) {
     ::SetWindowRgn(handle_,
                    ::CreateRoundRectRgn(0, 0, handle.width() + 1,
                                         handle.height() + 1,
                                         S(kHandleThick), S(kHandleThick)),
-                   FALSE);
-  }
-  if (panel_moved) {
-    ::SetWindowRgn(panel_,
-                   ::CreateRoundRectRgn(0, 0, panel.width() + 1,
-                                        panel.height() + 1, S(kRadius) * 2,
-                                        S(kRadius) * 2),
                    FALSE);
   }
 
@@ -1805,25 +2286,58 @@ void CopyShelf::Layout() {
                  handle.width(), handle.height(),
                  flags | (show_handle ? SWP_SHOWWINDOW : SWP_HIDEWINDOW));
   // A shelf "pinned open" stays only while the shelf is on; when it is off
-  // the panel shows only when asked for (the language bar, the tray).
-  const bool show_panel = !hidden_for_fullscreen_ &&
-                          (open_ || (place_.open_pinned && enabled_));
+  // the panel shows only when asked for (the language bar, the tray). It
+  // never goes away while a card is being edited.
+  const bool show_panel =
+      !hidden_for_fullscreen_ &&
+      (open_ || edit_ != nullptr || (place_.open_pinned && enabled_));
+  const bool visible_now = ::IsWindowVisible(panel_) != FALSE;
+  const bool animate = AnimationsOn();
   if (show_panel) {
     panel_hiding_ = false;
-    ::SetWindowPos(panel_, HWND_TOPMOST, panel.left, panel.top,
-                   panel.width(), panel.height(), flags | SWP_SHOWWINDOW);
+    if (anim_ && anim_opening_) {
+      // Still growing: toward the new place, with what it shows now.
+      anim_to_ = new_panel;
+      if (anim_bitmap_ != nullptr) ::DeleteObject(anim_bitmap_);
+      anim_bitmap_ = RenderPanelBitmap(panel.width(), panel.height());
+      anim_bitmap_w_ = panel.width();
+      anim_bitmap_h_ = panel.height();
+    } else if (anim_) {
+      StartPanelAnim(true, anim_rect_, new_panel);  // closing: turn around
+    } else if (!visible_now && animate) {
+      StartPanelAnim(true, new_handle, new_panel);  // out of the handle
+    } else {
+      if (panel.width() != region_w_ || panel.height() != region_h_) {
+        SetPanelRegion(panel.width(), panel.height(), S(kRadius));
+      }
+      ::SetWindowPos(panel_, HWND_TOPMOST, panel.left, panel.top,
+                     panel.width(), panel.height(), flags | SWP_SHOWWINDOW);
+    }
   } else if (hidden_for_fullscreen_) {
+    StopPanelAnim(false);
     panel_alpha_ = 0;
     ::SetLayeredWindowAttributes(panel_, 0, 0, LWA_ALPHA);
     ::ShowWindow(panel_, SW_HIDE);
+  } else if (anim_ && !anim_opening_) {
+    // Already shrinking into the handle.
+    anim_to_ = new_handle;
+  } else if ((visible_now || anim_) && animate && !panel_hiding_) {
+    RECT from = anim_rect_;
+    if (!anim_) ::GetWindowRect(panel_, &from);
+    StartPanelAnim(false, from, new_handle);  // back into the handle
   } else {
+    StopPanelAnim(false);
     // Moved now, hidden at the end of its fade.
+    if (panel.width() != region_w_ || panel.height() != region_h_) {
+      SetPanelRegion(panel.width(), panel.height(), S(kRadius));
+    }
     ::SetWindowPos(panel_, HWND_TOPMOST, panel.left, panel.top,
                    panel.width(), panel.height(), flags);
     panel_hiding_ = true;
   }
   ::InvalidateRect(handle_, nullptr, FALSE);
   ::InvalidateRect(panel_, nullptr, FALSE);
+  PositionEdit();
   StartFade();
 }
 
@@ -1872,12 +2386,23 @@ void CopyShelf::OpenPanel(OpenReason reason) {
 }
 
 void CopyShelf::ClosePanel() {
+  if (edit_ != nullptr) EndEdit(true, /*relayout=*/false);
   open_ = false;
   retract_at_ = 0;
   hover_id_ = 0;
   hover_part_ = Part::kNone;
   Layout();
   UpdateTickTimer();
+}
+
+// The × in the header: the shelf goes back into the handle (also a shelf
+// "pinned open"). The handle stays, so a click on it opens the shelf again.
+void CopyShelf::CloseFromButton() {
+  if (place_.open_pinned) {
+    place_.open_pinned = false;
+    SavePlace();
+  }
+  ClosePanel();
 }
 
 void CopyShelf::UpdateTickTimer() {
@@ -1895,7 +2420,8 @@ void CopyShelf::OnTick() {
   const bool over = CursorOverShelf();
   if (open_ && !place_.open_pinned) {
     const bool busy = over || drag_over_ || menu_open_ || in_drag_ ||
-                      down_id_ != 0 || moving_;
+                      down_id_ != 0 || moving_ || edit_ != nullptr ||
+                      panel_drag_ != PanelDrag::kNone;
     if (busy && retract_at_ != 0) {
       retract_at_ = std::max(retract_at_, now + kLeaveDelayMs);
     }
@@ -1919,6 +2445,10 @@ void CopyShelf::OnTick() {
 void CopyShelf::OnWatch() {
   const bool full_screen = FullScreenAppActive();
   if (full_screen != hidden_for_fullscreen_) {
+    if (full_screen) {
+      EndEdit(true, /*relayout=*/false);
+      EndPanelDrag();
+    }
     hidden_for_fullscreen_ = full_screen;
     if (full_screen) open_ = false;
     Layout();
@@ -1937,7 +2467,7 @@ void CopyShelf::OnWatch() {
     }
   };
   reassert(handle_, handle_rect_);
-  reassert(panel_, panel_rect_);
+  if (!anim_) reassert(panel_, panel_rect_);
 }
 
 void CopyShelf::StartFade() {
@@ -1952,13 +2482,19 @@ void CopyShelf::StartFade() {
   } else {
     handle_alpha_target_ = kHandleRestAlpha;
   }
-  if (panel_hiding_ || hidden_for_fullscreen_) {
+  if (panel_hiding_ || hidden_for_fullscreen_ ||
+      (!anim_ && !::IsWindowVisible(panel_))) {
     panel_alpha_target_ = 0;
   } else {
-    panel_alpha_target_ = (over || drag_over_) ? kFullAlpha : kPanelRestAlpha;
+    panel_alpha_target_ =
+        (over || drag_over_ || edit_ != nullptr ||
+         panel_drag_ != PanelDrag::kNone)
+            ? kFullAlpha
+            : kPanelRestAlpha;
   }
+  // While the shelf opens or closes, its opacity belongs to the animation.
   if (handle_alpha_ != handle_alpha_target_ ||
-      panel_alpha_ != panel_alpha_target_) {
+      (!anim_ && panel_alpha_ != panel_alpha_target_)) {
     ::SetTimer(host_, kTimerFade, 25, nullptr);
   }
 }
@@ -1972,17 +2508,19 @@ void CopyShelf::OnFade() {
     }
   };
   step(&handle_alpha_, handle_alpha_target_);
-  step(&panel_alpha_, panel_alpha_target_);
   ::SetLayeredWindowAttributes(handle_, 0, static_cast<BYTE>(handle_alpha_),
                                LWA_ALPHA);
-  ::SetLayeredWindowAttributes(panel_, 0, static_cast<BYTE>(panel_alpha_),
-                               LWA_ALPHA);
-  if (panel_hiding_ && panel_alpha_ == 0) {
-    ::ShowWindow(panel_, SW_HIDE);
-    panel_hiding_ = false;
+  if (!anim_) {
+    step(&panel_alpha_, panel_alpha_target_);
+    ::SetLayeredWindowAttributes(panel_, 0, static_cast<BYTE>(panel_alpha_),
+                                 LWA_ALPHA);
+    if (panel_hiding_ && panel_alpha_ == 0) {
+      ::ShowWindow(panel_, SW_HIDE);
+      panel_hiding_ = false;
+    }
   }
   if (handle_alpha_ == handle_alpha_target_ &&
-      panel_alpha_ == panel_alpha_target_) {
+      (anim_ || panel_alpha_ == panel_alpha_target_)) {
     ::KillTimer(host_, kTimerFade);
   }
 }
@@ -2008,42 +2546,287 @@ void CopyShelf::FinishMove() {
   Layout();
 }
 
+// --- Moving and resizing the shelf ----------------------------------------------------
+
+void CopyShelf::BeginPanelDrag(PanelDrag kind, int zone) {
+  if (panel_ == nullptr || anim_) return;
+  panel_drag_ = kind;
+  resize_zone_ = zone;
+  panel_drag_started_ = false;
+  ::GetCursorPos(&panel_drag_pt_);
+  panel_drag_rect_ = panel_rect_;
+  ::SetCapture(panel_);
+}
+
+void CopyShelf::UpdatePanelDrag() {
+  if (panel_drag_ == PanelDrag::kNone) return;
+  POINT pt;
+  if (!::GetCursorPos(&pt)) return;
+  const int dx = pt.x - panel_drag_pt_.x;
+  const int dy = pt.y - panel_drag_pt_.y;
+  if (!panel_drag_started_) {
+    if (std::abs(dx) <= ::GetSystemMetrics(SM_CXDRAG) &&
+        std::abs(dy) <= ::GetSystemMetrics(SM_CYDRAG)) {
+      return;
+    }
+    panel_drag_started_ = true;
+    hover_id_ = 0;
+    hover_part_ = Part::kNone;
+  }
+  RECT r = panel_drag_rect_;
+  if (panel_drag_ == PanelDrag::kMove) {
+    ::OffsetRect(&r, dx, dy);
+  } else {
+    const int min_w = S(kMinPanelW);
+    const int min_h = S(kMinPanelH);
+    if (resize_zone_ & kZoneLeft) {
+      r.left = std::min<LONG>(r.left + dx, r.right - min_w);
+    }
+    if (resize_zone_ & kZoneRight) {
+      r.right = std::max<LONG>(r.right + dx, r.left + min_w);
+    }
+    if (resize_zone_ & kZoneTop) {
+      r.top = std::min<LONG>(r.top + dy, r.bottom - min_h);
+    }
+    if (resize_zone_ & kZoneBottom) {
+      r.bottom = std::max<LONG>(r.bottom + dy, r.top + min_h);
+    }
+  }
+  const int w = r.right - r.left;
+  const int h = r.bottom - r.top;
+  const bool resized = w != PanelWidth() || h != PanelHeight();
+  panel_rect_ = r;
+  if (resized) {
+    SetPanelRegion(w, h, S(kRadius));
+    scroll_ = std::clamp(scroll_, 0, MaxScroll());
+  }
+  ::SetWindowPos(panel_, HWND_TOPMOST, r.left, r.top, w, h,
+                 SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+  if (resized) {
+    ::InvalidateRect(panel_, nullptr, FALSE);
+    ::UpdateWindow(panel_);
+  }
+}
+
+void CopyShelf::EndPanelDrag() {
+  const PanelDrag kind = panel_drag_;
+  const bool started = panel_drag_started_;
+  panel_drag_ = PanelDrag::kNone;
+  panel_drag_started_ = false;
+  if (panel_ != nullptr && ::GetCapture() == panel_) ::ReleaseCapture();
+  if (kind == PanelDrag::kNone || !started) return;
+  // Keep it on a monitor, and remember the place (and the size) for every
+  // later open, also after a restart.
+  RECT r = panel_rect_;
+  const HMONITOR m = ::MonitorFromRect(&r, MONITOR_DEFAULTTONEAREST);
+  MONITORINFO mi = {};
+  mi.cbSize = sizeof(mi);
+  ShelfRect c = ToShelfRect(r);
+  if (m != nullptr && ::GetMonitorInfoW(m, &mi)) {
+    c = ClampRectToWork(c, ToShelfRect(mi.rcWork));
+  }
+  place_.has_panel_pos = true;
+  place_.panel_x = c.left;
+  place_.panel_y = c.top;
+  if (kind == PanelDrag::kResize) {
+    place_.has_panel_size = true;
+    place_.panel_w = std::max(1, Unscale(c.width()));
+    place_.panel_h = std::max(1, Unscale(c.height()));
+  }
+  SavePlace();
+  Layout();
+  UpdateTickTimer();
+}
+
+// --- Opening / closing animation --------------------------------------------------
+
+void CopyShelf::StartPanelAnim(bool opening, const RECT& from, const RECT& to) {
+  if (panel_ == nullptr) return;
+  const int w = PanelWidth();
+  const int h = PanelHeight();
+  if (w <= 0 || h <= 0) return;
+  // Turning around keeps the picture; otherwise draw the shelf once at its
+  // full size and stretch that picture while it moves.
+  if (!anim_ || anim_bitmap_ == nullptr || anim_bitmap_w_ != w ||
+      anim_bitmap_h_ != h || opening) {
+    if (anim_bitmap_ != nullptr) ::DeleteObject(anim_bitmap_);
+    anim_bitmap_ = RenderPanelBitmap(w, h);
+    anim_bitmap_w_ = w;
+    anim_bitmap_h_ = h;
+  }
+  if (anim_bitmap_ == nullptr) {
+    // No picture (out of GDI memory): no animation.
+    anim_ = false;
+    ::KillTimer(host_, kTimerAnim);
+    return;
+  }
+  const bool was_visible = ::IsWindowVisible(panel_) != FALSE;
+  anim_ = true;
+  anim_opening_ = opening;
+  anim_from_ = from;
+  anim_to_ = to;
+  anim_rect_ = from;
+  anim_start_ = ::GetTickCount64();
+  anim_alpha_from_ = was_visible ? panel_alpha_ : 0;
+  anim_alpha_to_ = opening ? (CursorOverShelf() ? kFullAlpha : kPanelRestAlpha)
+                           : 0;
+  hover_id_ = 0;
+  hover_part_ = Part::kNone;
+  ::KillTimer(host_, kTimerFade);
+  ApplyAnimFrame(from, anim_alpha_from_);
+  ::SetTimer(host_, kTimerAnim, 15, nullptr);
+  StartFade();  // the handle's own fade goes on
+}
+
+void CopyShelf::ApplyAnimFrame(const RECT& r, int alpha) {
+  const int w = std::max<int>(1, r.right - r.left);
+  const int h = std::max<int>(1, r.bottom - r.top);
+  const int full_w = std::max(1, PanelWidth());
+  const int radius = std::max(2, S(kRadius) * w / full_w);
+  anim_rect_ = r;
+  panel_alpha_ = std::clamp(alpha, 0, 255);
+  ::SetLayeredWindowAttributes(panel_, 0, static_cast<BYTE>(panel_alpha_),
+                               LWA_ALPHA);
+  SetPanelRegion(w, h, radius);
+  ::SetWindowPos(panel_, HWND_TOPMOST, r.left, r.top, w, h,
+                 SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW);
+  ::InvalidateRect(panel_, nullptr, FALSE);
+  ::UpdateWindow(panel_);
+}
+
+void CopyShelf::OnAnim() {
+  if (!anim_) {
+    ::KillTimer(host_, kTimerAnim);
+    return;
+  }
+  const uint64_t now = ::GetTickCount64();
+  const double t =
+      std::min(1.0, static_cast<double>(now - anim_start_) / kAnimMs);
+  // Opening slows down at the end, closing speeds up into the handle.
+  const double e = anim_opening_ ? 1.0 - (1.0 - t) * (1.0 - t) * (1.0 - t)
+                                 : t * t;
+  const int alpha = static_cast<int>(
+      anim_alpha_from_ + (anim_alpha_to_ - anim_alpha_from_) * e + 0.5);
+  ApplyAnimFrame(LerpRect(anim_from_, anim_to_, e), alpha);
+  if (t >= 1.0) StopPanelAnim(true);
+}
+
+void CopyShelf::StopPanelAnim(bool finished) {
+  if (!anim_) return;
+  anim_ = false;
+  ::KillTimer(host_, kTimerAnim);
+  if (anim_bitmap_ != nullptr) ::DeleteObject(anim_bitmap_);
+  anim_bitmap_ = nullptr;
+  anim_bitmap_w_ = anim_bitmap_h_ = 0;
+  if (panel_ == nullptr) return;
+  if (finished && !anim_opening_) {
+    ::ShowWindow(panel_, SW_HIDE);
+    panel_alpha_ = 0;
+    ::SetLayeredWindowAttributes(panel_, 0, 0, LWA_ALPHA);
+    panel_hiding_ = false;
+  } else if (finished) {
+    panel_alpha_ = anim_alpha_to_;
+    ::SetLayeredWindowAttributes(panel_, 0, static_cast<BYTE>(panel_alpha_),
+                                 LWA_ALPHA);
+  }
+  // Back to its real place and size (hidden or not).
+  SetPanelRegion(PanelWidth(), PanelHeight(), S(kRadius));
+  ::SetWindowPos(panel_, HWND_TOPMOST, panel_rect_.left, panel_rect_.top,
+                 PanelWidth(), PanelHeight(),
+                 SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+  ::InvalidateRect(panel_, nullptr, FALSE);
+  StartFade();
+}
+
 // --- Geometry -------------------------------------------------------------------------
 
 RECT CopyShelf::HeaderRect() const {
   const int pad = S(8);
-  const int w = panel_rect_.right - panel_rect_.left;
-  return RECT{pad, pad, w - pad, pad + S(kHeaderH)};
+  return RECT{pad, pad, PanelWidth() - pad, pad + S(kHeaderH)};
 }
 
-RECT CopyShelf::KeepOpenRect() const {
+RECT CopyShelf::HeaderCloseRect() const {
   const RECT h = HeaderRect();
-  return RECT{h.right - S(kButtonW), h.top, h.right, h.bottom};
+  const int size = std::min<int>(S(kButtonW), h.bottom - h.top);
+  const int top = h.top + (h.bottom - h.top - size) / 2;
+  return RECT{h.right - size, top, h.right, top + size};
+}
+
+// Where the cards are (they scroll inside it when they do not fit).
+RECT CopyShelf::BodyRect() const {
+  const int pad = S(8);
+  const int top = pad + S(kHeaderH);
+  return RECT{pad, top, PanelWidth() - pad,
+              std::max(top, PanelHeight() - pad)};
 }
 
 RECT CopyShelf::SlotRect(int slot) const {
-  const int pad = S(8);
-  const int w = panel_rect_.right - panel_rect_.left;
-  const int top = pad + S(kHeaderH) + slot * (S(kCardH) + S(kGap));
-  return RECT{pad, top, w - pad, top + S(kCardH)};
+  const RECT body = BodyRect();
+  const int top = body.top + slot * (S(kCardH) + S(kGap)) - scroll_;
+  return RECT{body.left, top, body.right, top + S(kCardH)};
 }
 
-RECT CopyShelf::CloseRect(int slot) const {
+RECT CopyShelf::GripRect(int slot) const {
   const RECT r = SlotRect(slot);
-  const int top = r.top + (S(kCardH) - S(kButtonH)) / 2;
-  return RECT{r.right - S(kButtonW), top, r.right, top + S(kButtonH)};
+  return RECT{r.left, r.top, r.left + S(kGripW), r.bottom};
 }
 
-RECT CopyShelf::BluePinRect(int slot) const {
-  RECT r = CloseRect(slot);
-  ::OffsetRect(&r, -S(kButtonW), 0);
-  return r;
+// The edit box covers the text and the meta line of the card.
+RECT CopyShelf::EditRect(int slot) const {
+  const RECT r = SlotRect(slot);
+  return RECT{r.left + S(kGripW) + S(2), r.top + S(8), r.right - S(10),
+              r.bottom - S(5)};
 }
 
-RECT CopyShelf::RedPinRect(int slot) const {
-  RECT r = BluePinRect(slot);
-  ::OffsetRect(&r, -S(kButtonW), 0);
-  return r;
+int CopyShelf::MaxScroll() const {
+  const int n = static_cast<int>(visible_.size());
+  if (n == 0) return 0;
+  const int content = n * (S(kCardH) + S(kGap)) - S(kGap);
+  const RECT body = BodyRect();
+  return std::max(0, content - static_cast<int>(body.bottom - body.top));
+}
+
+void CopyShelf::SetScroll(int value) {
+  const int v = std::clamp(value, 0, MaxScroll());
+  if (v == scroll_) return;
+  scroll_ = v;
+  PositionEdit();
+  if (panel_ != nullptr) ::InvalidateRect(panel_, nullptr, FALSE);
+}
+
+int CopyShelf::ResizeZoneAt(POINT pt) const {
+  const int w = PanelWidth();
+  const int h = PanelHeight();
+  if (w <= 0 || h <= 0) return 0;
+  const int band = std::max(2, S(kResizeBand));
+  const int corner = S(kResizeCorner);
+  int zone = 0;
+  if (pt.x < band) {
+    zone |= kZoneLeft;
+  } else if (pt.x >= w - band) {
+    zone |= kZoneRight;
+  }
+  if (pt.y < band) {
+    zone |= kZoneTop;
+  } else if (pt.y >= h - band) {
+    zone |= kZoneBottom;
+  }
+  // Near a corner, an edge resizes both ways (easier to hit).
+  if (zone & (kZoneLeft | kZoneRight)) {
+    if (pt.y < corner) {
+      zone |= kZoneTop;
+    } else if (pt.y >= h - corner) {
+      zone |= kZoneBottom;
+    }
+  }
+  if (zone & (kZoneTop | kZoneBottom)) {
+    if (pt.x < corner) {
+      zone |= kZoneLeft;
+    } else if (pt.x >= w - corner) {
+      zone |= kZoneRight;
+    }
+  }
+  return zone;
 }
 
 const ShelfCard* CopyShelf::CardAtSlot(int slot) const {
@@ -2051,11 +2834,24 @@ const ShelfCard* CopyShelf::CardAtSlot(int slot) const {
   return model_.Find(visible_[slot]);
 }
 
+int CopyShelf::SlotOfId(uint64_t id) const {
+  for (int slot = 0; slot < static_cast<int>(visible_.size()); ++slot) {
+    if (visible_[slot] == id) return slot;
+  }
+  return -1;
+}
+
 Hit CopyShelf::HitTest(POINT pt) const {
   Hit hit;
-  const RECT keep = KeepOpenRect();
-  if (::PtInRect(&keep, pt)) {
-    hit.part = Part::kKeepOpen;
+  const int zone = ResizeZoneAt(pt);
+  if (zone != 0) {
+    hit.part = Part::kResize;
+    hit.zone = zone;
+    return hit;
+  }
+  const RECT close = HeaderCloseRect();
+  if (::PtInRect(&close, pt)) {
+    hit.part = Part::kHeaderClose;
     return hit;
   }
   const RECT header = HeaderRect();
@@ -2063,21 +2859,20 @@ Hit CopyShelf::HitTest(POINT pt) const {
     hit.part = Part::kHeader;
     return hit;
   }
+  hit.part = Part::kBackground;
+  const RECT body = BodyRect();
+  if (!::PtInRect(&body, pt)) return hit;
   for (int slot = 0; slot < static_cast<int>(visible_.size()); ++slot) {
     const RECT r = SlotRect(slot);
     if (!::PtInRect(&r, pt)) continue;
     const ShelfCard* card = CardAtSlot(slot);
     if (card == nullptr) return hit;
     hit.slot = slot;
-    const RECT close = CloseRect(slot);
-    const RECT blue = BluePinRect(slot);
-    const RECT red = RedPinRect(slot);
-    if (::PtInRect(&close, pt)) {
-      hit.part = Part::kClose;
-    } else if (card->kind == CardKind::kText && ::PtInRect(&blue, pt)) {
-      hit.part = Part::kBluePin;
-    } else if (::PtInRect(&red, pt)) {
-      hit.part = Part::kRedPin;
+    const RECT grip = GripRect(slot);
+    if (::PtInRect(&grip, pt)) {
+      hit.part = Part::kGrip;
+    } else if (CanEdit(*card)) {
+      hit.part = Part::kText;
     } else {
       hit.part = Part::kBody;
     }
@@ -2090,56 +2885,36 @@ Hit CopyShelf::HitTest(POINT pt) const {
 
 void CopyShelf::DrawHeader(HDC dc) {
   const RECT h = HeaderRect();
-  const int unit = std::max(1, S(1));
-  RECT text = {h.left + S(6), h.top, h.right - S(kButtonW) - S(4), h.bottom};
-  std::wstring label;
-  COLORREF color = kText;
-  HFONT font = font_bold_;
-  // The meaning of the button under the mouse.
-  const ShelfCard* hover_card =
-      hover_id_ != 0 ? model_.Find(hover_id_) : nullptr;
-  if (hover_part_ == Part::kKeepOpen) {
-    label = place_.open_pinned ? L"棚を画面に留めています（押すと外す）"
-                               : L"棚を画面に留める（開いたままにする）";
-    color = kTeal;
-    font = font_small_;
-  } else if (hover_card != nullptr && hover_part_ == Part::kRedPin) {
-    label = hover_card->red_pin ? L"この棚に留めています（押すと外す）"
-                                : L"この棚に留める（再起動まで残ります）";
-    color = kRed;
-    font = font_small_;
-  } else if (hover_card != nullptr && hover_part_ == Part::kBluePin) {
-    if (hover_card->blue_pin) {
-      label = L"ずっと保存しています（押すと外す）";
-    } else if (!CanBluePin(WideToUtf8(TrimPinText(hover_card->text)))) {
-      label = L"改行がある文や長い文はずっと保存できません";
-    } else {
-      label = L"ずっと保存（設定に残り、変換候補にも出ます）";
-    }
-    color = kBlue;
-    font = font_small_;
-  } else if (hover_card != nullptr && hover_part_ == Part::kClose) {
-    label = L"閉じる";
-    font = font_small_;
-  } else if (hover_card != nullptr && hover_part_ == Part::kBody) {
-    label = L"クリックでコピー、ドラッグで貼り付け先へ";
-    font = font_small_;
-    color = kSubText;
-  } else {
-    label = L"コピー棚";
-    if (!model_.empty()) label += L"  " + std::to_wstring(model_.size());
-    if (!enabled_) label += L"（オフ）";
-  }
-  ::SelectObject(dc, font);
-  ::SetTextColor(dc, color);
+  const RECT close = HeaderCloseRect();
+  RECT text = {h.left + S(6), h.top, close.left - S(4), h.bottom};
+  std::wstring label = L"コピー棚";
+  if (!model_.empty()) label += L"  " + std::to_wstring(model_.size());
+  if (!enabled_) label += L"（オフ）";
+  ::SelectObject(dc, font_bold_);
+  ::SetTextColor(dc, kText);
+  RECT measure = text;
+  ::DrawTextW(dc, label.c_str(), static_cast<int>(label.size()), &measure,
+              DT_SINGLELINE | DT_LEFT | DT_NOPREFIX | DT_CALCRECT);
   ::DrawTextW(dc, label.c_str(), static_cast<int>(label.size()), &text,
               DT_SINGLELINE | DT_VCENTER | DT_LEFT | DT_END_ELLIPSIS |
                   DT_NOPREFIX);
-  const RECT keep = KeepOpenRect();
-  const bool hot = hover_part_ == Part::kKeepOpen;
-  DrawStandPin(dc, keep, unit,
-               (place_.open_pinned || hot) ? kTeal : kQuiet,
-               place_.open_pinned);
+  if (place_.open_pinned) {
+    // "棚を画面に留める" is on (right-click menu): said quietly.
+    RECT note = {measure.right + S(8), h.top, close.left - S(4), h.bottom};
+    if (note.right > note.left) {
+      const wchar_t* kNote = L"画面に留めています";
+      ::SelectObject(dc, font_small_);
+      ::SetTextColor(dc, kTeal);
+      ::DrawTextW(dc, kNote, -1, &note,
+                  DT_SINGLELINE | DT_VCENTER | DT_LEFT | DT_END_ELLIPSIS |
+                      DT_NOPREFIX);
+    }
+  }
+  // The close button, as on any window: red under the mouse.
+  const bool hot = hover_part_ == Part::kHeaderClose;
+  if (hot) DrawRound(dc, close, S(6), kCloseHot, kCloseHot);
+  DrawCross(dc, close, S(5), std::max(1, S(1) + S(1) / 2),
+            hot ? kWhite : kSubText);
 }
 
 void CopyShelf::DrawHint(HDC dc) {
@@ -2162,22 +2937,34 @@ void CopyShelf::DrawCard(HDC dc, int slot) {
   const int unit = std::max(1, S(1));
   const RECT r = SlotRect(slot);
   const bool hover = hover_id_ == card->id;
+  const bool editing = edit_ != nullptr && edit_id_ == card->id;
   RECT shadow = r;
   ::OffsetRect(&shadow, 0, S(kShadow));
   DrawRound(dc, shadow, S(kRadius), kShadowColor, kShadowColor);
-  DrawRound(dc, r, S(kRadius), hover ? kHoverBg : kWhite,
-            card->blue_pin ? Blend(kBorder, kBlue, 0.45)
-                           : (card->red_pin ? Blend(kBorder, kRed, 0.45)
-                                            : kBorder));
+  COLORREF border = kBorder;
+  if (editing) {
+    border = kBlue;
+  } else if (card->blue_pin) {
+    border = Blend(kBorder, kBlue, 0.45);
+  } else if (card->red_pin) {
+    border = Blend(kBorder, kRed, 0.45);
+  }
+  DrawRound(dc, r, S(kRadius), (hover && !editing) ? kHoverBg : kWhite,
+            border);
+
+  // The grip: the sign that the card can be dragged (and a click on it
+  // copies).
+  const bool hot_grip = hover && hover_part_ == Part::kGrip;
+  DrawGrip(dc, GripRect(slot), unit,
+           hot_grip ? kBlue : (hover ? kSubText : kQuiet));
 
   auto it = visuals_.find(card->id);
   const CardVisual* v = it == visuals_.end() ? nullptr : &it->second;
-  int left = r.left + S(12);
+  int left = r.left + S(kGripW) + S(2);
   if (card->kind == CardKind::kFiles && v != nullptr && v->icon != nullptr) {
     const int size = S(kIcon);
     const int top = r.top + (S(kCardH) - size) / 2;
-    ::DrawIconEx(dc, left - S(2), top, v->icon, size, size, 0, nullptr,
-                 DI_NORMAL);
+    ::DrawIconEx(dc, left, top, v->icon, size, size, 0, nullptr, DI_NORMAL);
     left += size + S(8);
   } else if (card->kind == CardKind::kImage && v != nullptr &&
              v->thumb != nullptr) {
@@ -2186,7 +2973,7 @@ void CopyShelf::DrawCard(HDC dc, int slot) {
                               static_cast<double>(box) / v->thumb_h);
     const int w = std::max(1, static_cast<int>(v->thumb_w * k));
     const int h = std::max(1, static_cast<int>(v->thumb_h * k));
-    const int x = left - S(4) + (box - w) / 2;
+    const int x = left + (box - w) / 2;
     const int y = r.top + (S(kCardH) - h) / 2;
     HDC mem = ::CreateCompatibleDC(dc);
     HGDIOBJ old = ::SelectObject(mem, v->thumb);
@@ -2195,10 +2982,11 @@ void CopyShelf::DrawCard(HDC dc, int slot) {
     ::StretchBlt(dc, x, y, w, h, mem, 0, 0, v->thumb_w, v->thumb_h, SRCCOPY);
     ::SelectObject(mem, old);
     ::DeleteDC(mem);
-    left += box + S(4);
+    left += box + S(8);
   }
+  if (editing) return;  // the edit box shows the text
 
-  const int right = RedPinRect(slot).left - S(2);
+  const int right = r.right - S(10);
   const int mid = r.top + S(kCardH) / 2;
   RECT title = {left, r.top + S(6), right, mid + S(2)};
   RECT sub = {left, mid + S(1), right, r.bottom - S(5)};
@@ -2206,45 +2994,51 @@ void CopyShelf::DrawCard(HDC dc, int slot) {
   std::wstring title_text;
   std::wstring sub_text;
   COLORREF sub_color = kSubText;
+  bool missing = false;
   switch (card->kind) {
     case CardKind::kText:
       title_text = MakeShelfPreview(card->text, 1, 120);
       if (title_text.empty()) title_text = L"（空白）";
-      if (card->blue_pin) {
-        sub_text = L"ずっと保存しています";
-        sub_color = kBlue;
-      } else if (card->red_pin) {
-        sub_text = L"この棚に留めています";
-        sub_color = kRed;
-      } else if (card->long_text) {
-        sub_text = L"長い文・" + std::to_wstring(card->text.size()) + L"文字";
-      } else {
-        sub_text = MakeShelfPreview(card->text, 2, 160);
-        const size_t nl = sub_text.find(L'\n');
-        sub_text = nl == std::wstring::npos
-                       ? std::to_wstring(card->text.size()) + L"文字"
-                       : sub_text.substr(nl + 1);
-      }
+      sub_text = card->long_text ? L"長い文・" +
+                                       std::to_wstring(card->text.size()) +
+                                       L"文字"
+                                 : std::to_wstring(card->text.size()) + L"文字";
       break;
     case CardKind::kFiles:
     case CardKind::kImage:
       if (v != nullptr) {
         title_text = v->title;
         sub_text = v->sub;
-        if (v->missing) sub_color = kWarnText;
-      }
-      if (card->red_pin && (v == nullptr || !v->missing)) {
-        sub_text = L"この棚に留めています・" + sub_text;
-        sub_color = kRed;
+        missing = v->missing;
+        if (missing) sub_color = kWarnText;
       }
       break;
   }
-  if (flash_id_ == card->id && !flash_text_.empty()) {
+  const std::wstring when = TimeLabel(*card);
+  if (!when.empty()) {
+    sub_text = sub_text.empty() ? when : sub_text + L" ・ " + when;
+  }
+  const bool flashing = flash_id_ == card->id && !flash_text_.empty();
+  if (flashing) {
     sub_text = flash_text_;
     sub_color = flash_ok_ ? kTeal : kWarnText;
+  } else {
+    // Pins, quietly: a small dot before the meta line (red = この棚に留める,
+    // blue = ずっと保存).
+    const int d = std::max(4, S(6));
+    const int dot_top = (sub.top + sub.bottom - d) / 2;
+    if (card->red_pin) {
+      DrawDot(dc, sub.left, dot_top, d, kRed);
+      sub.left += d + S(3);
+    }
+    if (card->blue_pin) {
+      DrawDot(dc, sub.left, dot_top, d, kBlue);
+      sub.left += d + S(3);
+    }
+    if (card->red_pin || card->blue_pin) sub.left += S(2);
   }
   ::SelectObject(dc, font_);
-  ::SetTextColor(dc, (v != nullptr && v->missing) ? kSubText : kText);
+  ::SetTextColor(dc, missing ? kSubText : kText);
   ::DrawTextW(dc, title_text.c_str(), static_cast<int>(title_text.size()),
               &title,
               DT_SINGLELINE | DT_VCENTER | DT_LEFT | DT_END_ELLIPSIS |
@@ -2254,55 +3048,92 @@ void CopyShelf::DrawCard(HDC dc, int slot) {
   ::DrawTextW(dc, sub_text.c_str(), static_cast<int>(sub_text.size()), &sub,
               DT_SINGLELINE | DT_VCENTER | DT_LEFT | DT_END_ELLIPSIS |
                   DT_NOPREFIX);
-
-  // Buttons: red pin, blue pin (text only), close. Quiet until the mouse is
-  // on the card, so that the shelf stays calm.
-  const bool hot_red = hover && hover_part_ == Part::kRedPin;
-  const bool hot_blue = hover && hover_part_ == Part::kBluePin;
-  const bool hot_close = hover && hover_part_ == Part::kClose;
-  if (card->red_pin || hover) {
-    DrawPushPin(dc, RedPinRect(slot), unit,
-                (card->red_pin || hot_red) ? kRed : kQuiet, card->red_pin);
-  }
-  if (card->kind == CardKind::kText && (card->blue_pin || hover)) {
-    DrawPushPin(dc, BluePinRect(slot), unit,
-                (card->blue_pin || hot_blue) ? kBlue : kQuiet,
-                card->blue_pin);
-  }
-  DrawCross(dc, CloseRect(slot), unit,
-            hot_close ? kText : (hover ? kQuiet : Blend(kQuiet, kWhite, 0.4)));
 }
 
-void CopyShelf::PaintPanel(HDC dc) {
-  const int w = panel_rect_.right - panel_rect_.left;
-  const int h = panel_rect_.bottom - panel_rect_.top;
-  if (w <= 0 || h <= 0) return;
-  HDC mem = ::CreateCompatibleDC(dc);
-  HBITMAP bmp = ::CreateCompatibleBitmap(dc, w, h);
-  HGDIOBJ old_bmp = ::SelectObject(mem, bmp);
-  HGDIOBJ old_font = ::SelectObject(mem, font_);
+void CopyShelf::DrawPanelContent(HDC dc, int w, int h) {
   RECT all = {0, 0, w, h};
   const COLORREF back = RGB(0xF7, 0xF8, 0xFB);
   HBRUSH brush = ::CreateSolidBrush(back);
-  ::FillRect(mem, &all, brush);
+  ::FillRect(dc, &all, brush);
   ::DeleteObject(brush);
-  DrawRound(mem, RECT{0, 0, w - 1, h - 1}, S(kRadius),
+  DrawRound(dc, RECT{0, 0, w - 1, h - 1}, S(kRadius),
             drag_over_ ? Blend(back, kGlow, 0.12) : back,
             drag_over_ ? kGlow : kBorder);
-  ::SetBkMode(mem, TRANSPARENT);
-  DrawHeader(mem);
+  ::SetBkMode(dc, TRANSPARENT);
+  DrawHeader(dc);
   if (visible_.empty()) {
-    DrawHint(mem);
-  } else {
-    for (int slot = 0; slot < static_cast<int>(visible_.size()); ++slot) {
-      DrawCard(mem, slot);
-    }
+    DrawHint(dc);
+    return;
   }
-  ::BitBlt(dc, 0, 0, w, h, mem, 0, 0, SRCCOPY);
+  const RECT body = BodyRect();
+  const int saved = ::SaveDC(dc);
+  ::IntersectClipRect(dc, body.left, body.top, body.right,
+                      body.bottom + S(kShadow));
+  for (int slot = 0; slot < static_cast<int>(visible_.size()); ++slot) {
+    const RECT r = SlotRect(slot);
+    if (r.bottom < body.top || r.top > body.bottom) continue;
+    DrawCard(dc, slot);
+  }
+  ::RestoreDC(dc, saved);
+  // A thin bar on the right when the cards scroll.
+  const int max_scroll = MaxScroll();
+  if (max_scroll > 0) {
+    const int track = body.bottom - body.top;
+    const int content = track + max_scroll;
+    const int bar = std::max(S(16), track * track / std::max(1, content));
+    const int top =
+        body.top + (track - bar) * scroll_ / std::max(1, max_scroll);
+    const RECT r = {w - S(6), top, w - S(3), top + bar};
+    DrawRound(dc, r, std::max(1, S(1)), kScrollBar, kScrollBar);
+  }
+}
+
+HBITMAP CopyShelf::RenderPanelBitmap(int w, int h) {
+  if (w <= 0 || h <= 0) return nullptr;
+  HDC screen = ::GetDC(nullptr);
+  HDC mem = ::CreateCompatibleDC(screen);
+  HBITMAP bmp = ::CreateCompatibleBitmap(screen, w, h);
+  ::ReleaseDC(nullptr, screen);
+  if (mem == nullptr || bmp == nullptr) {
+    if (bmp != nullptr) ::DeleteObject(bmp);
+    if (mem != nullptr) ::DeleteDC(mem);
+    return nullptr;
+  }
+  HGDIOBJ old_bmp = ::SelectObject(mem, bmp);
+  HGDIOBJ old_font = ::SelectObject(mem, font_);
+  DrawPanelContent(mem, w, h);
   ::SelectObject(mem, old_font);
   ::SelectObject(mem, old_bmp);
-  ::DeleteObject(bmp);
   ::DeleteDC(mem);
+  return bmp;
+}
+
+void CopyShelf::PaintPanel(HDC dc) {
+  RECT client = {};
+  ::GetClientRect(panel_, &client);
+  const int cw = client.right - client.left;
+  const int ch = client.bottom - client.top;
+  if (cw <= 0 || ch <= 0) return;
+  if (anim_ && anim_bitmap_ != nullptr) {
+    // Opening or closing: the picture of the whole shelf, made smaller.
+    HDC mem = ::CreateCompatibleDC(dc);
+    HGDIOBJ old = ::SelectObject(mem, anim_bitmap_);
+    ::SetStretchBltMode(dc, cw < anim_bitmap_w_ ? HALFTONE : COLORONCOLOR);
+    ::SetBrushOrgEx(dc, 0, 0, nullptr);
+    ::StretchBlt(dc, 0, 0, cw, ch, mem, 0, 0, anim_bitmap_w_, anim_bitmap_h_,
+                 SRCCOPY);
+    ::SelectObject(mem, old);
+    ::DeleteDC(mem);
+    return;
+  }
+  HBITMAP bmp = RenderPanelBitmap(PanelWidth(), PanelHeight());
+  if (bmp == nullptr) return;
+  HDC mem = ::CreateCompatibleDC(dc);
+  HGDIOBJ old = ::SelectObject(mem, bmp);
+  ::BitBlt(dc, 0, 0, PanelWidth(), PanelHeight(), mem, 0, 0, SRCCOPY);
+  ::SelectObject(mem, old);
+  ::DeleteDC(mem);
+  ::DeleteObject(bmp);
 }
 
 void CopyShelf::PaintHandle(HDC dc) {
@@ -2435,6 +3266,27 @@ void CopyShelf::OpenSettings() {
                             "--mode=config_dialog --config_tab=run_with_you");
 }
 
+// Shows |menu| at the mouse and returns the chosen command (0: none).
+UINT CopyShelf::TrackMenu(HMENU menu) {
+  // The menu needs the foreground to close when the user clicks elsewhere;
+  // give it back to the window that had it afterwards.
+  const HWND previous = ::GetForegroundWindow();
+  ::SetForegroundWindow(host_);
+  POINT pt;
+  ::GetCursorPos(&pt);
+  menu_open_ = true;
+  const UINT cmd = static_cast<UINT>(::TrackPopupMenuEx(
+      menu, TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON, pt.x, pt.y, host_,
+      nullptr));
+  menu_open_ = false;
+  ::PostMessageW(host_, WM_NULL, 0, 0);
+  if (previous != nullptr && previous != host_ && ::IsWindow(previous) &&
+      cmd != kCmdSettings) {
+    ::SetForegroundWindow(previous);
+  }
+  return cmd;
+}
+
 void CopyShelf::ShowMenu(bool from_tray) {
   HMENU menu = ::CreatePopupMenu();
   if (menu == nullptr) return;
@@ -2450,29 +3302,15 @@ void CopyShelf::ShowMenu(bool from_tray) {
     ::AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
   }
   add(kCmdKeepOpen, L"棚を画面に留める", place_.open_pinned, enabled_);
-  add(kCmdHome, L"元の場所（右下）に戻す", false, place_.has_position);
+  add(kCmdHome, L"元の場所（右下）に戻す", false,
+      place_.has_position || place_.has_panel_pos || place_.has_panel_size);
   add(kCmdCloseAll, L"カードをすべて閉じる", false, !model_.empty());
   ::AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
   add(kCmdToggle, L"コピー棚を使う", enabled_, true);
   add(kCmdSettings, L"設定を開く…", false, true);
 
-  // The menu needs the foreground to close when the user clicks elsewhere;
-  // give it back to the window that had it afterwards.
-  const HWND previous = ::GetForegroundWindow();
-  ::SetForegroundWindow(host_);
-  POINT pt;
-  ::GetCursorPos(&pt);
-  menu_open_ = true;
-  const UINT cmd = static_cast<UINT>(::TrackPopupMenuEx(
-      menu, TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON, pt.x, pt.y, host_,
-      nullptr));
-  menu_open_ = false;
-  ::PostMessageW(host_, WM_NULL, 0, 0);
+  const UINT cmd = TrackMenu(menu);
   ::DestroyMenu(menu);
-  if (previous != nullptr && previous != host_ && ::IsWindow(previous) &&
-      cmd != kCmdSettings) {
-    ::SetForegroundWindow(previous);
-  }
 
   switch (cmd) {
     case kCmdOpen:
@@ -2489,14 +3327,18 @@ void CopyShelf::ShowMenu(bool from_tray) {
       Layout();
       break;
     case kCmdHome: {
+      // The handle back to the bottom right, and the shelf next to it at
+      // its first size.
       const bool pinned = place_.open_pinned;
       place_ = ShelfPlace();
       place_.open_pinned = pinned;
+      scroll_ = 0;
       SavePlace();
       Layout();
       break;
     }
     case kCmdCloseAll:
+      EndEdit(false, /*relayout=*/false);
       model_.Clear();
       AfterModelChange();
       break;
@@ -2513,6 +3355,67 @@ void CopyShelf::ShowMenu(bool from_tray) {
       break;
     default:
       break;
+  }
+  UpdateTickTimer();
+}
+
+// The right-click menu of a card: what the pins and the × on the card used
+// to do.
+void CopyShelf::ShowCardMenu(uint64_t id) {
+  const ShelfCard* card = model_.Find(id);
+  if (card == nullptr) return;
+  HMENU menu = ::CreatePopupMenu();
+  if (menu == nullptr) return;
+  const auto add = [menu](UINT cmd, const wchar_t* text, bool enabled) {
+    ::AppendMenuW(menu, MF_STRING | (enabled ? 0 : MF_GRAYED), cmd, text);
+  };
+  add(kCmdCardCopy, L"コピーする", true);
+  if (CanEdit(*card)) add(kCmdCardEdit, L"書き換える", true);
+  ::AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+  add(kCmdCardRed, card->red_pin ? L"留めるのをやめる" : L"この棚に留める",
+      true);
+  if (card->kind == CardKind::kText) {
+    if (card->blue_pin) {
+      add(kCmdCardBlue, L"ずっと保存をやめる", true);
+    } else if (CanBluePin(WideToUtf8(TrimPinText(card->text)))) {
+      add(kCmdCardBlue, L"ずっと保存（コピー候補にも出す）", true);
+    } else {
+      add(kCmdCardBlue, L"ずっと保存（改行のある文や長い文はできません）",
+          false);
+    }
+  }
+  ::AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+  add(kCmdCardRemove, L"消す", true);
+
+  hover_id_ = id;
+  hover_part_ = Part::kNone;
+  ::InvalidateRect(panel_, nullptr, FALSE);
+  const UINT cmd = TrackMenu(menu);
+  ::DestroyMenu(menu);
+  // The card may have gone while the menu was open (pushed out by a copy).
+  if (model_.Find(id) != nullptr) {
+    switch (cmd) {
+      case kCmdCardCopy:
+        ActivateCard(id);
+        break;
+      case kCmdCardEdit:
+        StartEdit(id, nullptr);
+        break;
+      case kCmdCardRed:
+        ToggleRedPin(id);
+        break;
+      case kCmdCardBlue:
+        ToggleBluePin(id);
+        break;
+      case kCmdCardRemove:
+        RemoveCard(id);
+        break;
+      default:
+        break;
+    }
+  }
+  if (open_ && retract_at_ != 0) {
+    retract_at_ = std::max(retract_at_, ::GetTickCount64() + kLeaveDelayMs);
   }
   UpdateTickTimer();
 }
@@ -2546,6 +3449,9 @@ LRESULT CopyShelf::OnHost(UINT msg, WPARAM wp, LPARAM lp) {
           break;
         case kTimerDownloads:
           CheckDownloads();
+          break;
+        case kTimerAnim:
+          OnAnim();
           break;
         default:
           break;
@@ -2689,10 +3595,25 @@ LRESULT CopyShelf::OnHandle(UINT msg, WPARAM wp, LPARAM lp) {
   return ::DefWindowProcW(handle_, msg, wp, lp);
 }
 
+namespace {
+const wchar_t* ZoneCursor(int zone) {
+  const bool h = (zone & (kZoneLeft | kZoneRight)) != 0;
+  const bool v = (zone & (kZoneTop | kZoneBottom)) != 0;
+  if (h && v) {
+    const bool main_diagonal = ((zone & kZoneLeft) && (zone & kZoneTop)) ||
+                               ((zone & kZoneRight) && (zone & kZoneBottom));
+    return main_diagonal ? IDC_SIZENWSE : IDC_SIZENESW;
+  }
+  return h ? IDC_SIZEWE : IDC_SIZENS;
+}
+}  // namespace
+
 LRESULT CopyShelf::OnPanel(UINT msg, WPARAM wp, LPARAM lp) {
   switch (msg) {
     case WM_MOUSEACTIVATE:
-      return MA_NOACTIVATE;
+      // Only while a card is being edited may the shelf be activated (it
+      // needs the keyboard then).
+      return edit_ != nullptr ? MA_ACTIVATE : MA_NOACTIVATE;
     case WM_ERASEBKGND:
       return 1;
     case WM_PAINT: {
@@ -2702,10 +3623,54 @@ LRESULT CopyShelf::OnPanel(UINT msg, WPARAM wp, LPARAM lp) {
       ::EndPaint(panel_, &ps);
       return 0;
     }
+    case WM_CTLCOLOREDIT:
+      if (edit_ != nullptr && reinterpret_cast<HWND>(lp) == edit_) {
+        HDC dc = reinterpret_cast<HDC>(wp);
+        ::SetTextColor(dc, kText);
+        ::SetBkColor(dc, kWhite);
+        return reinterpret_cast<LRESULT>(edit_brush_);
+      }
+      break;
+    case WM_SETCURSOR: {
+      if (reinterpret_cast<HWND>(wp) != panel_ || LOWORD(lp) != HTCLIENT) {
+        break;  // the edit box sets its own (I-beam) cursor
+      }
+      const wchar_t* cursor = IDC_ARROW;
+      POINT pt;
+      if (!anim_ && ::GetCursorPos(&pt)) {
+        ::ScreenToClient(panel_, &pt);
+        const Hit hit = HitTest(pt);
+        switch (hit.part) {
+          case Part::kResize:
+            cursor = ZoneCursor(hit.zone);
+            break;
+          case Part::kHeader:
+          case Part::kBackground:
+            cursor = IDC_SIZEALL;  // drag to move the shelf
+            break;
+          case Part::kGrip:
+          case Part::kBody:
+            cursor = IDC_HAND;  // drag out, or click to copy
+            break;
+          case Part::kText:
+            cursor = IDC_IBEAM;  // click to edit
+            break;
+          default:
+            break;
+        }
+      }
+      ::SetCursor(::LoadCursorW(nullptr, cursor));
+      return TRUE;
+    }
     case WM_MOUSEMOVE: {
+      if (anim_) return 0;
       if (!panel_tracking_) {
         TRACKMOUSEEVENT tme = {sizeof(tme), TME_LEAVE, panel_, 0};
         panel_tracking_ = ::TrackMouseEvent(&tme) != FALSE;
+      }
+      if (panel_drag_ != PanelDrag::kNone) {
+        UpdatePanelDrag();
+        return 0;
       }
       const POINT pt = {static_cast<short>(LOWORD(lp)),
                         static_cast<short>(HIWORD(lp))};
@@ -2718,7 +3683,11 @@ LRESULT CopyShelf::OnPanel(UINT msg, WPARAM wp, LPARAM lp) {
         ::InvalidateRect(panel_, nullptr, FALSE);
       }
       StartFade();
-      if (down_id_ != 0 && down_part_ == Part::kBody && !in_drag_) {
+      // A press that moves starts the drag out, from anywhere on the card
+      // (never an edit).
+      if (down_id_ != 0 && !in_drag_ &&
+          (down_part_ == Part::kGrip || down_part_ == Part::kText ||
+           down_part_ == Part::kBody)) {
         const int dx = std::abs(pt.x - down_pt_.x);
         const int dy = std::abs(pt.y - down_pt_.y);
         if (dx > ::GetSystemMetrics(SM_CXDRAG) ||
@@ -2737,20 +3706,40 @@ LRESULT CopyShelf::OnPanel(UINT msg, WPARAM wp, LPARAM lp) {
       }
       StartFade();
       return 0;
+    case WM_MOUSEWHEEL: {
+      if (anim_ || MaxScroll() == 0) return 0;
+      if (edit_ != nullptr) EndEdit(true);
+      const int delta = GET_WHEEL_DELTA_WPARAM(wp);
+      SetScroll(scroll_ - delta * (S(kCardH) + S(kGap)) / WHEEL_DELTA);
+      return 0;
+    }
     case WM_LBUTTONDOWN: {
+      if (anim_) return 0;
+      // A click anywhere on the shelf outside the edit box saves the edit.
+      if (edit_ != nullptr) EndEdit(true);
       const POINT pt = {static_cast<short>(LOWORD(lp)),
                         static_cast<short>(HIWORD(lp))};
       const Hit hit = HitTest(pt);
+      if (hit.part == Part::kResize) {
+        BeginPanelDrag(PanelDrag::kResize, hit.zone);
+        return 0;
+      }
+      if (hit.part == Part::kHeader || hit.part == Part::kBackground) {
+        BeginPanelDrag(PanelDrag::kMove, 0);
+        return 0;
+      }
       const ShelfCard* card = CardAtSlot(hit.slot);
       down_part_ = hit.part;
       down_id_ = card == nullptr ? 0 : card->id;
       down_pt_ = pt;
-      if (hit.part != Part::kNone && hit.part != Part::kHeader) {
-        ::SetCapture(panel_);
-      }
+      if (hit.part != Part::kNone) ::SetCapture(panel_);
       return 0;
     }
     case WM_LBUTTONUP: {
+      if (panel_drag_ != PanelDrag::kNone) {
+        EndPanelDrag();
+        return 0;
+      }
       if (::GetCapture() == panel_) ::ReleaseCapture();
       const POINT pt = {static_cast<short>(LOWORD(lp)),
                         static_cast<short>(HIWORD(lp))};
@@ -2761,44 +3750,50 @@ LRESULT CopyShelf::OnPanel(UINT msg, WPARAM wp, LPARAM lp) {
       const uint64_t down_id = down_id_;
       down_id_ = 0;
       down_part_ = Part::kNone;
-      if (hit.part != part) return 0;
-      if (part == Part::kKeepOpen) {
-        place_.open_pinned = !place_.open_pinned;
-        SavePlace();
-        if (!place_.open_pinned) {
-          retract_at_ = ::GetTickCount64() + kLeaveDelayMs;
-          open_reason_ = OpenReason::kHover;
-        }
-        Layout();
-        UpdateTickTimer();
+      if (anim_ || hit.part != part) return 0;
+      if (part == Part::kHeaderClose) {
+        CloseFromButton();
         return 0;
       }
       if (id == 0 || id != down_id) return 0;
       switch (part) {
+        case Part::kGrip:
         case Part::kBody:
-          ActivateCard(id);
+          ActivateCard(id);  // copy
           break;
-        case Part::kRedPin:
-          model_.SetRedPin(id, !card->red_pin);
-          AfterModelChange();
-          break;
-        case Part::kBluePin:
-          ToggleBluePin(id);
-          break;
-        case Part::kClose:
-          model_.Remove(id);
-          AfterModelChange();
+        case Part::kText:
+          StartEdit(id, &pt);
           break;
         default:
           break;
       }
       return 0;
     }
-    case WM_RBUTTONUP:
-      ShowMenu(false);
+    case WM_CAPTURECHANGED:
+      if (panel_drag_ != PanelDrag::kNone &&
+          reinterpret_cast<HWND>(lp) != panel_) {
+        EndPanelDrag();
+      }
+      return 0;
+    case WM_RBUTTONUP: {
+      if (anim_ || panel_drag_ != PanelDrag::kNone) return 0;
+      if (edit_ != nullptr) EndEdit(true);
+      const POINT pt = {static_cast<short>(LOWORD(lp)),
+                        static_cast<short>(HIWORD(lp))};
+      const Hit hit = HitTest(pt);
+      const ShelfCard* card = CardAtSlot(hit.slot);
+      if (card != nullptr) {
+        ShowCardMenu(card->id);
+      } else {
+        ShowMenu(false);
+      }
+      return 0;
+    }
+    case kEditDoneMessage:
+      if (edit_ != nullptr && lp == edit_serial_) EndEdit(wp != 0);
       return 0;
     case WM_DPICHANGED:
-      Layout();
+      if (panel_drag_ == PanelDrag::kNone) Layout();
       return 0;
     default:
       break;

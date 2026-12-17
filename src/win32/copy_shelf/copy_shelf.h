@@ -1,13 +1,18 @@
 // sakiyomi copy shelf (コピー棚): a thin handle at a screen edge that opens
 // into a small always-on-top shelf of what was just copied (text, files and
 // images), and of new downloads when that setting is on. Cards can be dragged
-// into any app, clicked to put them on the clipboard again, pinned (red: until
-// restart, blue: saved as a コピー候補) or closed.
+// into any app (from anywhere on the card), copied again (a click on the grip
+// at their left, or on a file / picture card), edited in place (a click on the
+// text of a text card) and, from their right-click menu, pinned (red: until
+// restart, blue: saved as a コピー候補) or removed. The shelf can be moved by
+// its header and resized by its edges; it grows out of the handle and shrinks
+// back into it.
 //
 // Runs in its own light process, "mozc_broker.exe --mode=copy_shelf",
-// started at logon. Never takes the keyboard focus; hidden while a full-screen
-// app is in front. Settings: run_with_you_copy_shelf,
-// run_with_you_copy_shelf_seconds, run_with_you_copy_shelf_downloads.
+// started at logon. Takes the keyboard focus only while a card is being
+// edited; hidden while a full-screen app is in front. Settings:
+// run_with_you_copy_shelf, run_with_you_copy_shelf_seconds,
+// run_with_you_copy_shelf_downloads.
 
 #ifndef MOZC_WIN32_COPY_SHELF_COPY_SHELF_H_
 #define MOZC_WIN32_COPY_SHELF_COPY_SHELF_H_
