@@ -205,22 +205,6 @@ void AddWord(std::unordered_map<std::string, double>* words,
   }
 }
 
-double BestKanji(absl::string_view value,
-                 const std::unordered_map<std::string, double>& evidence) {
-  double best = 0.0;
-  if (evidence.empty()) return best;
-  for (size_t i = 0; i < value.size();) {
-    const unsigned char c = static_cast<unsigned char>(value[i]);
-    const size_t len = CharLen(c);
-    if (len == 3 && i + 3 <= value.size() && c >= 0xE4 && c <= 0xE9) {
-      const auto it = evidence.find(std::string(value.substr(i, 3)));
-      if (it != evidence.end()) best = std::max(best, it->second);
-    }
-    i += len;
-  }
-  return best;
-}
-
 int64_t NowSecondsOf(int64_t now_ms) { return now_ms / 1000; }
 
 }  // namespace
@@ -234,10 +218,10 @@ TopicContext::Words TopicContext::MergeWords(const Sources& sources) {
   absl::string_view far = sources.field_text.substr(
       0, sources.field_text.size() - near.size());
   far = LastChars(far, kFieldFarChars);
-  for (const std::string& w : TopicMemory::ExtractWords(far)) {
+  for (const std::string& w : RecentTypedText::TopicWords(far)) {
     AddWord(&merged, w, kFieldFarWeight);
   }
-  for (const std::string& w : TopicMemory::ExtractWords(near)) {
+  for (const std::string& w : RecentTypedText::TopicWords(near)) {
     AddWord(&merged, w, kFieldNearWeight);
   }
   // 2. モジレコ, 3. TopicMemory.
@@ -258,6 +242,10 @@ TopicContext::Evidence TopicContext::Build(const Sources& sources) {
   evidence.legacy = TopicClusters::BuildEvidence(sources.memory);
   const Words merged = MergeWords(sources);
   evidence.all = TopicClusters::BuildEvidence(merged);
+  for (const auto& [word, weight] : merged) {
+    const TopicClusters::Ids ids = TopicClusters::Lookup(word);
+    if (ids.fine >= 0) ++evidence.fine_words[ids.fine];
+  }
   evidence.words.insert(merged.begin(), merged.end());
   return evidence;
 }
@@ -276,24 +264,31 @@ double TopicContext::Strength(absl::string_view value,
                               const Evidence& evidence) {
   if (value.empty() || evidence.all.empty()) return 0.0;
   double cluster = 0.0;
+  int support = 0;
   const TopicClusters::Ids ids = TopicClusters::Lookup(value);
   if (ids.fine >= 0) {
     const auto f = evidence.all.fine.find(ids.fine);
     if (f != evidence.all.fine.end()) cluster = f->second;
-    const auto c = evidence.all.coarse.find(ids.coarse);
-    if (c != evidence.all.coarse.end()) {
-      cluster = std::max(cluster, kCoarseFactor * c->second);
-    }
+    const auto n = evidence.fine_words.find(ids.fine);
+    if (n != evidence.fine_words.end()) support = n->second;
   }
-  cluster =
-      std::max(cluster, kKanjiFactor * BestKanji(value, evidence.all.kanji));
   double clue = 0.0;
+  double best_clue = 0.0;
   for (const Clue& c : kClues) {
     if (value != c.target) continue;
     const auto it = evidence.words.find(c.clue);
-    if (it != evidence.words.end()) clue += c.weight * it->second;
+    if (it == evidence.words.end()) continue;
+    const double w = c.weight * it->second;
+    clue += w;
+    best_clue = std::max(best_clue, w);
+    // A clue word of the same cluster is already counted.
+    if (ids.fine < 0 || TopicClusters::Lookup(c.clue).fine != ids.fine) {
+      ++support;
+    }
   }
-  return cluster + clue;
+  if (support >= kMinSupport) return cluster + clue;
+  // One word alone: only a strong clue.
+  return best_clue >= kMinStrength ? best_clue : 0.0;
 }
 
 // static

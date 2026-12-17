@@ -1290,26 +1290,32 @@ conversion (`PreferTopicHomophones`) and live prediction
 
 - A word typed several times counts 1 - prod(1 - w). Kanji runs of 3+ chars
   that are not in the cluster table are split into known words (設定画面 ->
-  設定 + 画面).
-- Strength of a candidate = max(same fine cluster, 0.5 x same coarse cluster,
-  0.5 x shared kanji) + sum of clue words x weight. Clue table (small,
-  hand-written, `kClues` in `topic_context.cc`): 公演 (ライブ, コンサート, 武道館,
-  舞台, 劇場, 演劇, 千秋楽 1.0; ツアー, バンド 0.8; チケット 0.7; 音楽 0.6), 講演
-  (セミナー, 講師, 登壇, 基調, 聴講, 演題 1.0; 学会 0.8), 公園 (遊具, 砂場, ブランコ
-  1.0; 噴水 0.8; 花見 0.7; ベンチ 0.6), 機械 (部品, 設備, ロボット, モーター 0.8;
-  故障, エンジン 0.7), 機会 (チャンス, 貴重, 絶好 1.0; 面接, 交流 0.7; 発表, 会議
-  0.6), 機能 (搭載, 実装 1.0; 不具合, バグ, アップデート 0.8; 設定, アプリ 0.7).
+  設定 + 画面). Names before さん / くん / ちゃん / 様 (not 仕様, 同様, 模様...) are
+  left out: they say who, not what about.
+- Strength of a candidate = weights of the words of its fine cluster + clue
+  words x their weight. It counts only when at least 2 distinct words back it
+  (cluster words and clue words together), or when one clue word alone
+  reaches 0.9 (ライブ just typed -> 公演). One word of the same cluster, shared
+  kanji or the same coarse cluster are not enough for the new sources (in a
+  long unrelated text they swapped names and common words: 小川 -> 緒川,
+  ちょっと -> 一寸); those stay only in the old topic-memory rule. Clue table
+  (small, hand-written, `kClues` in `topic_context.cc`): 公演 (ライブ, コンサート,
+  武道館, 舞台, 劇場, 演劇, 千秋楽 1.0; ツアー, バンド 0.8; チケット 0.7; 音楽 0.6),
+  講演 (セミナー, 講師, 登壇, 基調, 聴講, 演題 1.0; 学会 0.8), 公園 (遊具, 砂場,
+  ブランコ 1.0; 噴水 0.8; 花見 0.7; ベンチ 0.6), 機械 (部品, 設備, ロボット, モーター
+  0.8; 故障, エンジン 0.7), 機会 (チャンス, 貴重, 絶好 1.0; 面接, 交流 0.7; 発表,
+  会議 0.6), 機能 (搭載, 実装 1.0; 不具合, バグ, アップデート 0.8; 設定, アプリ 0.7).
 - Bonus = 3000 x strength when strength >= 0.9, at most 4500, only among
   candidates of the same reading; the final bonus is the larger of this and the
-  old topic-memory rule, so everything that worked before still works. A
-  single weak word (チケット alone, 音楽 alone, the same coarse topic only)
-  is not enough; neutral sentences (よろしくお願いします, いい天気ですね, ...)
-  give no bonus.
+  old topic-memory rule, so everything that worked before still works.
+  Neutral sentences (よろしくお願いします, いい天気ですね, ...) give no bonus.
 - 昨日 at the start of a past sentence: きのうは / きのうも / きのう、 at the
   start of a sentence whose rest ends in た (きのうはいそがしかった) puts 昨日
   first (bonus 2500, `PreferTimeWords`) unless the topic clearly points at
-  another homophone (機能 after 設定 / オプション). The dictionary alone prefers
-  機能は by about 770.
+  another homophone (機能 after 設定 / オプション: きのうはつかえなかった ->
+  機能は). Before an adjective in the past (…かった, not …なかった) the day wins
+  even then (設定の話のあとでも きのうはいそがしかった -> 昨日は). The dictionary
+  alone prefers 機能は by about 770.
 - Junk: commits inside one key / command are held back and only the final
   result of the command goes to the topic memory (`ScopedTopicRecordGate` in
   `Session::SendKey`, `SendCommand`, `Commit`); a commit in a private field

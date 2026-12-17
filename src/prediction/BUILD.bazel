@@ -1080,7 +1080,9 @@ mozc_cc_test(
     srcs = ["recent_typed_text_test.cc"],
     deps = [
         ":recent_typed_text",
+        ":topic_memory",
         "//testing:gunit_main",
+        "@com_google_absl//absl/strings:string_view",
     ],
 )
 

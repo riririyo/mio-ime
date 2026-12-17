@@ -86,7 +86,11 @@ const std::vector<std::string> kKikai = {"機械", "機会", "器械"};
 const std::vector<std::string> kKinou = {"機能", "昨日", "帰納"};
 
 TEST(TopicContextTest, FieldTextPointsAtTheRightHomophone) {
-  EXPECT_EQ(Winner(FromField("犬と散歩してきた。"), kKouen), "公園");
+  // 公園 is the dictionary's first choice anyway; 散歩 alone (one word of
+  // its cluster) gives no bonus, 散歩 and 公園 together do.
+  EXPECT_EQ(Winner(FromField("犬と散歩してきた。"), kKouen), "");
+  EXPECT_EQ(Winner(FromField("犬と公園を散歩してきた。"), kKouen), "公園");
+  EXPECT_EQ(Winner(FromField("公園の遊具で遊んだ。"), kKouen), "公園");
   EXPECT_EQ(Winner(FromField("昨日のライブ最高だった。チケット取れてよかった。"),
                    kKouen),
             "公演");
@@ -119,6 +123,24 @@ TEST(TopicContextTest, OneWeakWordIsNotEnough) {
   EXPECT_GT(TopicContext::Bonus("公演", FromField("音楽とチケット")), 0);
   // The same coarse topic only (天気 and 公園) is not enough either.
   EXPECT_EQ(TopicContext::Bonus("公園", FromField("天気")), 0);
+}
+
+// Ordinary text before the cursor that is about something else must not
+// swap a homophone: one word of a cluster, shared kanji or the same coarse
+// topic are not enough, and names say who, not what about.
+TEST(TopicContextTest, UnrelatedTextDoesNotSwap) {
+  const TopicContext::Evidence evidence = FromField(
+      "柳沢さんは今日お休み。上田さんと話す。千葉さんが来ました。"
+      "高木さんに電話した。山本さんはちょっと遅れる。小川さんは出張です。"
+      "今週は雨が多い。一日中家にいた。何度も同じことを言う。");
+  for (const char* v : {"緒川", "植田", "高城", "山下", "千葉山", "週間",
+                        "一寸", "何処", "日日", "感心", "正確", "提示"}) {
+    EXPECT_EQ(TopicContext::Bonus(v, evidence), 0) << v;
+  }
+  // Names before an honorific are not topic words at all.
+  for (const char* name : {"柳沢", "上田", "千葉", "高木", "山本", "小川"}) {
+    EXPECT_EQ(evidence.words.count(name), 0u) << name;
+  }
 }
 
 TEST(TopicContextTest, OtherApplicationsAndOldTextCountLess) {

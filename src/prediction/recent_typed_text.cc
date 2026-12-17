@@ -31,6 +31,7 @@
 #include "prediction/recent_typed_text.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -151,7 +152,7 @@ void RecentTypedText::Replace(std::vector<Piece> pieces, int64_t retention_ms) {
     s.time_ms = it->time_ms;
     s.app = NormalizeApp(it->app);
     s.chars = n;
-    s.words = TopicMemory::ExtractWords(text);
+    s.words = TopicWords(text);
     s.text = std::move(text);
     chars += n;
     kept.push_back(std::move(s));
@@ -161,6 +162,66 @@ void RecentTypedText::Replace(std::vector<Piece> pieces, int64_t retention_ms) {
   enabled_ = true;
   retention_ms_ = retention_ms;
   pieces_ = std::move(kept);
+}
+
+// static
+std::vector<std::string> RecentTypedText::TopicWords(absl::string_view text) {
+  static constexpr absl::string_view kHonorifics[] = {"さん", "くん", "ちゃん",
+                                                      "様"};
+  // ...but not the 様 of 仕様, 同様, 模様, 多様, 一様, 異様, 文様, 紋様, 有様.
+  static constexpr absl::string_view kSamaWords = "仕同模多一異文紋有";
+  // Byte offsets of the characters.
+  std::vector<size_t> off;
+  for (size_t i = 0; i < text.size();) {
+    off.push_back(i);
+    const unsigned char c = static_cast<unsigned char>(text[i]);
+    i += c < 0x80 ? 1 : c < 0xE0 ? 2 : c < 0xF0 ? 3 : 4;
+  }
+  const size_t n = off.size();
+  off.push_back(text.size());
+  const auto is_name_char = [&](size_t k) {
+    const absl::string_view ch = text.substr(off[k], off[k + 1] - off[k]);
+    if (ch.size() == 3) {
+      const unsigned char b0 = static_cast<unsigned char>(ch[0]);
+      const unsigned char b1 = static_cast<unsigned char>(ch[1]);
+      if (b0 >= 0xE4 && b0 <= 0xE9) return true;  // kanji
+      if (b0 == 0xE3 && (b1 == 0x82 || b1 == 0x83)) {
+        // katakana (ァ..ヺ, ー), not hiragana
+        const unsigned char b2 = static_cast<unsigned char>(ch[2]);
+        const int code = ((b0 & 0x0F) << 12) | ((b1 & 0x3F) << 6) | (b2 & 0x3F);
+        return (code >= 0x30A1 && code <= 0x30FA) || code == 0x30FC;
+      }
+      return false;
+    }
+    return ch.size() == 1 && std::isalpha(static_cast<unsigned char>(ch[0]));
+  };
+  std::vector<bool> drop(n, false);
+  bool any = false;
+  for (size_t k = 1; k < n; ++k) {
+    const absl::string_view rest = text.substr(off[k]);
+    bool honorific = false;
+    for (const absl::string_view h : kHonorifics) {
+      if (rest.substr(0, h.size()) == h) honorific = true;
+    }
+    if (!honorific || !is_name_char(k - 1)) continue;
+    if (rest.substr(0, 3) == "様") {
+      const absl::string_view before = text.substr(off[k - 1], off[k] - off[k - 1]);
+      if (kSamaWords.find(before) != absl::string_view::npos) continue;
+    }
+    for (size_t j = k; j > 0 && is_name_char(j - 1); --j) drop[j - 1] = true;
+    any = true;
+  }
+  if (!any) return TopicMemory::ExtractWords(text);
+  std::string kept;
+  kept.reserve(text.size());
+  for (size_t k = 0; k < n; ++k) {
+    if (drop[k]) {
+      kept.push_back(' ');
+    } else {
+      kept.append(text.substr(off[k], off[k + 1] - off[k]));
+    }
+  }
+  return TopicMemory::ExtractWords(kept);
 }
 
 void RecentTypedText::Disable() {

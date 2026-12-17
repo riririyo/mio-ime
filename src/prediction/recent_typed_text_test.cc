@@ -30,12 +30,14 @@
 
 #include "prediction/recent_typed_text.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "absl/strings/string_view.h"
+#include "prediction/topic_memory.h"
 #include "testing/gunit.h"
 
 namespace mozc::prediction {
@@ -215,6 +217,24 @@ TEST(RecentTypedTextTest, RecentTextIsSameAppRecentAndWithoutTheField) {
   // At most max_chars characters, newest kept.
   EXPECT_EQ(text.RecentText(kNow, "a.exe", 5, ""), "交換した。");
   EXPECT_EQ(text.RecentText(kNow, "", 100, ""), "");
+}
+
+TEST(RecentTypedTextTest, TopicWordsLeaveOutNames) {
+  const auto words = [](absl::string_view text) {
+    return RecentTypedText::TopicWords(text);
+  };
+  const auto plain = [](absl::string_view text) {
+    return TopicMemory::ExtractWords(text);
+  };
+  EXPECT_EQ(words("小川さんと会議の資料を作った"), plain("と会議の資料を作った"));
+  EXPECT_EQ(words("田中様、仕様書を送ります"), plain("、仕様書を送ります"));
+  EXPECT_EQ(words("仕様が変わった"), plain("仕様が変わった"));
+  EXPECT_EQ(words("マイクくんとライブに行った"), plain("とライブに行った"));
+  EXPECT_EQ(words("工場の機械が止まった"), plain("工場の機械が止まった"));
+  // The name is gone, the topic stays.
+  const std::vector<std::string> w = words("小川さんと会議の資料を作った");
+  EXPECT_EQ(std::count(w.begin(), w.end(), "小川"), 0);
+  EXPECT_EQ(std::count(w.begin(), w.end(), "会議"), 1);
 }
 
 }  // namespace

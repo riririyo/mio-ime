@@ -61,7 +61,7 @@ done
 # colloquial set types into one long document, so Zenz gets up to N characters
 # of what came before. Zenz request latency (median / p95) and accuracy.
 LAT="$RAW.lat"
-for left in ${SAKIYOMI_ZENZ_LEFT_SWEEP:-24 100}; do
+for left in ${SAKIYOMI_ZENZ_LEFT_SWEEP:-24 48 100}; do
   for spec in own:$D/conv_set.tsv colloquial_test:$D/conv_colloquial.tsv; do
     name=${spec%%:*}; file=${spec#*:}
     prof=$(mktemp -d)

@@ -130,6 +130,11 @@ class RecentTypedText {
                          size_t max_chars,
                          absl::string_view field_text) const;
 
+  // The topic words of `text`: TopicMemory::ExtractWords, without the names
+  // before さん / くん / ちゃん / 様 (小川さん, 田中様; not 仕様): a name says who,
+  // not what about, and names of one cluster would swap other names.
+  static std::vector<std::string> TopicWords(absl::string_view text);
+
   // "C:\\Apps\\Slack.EXE " -> "slack.exe"
   static std::string NormalizeApp(absl::string_view app);
 

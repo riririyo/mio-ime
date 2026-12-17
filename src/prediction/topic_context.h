@@ -73,6 +73,7 @@ class TopicContext {
   struct Evidence {
     TopicEvidence legacy;  // TopicMemory only (the rule before)
     TopicEvidence all;     // every source
+    std::unordered_map<int, int> fine_words;  // distinct words per cluster
     std::unordered_map<std::string, double> words;  // every source
     bool empty() const { return legacy.empty() && all.empty(); }
   };
@@ -84,20 +85,23 @@ class TopicContext {
   static constexpr double kFieldNearWeight = 1.0;
   static constexpr double kFieldFarWeight = 0.8;
 
-  // Strength of the evidence for a homophone:
-  //   max(same fine cluster, kCoarseFactor * same coarse cluster,
-  //       kKanjiFactor * shared kanji) + clues.
-  // At kMinStrength or more it gets kBonusPerStrength per unit (at most
-  // kMaxBonus) off its cost.
-  static constexpr double kCoarseFactor = 0.5;
-  static constexpr double kKanjiFactor = 0.5;
+  // Strength of the evidence for a homophone: the weights of the words of
+  // its fine topic cluster plus the clue words (kClues) times their weight.
+  // It counts only when at least kMinSupport distinct words back it, or one
+  // clue word alone reaches kMinStrength: one word of the same cluster in an
+  // unrelated sentence must not swap a homophone. Shared kanji and the coarse
+  // cluster are left to the older topic-memory rule (they swapped too much in
+  // long unrelated text). At kMinStrength or more the homophone gets
+  // kBonusPerStrength per unit (at most kMaxBonus) off its cost.
+  static constexpr int kMinSupport = 2;
   static constexpr double kMinStrength = 0.9;
   static constexpr int kBonusPerStrength = 3000;
   static constexpr int kMaxBonus = 4500;
 
   // Words of every source, each with its strongest weight. A long kanji run
   // that is not a known word ("設定画面") also gives the known words in it
-  // ("設定", "画面").
+  // ("設定", "画面"). Names before さん / くん / ちゃん / 様 are left out
+  // of the field text (RecentTypedText::TopicWords).
   static Words MergeWords(const Sources& sources);
   static Evidence Build(const Sources& sources);
 
