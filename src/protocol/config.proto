@@ -373,6 +373,19 @@ message Config {
   // settings dialog): a copy only goes on the shelf; the handle's count goes
   // up and glows, and the shelf stays closed. Off: the shelf opens on a copy.
   optional bool run_with_you_copy_shelf_stay_closed = 1102 [default = false];
+  // Round 16 (each can be turned off in the settings dialog):
+  // "検索欄を出す": the search box under the shelf's header (also finds
+  // text in pictures, read with Windows' OCR in the background).
+  optional bool run_with_you_copy_shelf_search = 1111 [default = true];
+  // "画面から取るボタンを出す": the header button that reads the text in a
+  // dragged part of the screen and puts it on the shelf.
+  optional bool run_with_you_copy_shelf_screen_text = 1112 [default = true];
+  // "まとめて貼る": choosing several text cards (the circle at the left,
+  // Ctrl / Shift + click) and pasting them together.
+  optional bool run_with_you_copy_shelf_multi_paste = 1113 [default = true];
+  // "定型文": the card menu's 「定型文にする」 and the blanks ({名前}) filled
+  // in when it is used.
+  optional bool run_with_you_copy_shelf_templates = 1114 [default = true];
 
   // sakiyomi 標準変換: switched from the language bar (the あ / A
   // menu). While on, the converter works like a plain IME: the sakiyomi

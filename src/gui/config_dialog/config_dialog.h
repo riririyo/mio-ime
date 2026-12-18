@@ -177,6 +177,10 @@ class ConfigDialog : public QDialog, private Ui::ConfigDialog {
   QCheckBox* rwy_copy_shelf_ = nullptr;
   QCheckBox* rwy_copy_shelf_downloads_ = nullptr;
   QCheckBox* rwy_copy_shelf_stay_closed_ = nullptr;
+  QCheckBox* rwy_copy_shelf_search_ = nullptr;
+  QCheckBox* rwy_copy_shelf_screen_text_ = nullptr;
+  QCheckBox* rwy_copy_shelf_multi_paste_ = nullptr;
+  QCheckBox* rwy_copy_shelf_templates_ = nullptr;
   QCheckBox* rwy_monthly_recap_ = nullptr;
   QComboBox* rwy_copy_shelf_seconds_ = nullptr;
   QCheckBox* rwy_typing_history_ = nullptr;

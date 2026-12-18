@@ -50,6 +50,23 @@ mozc_cc_library(
     ],
 )
 
+# Reading text in pictures and on the screen with Windows' own OCR
+# (Windows.Media.Ocr). Round 16.
+mozc_cc_library(
+    name = "copy_shelf_ocr",
+    srcs = ["copy_shelf_ocr.cc"],
+    hdrs = ["copy_shelf_ocr.h"],
+    features = features_gdi(),
+    tags = MOZC_TAGS.WIN_ONLY,
+    target_compatible_with = ["@platforms//os:windows"],
+    deps = [
+        ":copy_shelf_model",
+        "//bazel/win32:gdi32",
+        "//bazel/win32:runtimeobject",
+        "//bazel/win32:user32",
+    ],
+)
+
 mozc_cc_library(
     name = "copy_shelf",
     srcs = ["copy_shelf.cc"],
@@ -61,6 +78,7 @@ mozc_cc_library(
     deps = [
         ":copy_shelf_ipc",
         ":copy_shelf_model",
+        ":copy_shelf_ocr",
         "//base:const",
         "//base:file_util",
         "//base:sakiyomi_process_names",
@@ -68,6 +86,7 @@ mozc_cc_library(
         "//base:system_util",
         "//base/win32:wide_char",
         "//bazel/win32:gdi32",
+        "//bazel/win32:msimg32",
         "//bazel/win32:ole32",
         "//bazel/win32:user32",
         "//client",

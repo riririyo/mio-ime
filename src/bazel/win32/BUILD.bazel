@@ -102,6 +102,10 @@ mozc_win32_lib(
 )
 
 mozc_win32_lib(
+    name = "runtimeobject",
+)
+
+mozc_win32_lib(
     name = "shcore",
 )
 

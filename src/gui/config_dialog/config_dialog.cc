@@ -1063,6 +1063,36 @@ ConfigDialog::ConfigDialog()
              QStringLiteral("ダウンロードが終わったファイルを棚に加えます。"
                             "棚は開かず、取っ手の数字が増えます。"),
              24);
+    // Round 16: each part of the shelf can be turned off (all on by
+    // default). Off hides that part of the shelf.
+    rwy_copy_shelf_search_ =
+        new QCheckBox(QStringLiteral("検索欄を出す"), rwy_page);
+    shelf_layout->addWidget(rwy_copy_shelf_search_);
+    add_note(shelf_layout,
+             QStringLiteral("棚の上に検索欄を出します。画像の中の文字でも"
+                            "探せます。"),
+             24);
+    rwy_copy_shelf_screen_text_ =
+        new QCheckBox(QStringLiteral("画面から取るボタンを出す"), rwy_page);
+    shelf_layout->addWidget(rwy_copy_shelf_screen_text_);
+    add_note(shelf_layout,
+             QStringLiteral("画面の一部をドラッグで選ぶと、その中の文字を"
+                            "読み取って棚に加えます。"),
+             24);
+    rwy_copy_shelf_multi_paste_ =
+        new QCheckBox(QStringLiteral("まとめて貼る"), rwy_page);
+    shelf_layout->addWidget(rwy_copy_shelf_multi_paste_);
+    add_note(shelf_layout,
+             QStringLiteral("項目の左の丸で複数を選び、選んだ順にまとめて"
+                            "貼り付けます。"),
+             24);
+    rwy_copy_shelf_templates_ =
+        new QCheckBox(QStringLiteral("定型文"), rwy_page);
+    shelf_layout->addWidget(rwy_copy_shelf_templates_);
+    add_note(shelf_layout,
+             QStringLiteral("項目を右クリックして定型文にできます。"
+                            "{名前} のように書いたところは、使うときに穴埋めできます。"),
+             24);
     // The shelf's one pin (round 15): what it keeps is on the shelf
     // itself (copy_shelf_pins.txt), so there is nothing to edit here.
     add_note(shelf_layout,
@@ -1346,7 +1376,9 @@ ConfigDialog::ConfigDialog()
         rwy_typo_, rwy_typo_fix_, rwy_inline_, rwy_rewrite_menu_,
         rwy_kana_helpers_, rwy_zenz_topic_, rwy_small_lm_, rwy_typing_history_,
         rwy_copy_shelf_, rwy_copy_shelf_downloads_,
-        rwy_copy_shelf_stay_closed_, rwy_monthly_recap_}) {
+        rwy_copy_shelf_stay_closed_, rwy_copy_shelf_search_,
+        rwy_copy_shelf_screen_text_, rwy_copy_shelf_multi_paste_,
+        rwy_copy_shelf_templates_, rwy_monthly_recap_}) {
     QObject::connect(box, &QCheckBox::toggled, this,
                      [rwy_changed](bool) { rwy_changed(); });
   }
@@ -7101,6 +7133,13 @@ void ConfigDialog::ConvertFromProto(const config::Config &config) {
       config.run_with_you_copy_shelf_downloads());
   rwy_copy_shelf_stay_closed_->setChecked(
       config.run_with_you_copy_shelf_stay_closed());
+  rwy_copy_shelf_search_->setChecked(config.run_with_you_copy_shelf_search());
+  rwy_copy_shelf_screen_text_->setChecked(
+      config.run_with_you_copy_shelf_screen_text());
+  rwy_copy_shelf_multi_paste_->setChecked(
+      config.run_with_you_copy_shelf_multi_paste());
+  rwy_copy_shelf_templates_->setChecked(
+      config.run_with_you_copy_shelf_templates());
   rwy_monthly_recap_->setChecked(config.run_with_you_monthly_recap());
   rwy_typing_history_exclude_->setText(QString::fromStdString(
       config.run_with_you_typing_history_exclude_apps()));
@@ -7568,6 +7607,14 @@ void ConfigDialog::ConvertToProto(config::Config *config) const {
       rwy_copy_shelf_downloads_->isChecked());
   config->set_run_with_you_copy_shelf_stay_closed(
       rwy_copy_shelf_stay_closed_->isChecked());
+  config->set_run_with_you_copy_shelf_search(
+      rwy_copy_shelf_search_->isChecked());
+  config->set_run_with_you_copy_shelf_screen_text(
+      rwy_copy_shelf_screen_text_->isChecked());
+  config->set_run_with_you_copy_shelf_multi_paste(
+      rwy_copy_shelf_multi_paste_->isChecked());
+  config->set_run_with_you_copy_shelf_templates(
+      rwy_copy_shelf_templates_->isChecked());
   config->set_run_with_you_monthly_recap(rwy_monthly_recap_->isChecked());
   config->set_run_with_you_typing_history_exclude_apps(
       rwy_typing_history_exclude_->text().toStdString());
