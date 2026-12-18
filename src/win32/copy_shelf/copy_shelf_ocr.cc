@@ -60,17 +60,17 @@ constexpr int64_t kMaxPixels = 40ll * 1000 * 1000;
 constexpr uint32_t kDefaultMaxDimension = 2600;
 
 template <typename T, size_t N>
-HRESULT Factory(const wchar_t (&class_name)[N], ComPtr<T>* out) {
+HRESULT Factory(const wchar_t (&class_name)[N], ComPtr<T>& out) {
   return ::RoGetActivationFactory(
       HStringReference(class_name).Get(), __uuidof(T),
-      reinterpret_cast<void**>(out->ReleaseAndGetAddressOf()));
+      reinterpret_cast<void**>(out.ReleaseAndGetAddressOf()));
 }
 
 class Engine {
  public:
   bool Init() {
     ComPtr<wmo::IOcrEngineStatics> statics;
-    if (FAILED(Factory(RuntimeClass_Windows_Media_Ocr_OcrEngine, &statics)) ||
+    if (FAILED(Factory(RuntimeClass_Windows_Media_Ocr_OcrEngine, statics)) ||
         statics == nullptr) {
       return false;
     }
@@ -81,7 +81,7 @@ class Engine {
     // Japanese first; otherwise the languages of the user's profile.
     ComPtr<wg::ILanguageFactory> languages;
     if (SUCCEEDED(Factory(RuntimeClass_Windows_Globalization_Language,
-                          &languages)) &&
+                          languages)) &&
         languages != nullptr) {
       for (const wchar_t* tag : {L"ja", L"ja-JP"}) {
         ComPtr<wg::ILanguage> language;
@@ -108,9 +108,9 @@ class Engine {
     }
     if (engine_ == nullptr) return false;
     if (FAILED(Factory(RuntimeClass_Windows_Graphics_Imaging_SoftwareBitmap,
-                       &bitmaps_)) ||
+                       bitmaps_)) ||
         FAILED(Factory(RuntimeClass_Windows_Security_Cryptography_CryptographicBuffer,
-                       &buffers_)) ||
+                       buffers_)) ||
         bitmaps_ == nullptr || buffers_ == nullptr) {
       engine_.Reset();
       return false;
