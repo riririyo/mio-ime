@@ -15,6 +15,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -45,6 +46,15 @@ struct ShelfCard {
   // A pinned image: the name of its file in the copy_shelf_pins folder, set
   // by the window once the file is written ("" until then).
   std::string image_file;
+  // "定型文" (round 16): a pinned text card used as a template; blanks
+  // written as {名前} are filled in when it is used. Always pinned (it counts
+  // toward kMaxPinned). Not a conversion candidate.
+  bool is_template = false;
+  // kImage: the text read in the picture (round 16, Windows OCR), used by the
+  // search box. |image_text_done| is set once it was read (also when nothing
+  // was found), so that it is not read again; saved with a pinned image.
+  std::wstring image_text;
+  bool image_text_done = false;
   bool long_text = false;      // more than kLongTextChars characters
   bool from_download = false;  // added by the Downloads folder watch
   uint64_t added_ms = 0;
@@ -106,6 +116,14 @@ class ShelfModel {
   // Puts the pin on or takes it off. A card that loses the pin stays where
   // it is until the next copy pushes the oldest unpinned card out.
   PinResult SetPinned(uint64_t id, bool pinned);
+  // "定型文にする" / "定型文をやめる" (text cards only). On: the card is also
+  // pinned (kTooMany when kMaxPinned cards are pinned already). Off: it stays
+  // a pinned card.
+  PinResult SetTemplate(uint64_t id, bool is_template);
+  // The text read in a picture (see ShelfCard::image_text). A pinned card's
+  // change counts as a change of the pinned cards (it is saved). Returns
+  // false for an unknown id or a card that is not a picture.
+  bool SetImageText(uint64_t id, const std::wstring& text);
   // Puts back a card saved on disk, pinned, at its place by copied_at among
   // the cards already there (oldest first; an unknown time, 0, counts as the
   // oldest). Returns its id, or 0 when kMaxPinned cards are pinned already or
@@ -132,6 +150,9 @@ class ShelfModel {
   // time they were copied). A copy of something already on the shelf brings
   // that card back to the top.
   std::vector<uint64_t> IdsNewestFirst() const;
+  // IdsNewestFirst() of the cards that match the search box (CardMatches);
+  // all of them for an empty |query|.
+  std::vector<uint64_t> IdsMatching(std::wstring_view query) const;
   size_t size() const { return cards_.size(); }
   bool empty() const { return cards_.empty(); }
   size_t ImageBytes() const;
@@ -197,6 +218,53 @@ bool ShouldSkipClipboard(const ClipboardPrivacyMarks& marks);
 // |app| is the executable name or path (UTF-8) of the clipboard owner.
 bool IsAppExcluded(std::string_view app, std::string_view exclude_apps);
 
+// --- Search box (round 16) ----------------------------------------------------
+
+// The form both the query and the card text are compared in: ASCII letters
+// in lower case, full-width ASCII (！ to ～) as half-width, the full-width
+// space as a space, katakana (ァ to ヶ) as hiragana and half-width katakana as
+// full-width hiragana (voiced marks joined: ｶﾞ -> が).
+std::wstring FoldForSearch(std::wstring_view text);
+// Whether |card| matches |query|: the query is split at spaces and every
+// part must be found (folded) in the card's text, its file names / paths or
+// the text read in its picture. An empty query (or only spaces) matches all.
+bool CardMatches(const ShelfCard& card, std::wstring_view query);
+
+// --- Text read from the screen or a picture (round 16) -----------------------
+
+// The lines Windows OCR gives back, made into one text: lines joined with
+// '\n', and the spaces it puts between Japanese characters taken out (a
+// space next to a Japanese character on either side goes; spaces between
+// two Latin words stay). Empty lines are dropped.
+std::wstring JoinOcrLines(const std::vector<std::wstring>& lines);
+
+// --- まとめて貼る (round 16) -----------------------------------------------
+
+// What goes between the texts pasted together.
+inline constexpr wchar_t kMultiPasteSeparator[] = L"\n";
+// The texts in the order they were chosen, joined with kMultiPasteSeparator.
+std::wstring JoinForMultiPaste(const std::vector<std::wstring>& texts);
+
+// --- 定型文 (round 16) ------------------------------------------------------
+
+// A blank is written {名前} or ｛名前｝ (either brace of each pair). A name is
+// 1 to 30 characters, not only spaces, without braces, line breaks, tabs or
+// any of " ' ` : ; = < > \ (so that program code and JSON stay as they are).
+// Braces inside braces ("{a{b}}"), an unclosed "{" and a lone "}" are plain
+// text, as written.
+struct TemplatePart {
+  bool blank = false;
+  std::wstring text;  // the plain text, or the blank's name
+  std::wstring raw;   // as written ("{宛名}"); same as |text| for plain text
+};
+std::vector<TemplatePart> ParseTemplate(std::wstring_view text);
+// The names of the blanks, each once, in the order they first appear.
+std::vector<std::wstring> TemplateBlankNames(std::wstring_view text);
+// |text| with each blank replaced by its value (a name used twice gets the
+// same value). A blank without a value stays as written.
+std::wstring FillTemplate(std::wstring_view text,
+                          const std::map<std::wstring, std::wstring>& values);
+
 // --- Pinned cards on disk -----------------------------------------------------
 // copy_shelf_pins.txt in the profile folder, UTF-8, one card per line, fields
 // separated by tabs; tab, newline, carriage return and backslash inside a
@@ -204,8 +272,12 @@ bool IsAppExcluded(std::string_view app, std::string_view exclude_apps);
 // comments, unknown lines are skipped:
 //   t <TAB> copied_at <TAB> text
 //   f <TAB> copied_at <TAB> path <TAB> path ...
-//   i <TAB> copied_at <TAB> width <TAB> height <TAB> file name
-// The image itself is the packed DIB in copy_shelf_pins/<file name>.
+//   i <TAB> copied_at <TAB> width <TAB> height <TAB> file name [<TAB> text]
+//   s <TAB> copied_at <TAB> text         (a 定型文, round 16)
+// The image itself is the packed DIB in copy_shelf_pins/<file name>; the
+// optional last field of an "i" line is the text read in it (round 16; when
+// present, even empty, the picture is not read again). Versions before round
+// 16 skip "s" lines and ignore the extra field.
 struct SavedPin {
   CardKind kind = CardKind::kText;
   int64_t copied_at = 0;
@@ -214,6 +286,9 @@ struct SavedPin {
   int image_width = 0;
   int image_height = 0;
   std::string image_file;
+  bool is_template = false;     // kText written as an "s" line
+  bool has_image_text = false;  // kImage: |image_text| was read
+  std::string image_text;       // UTF-8
 };
 std::string SerializeSavedPins(const std::vector<SavedPin>& pins);
 std::vector<SavedPin> ParseSavedPins(std::string_view contents);

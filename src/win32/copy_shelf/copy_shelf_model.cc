@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <map>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -200,6 +201,7 @@ bool ShelfModel::EditText(uint64_t id, const std::wstring& text) {
     return false;
   }
   bool pinned = cards_[index].pinned;
+  bool is_template = cards_[index].is_template;
   // The same text on another card: one card is enough (as AddText does).
   for (size_t i = 0; i < cards_.size(); ++i) {
     if (i == index || cards_[i].kind != CardKind::kText ||
@@ -208,15 +210,20 @@ bool ShelfModel::EditText(uint64_t id, const std::wstring& text) {
     }
     if (cards_[i].pinned) pins_changed_ = true;
     pinned = pinned || cards_[i].pinned;
+    is_template = is_template || cards_[i].is_template;
     cards_.erase(cards_.begin() + static_cast<std::ptrdiff_t>(i));
     if (i < index) --index;
     break;
   }
   ShelfCard& card = cards_[index];
-  if (card.text == text && card.pinned == pinned) return true;
+  if (card.text == text && card.pinned == pinned &&
+      card.is_template == is_template) {
+    return true;
+  }
   card.text = text;
   card.long_text = text.size() > kLongTextChars;
   card.pinned = pinned;
+  card.is_template = is_template;
   if (pinned) pins_changed_ = true;
   return true;
 }
@@ -244,8 +251,11 @@ PinResult ShelfModel::SetPinned(uint64_t id, bool pinned) {
     }
     card.pinned = pinned;
     // Off: its saved image file is no longer needed (the window deletes
-    // files nothing names).
-    if (!pinned) card.image_file.clear();
+    // files nothing names); a 定型文 is only kept while it is pinned.
+    if (!pinned) {
+      card.image_file.clear();
+      card.is_template = false;
+    }
     pins_changed_ = true;
     return PinResult::kDone;
   }
@@ -283,9 +293,17 @@ uint64_t ShelfModel::Restore(ShelfCard card) {
       c.pinned = true;
       if (c.image_file.empty()) c.image_file = card.image_file;
     }
+    if (card.kind == CardKind::kText && card.is_template) {
+      c.is_template = true;
+    }
+    if (card.image_text_done && !c.image_text_done) {
+      c.image_text = card.image_text;
+      c.image_text_done = true;
+    }
     return c.id;
   }
   card.pinned = true;
+  if (card.kind != CardKind::kText) card.is_template = false;
   card.id = next_id_++;
   size_t at = 0;
   while (at < cards_.size() && cards_[at].copied_at <= card.copied_at) ++at;
@@ -298,6 +316,43 @@ void ShelfModel::SetImageFile(uint64_t id, const std::string& name) {
   for (ShelfCard& card : cards_) {
     if (card.id == id) card.image_file = name;
   }
+}
+
+PinResult ShelfModel::SetTemplate(uint64_t id, bool is_template) {
+  for (ShelfCard& card : cards_) {
+    if (card.id != id) continue;
+    if (card.kind != CardKind::kText) return PinResult::kNotFound;
+    if (card.is_template == is_template) return PinResult::kDone;
+    if (is_template && !card.pinned) {
+      if (PinnedCount() >= kMaxPinned) return PinResult::kTooMany;
+      card.pinned = true;
+    }
+    card.is_template = is_template;
+    pins_changed_ = true;
+    return PinResult::kDone;
+  }
+  return PinResult::kNotFound;
+}
+
+bool ShelfModel::SetImageText(uint64_t id, const std::wstring& text) {
+  for (ShelfCard& card : cards_) {
+    if (card.id != id) continue;
+    if (card.kind != CardKind::kImage) return false;
+    if (card.image_text_done && card.image_text == text) return true;
+    card.image_text = text;
+    card.image_text_done = true;
+    if (card.pinned) pins_changed_ = true;
+    return true;
+  }
+  return false;
+}
+
+std::vector<uint64_t> ShelfModel::IdsMatching(std::wstring_view query) const {
+  std::vector<uint64_t> ids;
+  for (auto it = cards_.rbegin(); it != cards_.rend(); ++it) {
+    if (CardMatches(*it, query)) ids.push_back(it->id);
+  }
+  return ids;
 }
 
 void ShelfModel::ClearUnpinned() {
@@ -317,6 +372,270 @@ const ShelfCard* ShelfModel::Find(uint64_t id) const {
     if (card.id == id) return &card;
   }
   return nullptr;
+}
+
+// --- Search box ---------------------------------------------------------------
+
+namespace {
+
+// Half-width katakana U+FF66 to U+FF9D as full-width katakana.
+constexpr wchar_t kHalfKana[] = {
+    0x30F2, 0x30A1, 0x30A3, 0x30A5, 0x30A7, 0x30A9, 0x30E3, 0x30E5,
+    0x30E7, 0x30C3, 0x30FC, 0x30A2, 0x30A4, 0x30A6, 0x30A8, 0x30AA,
+    0x30AB, 0x30AD, 0x30AF, 0x30B1, 0x30B3, 0x30B5, 0x30B7, 0x30B9,
+    0x30BB, 0x30BD, 0x30BF, 0x30C1, 0x30C4, 0x30C6, 0x30C8, 0x30CA,
+    0x30CB, 0x30CC, 0x30CD, 0x30CE, 0x30CF, 0x30D2, 0x30D5, 0x30D8,
+    0x30DB, 0x30DE, 0x30DF, 0x30E0, 0x30E1, 0x30E2, 0x30E4, 0x30E6,
+    0x30E8, 0x30E9, 0x30EA, 0x30EB, 0x30EC, 0x30ED, 0x30EF, 0x30F3,
+};
+static_assert(sizeof(kHalfKana) / sizeof(kHalfKana[0]) == 0xFF9D - 0xFF66 + 1);
+
+// Hiragana that take the voiced mark (か -> が) and the half-voiced one
+// (は -> ぱ).
+bool TakesVoicedMark(wchar_t c) {
+  if (c >= 0x304B && c <= 0x3062) return (c - 0x304B) % 2 == 0;  // か..ち
+  if (c == 0x3064 || c == 0x3066 || c == 0x3068) return true;    // つてと
+  if (c >= 0x306F && c <= 0x307D) return (c - 0x306F) % 3 == 0;  // は..ほ
+  return c == 0x3046;                                            // う
+}
+bool TakesHalfVoicedMark(wchar_t c) {
+  return c >= 0x306F && c <= 0x307D && (c - 0x306F) % 3 == 0;
+}
+
+wchar_t FoldChar(wchar_t c) {
+  if (c >= 0xFF01 && c <= 0xFF5E) c = static_cast<wchar_t>(c - 0xFEE0);
+  if (c == 0x3000) return L' ';
+  if (c == L'\t' || c == L'\r' || c == L'\n') return L' ';
+  if (c >= L'A' && c <= L'Z') return static_cast<wchar_t>(c - L'A' + L'a');
+  if (c >= 0xFF66 && c <= 0xFF9D) c = kHalfKana[c - 0xFF66];
+  if (c == 0xFF9E || c == 0x3099) return 0x309B;  // a voiced mark alone
+  if (c == 0xFF9F || c == 0x309A) return 0x309C;
+  if (c >= 0x30A1 && c <= 0x30F6) return static_cast<wchar_t>(c - 0x60);
+  return c;
+}
+
+}  // namespace
+
+std::wstring FoldForSearch(std::wstring_view text) {
+  std::wstring out;
+  out.reserve(text.size());
+  for (const wchar_t raw : text) {
+    const bool voiced = raw == 0xFF9E || raw == 0x3099 || raw == 0x309B;
+    const bool half_voiced = raw == 0xFF9F || raw == 0x309A || raw == 0x309C;
+    if ((voiced || half_voiced) && !out.empty()) {
+      wchar_t& prev = out.back();
+      if (voiced && TakesVoicedMark(prev)) {
+        prev = prev == 0x3046 ? static_cast<wchar_t>(0x3094)
+                              : static_cast<wchar_t>(prev + 1);
+        continue;
+      }
+      if (half_voiced && TakesHalfVoicedMark(prev)) {
+        prev = static_cast<wchar_t>(prev + 2);
+        continue;
+      }
+    }
+    out.push_back(FoldChar(raw));
+  }
+  return out;
+}
+
+bool CardMatches(const ShelfCard& card, std::wstring_view query) {
+  const std::wstring q = FoldForSearch(query);
+  std::vector<std::wstring> terms;
+  size_t pos = 0;
+  while (pos < q.size()) {
+    const size_t start = q.find_first_not_of(L' ', pos);
+    if (start == std::wstring::npos) break;
+    size_t end = q.find(L' ', start);
+    if (end == std::wstring::npos) end = q.size();
+    terms.push_back(q.substr(start, end - start));
+    pos = end;
+  }
+  if (terms.empty()) return true;
+  std::vector<std::wstring> hay;
+  switch (card.kind) {
+    case CardKind::kText:
+      hay.push_back(FoldForSearch(card.text));
+      break;
+    case CardKind::kFiles:
+      for (const std::wstring& path : card.paths) {
+        hay.push_back(FoldForSearch(BaseName(path)));
+      }
+      break;
+    case CardKind::kImage:
+      hay.push_back(FoldForSearch(card.image_text));
+      break;
+  }
+  for (const std::wstring& term : terms) {
+    bool found = false;
+    for (const std::wstring& h : hay) {
+      if (h.find(term) != std::wstring::npos) {
+        found = true;
+        break;
+      }
+    }
+    if (!found) return false;
+  }
+  return true;
+}
+
+// --- Text read from the screen or a picture -----------------------------------
+
+namespace {
+
+// Japanese (and other East Asian) characters, full-width forms and
+// surrogates (characters outside the BMP, mostly rare kanji and emoji).
+bool IsWideChar(wchar_t c) {
+  return (c >= 0x2E80 && c <= 0x9FFF) || (c >= 0xF900 && c <= 0xFAFF) ||
+         (c >= 0xFE30 && c <= 0xFE4F) || (c >= 0xFF00 && c <= 0xFFEF) ||
+         (c >= 0xD800 && c <= 0xDFFF);
+}
+
+bool IsOcrSpace(wchar_t c) { return c == L' ' || c == 0x3000 || c == L'\t'; }
+
+}  // namespace
+
+std::wstring JoinOcrLines(const std::vector<std::wstring>& lines) {
+  std::wstring out;
+  for (const std::wstring& line : lines) {
+    std::wstring joined;
+    size_t i = 0;
+    while (i < line.size()) {
+      if (!IsOcrSpace(line[i])) {
+        joined.push_back(line[i]);
+        ++i;
+        continue;
+      }
+      size_t j = i;
+      while (j < line.size() && IsOcrSpace(line[j])) ++j;
+      // Spaces at the start or the end of a line, or next to a Japanese
+      // character, go; one space stays between other words.
+      const bool edge = joined.empty() || j == line.size();
+      const bool wide =
+          !edge && (IsWideChar(joined.back()) || IsWideChar(line[j]));
+      if (!edge && !wide) joined.push_back(L' ');
+      i = j;
+    }
+    if (joined.empty()) continue;
+    if (!out.empty()) out.push_back(L'\n');
+    out += joined;
+  }
+  return out;
+}
+
+// --- まとめて貼る ----------------------------------------------------------------
+
+std::wstring JoinForMultiPaste(const std::vector<std::wstring>& texts) {
+  std::wstring out;
+  for (size_t i = 0; i < texts.size(); ++i) {
+    if (i > 0) out += kMultiPasteSeparator;
+    out += texts[i];
+  }
+  return out;
+}
+
+// --- 定型文 ----------------------------------------------------------------------
+
+namespace {
+
+bool IsOpenBrace(wchar_t c) { return c == L'{' || c == 0xFF5B; }
+bool IsCloseBrace(wchar_t c) { return c == L'}' || c == 0xFF5D; }
+
+bool IsBlankName(std::wstring_view name) {
+  if (name.empty() || name.size() > 30) return false;
+  bool visible = false;
+  for (const wchar_t c : name) {
+    switch (c) {
+      case L'\n': case L'\r': case L'\t': case L'"': case L'\'':
+      case L'`': case L':': case L';': case L'=': case L'<': case L'>':
+      case L'\\':
+        return false;
+      default:
+        break;
+    }
+    if (IsOpenBrace(c) || IsCloseBrace(c)) return false;
+    if (c != L' ' && c != 0x3000) visible = true;
+  }
+  return visible;
+}
+
+}  // namespace
+
+std::vector<TemplatePart> ParseTemplate(std::wstring_view text) {
+  std::vector<TemplatePart> parts;
+  std::wstring plain;
+  const auto flush = [&]() {
+    if (plain.empty()) return;
+    TemplatePart part;
+    part.text = plain;
+    part.raw = plain;
+    parts.push_back(std::move(part));
+    plain.clear();
+  };
+  size_t i = 0;
+  while (i < text.size()) {
+    if (!IsOpenBrace(text[i])) {
+      plain.push_back(text[i]);
+      ++i;
+      continue;
+    }
+    // The matching close brace (braces inside braces count).
+    int depth = 0;
+    int max_depth = 0;
+    size_t j = i;
+    for (; j < text.size(); ++j) {
+      if (IsOpenBrace(text[j])) {
+        max_depth = std::max(max_depth, ++depth);
+      } else if (IsCloseBrace(text[j]) && --depth == 0) {
+        break;
+      }
+    }
+    if (j == text.size()) {  // never closed: a plain brace
+      plain.push_back(text[i]);
+      ++i;
+      continue;
+    }
+    const std::wstring_view group = text.substr(i, j - i + 1);
+    const std::wstring_view name = text.substr(i + 1, j - i - 1);
+    if (max_depth == 1 && IsBlankName(name)) {
+      flush();
+      TemplatePart part;
+      part.blank = true;
+      part.text = std::wstring(name);
+      part.raw = std::wstring(group);
+      parts.push_back(std::move(part));
+    } else {
+      plain.append(group);  // braces inside braces, code: as written
+    }
+    i = j + 1;
+  }
+  flush();
+  return parts;
+}
+
+std::vector<std::wstring> TemplateBlankNames(std::wstring_view text) {
+  std::vector<std::wstring> names;
+  for (const TemplatePart& part : ParseTemplate(text)) {
+    if (!part.blank) continue;
+    if (std::find(names.begin(), names.end(), part.text) == names.end()) {
+      names.push_back(part.text);
+    }
+  }
+  return names;
+}
+
+std::wstring FillTemplate(std::wstring_view text,
+                          const std::map<std::wstring, std::wstring>& values) {
+  std::wstring out;
+  for (const TemplatePart& part : ParseTemplate(text)) {
+    if (!part.blank) {
+      out += part.text;
+      continue;
+    }
+    const auto it = values.find(part.text);
+    out += it == values.end() ? part.raw : it->second;
+  }
+  return out;
 }
 
 // --- Text helpers -------------------------------------------------------------
@@ -571,7 +890,8 @@ std::string SerializeSavedPins(const std::vector<SavedPin>& pins) {
     const std::string when = std::to_string(p.copied_at);
     switch (p.kind) {
       case CardKind::kText:
-        out += "t\t" + when + "\t" + EscapeField(p.text) + "\n";
+        out += std::string(p.is_template ? "s" : "t") + "\t" + when + "\t" +
+               EscapeField(p.text) + "\n";
         break;
       case CardKind::kFiles:
         if (p.paths.empty()) break;
@@ -584,7 +904,9 @@ std::string SerializeSavedPins(const std::vector<SavedPin>& pins) {
       case CardKind::kImage:
         if (!IsPinImageFileName(p.image_file)) break;
         out += "i\t" + when + "\t" + std::to_string(p.image_width) + "\t" +
-               std::to_string(p.image_height) + "\t" + p.image_file + "\n";
+               std::to_string(p.image_height) + "\t" + p.image_file;
+        if (p.has_image_text) out += "\t" + EscapeField(p.image_text);
+        out += "\n";
         break;
     }
   }
@@ -601,8 +923,9 @@ std::vector<SavedPin> ParseSavedPins(std::string_view contents) {
     if (!ParseInt64(f[1], &pin.copied_at) || pin.copied_at < 0) {
       pin.copied_at = 0;
     }
-    if (f[0] == "t") {
+    if (f[0] == "t" || f[0] == "s") {
       pin.kind = CardKind::kText;
+      pin.is_template = f[0] == "s";
       pin.text = UnescapeField(f[2]);
       for (size_t i = 3; i < f.size(); ++i) {  // never written; be kind
         pin.text += '\t';
@@ -628,6 +951,10 @@ std::vector<SavedPin> ParseSavedPins(std::string_view contents) {
       pin.image_height = static_cast<int>(h);
       pin.image_file = std::string(f[4]);
       if (!IsPinImageFileName(pin.image_file)) return;
+      if (f.size() >= 6) {
+        pin.has_image_text = true;
+        pin.image_text = UnescapeField(f[5]);
+      }
     } else {
       return;
     }

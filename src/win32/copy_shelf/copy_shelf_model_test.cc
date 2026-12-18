@@ -1,6 +1,7 @@
 #include "win32/copy_shelf/copy_shelf_model.h"
 
 #include <cstdint>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -764,6 +765,204 @@ TEST(DibTest, ParsesHeader) {
   dib.resize(dib.size() - 1);  // pixels cut short
   EXPECT_FALSE(ParseDibHeader(dib, &info));
   EXPECT_FALSE(ParseDibHeader(std::vector<uint8_t>(10, 0), &info));
+}
+
+// --- Round 16 ---------------------------------------------------------------
+
+TEST(SearchTest, FoldsWidthCaseAndKana) {
+  EXPECT_EQ(FoldForSearch(L"ＡｂＣ１２"), L"abc12");
+  EXPECT_EQ(FoldForSearch(L"カタカナ"), L"かたかな");
+  EXPECT_EQ(FoldForSearch(L"ｶﾞｷﾞﾊﾟｰﾃｨｰ"), L"がぎぱーてぃー");
+  EXPECT_EQ(FoldForSearch(L"ｳﾞｧ"), L"ゔぁ");
+  EXPECT_EQ(FoldForSearch(L"a\u3000b"), L"a b");
+  EXPECT_EQ(FoldForSearch(L"ﾞあ"), L"\u309Bあ");  // a lone mark stays
+}
+
+TEST(SearchTest, CardMatches) {
+  ShelfCard text;
+  text.kind = CardKind::kText;
+  text.text = L"会議の資料をメールで送ります (Report.PDF)";
+  EXPECT_TRUE(CardMatches(text, L""));
+  EXPECT_TRUE(CardMatches(text, L"   "));
+  EXPECT_TRUE(CardMatches(text, L"めーる"));
+  EXPECT_TRUE(CardMatches(text, L"ﾒｰﾙ"));
+  EXPECT_TRUE(CardMatches(text, L"report.pdf"));
+  EXPECT_TRUE(CardMatches(text, L"ＲＥＰＯＲＴ"));
+  EXPECT_TRUE(CardMatches(text, L"資料　メール"));  // every word
+  EXPECT_FALSE(CardMatches(text, L"資料 電話"));
+  EXPECT_FALSE(CardMatches(text, L"xyz"));
+
+  ShelfCard files;
+  files.kind = CardKind::kFiles;
+  files.paths = {L"C:\\Users\\a\\見積書.xlsx", L"D:\\photos\\IMG_01.jpg"};
+  EXPECT_TRUE(CardMatches(files, L"見積"));
+  EXPECT_TRUE(CardMatches(files, L"img_01"));
+  EXPECT_FALSE(CardMatches(files, L"users"));  // file names only
+
+  ShelfCard image;
+  image.kind = CardKind::kImage;
+  EXPECT_TRUE(CardMatches(image, L""));
+  EXPECT_FALSE(CardMatches(image, L"請求"));  // not read (yet)
+  image.image_text = L"請求書\n2026年12月";
+  EXPECT_TRUE(CardMatches(image, L"請求"));
+  EXPECT_TRUE(CardMatches(image, L"２０２６"));
+}
+
+TEST(SearchTest, IdsMatchingKeepsTheOrder) {
+  ShelfModel m;
+  const uint64_t a = m.AddText(L"りんご", 1);
+  m.AddText(L"みかん", 2);
+  const uint64_t c = m.AddText(L"リンゴジュース", 3);
+  EXPECT_EQ(m.IdsMatching(L"りんご"), (std::vector<uint64_t>{c, a}));
+  EXPECT_EQ(m.IdsMatching(L"").size(), 3u);
+  EXPECT_TRUE(m.IdsMatching(L"ぶどう").empty());
+}
+
+TEST(OcrTextTest, JoinsLinesAndDropsJapaneseSpaces) {
+  EXPECT_EQ(JoinOcrLines({L"請 求 書 の 送 付", L"2026 年 12 月 18 日"}),
+            L"請求書の送付\n2026年12月18日");
+  EXPECT_EQ(JoinOcrLines({L"Hello  world", L"  ", L"Windows の 設定"}),
+            L"Hello world\nWindowsの設定");
+  EXPECT_EQ(JoinOcrLines({L" 先頭 と 末尾 "}), L"先頭と末尾");
+  EXPECT_EQ(JoinOcrLines({}), L"");
+}
+
+TEST(OcrTextTest, ImageTextIsKeptAndSaved) {
+  ShelfModel m;
+  const uint64_t img = m.AddImage(std::vector<uint8_t>(64, 1), 4, 4, 0, 5);
+  const uint64_t t = m.AddText(L"t", 0);
+  EXPECT_FALSE(m.SetImageText(t, L"x"));
+  EXPECT_TRUE(m.SetImageText(img, L"文字"));
+  EXPECT_FALSE(m.TakePinsChanged());  // not pinned: nothing to save
+  EXPECT_TRUE(m.Find(img)->image_text_done);
+  ASSERT_EQ(m.SetPinned(img, true), PinResult::kDone);
+  m.TakePinsChanged();
+  EXPECT_TRUE(m.SetImageText(img, L"文字2"));
+  EXPECT_TRUE(m.TakePinsChanged());
+
+  SavedPin pin;
+  pin.kind = CardKind::kImage;
+  pin.copied_at = 9;
+  pin.image_width = 4;
+  pin.image_height = 4;
+  pin.image_file = "img-1.dib";
+  pin.has_image_text = true;
+  pin.image_text = "請求\t書\n2行目";
+  SavedPin plain = pin;
+  plain.has_image_text = false;
+  plain.image_text.clear();
+  const std::vector<SavedPin> back =
+      ParseSavedPins(SerializeSavedPins({pin, plain}));
+  ASSERT_EQ(back.size(), 2u);
+  EXPECT_TRUE(back[0].has_image_text);
+  EXPECT_EQ(back[0].image_text, "請求\t書\n2行目");
+  EXPECT_FALSE(back[1].has_image_text);
+  // An empty text read is kept as "read" (not read again).
+  pin.image_text.clear();
+  const std::vector<SavedPin> empty = ParseSavedPins(SerializeSavedPins({pin}));
+  ASSERT_EQ(empty.size(), 1u);
+  EXPECT_TRUE(empty[0].has_image_text);
+  EXPECT_EQ(empty[0].image_text, "");
+}
+
+TEST(MultiPasteTest, JoinsInTheChosenOrder) {
+  EXPECT_EQ(JoinForMultiPaste({L"b", L"a", L"c"}), L"b\na\nc");
+  EXPECT_EQ(JoinForMultiPaste({L"one"}), L"one");
+  EXPECT_EQ(JoinForMultiPaste({}), L"");
+}
+
+TEST(TemplateTest, ParsesBlanks) {
+  EXPECT_EQ(TemplateBlankNames(L"{宛名} 様\n{日付}に{宛名}へ"),
+            (std::vector<std::wstring>{L"宛名", L"日付"}));
+  EXPECT_EQ(TemplateBlankNames(L"｛会社名｝の{担当｝さん"),
+            (std::vector<std::wstring>{L"会社名", L"担当"}));
+  EXPECT_TRUE(TemplateBlankNames(L"穴なし").empty());
+  EXPECT_TRUE(TemplateBlankNames(L"{}{ }{\u3000}").empty());
+  // Unclosed and lone braces are plain text.
+  EXPECT_TRUE(TemplateBlankNames(L"{宛名 様").empty());
+  EXPECT_TRUE(TemplateBlankNames(L"宛名} 様").empty());
+  EXPECT_EQ(TemplateBlankNames(L"{a {b}"), (std::vector<std::wstring>{L"b"}));
+  // Braces inside braces, code and JSON stay as they are.
+  EXPECT_TRUE(TemplateBlankNames(L"{a{b}}").empty());
+  EXPECT_TRUE(TemplateBlankNames(L"{\"key\": {\"a\": 1}}").empty());
+  EXPECT_TRUE(TemplateBlankNames(L"{\"a\": 1}").empty());
+  EXPECT_TRUE(TemplateBlankNames(L"a { color: red; }").empty());
+  EXPECT_TRUE(TemplateBlankNames(L"if (x) {\n  y();\n}").empty());
+  EXPECT_TRUE(
+      TemplateBlankNames(L"{1234567890123456789012345678901}").empty());
+}
+
+TEST(TemplateTest, Fills) {
+  const std::map<std::wstring, std::wstring> v = {{L"宛名", L"山田"},
+                                                  {L"日付", L""}};
+  EXPECT_EQ(FillTemplate(L"{宛名} 様、{日付}に{宛名}さんへ", v),
+            L"山田 様、に山田さんへ");
+  EXPECT_EQ(FillTemplate(L"{会社}の{宛名}", v), L"{会社}の山田");
+  EXPECT_EQ(FillTemplate(L"{a{宛名}} {宛名", v), L"{a{宛名}} {宛名");
+  EXPECT_EQ(FillTemplate(L"｛宛名｝", v), L"山田");
+  const std::vector<TemplatePart> parts = ParseTemplate(L"x{宛名}y");
+  ASSERT_EQ(parts.size(), 3u);
+  EXPECT_FALSE(parts[0].blank);
+  EXPECT_TRUE(parts[1].blank);
+  EXPECT_EQ(parts[1].text, L"宛名");
+  EXPECT_EQ(parts[1].raw, L"{宛名}");
+}
+
+TEST(TemplateTest, TemplatesArePinnedAndSaved) {
+  ShelfModel m;
+  const uint64_t a = m.AddText(L"{宛名} 様", 1, 10);
+  const uint64_t img = m.AddImage(std::vector<uint8_t>(64, 1), 4, 4, 0);
+  EXPECT_EQ(m.SetTemplate(img, true), PinResult::kNotFound);  // text only
+  m.TakePinsChanged();
+  EXPECT_EQ(m.SetTemplate(a, true), PinResult::kDone);
+  EXPECT_TRUE(m.Find(a)->pinned);
+  EXPECT_TRUE(m.Find(a)->is_template);
+  EXPECT_TRUE(m.TakePinsChanged());
+  // Editing keeps it a template.
+  EXPECT_TRUE(m.EditText(a, L"{宛名} 様へ"));
+  EXPECT_TRUE(m.Find(a)->is_template);
+  // Off: back to a pinned card.
+  EXPECT_EQ(m.SetTemplate(a, false), PinResult::kDone);
+  EXPECT_TRUE(m.Find(a)->pinned);
+  EXPECT_FALSE(m.Find(a)->is_template);
+  // Unpinning a template ends it too.
+  EXPECT_EQ(m.SetTemplate(a, true), PinResult::kDone);
+  EXPECT_EQ(m.SetPinned(a, false), PinResult::kDone);
+  EXPECT_FALSE(m.Find(a)->is_template);
+  // Counts toward the 20 pinned cards.
+  for (int i = 0; i < 20; ++i) {
+    const uint64_t id = m.AddText(L"p" + std::to_wstring(i), 100 + i);
+    ASSERT_EQ(m.SetPinned(id, true), PinResult::kDone);
+  }
+  EXPECT_EQ(m.SetTemplate(a, true), PinResult::kTooMany);
+  EXPECT_FALSE(m.Find(a)->is_template);
+
+  // Saved as an "s" line; restored as a template.
+  SavedPin pin;
+  pin.kind = CardKind::kText;
+  pin.copied_at = 7;
+  pin.text = "{宛名} 様";
+  pin.is_template = true;
+  SavedPin normal = pin;
+  normal.is_template = false;
+  normal.text = "普通";
+  const std::string file = SerializeSavedPins({pin, normal});
+  EXPECT_NE(file.find("s\t7\t{宛名} 様\n"), std::string::npos);
+  const std::vector<SavedPin> back = ParseSavedPins(file);
+  ASSERT_EQ(back.size(), 2u);
+  EXPECT_TRUE(back[0].is_template);
+  EXPECT_EQ(back[0].text, "{宛名} 様");
+  EXPECT_FALSE(back[1].is_template);
+
+  ShelfModel r;
+  ShelfCard card;
+  card.kind = CardKind::kText;
+  card.text = L"{宛名} 様";
+  card.is_template = true;
+  const uint64_t id = r.Restore(card);
+  ASSERT_NE(id, 0u);
+  EXPECT_TRUE(r.Find(id)->is_template);
+  EXPECT_TRUE(r.Find(id)->pinned);
 }
 
 }  // namespace
