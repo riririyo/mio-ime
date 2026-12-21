@@ -636,6 +636,254 @@ TEST_F(SpaceDidYouMeanTest, NoWordForACorrectTyping) {
   EXPECT_TRUE(IsConversionPreedit(command.output())) << Dump(command.output());
 }
 
+// Round 17: the last two letters typed the wrong way round, so that the
+// last one is left over ("ak" for か). The first Space shows the kana as the
+// 「もしかして」 word, the second the reading as typed, the third converts.
+// Nothing is corrected by itself.
+TEST_F(SpaceDidYouMeanTest, ShortSwapWithALeftoverLetter) {
+  Use(/*live=*/false);
+  const struct {
+    const char* typed;
+    const char* meant;
+  } kCases[] = {
+      {"ak", "か"}, {"is", "し"}, {"ot", "と"},
+      {"uk", "く"}, {"ay", "や"}, {"ow", "を"},
+  };
+  for (const auto& c : kCases) {
+    SCOPED_TRACE(c.typed);
+    commands::Command command;
+    SendChars(c.typed, &command);
+    const std::string typed = Preedit(command.output(), true);
+    ASSERT_FALSE(typed.empty()) << Dump(command.output());
+    // Typing alone never changes anything.
+    EXPECT_NE(typed, c.meant);
+
+    ASSERT_TRUE(SendSpecial(commands::KeyEvent::SPACE, &command));
+    EXPECT_FALSE(command.output().has_result());
+    EXPECT_EQ(Preedit(command.output(), true), c.meant)
+        << Dump(command.output());
+    EXPECT_FALSE(IsConversionPreedit(command.output()));
+
+    ASSERT_TRUE(SendSpecial(commands::KeyEvent::SPACE, &command));
+    EXPECT_FALSE(command.output().has_result());
+    EXPECT_EQ(Preedit(command.output(), true), typed)
+        << Dump(command.output());
+
+    ASSERT_TRUE(SendSpecial(commands::KeyEvent::SPACE, &command));
+    EXPECT_FALSE(command.output().has_result());
+    EXPECT_TRUE(IsConversionPreedit(command.output()))
+        << Dump(command.output());
+
+    ASSERT_TRUE(SendSpecial(commands::KeyEvent::ESCAPE, &command));
+    ASSERT_TRUE(SendSpecial(commands::KeyEvent::ESCAPE, &command));
+    ASSERT_TRUE(SendSpecial(commands::KeyEvent::ESCAPE, &command));
+  }
+}
+
+// Enter on the shown kana commits it.
+TEST_F(SpaceDidYouMeanTest, EnterCommitsTheSwappedKana) {
+  Use(/*live=*/false);
+  commands::Command command;
+  SendChars("ak", &command);
+  ASSERT_TRUE(SendSpecial(commands::KeyEvent::SPACE, &command));
+  ASSERT_EQ(Preedit(command.output(), true), "か") << Dump(command.output());
+  ASSERT_TRUE(SendSpecial(commands::KeyEvent::ENTER, &command));
+  ASSERT_TRUE(command.output().has_result()) << Dump(command.output());
+  EXPECT_EQ(command.output().result().value(), "か");
+}
+
+// Also when the reading is shown converted as it is typed.
+TEST_F(SpaceDidYouMeanTest, ShortSwapWithLiveConversion) {
+  Use(/*live=*/true);
+  commands::Command command;
+  SendChars("ak", &command);
+  RunCallbacks(&command);
+  ASSERT_TRUE(SendSpecial(commands::KeyEvent::SPACE, &command));
+  EXPECT_FALSE(command.output().has_result());
+  EXPECT_FALSE(command.output().live_conversion());
+  EXPECT_EQ(Preedit(command.output(), true), "か") << Dump(command.output());
+}
+
+// Real words (and readings with nothing left over) keep the ordinary Space:
+// the conversion comes first, as before.
+TEST_F(SpaceDidYouMeanTest, RealWordsKeepTheirConversion) {
+  for (const bool live : {false, true}) {
+    Use(live);
+    for (const char* typed : {"aku", "ika", "okasi", "aki", "on"}) {
+      SCOPED_TRACE(std::string(typed) + (live ? " live" : ""));
+      commands::Command command;
+      SendChars(typed, &command);
+      if (live) RunCallbacks(&command);
+      const std::string before = Preedit(command.output(), true);
+      ASSERT_TRUE(SendSpecial(commands::KeyEvent::SPACE, &command));
+      EXPECT_FALSE(command.output().has_result());
+      if (live && before != Preedit(command.output(), true)) {
+        // Space on a live conversion goes back to the reading first
+        // (round 11); the next Space converts.
+        ASSERT_TRUE(SendSpecial(commands::KeyEvent::SPACE, &command));
+      }
+      EXPECT_TRUE(IsConversionPreedit(command.output()))
+          << Dump(command.output());
+      ASSERT_TRUE(SendSpecial(commands::KeyEvent::ESCAPE, &command));
+      ASSERT_TRUE(SendSpecial(commands::KeyEvent::ESCAPE, &command));
+    }
+  }
+}
+
+// Longer slips of the built-in word list still show their word.
+TEST_F(SpaceDidYouMeanTest, LongerSwapsStillShowTheWord) {
+  Use(/*live=*/false);
+  const struct {
+    const char* typed;
+    const char* meant;
+  } kCases[] = {{"sakuar", "桜"}, {"mriai", "未来"}};
+  for (const auto& c : kCases) {
+    SCOPED_TRACE(c.typed);
+    commands::Command command;
+    SendChars(c.typed, &command);
+    ASSERT_TRUE(SendSpecial(commands::KeyEvent::SPACE, &command));
+    EXPECT_EQ(Preedit(command.output(), true), c.meant)
+        << Dump(command.output());
+    ASSERT_TRUE(SendSpecial(commands::KeyEvent::ESCAPE, &command));
+    ASSERT_TRUE(SendSpecial(commands::KeyEvent::ESCAPE, &command));
+  }
+}
+
+// Round 17: Shift+Enter commits the reading as typed, with no conversion,
+// and the key is consumed (no newline for the application).
+class ShiftEnterTest : public SpaceDidYouMeanTest {
+ protected:
+  bool SendShiftEnter(commands::Command* command) {
+    (*clock_)->Advance(absl::Milliseconds(20));
+    command->Clear();
+    command->mutable_input()->set_type(commands::Input::SEND_KEY);
+    command->mutable_input()->mutable_key()->set_special_key(
+        commands::KeyEvent::ENTER);
+    command->mutable_input()->mutable_key()->add_modifier_keys(
+        commands::KeyEvent::SHIFT);
+    return session_->SendKey(command);
+  }
+  void ExpectCommitted(const commands::Command& command,
+                       const std::string& value) {
+    EXPECT_TRUE(command.output().consumed()) << Dump(command.output());
+    ASSERT_TRUE(command.output().has_result()) << Dump(command.output());
+    EXPECT_EQ(command.output().result().value(), value);
+    EXPECT_EQ(command.output().result().value().find('\n'), std::string::npos);
+    EXPECT_TRUE(Preedit(command.output(), true).empty())
+        << Dump(command.output());
+  }
+};
+
+TEST_F(ShiftEnterTest, CommitsTheReading) {
+  Use(/*live=*/false);
+  commands::Command command;
+  SendChars("ai", &command);
+  ASSERT_TRUE(SendShiftEnter(&command));
+  ExpectCommitted(command, "あい");
+}
+
+TEST_F(ShiftEnterTest, CommitsTheReadingOfALiveConversion) {
+  Use(/*live=*/true);
+  commands::Command command;
+  SendChars("kinou", &command);
+  RunCallbacks(&command);
+  ASSERT_TRUE(command.output().live_conversion()) << Dump(command.output());
+  ASSERT_NE(Preedit(command.output(), false), "きのう")
+      << Dump(command.output());
+  ASSERT_TRUE(SendShiftEnter(&command));
+  ExpectCommitted(command, "きのう");
+}
+
+TEST_F(ShiftEnterTest, CommitsTheReadingAfterSpace) {
+  Use(/*live=*/false);
+  commands::Command command;
+  SendChars("kinou", &command);
+  ASSERT_TRUE(SendSpecial(commands::KeyEvent::SPACE, &command));
+  ASSERT_TRUE(IsConversionPreedit(command.output())) << Dump(command.output());
+  ASSERT_TRUE(SendShiftEnter(&command));
+  ExpectCommitted(command, "きのう");
+  // The next text starts fresh.
+  SendChars("ai", &command);
+  EXPECT_EQ(Preedit(command.output(), true), "あい") << Dump(command.output());
+}
+
+TEST_F(ShiftEnterTest, CommitsWhatWasTypedOnAMoshikashiteWord) {
+  Use(/*live=*/false);
+  commands::Command command;
+  SendChars("saiyop", &command);
+  const std::string typed = Preedit(command.output(), true);
+  ASSERT_TRUE(SendSpecial(commands::KeyEvent::SPACE, &command));
+  ASSERT_EQ(Preedit(command.output(), true), "最初") << Dump(command.output());
+  ASSERT_TRUE(SendShiftEnter(&command));
+  ExpectCommitted(command, typed);
+}
+
+TEST_F(ShiftEnterTest, KatakanaModeCommitsKatakana) {
+  Use(/*live=*/false);
+  commands::Command command;
+  command.mutable_input()->set_type(commands::Input::SEND_COMMAND);
+  command.mutable_input()->mutable_command()->set_type(
+      commands::SessionCommand::SWITCH_COMPOSITION_MODE);
+  command.mutable_input()->mutable_command()->set_composition_mode(
+      commands::FULL_KATAKANA);
+  ASSERT_TRUE(session_->SendCommand(&command));
+  SendChars("ai", &command);
+  ASSERT_TRUE(SendShiftEnter(&command));
+  ExpectCommitted(command, "アイ");
+}
+
+TEST_F(ShiftEnterTest, SameInPlainMode) {
+  config::Config config = config_;
+  config.set_run_with_you_plain_mode(true);
+  config.set_use_live_conversion(false);
+  session_->SetConfig(config);
+  commands::Command command;
+  SendChars("kinou", &command);
+  ASSERT_TRUE(SendSpecial(commands::KeyEvent::SPACE, &command));
+  ASSERT_TRUE(SendShiftEnter(&command));
+  ExpectCommitted(command, "きのう");
+}
+
+TEST_F(ShiftEnterTest, NothingComposedGoesToTheApplication) {
+  Use(/*live=*/false);
+  commands::Command command;
+  command.mutable_input()->set_type(commands::Input::TEST_SEND_KEY);
+  command.mutable_input()->mutable_key()->set_special_key(
+      commands::KeyEvent::ENTER);
+  command.mutable_input()->mutable_key()->add_modifier_keys(
+      commands::KeyEvent::SHIFT);
+  ASSERT_TRUE(session_->TestSendKey(&command));
+  EXPECT_FALSE(command.output().consumed()) << Dump(command.output());
+  SendShiftEnter(&command);
+  EXPECT_FALSE(command.output().consumed()) << Dump(command.output());
+  EXPECT_FALSE(command.output().has_result());
+  // Also right after a commit (the "next word" list may be shown).
+  SendChars("ai", &command);
+  ASSERT_TRUE(SendSpecial(commands::KeyEvent::ENTER, &command));
+  ASSERT_TRUE(command.output().has_result());
+  SendShiftEnter(&command);
+  EXPECT_FALSE(command.output().consumed()) << Dump(command.output());
+  EXPECT_FALSE(command.output().has_result());
+}
+
+// The Windows client asks first (TEST_SEND_KEY) and only eats a key that the
+// server consumes: while composing, Shift+Enter is consumed there too.
+TEST_F(ShiftEnterTest, ConsumedInTheTestWhileComposing) {
+  Use(/*live=*/false);
+  commands::Command command;
+  SendChars("ai", &command);
+  command.Clear();
+  command.mutable_input()->set_type(commands::Input::TEST_SEND_KEY);
+  command.mutable_input()->mutable_key()->set_special_key(
+      commands::KeyEvent::ENTER);
+  command.mutable_input()->mutable_key()->add_modifier_keys(
+      commands::KeyEvent::SHIFT);
+  ASSERT_TRUE(session_->TestSendKey(&command));
+  EXPECT_TRUE(command.output().consumed()) << Dump(command.output());
+  ASSERT_TRUE(SendShiftEnter(&command));
+  ExpectCommitted(command, "あい");
+}
+
 // Typing the next character instead: the conversion is committed without the
 // gray text and the character starts the new text. No Backspace needed.
 TEST_F(InlineCompletionSessionTest, TypingDropsTheGrayText) {
