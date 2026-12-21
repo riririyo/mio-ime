@@ -2299,3 +2299,56 @@ conversion (and the gray text, if on, shows after it).
   sends SessionCommand CYCLE_SAKIYOMI_MODE and applies that output.
 - Gray inline text color: a change was made and reverted before any release
   (the owner had not asked for it). It is still COLOR_GRAYTEXT.
+
+## Round 17: short swapped romaji on Space, Shift+Enter commits the reading
+
+Branch `sakiyomi-r17` (from `sakiyomi-r16-paco`).
+
+### A. Short swapped romaji (「もしかして」 on Space, never automatic)
+- Owner's decision: a swapped-order typo is not corrected by itself; the
+  corrected word comes as the 「もしかして」 word of the first Space (Space
+  order stays: もしかして → reading as typed → ordinary conversion).
+- Before: `SuggestTypos` only looks at 4+ letters, so "ak" (あk), "is" (いs),
+  "ot" (おt), "uk" (うk) got no word and the first Space converted the
+  reading with the leftover letter.
+- Now `Session::MaybeHandleSpaceDidYouMean` (session.cc, `SwappedEndingFix`):
+  when `SuggestTypos` finds nothing and the reading ends with exactly one
+  leftover Latin letter right after a vowel, the two letters are tried the
+  other way round with the same romaji table. If that converts to kana and
+  leaves the kana before them unchanged, the kana is the word ("ak" → か,
+  "is" → し, "ot" → と, "uk" → く, "ay" → や, "ow" → を). Not for n (ん), l / x
+  (small kana). Any length up to 24 letters; the built-in word list
+  (`SuggestTypos`) still comes first ("sakuar" → 桜, "mriai" → 未来).
+- Readings with nothing left over (あく, いか, おかし, あき, おん) are not
+  guessed: Space converts them as before; a swap there only comes from the
+  learned corrections (`TypoLearned`), as before.
+- The word is kana in the reading; Enter commits it, 変換 converts it. Space
+  goes on to the reading as typed, then the ordinary conversion (round 11).
+- Tests: `SpaceDidYouMeanTest.{ShortSwapWithALeftoverLetter,
+  EnterCommitsTheSwappedKana, ShortSwapWithLiveConversion,
+  RealWordsKeepTheirConversion, LongerSwapsStillShowTheWord}` in
+  run_with_you_session_test.cc (key by key through `Session::SendKey`).
+
+### B. Shift+Enter = commit the reading, no conversion
+- `Session::MaybeHandleShiftEnterCommitReading`, first thing in
+  `Session::SendKey` (before the gray text, the Space cycle and the keymap, so
+  custom keymaps and the Suggestion-state `Shift Enter CommitFirstSuggestion`
+  row do not apply while composing). Shift (left or right) alone; Caps Lock
+  ignored.
+- While composing (also with a live conversion or a Zenz result shown, after
+  Space or Tab, on a 「もしかして」 word): live / Zenz state cleared, back to the
+  reading, `CommitCompositionDirectly` (the reading in the input mode's script:
+  ひらがな, カタカナ, 半角カナ...). On a 「もしかして」 word the reading typed before
+  it is committed. The key is consumed, so the application gets no newline.
+  No gray text with it.
+- Nothing composed: not handled; the keymaps have no Precomposition binding,
+  so `TestSendKey` passes it through and the application gets Shift+Enter as
+  before (also when the "next word" list is shown).
+- Same in 標準変換 (the handler does not look at the mode).
+- Windows TIP: it eats a key only when the server consumes it (TEST_SEND_KEY
+  consumes every key while composing) and never sends an Enter of its own, so
+  nothing changed there.
+- Tests: `ShiftEnterTest.*` in run_with_you_session_test.cc.
+
+### Not verified on a real PC yet
+- Both parts; only the Linux session tests ran them.

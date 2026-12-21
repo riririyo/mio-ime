@@ -813,6 +813,10 @@ class Session {
     std::string shown;              // the preedit this step showed
   };
   std::optional<SpaceCycle> space_cycle_;
+  // sakiyomi round 17: Shift+Enter while something is being composed commits
+  // the reading as typed (input mode script), with no conversion and no
+  // newline for the application. Nothing composed: not handled.
+  bool MaybeHandleShiftEnterCommitReading(commands::Command* command);
   std::string pending_session_notice_;
   // sakiyomi: topic words for the Zenz prompt (see zenz_topic_hint.h).
   void MarkZenzNamesKnownToUser(

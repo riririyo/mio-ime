@@ -2604,6 +2604,11 @@ bool Session::SendKey(commands::Command* command) {
       inline_last_key_time_ = Clock::GetAbslTime();
     }
   }
+  if (MaybeHandleShiftEnterCommitReading(command)) {
+    DecorateInlineCompletion(command, /*from_key=*/true);
+    AttachLearnedNotice(command);
+    return true;
+  }
   if (MaybeHandleInlineCompletionKey(command)) {
     DecorateInlineCompletion(command, /*from_key=*/true);
     return true;
@@ -8774,6 +8779,64 @@ bool Session::RevertZenzLiveCorrectionToNormalConversion(
   return true;
 }
 
+namespace {
+
+// sakiyomi round 17: the reading ends with one Latin letter that could not
+// be converted, typed right after a vowel ("ak" for か, "is" for し,
+// "sakuar" for さくら). When typing those two letters the other way round
+// converts them to kana, and leaves the kana before them as they are, that
+// kana is the 「もしかして」 word for the first Space. A reading that is all
+// kana never gets here (that guessing is left to the learned corrections).
+bool HasLatinLetter(absl::string_view text) {
+  for (const char c : text) {
+    if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')) return true;
+  }
+  return false;
+}
+
+bool IsRomajiVowel(char c) {
+  return c == 'a' || c == 'i' || c == 'u' || c == 'e' || c == 'o';
+}
+
+std::string SwappedEndingFix(const composer::Composer& composer) {
+  const std::string raw = composer.GetRawString();
+  if (raw.size() < 2 || raw.size() > 24) return "";
+  for (const char c : raw) {
+    if (c < 'a' || c > 'z') return "";
+  }
+  const char vowel = raw[raw.size() - 2];
+  const char consonant = raw.back();
+  // n alone is ん; l and x start small kana (ぁ, ぃ...), never a fix.
+  if (!IsRomajiVowel(vowel) || IsRomajiVowel(consonant) || consonant == 'n' ||
+      consonant == 'l' || consonant == 'x') {
+    return "";
+  }
+  // The reading (conversion query) the same table gives for `romaji`.
+  const auto query = [&composer](absl::string_view romaji) {
+    composer::Composer probe = composer;
+    probe.Reset();
+    probe.SetInputMode(transliteration::HIRAGANA);
+    for (const char c : romaji) probe.InsertCharacter(std::string(1, c));
+    return probe.GetQueryForConversion();
+  };
+  const std::string head = raw.substr(0, raw.size() - 2);
+  const std::string before = query(head + vowel);
+  // The only leftover letter is the last one.
+  if (HasLatinLetter(before) ||
+      composer.GetQueryForConversion() != before + consonant) {
+    return "";
+  }
+  const std::string fixed = query(head + consonant + vowel);
+  const std::string tail = query(std::string{consonant, vowel});
+  if (fixed.empty() || HasLatinLetter(fixed) || HasLatinLetter(tail) ||
+      fixed != query(head) + tail) {
+    return "";
+  }
+  return fixed;
+}
+
+}  // namespace
+
 // sakiyomi round 11 (owner's decision): when a "もしかして" word exists for
 // what is typed, the first Space shows that word (before a Zenz or live
 // result), the second Space gives back the reading as typed and the third is
@@ -8866,8 +8929,13 @@ bool Session::MaybeHandleSpaceDidYouMean(commands::Command* command) {
   typo.max_results = 1;
   const std::vector<prediction::TypoSuggestion> found =
       prediction::SuggestTypos(typo, prediction::TypoLearned::Global());
-  if (found.empty() || found.front().value.empty() ||
-      found.front().value == reading) {
+  std::string fix;
+  if (!found.empty()) {
+    fix = found.front().value;
+  } else if (typo.has_leftover) {
+    fix = SwappedEndingFix(composer);
+  }
+  if (fix.empty() || fix == reading) {
     return false;
   }
 
@@ -8887,13 +8955,82 @@ bool Session::MaybeHandleSpaceDidYouMean(commands::Command* command) {
   ClearPendingRerankedPreeditCommitAfterConvertCancel();
   composer::Composer* mutable_composer = context_->mutable_composer();
   mutable_composer->EditErase();
-  mutable_composer->InsertCharacterPreedit(found.front().value);
+  mutable_composer->InsertCharacterPreedit(fix);
   cycle.shown = mutable_composer->GetStringForPreedit();
   space_cycle_ = std::move(cycle);
   typo_fix_undo_.reset();
   ClearUndoContext();
   command->mutable_output()->set_consumed(true);
   OutputComposition(command);
+  return true;
+}
+
+// sakiyomi round 17 (owner's decision): Shift+Enter while something is
+// being composed commits the reading as typed, in the script of the input
+// mode (ひらがな, カタカナ...), with nothing converted: also when a live
+// conversion (or a Zenz result) is shown, after Space (conversion, also
+// prediction) and on a 「もしかして」 word (the reading typed before it is
+// committed). The key is consumed, so the application gets no newline. With
+// nothing composed it is not handled here (the keymaps bind nothing to it
+// then, so it goes to the application). Same in 標準変換.
+bool Session::MaybeHandleShiftEnterCommitReading(commands::Command* command) {
+  if (!command->input().has_key()) return false;
+  const commands::KeyEvent& key = command->input().key();
+  if (!key.has_special_key() ||
+      key.special_key() != commands::KeyEvent::ENTER || key.has_key_code() ||
+      key.has_key_string()) {
+    return false;
+  }
+  // Exactly Shift (either side); Caps Lock is a toggle state, not a modifier.
+  constexpr uint32_t kShiftBits = commands::KeyEvent::SHIFT |
+                                  commands::KeyEvent::LEFT_SHIFT |
+                                  commands::KeyEvent::RIGHT_SHIFT;
+  uint32_t modifiers = key.has_modifiers() ? key.modifiers() : 0;
+  for (const int modifier : key.modifier_keys()) {
+    modifiers |= static_cast<uint32_t>(modifier);
+  }
+  modifiers &= ~static_cast<uint32_t>(commands::KeyEvent::CAPS);
+  if ((modifiers & kShiftBits) == 0 || (modifiers & ~kShiftBits) != 0) {
+    return false;
+  }
+  if (context_->state() != ImeContext::COMPOSITION &&
+      context_->state() != ImeContext::CONVERSION) {
+    return false;
+  }
+  if (context_->composer().Empty()) return false;
+
+  UpdateTime();
+  UpdatePreferences(command);
+  // On a 「もしかして」 word: the reading as it was typed.
+  if (space_cycle_.has_value() &&
+      context_->state() == ImeContext::COMPOSITION &&
+      context_->composer().GetStringForPreedit() == space_cycle_->shown) {
+    *context_->mutable_composer() = space_cycle_->original;
+  }
+  space_cycle_.reset();
+  inline_ghost_.shown.clear();
+  inline_ghost_.shown_key.clear();
+  inline_ghost_.after_space = false;
+  if (HasDeferredZenzLivePresentation()) {
+    RestoreDeferredZenzLivePresentationForEditing();
+  }
+  if (context_->state() == ImeContext::CONVERSION) {
+    if (HasVisibleZenzLiveCorrection()) {
+      SetPendingZenzFeedbackRejected("shift_enter_reading");
+    }
+    ClearLiveConversionState();
+    SetSessionState(ImeContext::COMPOSITION, context_.get());
+    context_->mutable_converter()->Cancel();
+  } else {
+    CancelPendingLiveConversion();
+    ClearLiveConversionState();
+  }
+  ClearPendingRerankedPreeditCommitAfterConvertCancel();
+  typo_fix_undo_.reset();
+  ClearUndoContext();
+  if (context_->composer().GetStringForSubmission().empty()) return false;
+  CommitCompositionDirectly(command);
+  command->mutable_output()->set_consumed(true);
   return true;
 }
 
