@@ -14,7 +14,7 @@ from winput import _send
 
 HERE = pathlib.Path(__file__).resolve().parent
 W = pathlib.Path(sys.argv[1]).resolve()
-IME = sys.argv[2]
+IME, _, PART = sys.argv[2].partition('-')   # new-slip: only that part
 DIR = pathlib.Path(r'C:\Program Files (x86)\sakiyomi')
 PROFILE = pathlib.Path(os.environ['USERPROFILE']) / 'AppData/LocalLow/Mozc'
 MIO_TIP = '0411:{10A67BC8-22FA-4A59-90DC-2546652C56BF}{186F700C-71CF-43FE-A00E-AACB1D9E6D3D}'
@@ -204,29 +204,45 @@ def reported(tag):
         case(tag, c[0], c[1], c[2], c[3] if len(c) > 3 else '')
 
 
-def sentences():
-    rng = random.Random(7)
-    rows = lines('sentences.tsv')
+def live(rows):
     for i, (want, kana) in enumerate(rows):
         case('live', f's{i}', romaji(kana) + '{e}', want)
     if IME != 'msime':                   # with time for Zenz to answer
         for i, (want, kana) in enumerate(rows[:40]):
             case('live-wait', f's{i}', romaji(kana) + '{e}', want, wait=2.2)
+
+
+def space(rows):
     for i, (want, kana) in enumerate(rows):
         case('space1', f's{i}', romaji(kana) + '{s}{e}', want)
     # With live conversion the first Space goes back to the reading; the
     # second one converts.
     for i, (want, kana) in enumerate(rows):
         case('space2', f's{i}', romaji(kana) + '{s}{s}{e}', want)
+
+
+def slips(rows):
+    rng = random.Random(7)
     for i, (want, kana) in enumerate(rows):
         kind, t = slip(romaji(kana), rng)
         case('slip', f's{i}-{kind}', t + '{s}{e}', want, romaji(kana))
-    # Fast: Space or Enter right after the last letter, before the live
-    # conversion had time to show.
+
+
+# Space or Enter right after the last letter, before the live conversion had
+# time to show.
+def fast(rows):
     for i, (want, kana) in enumerate(rows[40:90]):
         case('fast-space-enter', f's{i}', romaji(kana) + '{s}{e}', want,
              wait=0.02, after=0.05)
         case('fast-enter', f's{i}', romaji(kana) + '{e}', want, wait=0.02)
+
+
+def sentences():
+    rows = lines('sentences.tsv')
+    for name, part in (('live', live), ('space', space), ('slip', slips),
+                       ('fast', fast)):
+        if PART in ('', name):
+            part(rows)
 
 
 def english():
@@ -246,7 +262,7 @@ def main():
         languages(MIO_TIP, MS_TIP)
         time.sleep(3)
     notepad(); warm()
-    shot(f'{IME}-start')
+    shot(f'{sys.argv[2]}-start')
     reported('reported')
     if IME == 'swap':
         say('--- new version over it, nothing restarted, same Notepad')
@@ -258,15 +274,17 @@ def main():
         notepad(); warm(); shot('swap-new-notepad'); reported('new-notepad')
         say('mio processes', ps(f"Get-Process | ? {{ $_.Path -like '{DIR}*' }} | % {{ $_.Name + ' ' + $_.StartTime }}"))
     else:
-        english(); sentences()
+        if PART in ('', 'slip'):
+            english()
+        sentences()
         # Live or not, the same word again after use: learning must not spoil it.
         reported('reported-after-use')
     groups = {}
     for r in results:
         g = groups.setdefault(r['group'], [0, 0]); g[1] += 1; g[0] += r['ok']
     for g, (a, b) in groups.items():
-        say('TOTAL', IME, g, f'{a}/{b}', f'{100 * a / b:.1f}%')
-    (W / f'{IME}.json').write_text(json.dumps(results, ensure_ascii=False, indent=0), encoding='utf-8')
+        say('TOTAL', sys.argv[2], g, f'{a}/{b}', f'{100 * a / b:.1f}%')
+    (W / f'{sys.argv[2]}.json').write_text(json.dumps(results, ensure_ascii=False, indent=0), encoding='utf-8')
 
 
 main()
