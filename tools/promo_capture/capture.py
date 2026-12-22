@@ -383,6 +383,16 @@ def scene_shelf():
     c.done(window=wr, window2=wr2, wins=[(t, cl, r) for _, t, cl, r in wins])
     close(hw)
     run('taskkill', '/f', '/im', 'chrome.exe')
+    # the shelf would stay on screen over the windows filmed next
+    for _, title, cls, _r in windows():
+        if cls.startswith('SakiyomiCopyShelf'):
+            user32.PostMessageW(user32.FindWindowW(cls, None), 0x0010, 0, 0)
+    time.sleep(1)
+    ps("Get-CimInstance Win32_Process -Filter \"name='mozc_broker.exe'\" | "
+       "Where-Object { $_.CommandLine -like '*copy_shelf*' } | "
+       "ForEach-Object { Stop-Process -Id $_.ProcessId -Force }")
+    time.sleep(1)
+    say('after shelf', [(t, cl) for _, t, cl, _r in windows() if 'Shelf' in cl])
 
 
 def scene_windows():
