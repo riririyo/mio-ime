@@ -328,7 +328,7 @@ class Stage : public QWidget {
                  second_down, second);
   }
 
-  // saiyop: 「もしかして」 最初, taken with one Space.
+  // saiyop: 「もしかして」 採用, taken with one Space.
   void PaintTypo(QPainter* p, int t) const {
     const Theme& th = CurrentTheme();
     static const char* const kShown[] = {"",     "s",     "さ",  "さい",
@@ -345,7 +345,7 @@ class Stage : public QWidget {
     const bool fixed = t >= kSpace;
     const double x = PaintField(
         p, QString(),
-        fixed ? QStringLiteral("最初") : QString::fromUtf8(kShown[typed]),
+        fixed ? QStringLiteral("採用") : QString::fromUtf8(kShown[typed]),
         QString(), CaretOn(t) || (typed > 0 && typed < kCount),
         Fade(t, kEnd));
     const double shown = Ease(t, kList, 160) * (1 - Ease(t, kSpace, 160));
@@ -361,7 +361,7 @@ class Stage : public QWidget {
       p->setPen(th.ink);
       p->setFont(mio::Font(20));
       p->drawText(list.adjusted(20, 0, -14, 0),
-                  Qt::AlignLeft | Qt::AlignVCenter, QStringLiteral("最初"));
+                  Qt::AlignLeft | Qt::AlignVCenter, QStringLiteral("採用"));
       p->setPen(th.accent);
       p->setFont(mio::Font(14, QFont::DemiBold));
       p->drawText(list.adjusted(20, 0, -14, 0),

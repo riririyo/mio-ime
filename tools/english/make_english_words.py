@@ -67,7 +67,14 @@ def names(path, words):
           seen[v] + (1500 if v.isupper() and len(v) > 3 else 0), v))
       if value != word and seen[value] + 1000 < seen.get(word, 1 << 30):
         capital[word] = value
-  return {w: (s, value) for w, (_, s, value) in best.items()}, capital
+  # OK, ID: two letters that are a word, though not one of the smallest (is,
+  # at), and that Japanese text really writes with capitals.
+  common = {w: v for w, seen in forms.items()
+            if len(w) == 2 and words.get(w, 0) > 10
+            for v in (w.upper(),)
+            if seen.get(v, 1 << 30) <= min(4500, *seen.values())}
+  return ({w: (s, value) for w, (_, s, value) in best.items()}, capital,
+          common)
 
 
 def main():
@@ -80,7 +87,10 @@ def main():
           word = word.lower()
           if re.fullmatch("[a-z]{2,16}", word):
             words.setdefault(word, size)
-  found, capital = names(sys.argv[2], words)
+  found, capital, common = names(sys.argv[2], words)
+  for word, value in common.items():
+    words[word] = 20
+    capital[word] = value
   lines = []
   for word, size in words.items():
     shown = " " + capital[word] if word in capital else ""

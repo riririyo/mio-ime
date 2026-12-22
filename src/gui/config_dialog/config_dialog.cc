@@ -811,7 +811,7 @@ ConfigDialog::ConfigDialog()
     mio::Card* card = add_card();
     rwy_dependents_.push_back(
         add_switch(card, QStringLiteral("打ち間違いに「もしかして」を出す"),
-                   QStringLiteral("例：saiyop → 最初"), &rwy_typo_));
+                   QStringLiteral("例：saiyop → 採用"), &rwy_typo_));
     rwy_dependents_.push_back(add_switch(
         card, QStringLiteral("よくある打ち間違いを自動で直す"),
         QStringLiteral("例：ありがとうごさいます → ありがとうございます。"

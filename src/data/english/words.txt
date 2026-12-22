@@ -36936,7 +36936,7 @@ icotsu 50 Icotsu
 ictus 60
 icu 55 ICU
 icy 35
-id 20
+id 20 ID
 ida 55 IDA
 idb 55 IDB
 idc 55 IDC
@@ -52269,7 +52269,7 @@ oisca 40 OISCA
 oisix 40 Oisix
 oji 40 OJI
 ojt 55 OJT
-ok 35 OK
+ok 20 OK
 okama 40 OKAMA
 okapi 60
 okapis 60
@@ -78097,7 +78097,7 @@ thyroid 35
 thyroidal 60
 thyroids 35
 thyself 50
-ti 50 TI
+ti 20 TI
 tia 40 Tia
 tiara 35 Tiara
 tiaras 35

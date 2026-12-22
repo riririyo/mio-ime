@@ -73,6 +73,7 @@ enum class SlipKind {
   kNear,
   kVowel,
   kDouble,
+  kFar,
   kEnglish,
   kJapanese
 };
@@ -112,6 +113,8 @@ std::string RomajiReading(const composer::Table& table, absl::string_view raw);
 int KanaCost(absl::string_view kana);
 
 // Every reading one slip away from `raw`, each once, with its cheapest slip.
+// A key far away from the right one (kFar) only when letters are left over,
+// and not in very short ones.
 std::vector<Slip> OneSlipReadings(const composer::Table& table,
                                   absl::string_view raw);
 
@@ -124,8 +127,14 @@ struct TypoSearchOptions {
   EnglishCostFn english;
   // How a word is written (youtube -> YouTube); as typed when it is not set.
   std::function<std::string(absl::string_view word)> written;
+  // An English word with one slip in it (desgin): the cost besides the word
+  // and the slip.
+  int english_slip = 1500;
   // How much likelier English is when the letters are no clean kana.
   int leftover_bonus = 3000;
+  // ... and when they are only three or four: few slips fit in them, and CPU
+  // is typed more often than a slip of こう that looks like it.
+  int short_english_bonus = 2500;
   size_t max_results = 1;
   // Only changes with at least this gain are looked for.
   int min_gain = 0;

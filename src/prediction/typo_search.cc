@@ -56,6 +56,9 @@ absl::string_view Trigram() {
   return table;
 }
 
+// The keys that romaji is made of.
+constexpr absl::string_view kKeys = "aiueokstnhmyrwgzdbpjfc-";
+
 bool IsVowel(char c) { return c != '\0' && std::strchr("aiueo", c) != nullptr; }
 
 // Keys next to each other on a QWERTY keyboard.
@@ -102,6 +105,8 @@ int Penalty(SlipKind kind) {
       return 4000;
     case SlipKind::kVowel:
       return 3000;
+    case SlipKind::kFar:
+      return 5500;
     case SlipKind::kEnglish:
     case SlipKind::kJapanese:
       return 0;
@@ -125,6 +130,8 @@ const char* SlipKindName(SlipKind kind) {
       return "vowel";
     case SlipKind::kDouble:
       return "double";
+    case SlipKind::kFar:
+      return "far";
     case SlipKind::kEnglish:
       return "english";
     case SlipKind::kJapanese:
@@ -237,9 +244,17 @@ std::vector<Slip> OneSlipReadings(const composer::Table& table,
         add(std::move(s), SlipKind::kVowel);
       }
     }
+    if (typed.empty() && n > 4) {
+      for (const char k : kKeys) {
+        if (k == c) continue;
+        std::string s = text;
+        s[i] = k;
+        add(std::move(s), SlipKind::kFar);
+      }
+    }
   }
   for (size_t i = 0; i <= n; ++i) {
-    for (const char k : absl::string_view("aiueokstnhmyrwgzdbpjfc-")) {
+    for (const char k : kKeys) {
       std::string s = text;
       s.insert(i, 1, k);
       const bool repeated =
@@ -275,6 +290,58 @@ absl::string_view Span(const std::vector<absl::string_view>& chars,
   return absl::string_view(first, last - first);
 }
 
+// Every English word one slip away from `raw`, with the cost of word and slip.
+void AddEnglishSlips(absl::string_view raw, const EnglishCostFn& english,
+                     const std::function<void(std::string, int)>& add) {
+  std::map<std::string, int> seen;
+  const auto look = [&](std::string word, SlipKind kind) {
+    const int penalty = Penalty(kind);
+    const auto [it, inserted] = seen.try_emplace(word, penalty);
+    if (!inserted) {
+      if (it->second <= penalty) return;
+      it->second = penalty;
+    }
+    if (const int cost = english(word, false); cost > 0) {
+      add(std::move(word), cost + penalty);
+    }
+  };
+  const std::string text(raw);
+  for (size_t i = 0; i <= text.size(); ++i) {
+    for (char k = 'a'; k <= 'z'; ++k) {
+      std::string s = text;
+      s.insert(i, 1, k);
+      const bool repeated =
+          (i > 0 && text[i - 1] == k) || (i < text.size() && text[i] == k);
+      look(std::move(s), repeated ? SlipKind::kDouble : SlipKind::kMissing);
+    }
+    if (i == text.size()) break;
+    if (i + 1 < text.size() && text[i] != text[i + 1]) {
+      std::string s = text;
+      std::swap(s[i], s[i + 1]);
+      look(std::move(s), SlipKind::kSwap);
+    }
+    {
+      std::string s = text;
+      s.erase(i, 1);
+      look(std::move(s), i > 0 && text[i - 1] == text[i] ? SlipKind::kDouble
+                                                         : SlipKind::kExtra);
+    }
+    for (const char k : Neighbours(text[i])) {
+      std::string s = text;
+      s[i] = k;
+      look(std::move(s), SlipKind::kNear);
+    }
+    if (IsVowel(text[i])) {
+      for (const char k : absl::string_view("aiueo")) {
+        if (k == text[i]) continue;
+        std::string s = text;
+        s[i] = k;
+        look(std::move(s), SlipKind::kVowel);
+      }
+    }
+  }
+}
+
 using ConvertFn = std::function<const std::optional<TypoPath>&(absl::string_view)>;
 
 // English words in what was typed: all of it, or words in a sentence whose
@@ -290,13 +357,13 @@ void AddEnglish(const composer::Table& table, absl::string_view raw,
   // A sentence that switches to English and back.
   constexpr int kSwitchCost = 1500;
   const int bonus = result->typed_has_leftover ? options.leftover_bonus : 0;
-  const auto add = [&](std::string value, int cost) {
+  const auto add = [&](std::string value, int cost, absl::string_view typed) {
     TypoFound found;
     found.cost = cost - bonus;
     found.gain = result->typed_cost - found.cost;
     if (!result->typed_has_leftover && found.gain < options.min_gain) return;
     found.value = std::move(value);
-    found.slip.raw = std::string(raw);
+    found.slip.raw = std::string(typed);
     found.slip.kind = SlipKind::kEnglish;
     result->found.push_back(std::move(found));
   };
@@ -304,7 +371,28 @@ void AddEnglish(const composer::Table& table, absl::string_view raw,
     return options.written ? options.written(word) : std::string(word);
   };
   if (const int whole = options.english(raw, true); whole > 0) {
-    add(written(raw), whole);
+    const bool brief = (raw.size() == 3 || raw.size() == 4) &&
+                       options.english(raw, false) > 0;
+    add(written(raw),
+        brief && result->typed_has_leftover
+            ? whole - options.short_english_bonus
+            : whole,
+        raw);
+  }
+  // Short ones are one slip away from far too many words.
+  const size_t shortest = result->typed_has_leftover ? 5 : 6;
+  if (raw.size() >= shortest && raw.size() <= kMaxLetters &&
+      options.english(raw, false) == 0 &&
+      raw.find_first_not_of("abcdefghijklmnopqrstuvwxyz") ==
+          absl::string_view::npos) {
+    std::vector<std::pair<int, std::string>> words;
+    AddEnglishSlips(raw, options.english, [&](std::string word, int cost) {
+      words.emplace_back(cost, std::move(word));
+    });
+    if (!words.empty()) {
+      const auto& [cost, word] = *std::min_element(words.begin(), words.end());
+      add(written(word), cost + options.english_slip, word);
+    }
   }
   if (raw.size() <= kMinLetters || raw.size() > kMaxRaw) return;
 
@@ -384,7 +472,7 @@ void AddEnglish(const composer::Table& table, absl::string_view raw,
       cost += path->cost;
       absl::StrAppend(&value, path->value);
     }
-    if (ok) add(std::move(value), cost);
+    if (ok) add(std::move(value), cost, raw);
   }
 }
 

@@ -136,6 +136,30 @@ TEST_F(TypoAnswerTest, English) {
   }
 }
 
+TEST_F(TypoAnswerTest, EnglishWithASlip) {
+  const auto first = [&](absl::string_view raw) {
+    const auto answers =
+        FindTypoAnswers(table_, raw, Cost(), nullptr, TypoAnswerOptions());
+    return answers.empty() ? std::string() : answers[0].value;
+  };
+  EXPECT_EQ(first("desgin"), "design");
+  EXPECT_EQ(first("projcet"), "project");
+  EXPECT_EQ(first("googel"), "Google");
+  EXPECT_EQ(first("ok"), "OK");
+}
+
+TEST_F(TypoAnswerTest, FarKeyOnlyForLeftoverLetters) {
+  known_["さいよう"] = {3000, "採用", {4}};
+  const auto answers =
+      FindTypoAnswers(table_, "saiyop", Cost(), nullptr, TypoAnswerOptions());
+  ASSERT_FALSE(answers.empty());
+  EXPECT_EQ(answers[0].value, "採用");
+  EXPECT_EQ(answers[0].kind, SlipKind::kFar);
+  for (const Slip& slip : OneSlipReadings(table_, "saiyou")) {
+    EXPECT_NE(slip.kind, SlipKind::kFar);
+  }
+}
+
 TEST_F(TypoAnswerTest, EnglishLexicon) {
   EXPECT_GT(EnglishLexicon::Size("meeting"), 0);
   EXPECT_EQ(EnglishLexicon::Size("kitsune"), 0);

@@ -454,7 +454,15 @@ std::vector<Cand> SuggestCands(const commands::Output& output) {
 class Evaluator {
  public:
   Evaluator(std::string config_name, std::string pass)
-      : config_name_(std::move(config_name)), pass_(std::move(pass)) {}
+      : config_name_(std::move(config_name)), pass_(std::move(pass)) {
+    // "zenz+nolive": live conversion off. "zenz+plain": 標準変換.
+    if (const size_t plus = config_name_.find('+');
+        plus != std::string::npos) {
+      no_live_ = absl::StrContains(config_name_.substr(plus), "+nolive");
+      plain_mode_ = absl::StrContains(config_name_.substr(plus), "+plain");
+      config_name_.resize(plus);
+    }
+  }
 
   bool Init() {
     std::unique_ptr<const DataManager> data;
@@ -512,7 +520,7 @@ class Evaluator {
     // "all_s5": the same as "all" with five suggestions (the Windows default).
     shown_ = config_name_ == "all_s5" ? 5 : 3;
     config.set_suggestions_size(shown_);
-    if (pass_ == "typo") config.set_use_live_conversion(false);
+    if (pass_ == "typo" || no_live_) config.set_use_live_conversion(false);
     if (pass_ == "conv") {
       // Conversion accuracy: nothing learned from earlier cases.
       config.set_history_learning_level(config::Config::READ_ONLY);
@@ -1809,6 +1817,7 @@ class Evaluator {
   // Context check: feed モジレコ from committed results; 標準変換 sessions.
   bool observe_typing_ = false;
   bool plain_mode_ = false;
+  bool no_live_ = false;
   config::Config saved_config_;
   std::unique_ptr<session::Session> session_;
   std::string field_text_;
