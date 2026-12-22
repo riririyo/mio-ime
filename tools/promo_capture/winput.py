@@ -104,17 +104,27 @@ def click(x, y):
     mouse(0x0004)
 
 
-def drag(x0, y0, x1, y1, seconds=1.0, steps=40):
-    mouse_move(x0, y0)
-    time.sleep(0.1)
+def move_abs(x, y):
+    sw, sh = user32.GetSystemMetrics(0), user32.GetSystemMetrics(1)
+    i = INPUT(type=0)
+    i.mi = MOUSEINPUT(int(x * 65535 / (sw - 1)), int(y * 65535 / (sh - 1)), 0, 0x0001 | 0x8000, 0, 0)
+    user32.SendInput(1, ctypes.byref(i), ctypes.sizeof(INPUT))
+
+
+def drag(x0, y0, x1, y1, seconds=1.0, steps=60):
+    move_abs(x0, y0)
+    time.sleep(0.2)
     mouse(0x0002)
-    time.sleep(0.15)
+    time.sleep(0.2)
+    for k in range(1, 6):            # past the drag threshold first
+        move_abs(x0 - 3 * k, y0)
+        time.sleep(0.02)
     for i in range(1, steps + 1):
         f = i / steps
         f = f * f * (3 - 2 * f)
-        mouse_move(x0 + (x1 - x0) * f, y0 + (y1 - y0) * f)
+        move_abs(x0 - 15 + (x1 - x0 + 15) * f, y0 + (y1 - y0) * f)
         time.sleep(seconds / steps)
-    time.sleep(0.15)
+    time.sleep(0.3)
     mouse(0x0004)
 
 

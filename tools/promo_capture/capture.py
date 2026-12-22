@@ -281,7 +281,23 @@ def scene_shelf():
     time.sleep(3)
     say('shelf host', user32.FindWindowW('SakiyomiCopyShelfHost', None))
     hw, edit, wr, er = notepad(80, 120, 900, 420, text)
-    hw2, edit2, wr2, er2 = notepad(80, 600, 900, 360, '')
+    page = W / 'note.html'
+    page.write_text('<!doctype html><meta charset=utf-8><title>メモ</title>'
+                    '<style>html,body{margin:0;height:100%;background:#fff}'
+                    'textarea{box-sizing:border-box;width:100%;height:100%;border:0;outline:0;'
+                    'padding:18px 22px;font:34px "Yu Gothic UI",sans-serif;color:#1d2125;resize:none}</style>'
+                    '<textarea autofocus></textarea>', encoding='utf-8')
+    chrome = r'C:\Program Files\Google\Chrome\Application\chrome.exe'
+    before = {x_[0] for x_ in windows()}
+    subprocess.Popen([chrome, f'--app={page.as_uri()}', '--no-first-run', '--no-default-browser-check',
+                      '--disable-features=Translate', f'--user-data-dir={W / "chrome"}',
+                      '--window-position=80,600', '--window-size=900,360'])
+    cw = find(lambda w_: w_[0] not in before and 'メモ' in w_[1], 30)
+    say('chrome note', cw)
+    time.sleep(2)
+    if cw:
+        place(cw[0], 80, 600, 900, 360)
+    wr2 = cw[3] if cw else (80, 600, 980, 960)
     focus(hw)
     c = Clip(f'{IME}-shelf')
     time.sleep(0.8)
@@ -301,11 +317,12 @@ def scene_shelf():
         panel = [w_ for w_ in shelf if w_[2] == 'SakiyomiCopyShelfPanel'] or shelf
         x0, y0, x1, y1 = panel[0][3]
         c.ev('drag')
-        drag(x0 + 170, y0 + 101, 420, wr2[1] + 150, 1.4)
+        drag(x0 + 38, y0 + 101, 360, wr2[1] + 160, 1.4)
         time.sleep(1.5)
         shot(f'{IME}-shelf-after-drag')
     c.done(window=wr, window2=wr2, wins=[(t, cl, r) for _, t, cl, r in wins])
-    close(hw); close(hw2)
+    close(hw)
+    run('taskkill', '/f', '/im', 'chrome.exe')
 
 
 def scene_windows():
