@@ -1639,6 +1639,20 @@ mozc_cc_library(
     ],
 )
 
+mozc_cc_test(
+    name = "preferred_conversion_test",
+    size = "small",
+    srcs = ["preferred_conversion_test.cc"],
+    deps = [
+        ":preferred_conversion",
+        "//converter:attribute",
+        "//converter:segments",
+        "//request:conversion_request",
+        "//testing:gunit_main",
+        "@com_google_absl//absl/strings",
+    ],
+)
+
 mozc_cc_library(
     name = "run_with_you_rewriter",
     srcs = ["run_with_you_rewriter.cc"],

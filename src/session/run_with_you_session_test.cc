@@ -546,6 +546,11 @@ class SpaceDidYouMeanTest : public InlineCompletionSessionTest {
     InlineCompletionSessionTest::SetUp();
     prediction::TypoLearned::SetPersistenceEnabled(false);
     prediction::TypoLearned::Global().Clear();
+    prediction::TypoFix::SetPersistenceEnabled(false);
+    prediction::TypoFix::Clear();
+    // What was corrected before; the search itself needs the real dictionary
+    // (prediction/typo_answer_test.cc, src/evaluation/sakiyomi).
+    prediction::TypoLearned::Global().Record("saiyop", "最初");
   }
   void Use(bool live) {
     config::Config config = config_;
@@ -731,13 +736,13 @@ TEST_F(SpaceDidYouMeanTest, RealWordsKeepTheirConversion) {
   }
 }
 
-// Longer slips of the built-in word list still show their word.
+// Longer slips are found with the dictionary.
 TEST_F(SpaceDidYouMeanTest, LongerSwapsStillShowTheWord) {
   Use(/*live=*/false);
   const struct {
     const char* typed;
     const char* meant;
-  } kCases[] = {{"sakuar", "桜"}, {"mriai", "未来"}};
+  } kCases[] = {{"sakuar", "さくら"}};
   for (const auto& c : kCases) {
     SCOPED_TRACE(c.typed);
     commands::Command command;
@@ -798,11 +803,11 @@ TEST_F(ShiftEnterTest, CommitsTheReadingOfALiveConversion) {
 TEST_F(ShiftEnterTest, CommitsTheReadingAfterSpace) {
   Use(/*live=*/false);
   commands::Command command;
-  SendChars("kinou", &command);
+  SendChars("aki", &command);
   ASSERT_TRUE(SendSpecial(commands::KeyEvent::SPACE, &command));
   ASSERT_TRUE(IsConversionPreedit(command.output())) << Dump(command.output());
   ASSERT_TRUE(SendShiftEnter(&command));
-  ExpectCommitted(command, "きのう");
+  ExpectCommitted(command, "あき");
   // The next text starts fresh.
   SendChars("ai", &command);
   EXPECT_EQ(Preedit(command.output(), true), "あい") << Dump(command.output());

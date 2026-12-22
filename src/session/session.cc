@@ -9069,8 +9069,14 @@ bool Session::MaybeHandleSpaceDidYouMean(commands::Command* command) {
     if (!answers.empty() && answers.front().sure &&
         !prediction::TypoFix::IsRejected({typo.raw, answers.front().value})) {
       fix = answers.front().value;
-    } else if (answers.empty()) {
-      fix = SwappedEndingFix(composer);
+    }
+    // Two letters typed the wrong way round ("ak"): the kana itself.
+    if (answers.empty() ||
+        (typo.raw.size() == 2 &&
+         answers.front().kind != prediction::SlipKind::kEnglish)) {
+      if (std::string swapped = SwappedEndingFix(composer); !swapped.empty()) {
+        fix = std::move(swapped);
+      }
     }
     prediction::LastTypoAnswers::Set(typo.raw, std::move(answers));
   }

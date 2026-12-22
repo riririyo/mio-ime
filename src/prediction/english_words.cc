@@ -154,8 +154,10 @@ int EnglishLexicon::WordCost(absl::string_view word) {
                    : size <= 40 ? 10500
                    : size <= 55 ? 11000
                                 : 11500;
-  // Very short words are easily something else.
-  return word.size() <= 2 ? cost + 1500 : word.size() == 3 ? cost + 500 : cost;
+  // Very short words are easily something else: OK and TV are written in
+  // Japanese text, "is" and "at" hardly are.
+  if (word.size() <= 2) return size <= 20 ? cost + 4500 : cost + 1500;
+  return word.size() == 3 ? cost + 500 : cost;
 }
 
 // static

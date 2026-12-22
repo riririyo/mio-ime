@@ -712,8 +712,10 @@ std::vector<ExtraCandidate> ComputeExtraCandidates(const ExtraRequest& request,
       c.description = "英単語";
       // Letters left over are no Japanese.
       constexpr int kTopicBonus = 3000;
+      constexpr int kDevAppBonus = 1500;
       c.top = leftover || (in_topic && cost < kana_cost + kTopicBonus) ||
-              (EnglishWords::IsDevApp(request.app) && cost < kana_cost);
+              (EnglishWords::IsDevApp(request.app) &&
+               cost < kana_cost + kDevAppBonus);
       // An ordinary Japanese reading keeps its first candidates.
       if (cost > kana_cost) c.index = 3;
       out.push_back(std::move(c));

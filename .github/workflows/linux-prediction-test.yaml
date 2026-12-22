@@ -49,6 +49,9 @@ jobs:
             //prediction:continuation_decoder_test \
             //prediction:continuation_bench_test \
             //prediction:personal_memory_test \
+            //prediction:typo_answer_test \
+            //rewriter:preferred_conversion_test \
+            //zenz:zenz_score_prompt_test \
             //prediction:personal_text_import_test \
             //rewriter:run_with_you_rewriter_test \
             //rewriter:number_rewriter_test \

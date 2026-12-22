@@ -828,6 +828,22 @@ mozc_cc_library(
     ],
 )
 
+mozc_cc_test(
+    name = "typo_answer_test",
+    size = "small",
+    srcs = ["typo_answer_test.cc"],
+    deps = [
+        ":english_words",
+        ":typo_answer",
+        ":typo_search",
+        "//composer:table",
+        "//protocol:commands_cc_proto",
+        "//protocol:config_cc_proto",
+        "//testing:gunit_main",
+        "@com_google_absl//absl/strings",
+    ],
+)
+
 mozc_cc_library(
     name = "romaji_gate",
     srcs = ["romaji_gate.cc"],

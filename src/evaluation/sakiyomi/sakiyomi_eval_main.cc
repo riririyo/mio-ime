@@ -699,6 +699,7 @@ class Evaluator {
           typed += line[i];
           if (pause) {
             PrintOutput(typed, out);
+            if (zenz_) std::cout << "   # " << last_zenz_reason_ << "\n";
             typed.clear();
           }
           continue;

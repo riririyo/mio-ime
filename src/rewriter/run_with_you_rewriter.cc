@@ -1128,10 +1128,8 @@ void RunWithYouRewriter::Finish(const ConversionRequest& request,
       memory.Forget(app, key, chosen.value);
       continue;
     }
-    // Picked from the list. The plain reading also comes from Space alone, so
-    // it takes two times.
-    const bool strong = (chosen.attributes & converter::Attribute::RERANKED) &&
-                        chosen.value != key;
+    const bool strong = (chosen.attributes & converter::Attribute::RERANKED) ||
+                        chosen.value == key;
     if (memory.Record(app, key, chosen.value, strong, now) &&
         config.run_with_you_learn_notice()) {
       SetNotice(AppNameForNotice(app) + " では、「" + key + "」を「" +

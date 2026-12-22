@@ -583,7 +583,10 @@ TEST_F(RunWithYouRewriterTest, NumberCorrectionsAreLearnedPerApplication) {
 
 TEST_F(RunWithYouRewriterTest, TypoSuggestionIsAddedAfterTheFirstCandidate) {
   config::Config config;
-  // "saiyop": the live conversion result stays first, "最初" is offered.
+  // "saiyop": the live conversion result stays first, "最初" is offered
+  // because the user corrected it before.
+  prediction::TypoLearned::Global().Clear();
+  prediction::TypoLearned::Global().Record("saiyop", "最初");
   Segments segments = OneSegment("さいよp", {"再夜p", "採用p"});
   EXPECT_TRUE(rewriter_.Rewrite(
       Request(ConversionRequest::CONVERSION, "notepad.exe", "", "saiyop",

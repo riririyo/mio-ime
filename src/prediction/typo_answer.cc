@@ -54,7 +54,7 @@ constexpr int kScoredMinGain = -1500;
 constexpr int kScoredSure = 3500;
 constexpr int kScoredMaybe = 1500;
 // Without it: the gain alone.
-constexpr int kSure = 1500;
+constexpr int kSure = 2000;
 constexpr int kMaybe = 300;
 // English against a clean reading: a Japanese reading costs the model about
 // this much; when the typed one costs more, English becomes likelier.
@@ -65,7 +65,8 @@ constexpr size_t kMaxScored = 2;
 // Characters after a change that still tell something about it.
 constexpr size_t kAfterChange = 4;
 // Added to the cost of letters that only look like English.
-constexpr int kUnknownEnglish = 3000;
+constexpr int kUnknownEnglish = 6000;
+constexpr int kNoVowels = 6000;
 
 // Kana are 3 bytes each.
 size_t Chars(absl::string_view kana) { return kana.size() / 3; }
@@ -102,6 +103,60 @@ double Sum(const std::vector<double>& values, size_t begin, size_t end) {
   double sum = 0;
   for (size_t i = begin; i < end && i < values.size(); ++i) sum += values[i];
   return sum;
+}
+
+// The same when letters are left over in what was typed: the changes are only
+// compared with each other and with English words.
+bool AddScoresOfLeftover(absl::string_view raw, const ReadingScoreFn& score,
+                         std::vector<TypoFound>* found) {
+  if (!score) return false;
+  std::vector<size_t> index;
+  for (size_t i = 0; i < found->size(); ++i) {
+    if ((*found)[i].slip.kind != SlipKind::kEnglish) index.push_back(i);
+  }
+  if (index.empty() || found->size() < 2) return false;
+  const std::string& one = (*found)[index[0]].slip.kana;
+  size_t head = Chars(one), tail = Chars(one);
+  for (const size_t i : index) {
+    const std::string& other = (*found)[i].slip.kana;
+    const size_t common = std::min(Chars(one), Chars(other));
+    size_t k = 0;
+    while (k < common && one.compare(k * 3, 3, other, k * 3, 3) == 0) ++k;
+    head = std::min(head, k);
+    size_t t = 0;
+    while (t < common - head &&
+           one.compare(one.size() - (t + 1) * 3, 3, other,
+                       other.size() - (t + 1) * 3, 3) == 0) {
+      ++t;
+    }
+    tail = std::min(tail, t);
+  }
+  if (index.size() == 1) head = tail = 0;
+  const size_t cut = tail > kAfterChange ? tail - kAfterChange : 0;
+  std::vector<ReadingPart> parts;
+  for (const size_t i : index) {
+    const std::string& kana = (*found)[i].slip.kana;
+    const size_t end = Chars(kana) - cut;
+    if (end <= head) return false;
+    parts.push_back({Cut(kana, 0, head), Cut(kana, head, end)});
+  }
+  std::vector<std::vector<double>> scores;
+  if (!score(parts, &scores) || scores.size() != parts.size()) return false;
+  for (size_t k = 0; k < index.size(); ++k) {
+    (*found)[index[k]].gain += static_cast<int>(
+        kCostPerNat * Sum(scores[k], 0, scores[k].size()));
+  }
+  // A Japanese reading of the same letters would cost the model this much
+  // (two letters a kana).
+  const double usual =
+      kUsualNatsStart + kUsualNatsPerChar *
+                            std::max(1.0, raw.size() / 2.0 - head - cut);
+  for (TypoFound& f : *found) {
+    if (f.slip.kind == SlipKind::kEnglish) {
+      f.gain -= static_cast<int>(kCostPerNat * usual);
+    }
+  }
+  return true;
 }
 
 // Adds what the model says to the gains. False when it gave no answer.
@@ -183,7 +238,13 @@ std::vector<TypoAnswer> FindTypoAnswers(const composer::Table& table,
   if (options.english) {
     search.english = [](absl::string_view word, bool whole) {
       const int known = EnglishLexicon::WordCost(word);
-      if (known > 0 || !whole || word.size() < 4) return known;
+      if (known > 0 || !whole) return known;
+      // Letters without a vowel are no slip of Japanese: hp, wwf.
+      if (word.size() <= 6 &&
+          word.find_first_of("aiueo-,.") == absl::string_view::npos) {
+        return kNoVowels;
+      }
+      if (word.size() < 4) return 0;
       return EnglishLexicon::SpellingCost(word) + kUnknownEnglish;
     };
     search.written = EnglishLexicon::Written;
@@ -193,8 +254,9 @@ std::vector<TypoAnswer> FindTypoAnswers(const composer::Table& table,
     TypoSearchResult result = SearchTypos(table, text, cost, search);
     if (result.found.empty()) break;
     const bool scored =
-        !result.typed_has_leftover &&
-        AddScores(result.typed_kana, score, &result.found);
+        result.typed_has_leftover
+            ? AddScoresOfLeftover(text, score, &result.found)
+            : AddScores(result.typed_kana, score, &result.found);
     std::stable_sort(result.found.begin(), result.found.end(),
                      [](const TypoFound& x, const TypoFound& y) {
                        return x.gain > y.gain;

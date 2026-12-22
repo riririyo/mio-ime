@@ -363,7 +363,7 @@ it off.
 | Feature | Where | Setting |
 |---|---|---|
 | Per-application learning of chosen candidates (live conversion included) | `rewriter/run_with_you_rewriter.cc` (`Rewrite` puts the learned one first, `Finish` learns), `prediction/personal_memory.{h,cc}` (`AppConversionMemory`), file `app_conversion_memory.tsv` | `run_with_you_app_learning` |
-| English word candidate (`meeting`, `design`, `review`; first in code editors / when the topic is about code) | same rewriter, `EnglishWords` + `data/continuation/english_words.inc` (about 1100 words written for this project, no third-party list) | `run_with_you_english_candidates` |
+| English word candidate (`meeting`, `design`, `review`) | same rewriter, `EnglishWords` + `data/english/words.txt` (see "Typing slips and English words by the dictionary" at the end) | `run_with_you_english_candidates` |
 | My information (`めあど`, `でんわ`, `じゅうしょ` ...) | `MyInfo`, file `my_info.tsv` (settings table writes it) | `run_with_you_my_info` |
 | Copy history (RAM only; nothing is saved. Until round 15 the shelf's old blue pin also kept texts in `copy_pins.tsv`) | TIP reads the clipboard once per change (`tip_application_info.cc`, `Context.clipboard_text`), server `Session::IngestClipboardText`, candidates by the reading `こぴー` / `ぺーすと`, and one just-copied text after a commit (`ContinuationDecoder::CopiedTextSuggestion`) | `run_with_you_copy_history_size` (default 20, 0 = off) |
 
@@ -416,6 +416,8 @@ Details worth knowing
   the per-reading memory above. Try: type `25000` and Space in Notepad →
   `25,000`; in Excel → `25000`.
 - **"もしかして" for typing slips (setting "打ち間違いのとき「もしかして」…").**
+  (History: since 2026-12-23 there is no word list any more, see "Typing slips and English words by the dictionary" at
+  the end.)
   Example: you meant `さいしょ` but typed `saiyop`; live conversion shows
   `再夜p` and the list gets `最初` (description "もしかして") right after the
   first candidate. **Nothing is replaced and the live conversion result is not
@@ -1628,6 +1630,9 @@ at least 200 characters) and the
 - 許可画面 (the Windows UAC prompt) is on hold: no change.
 
 ## Data licenses
+`src/data/english/words.txt`: SCOWL (Copyright 2000-2016 Kevin Atkinson, free use with the notice) and names of the
+generated dictionary; `src/data/typo/kana_trigram.bin`: computed from the Mozc dictionary. Notices in
+THIRD_PARTY_NOTICES.md.
 `src/data/continuation/*.inc`: built from text written for this project (BSD-3-Clause)
 and the Japanese sentences of Tatoeba (CC BY 2.0 FR, attribution in
 THIRD_PARTY_NOTICES.md). The earlier Wikipedia / databricks-dolly-15k-ja (CC BY-SA)
@@ -2446,3 +2451,31 @@ and the ways to use them changed: setting keys, file names and what is recorded 
   switches run on a small timer (`Tween`). `tools/mio_preview/check_qt.sh` finds such uses in a minute.
 - Not verified on a real PC: Windows fonts, 125 / 150 % screens, screen reader.
 - A push to `main` runs `windows.yaml`: it builds **and publishes a release**. A dispatched run on a branch only builds.
+
+## Typing slips and English words by the dictionary (2026-12-23, branch wip/kana-after-english)
+
+Until 1.2.14 「もしかして」 knew 244 words and English 1,108 words, both written by hand. There is no such list any more.
+
+- **Slips** (`prediction/typo_search`): the typed romaji is changed in one place (keys swapped, a key left out, one too
+  many, a neighbouring key, another vowel). The most natural readings by a table of kana sequences
+  (`data/typo/kana_trigram.bin`, `tools/typo/make_kana_trigram.py`) are converted with the ordinary dictionary
+  (`ConverterInterface::BestPath`). A change wins when the text gets much likelier than what the slip costs.
+- **Zenz judges** (`prediction/typo_answer`, `zenz/zenz_score_prompt.h`): when Zenz runs, it is asked how likely the
+  readings are, typed and changed. No new model and no new protocol: the scorer lets llama-server produce exactly that
+  reading (a grammar allows nothing else) and adds up the probabilities. 260 ms at most, else the dictionary decides
+  alone. Up to three slips in one text, one after the other.
+- **English** (`prediction/english_words`, `data/english/words.txt`, `tools/english/make_english_words.py`): 87,000
+  words with how common they are; also inside a sentence (`kyouhameetinggaaru`). Names are written as the dictionary
+  writes them (YouTube). Unknown letters are judged by how English they look.
+- **Order of Space**: unchanged (もしかして, the reading, the conversion). Enter on the word teaches it; Space past it
+  means "not this": the next time it is only in the list. Nothing is changed without Space.
+- **The conversion that Space starts prefers what Zenz made of the text** (`rewriter/preferred_conversion`): the first
+  candidate of each phrase is the one of the live conversion, the other candidates follow as before. What the user
+  chose before is stronger. It used to start again from the dictionary alone.
+- Space on a live conversion that is the reading itself (まだ, これ) opens the list on it. It used to jump to the second
+  candidate (未だ, コレ).
+- Space in the alphanumeric mode on Japanese letters (`utiyasui`) gives 打ちやすい first.
+- Learning: letters on the way to a word are no slips (`utiyasu`); learned slips stay after a restart; going back to the
+  converter's own first choice ends an earlier habit.
+- Measure: `sakiyomi_eval --pass=script --script=FILE` plays keys (`<sp>`, `<ent>`, `<reset>`...), `--data_file` takes
+  the data set of a released build; `typo_lab` prints what the search finds.

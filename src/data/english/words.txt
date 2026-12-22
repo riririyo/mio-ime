@@ -653,7 +653,7 @@ acknowledgments 35
 acl 55 ACL
 aclr 50 ACLR
 aclu 55 ACLU
-acme 50
+acme 50 Acme
 acmes 50
 acml 55 ACML
 acn 55 ACN
@@ -814,7 +814,7 @@ acvi 50 ACVI
 acw 40 ACW
 acyclovir 60
 acyl 60
-ad 35
+ad 35 AD
 ada 55 ADA
 adage 35
 adages 35
@@ -998,7 +998,7 @@ administrator 35
 administrators 35
 admirable 20
 admirably 35
-admiral 35
+admiral 35 Admiral
 admirals 35
 admiralty 50
 admiration 20
@@ -1035,8 +1035,8 @@ admonishments 50
 admonition 35
 admonitions 35
 admonitory 50
-ado 35
-adobe 35
+ado 35 ADO
+adobe 35 Adobe
 adobes 35
 adolescence 35
 adolescences 35
@@ -1057,7 +1057,7 @@ adorable 35
 adorableness 60
 adorably 50
 adoration 35
-adore 35
+adore 35 ADORE
 adored 35
 adorer 60
 adorers 60
@@ -1214,9 +1214,9 @@ adzes 50
 aeb 55 AEB
 aec 55 AEC
 aed 55 AED
-aegis 50
+aegis 50 AEGIS
 aek 40 AEK
-aeon 35
+aeon 35 Aeon
 aeons 35
 aer 40 AER
 aera 40 AERA
@@ -1302,14 +1302,14 @@ affiliating 35
 affiliation 35
 affiliations 35
 affinities 35
-affinity 35
+affinity 35 Affinity
 affirm 35
 affirmation 35
 affirmations 35
 affirmative 35
 affirmatively 40
 affirmatives 35
-affirmed 35
+affirmed 35 Affirmed
 affirming 35
 affirms 35
 affix 35
@@ -1382,7 +1382,7 @@ aftercare 50
 afterdark 50 AfterDark
 aftereffect 35
 aftereffects 35
-afterglow 50
+afterglow 50 Afterglow
 afterglows 50
 afterimage 60
 afterimages 60
@@ -1390,7 +1390,7 @@ afterlife 35
 afterlives 35
 aftermarket 60
 aftermarkets 60
-aftermath 35
+aftermath 35 AFTERMATH
 aftermaths 35
 afternoon 10
 afternoons 20
@@ -1564,7 +1564,7 @@ agrs 40 AGRS
 ags 55 AGS
 ague 50
 ah 35
-aha 40
+aha 40 AHA
 ahamo 50
 ahchoo 55
 ahead 10
@@ -1603,7 +1603,7 @@ aiib 55 AIIB
 aik 40 AIK
 aika 40 AIKA
 aiko 50
-ail 35
+ail 35 AIL
 aile 40 Aile
 ailed 35
 ailee 40 Ailee
@@ -1655,7 +1655,7 @@ aircrews 55
 airdo 40 AIRDO
 airdrome 55
 airdromes 55
-airdrop 50
+airdrop 50 AirDrop
 airdropped 50
 airdropping 50
 airdrops 50
@@ -1696,11 +1696,11 @@ airmail 35
 airmailed 35
 airmailing 35
 airmails 35
-airman 50
+airman 50 AIRMAN
 airmen 50
 airplane 35
 airplanes 35
-airplay 55
+airplay 55 AirPlay
 airpods 40 AirPods
 airport 20
 airports 35
@@ -1728,7 +1728,7 @@ airwoman 55
 airwomen 55
 airworthiness 55
 airworthy 50
-airy 35
+airy 35 Airy
 ais 55 AIS
 aisas 40 AISAS
 aisceas 40 AISCEAS
@@ -1832,9 +1832,9 @@ albums 20
 alc 55 ALC
 alcbane 40 ALCBANE
 alcest 50
-alchemist 50
+alchemist 50 Alchemist
 alchemists 50
-alchemy 50
+alchemy 50 Alchemy
 alcohol 20
 alcoholic 20
 alcoholically 60
@@ -2097,7 +2097,7 @@ aloofly 60
 aloofness 50
 alos 40 ALOS
 aloud 20
-alp 60
+alp 60 ALP
 alpaca 50
 alpacas 50
 alpha 20
@@ -2131,7 +2131,7 @@ alphys 50 Alphys
 alpina 40 ALPINA
 alpine 40
 alpines 55
-alps 60
+alps 60 ALPS
 already 10
 alright 40
 als 55 ALS
@@ -2203,7 +2203,7 @@ amadori 40 AMADORI
 amalgam 50
 amalgamate 35
 amalgamated 35
-amalgamates 35
+amalgamates 35 Amalgamates
 amalgamating 35
 amalgamation 35
 amalgamations 35
@@ -2237,10 +2237,10 @@ amazes 20
 amazia 40 Amazia
 amazing 20
 amazingly 20
-amazon 50
+amazon 50 Amazon
 amazonfresh 40 AmazonFresh
 amazonian 55
-amazons 50
+amazons 50 AMAZONS
 amb 55 AMB
 ambassador 20
 ambassadorial 40
@@ -2370,7 +2370,7 @@ amine 60
 amines 60
 amino 50
 amiss 35
-amity 50
+amity 50 AMiTY
 amk 55 AMK
 aml 55 AML
 ammeter 50
@@ -2379,7 +2379,7 @@ ammo 40
 ammonia 35
 ammonium 60
 ammunition 35
-amnesia 35
+amnesia 35 AMNESIA
 amnesiac 40
 amnesiacs 40
 amnesic 60
@@ -2393,7 +2393,7 @@ amniocentesis 50
 amnion 60
 amnions 60
 amniotic 60
-amoeba 35
+amoeba 35 Amoeba
 amoebae 35
 amoebas 35
 amoebic 50
@@ -2653,7 +2653,7 @@ ancients 35
 ancillaries 50
 ancillary 50
 and 10
-andante 50
+andante 50 Andante
 andantes 50
 andiron 50
 andirons 50
@@ -2805,7 +2805,7 @@ anisette 60
 aniss 40 ANISS
 anju 40 AnJu
 ank 55 ANK
-ankh 50
+ankh 50 ANKH
 ankhs 50
 ankle 35
 anklebone 60
@@ -2827,7 +2827,7 @@ annealing 50
 anneals 50
 annelid 60
 annelids 60
-annex 35
+annex 35 ANNEX
 annexation 35
 annexations 35
 annexed 35
@@ -2907,7 +2907,7 @@ anomalies 20
 anomalous 35
 anomalously 55
 anomaly 20
-anon 35
+anon 35 Anon
 anons 50
 anonymity 35
 anonymous 10
@@ -2980,7 +2980,7 @@ anterior 50
 anteroom 50
 anterooms 50
 antes 40
-anthem 35
+anthem 35 ANTHEM
 anthems 35
 anther 50
 anthers 50
@@ -2999,7 +2999,7 @@ anthologizes 50
 anthologizing 50
 anthology 20
 anthracite 50
-anthrax 35
+anthrax 35 Anthrax
 anthropocentric 50
 anthropoid 50
 anthropoids 50
@@ -3238,17 +3238,17 @@ apatite 60
 apc 40 APC
 apcr 40 APCR
 apds 55 APDS
-ape 35
+ape 35 APE
 apeace 40 Apeace
 apec 40 APEC
 aped 35
 apelike 60
 aperitif 40
 aperitifs 40
-aperture 35
+aperture 35 Aperture
 apertures 35
 apes 35
-apex 35
+apex 35 APEX
 apexes 35
 apf 55 APF
 apfsds 55 APFSDS
@@ -3300,7 +3300,7 @@ apocryphal 35
 apocryphally 60
 apodock 50
 apoel 40 APOEL
-apogee 50
+apogee 50 APOGEE
 apogees 50
 apolitical 40
 apolitically 60
@@ -3438,7 +3438,7 @@ apple 10
 applejack 50
 apples 35
 applesauce 40
-applet 55
+applet 55 Applet
 applets 55
 appliance 35
 appliances 35
@@ -3581,7 +3581,7 @@ apu 55 APU
 aqa 40 AQA
 aqim 40 AQIM
 aqours 40 Aqours
-aqua 50
+aqua 50 Aqua
 aquaculture 50
 aqualung 60
 aqualungs 60
@@ -3706,7 +3706,7 @@ archenemies 50
 archenemy 50
 archer 35
 archers 35
-archery 35
+archery 35 Archery
 arches 35
 archest 35
 archetypal 35
@@ -3764,7 +3764,7 @@ arena 20
 arenas 35
 arent 40 Arent
 arepos 40 AREPOS
-ares 35
+ares 35 ARES
 areva 40 AREVA
 arf 55 ARF
 arg 55 ARG
@@ -3791,7 +3791,7 @@ argumentatively 60
 arguments 10
 argyle 50
 argyles 50
-aria 35
+aria 35 Aria
 arias 35
 arib 40 ARIB
 arid 35
@@ -3819,9 +3819,9 @@ arithmetical 50
 arithmetically 50
 arithmetician 60
 arithmeticians 60
-ark 35
+ark 35 Ark
 arkham 50
-arks 35
+arks 35 ARKS
 arm 10
 arma 40 ARMA
 armada 50
@@ -3876,7 +3876,7 @@ armrest 50
 armrests 50
 arms 20
 army 10
-aroma 35
+aroma 35 AROMA
 aromas 35
 aromatherapist 55
 aromatherapists 55
@@ -3950,7 +3950,7 @@ arse 20
 arsed 55
 arsehole 40
 arseholes 40
-arsenal 35
+arsenal 35 Arsenal
 arsenals 35
 arsenic 35
 arses 35
@@ -4146,7 +4146,7 @@ aso 55 ASO
 asobinotes 50 ASOBINOTES
 asocial 50
 asoko 40 ASOKO
-asp 50
+asp 50 ASP
 aspac 40 ASPAC
 asparagus 35
 aspartame 50
@@ -4186,7 +4186,7 @@ aspiration 35
 aspirations 35
 aspirator 60
 aspirators 60
-aspire 35
+aspire 35 Aspire
 aspired 35
 aspires 35
 aspirin 35
@@ -4205,7 +4205,7 @@ assailants 35
 assailed 35
 assailing 35
 assails 35
-assassin 35
+assassin 35 Assassin
 assassinate 35
 assassinated 35
 assassinates 35
@@ -4347,7 +4347,7 @@ astatine 60
 astel 50
 astem 40 ASTEM
 astemo 40 Astemo
-aster 50
+aster 50 Aster
 asterisk 20
 asterisked 35
 asterisking 35
@@ -4423,7 +4423,7 @@ asura 40 ASURA
 asus 50 ASUS
 asustek 40 ASUSTeK
 asv 55 ASV
-asylum 35
+asylum 35 ASYLUM
 asylums 35
 asymmetric 50
 asymmetrical 50
@@ -4663,10 +4663,10 @@ auctioneer 35
 auctioneers 35
 auctioning 35
 auctions 35
-audacious 35
+audacious 35 Audacious
 audaciously 50
 audaciousness 50
-audacity 35
+audacity 35 Audacity
 audi 40 Audi
 audibility 50
 audible 20
@@ -4720,7 +4720,7 @@ auguries 50
 auguring 50
 augurs 50
 augury 50
-august 35
+august 35 August
 auguster 35
 augustest 35
 augustly 60
@@ -4733,7 +4733,7 @@ aunt 20
 auntie 55
 aunties 55
 aunts 35
-aura 35
+aura 35 AURA
 aural 35
 aurally 50
 auras 35
@@ -4743,7 +4743,7 @@ aureus 60
 auricle 50
 auricles 50
 auricular 60
-aurora 60
+aurora 60 Aurora
 auroras 60
 auscultate 60
 auscultated 60
@@ -4887,7 +4887,7 @@ available 10
 availed 35
 availing 35
 avails 35
-avalanche 35
+avalanche 35 AVALANCHE
 avalanches 35
 avalon 40 Avalon
 avanna 50 Avanna
@@ -5095,7 +5095,7 @@ aye 35
 ayes 35
 ayuka 40 AYUKA
 ayuwoki 50
-azalea 35
+azalea 35 AZALEA
 azaleas 35
 azami 40 Azami
 azimuth 50
@@ -5107,7 +5107,7 @@ azt 40 AZT
 azul 40 Azul
 azumi 40 AZUMI
 azur 50
-azure 35
+azure 35 Azure
 azures 35
 azureus 40 Azureus
 azusa 40 Azusa
@@ -5123,7 +5123,7 @@ babbler 50
 babblers 50
 babbles 35
 babbling 35
-babe 35
+babe 35 BaBe
 babel 50
 babels 50
 babes 35
@@ -5358,7 +5358,7 @@ baffling 20
 bag 20
 bagatelle 50
 bagatelles 50
-bagel 35
+bagel 35 Bagel
 bagels 35
 bagful 55
 bagfuls 55
@@ -5469,7 +5469,7 @@ balking 35
 balks 35
 balky 50
 ball 10
-ballad 35
+ballad 35 BALLAD
 balladeer 50
 balladeers 50
 balladry 60
@@ -5547,7 +5547,7 @@ balustrades 50
 balzac 40 BALZAC
 bam 55 BAM
 bambi 50 Bambi
-bamboo 35
+bamboo 35 Bamboo
 bamboos 35
 bamboozle 35
 bamboozled 35
@@ -5611,7 +5611,7 @@ bangs 35
 bani 35
 banias 40 Banias
 banish 35
-banished 35
+banished 35 Banished
 banishes 35
 banishing 35
 banishment 50
@@ -5673,7 +5673,7 @@ banteringly 60
 banters 35
 banyan 50
 banyans 50
-banzai 60
+banzai 60 BANZAI
 banzais 60
 baobab 50
 baobabs 50
@@ -5704,7 +5704,7 @@ baqet 40 BAQET
 bar 10
 baraka 40 BARAKA
 baraki 40 BARAKI
-barb 35
+barb 35 BARB
 barbacoa 50
 barbarian 35
 barbarianism 60
@@ -5744,7 +5744,7 @@ barberry 50
 barbers 35
 barbershop 50
 barbershops 50
-barbie 55
+barbie 55 Barbie
 barbies 55
 barbing 35
 barbiturate 35
@@ -5756,7 +5756,7 @@ barcarole 60
 barcaroles 60
 barcelona 50 Barcelona
 barclays 40 Barclays
-bard 35
+bard 35 Bard
 bardic 60
 bards 35
 bare 20
@@ -5786,7 +5786,7 @@ bargained 35
 bargainer 35
 bargainers 60
 bargaining 35
-bargains 35
+bargains 35 BARGAINS
 barge 35
 barged 35
 bargeman 60
@@ -5979,7 +5979,7 @@ bassinet 50
 bassinets 50
 bassist 40
 bassists 40
-basso 50
+basso 50 Basso
 bassoon 35
 bassoonist 50
 bassoonists 50
@@ -6010,7 +6010,7 @@ basters 60
 bastes 35
 bastet 50
 basting 35
-bastion 50
+bastion 50 Bastion
 bastions 50
 bat 20
 batch 20
@@ -6050,7 +6050,7 @@ batik 50
 batiks 50
 bating 40
 batiste 60
-batman 55
+batman 55 BATMAN
 batmen 55
 baton 35
 batons 35
@@ -6097,7 +6097,7 @@ battlements 50
 battler 55
 battlers 55
 battles 35
-battleship 35
+battleship 35 Battleship
 battleships 35
 battling 35
 batty 50
@@ -6221,7 +6221,7 @@ beaks 35
 beam 20
 beamed 35
 beaming 35
-beams 35
+beams 35 BEAMS
 bean 20
 beanbag 50
 beanbags 50
@@ -6323,7 +6323,7 @@ becalms 50
 became 10
 because 10
 becca 40 BECCA
-beck 50
+beck 50 BECK
 beckon 35
 beckoned 35
 beckoning 35
@@ -6433,7 +6433,7 @@ beefs 35
 beefsteak 50
 beefsteaks 50
 beefy 35
-beehive 35
+beehive 35 Beehive
 beehives 35
 beekeeper 50
 beekeepers 50
@@ -6442,7 +6442,7 @@ beeline 40
 beelines 40
 been 10
 beenos 40 BEENOS
-beep 40
+beep 40 Beep
 beeped 40
 beeper 35
 beepers 40
@@ -6832,7 +6832,7 @@ berry 35
 berrying 35
 berrylike 60
 berryz 40 Berryz
-berserk 35
+berserk 35 BERSERK
 bert 40 BERT
 berth 35
 berthed 35
@@ -6856,7 +6856,7 @@ besets 35
 besetting 35
 beside 20
 besides 10
-besiege 35
+besiege 35 Besiege
 besieged 35
 besieger 50
 besiegers 50
@@ -7197,7 +7197,7 @@ bilking 50
 bilks 50
 bill 10
 billable 60
-billboard 35
+billboard 35 Billboard
 billboards 35
 billed 35
 billet 50
@@ -7226,7 +7226,7 @@ billowing 35
 billows 35
 billowy 50
 bills 20
-billy 50
+billy 50 Billy
 billycan 55
 billycans 55
 billyrrom 40 Billyrrom
@@ -7316,7 +7316,7 @@ bioreactor 60
 bioreactors 60
 biorhythm 50
 biorhythms 50
-bios 60
+bios 60 BIOS
 biosensor 60
 biosensors 60
 biosphere 50
@@ -7391,7 +7391,7 @@ birthrights 50
 births 35
 birthstone 50
 birthstones 50
-bis 60
+bis 60 BIS
 biscuit 20
 biscuits 20
 bisect 35
@@ -7431,7 +7431,7 @@ bitchily 60
 bitchiness 55
 bitching 35
 bitchy 40
-bitcoin 50
+bitcoin 50 Bitcoin
 bitcoins 50
 bite 10
 biter 60
@@ -7452,7 +7452,7 @@ bittern 50
 bitterness 35
 bitterns 50
 bitters 50
-bittersweet 35
+bittersweet 35 Bittersweet
 bittersweets 35
 bittier 60
 bittiest 60
@@ -7643,18 +7643,18 @@ blathered 55
 blathering 55
 blathers 55
 blazblue 40 BLAZBLUE
-blaze 35
+blaze 35 BLAZE
 blazed 35
 blazer 35
 blazers 35
 blazes 35
-blazing 35
+blazing 35 BLAZING
 blazon 50
 blazoned 50
 blazoning 50
 blazons 50
 ble 55 BLE
-bleach 35
+bleach 35 BLEACH
 bleached 35
 bleacher 40
 bleachers 40
@@ -7698,7 +7698,7 @@ blenching 50
 blend 35
 blenda 40 BLENDA
 blended 35
-blender 40
+blender 40 Blender
 blenders 40
 blending 35
 blends 35
@@ -7878,7 +7878,7 @@ bloodthirstiness 50
 bloodthirsty 35
 bloody 20
 bloodying 35
-bloom 35
+bloom 35 BLOOM
 bloomed 35
 bloomer 50
 bloomers 50
@@ -8029,7 +8029,7 @@ blunting 35
 bluntly 35
 bluntness 35
 blunts 35
-blur 35
+blur 35 Blur
 blurb 20
 blurbs 40
 blurred 35
@@ -8129,7 +8129,7 @@ bobble 50
 bobbled 50
 bobbles 50
 bobbling 50
-bobby 50
+bobby 50 Bobby
 bobbysoxer 60
 bobbysoxers 60
 bobcat 35
@@ -8153,7 +8153,7 @@ boc 55 BOC
 boccie 60
 bochs 40 Bochs
 bock 60
-bod 55
+bod 55 BOD
 bodacious 55
 bode 35
 boded 35
@@ -8240,7 +8240,7 @@ boldfaced 60
 boldly 35
 boldness 35
 bole 50
-bolero 50
+bolero 50 Bolero
 boleros 50
 boles 50
 bolivar 60
@@ -8275,7 +8275,7 @@ bom 55 BOM
 bomb 20
 bombard 35
 bombarded 35
-bombardier 50
+bombardier 50 Bombardier
 bombardiers 50
 bombarding 35
 bombardment 35
@@ -8358,7 +8358,7 @@ bonobos 60
 bonsai 50
 bonus 20
 bonuses 35
-bony 35
+bony 35 BONY
 boo 35
 boob 40
 booba 40 Booba
@@ -8437,7 +8437,7 @@ boom 20
 boombox 60
 boomboxes 60
 boomed 35
-boomer 55
+boomer 55 BOOMER
 boomerang 35
 boomeranged 35
 boomeranging 35
@@ -8445,7 +8445,7 @@ boomerangs 35
 boomers 55
 booming 35
 booms 35
-boon 35
+boon 35 Boon
 boondocks 40
 boondoggle 50
 boondoggled 50
@@ -8503,7 +8503,7 @@ boozier 50
 booziest 50
 boozing 40
 boozy 50
-bop 35
+bop 35 BOP
 bopped 40
 bopping 40
 bops 40
@@ -8516,7 +8516,7 @@ border 20
 bordered 35
 bordering 35
 borderland 50
-borderlands 50
+borderlands 50 Borderlands
 borderline 20
 borderlines 35
 borders 35
@@ -8656,7 +8656,7 @@ bounties 35
 bountiful 35
 bountifully 50
 bountifulness 60
-bounty 35
+bounty 35 BOUNTY
 bouquet 35
 bouquets 35
 bourbon 35
@@ -8700,7 +8700,7 @@ bowler 35
 bowlers 50
 bowlful 60
 bowlfuls 60
-bowline 60
+bowline 60 Bowline
 bowlines 60
 bowling 35
 bowls 35
@@ -8713,7 +8713,7 @@ bowsprit 50
 bowsprits 50
 bowstring 50
 bowstrings 50
-bowwow 60
+bowwow 60 BOWWOW
 bowwows 60
 box 10
 boxcar 35
@@ -8797,7 +8797,7 @@ bragging 35
 brags 35
 brahman 40 BRAHMAN
 brahms 40 Brahms
-braid 35
+braid 35 Braid
 braided 35
 braiding 35
 braids 35
@@ -8895,7 +8895,7 @@ bravely 35
 braveness 60
 braver 35
 bravery 35
-braves 35
+braves 35 BRAVES
 bravest 35
 bravia 40 BRAVIA
 braving 35
@@ -8969,7 +8969,7 @@ breakaways 55
 breakdown 20
 breakdowns 35
 breaker 50
-breakers 50
+breakers 50 BREAKERS
 breakerz 40 BREAKERZ
 breakfast 20
 breakfasted 35
@@ -9029,7 +9029,7 @@ breathes 20
 breathier 50
 breathiest 50
 breathing 20
-breathless 35
+breathless 35 Breathless
 breathlessly 40
 breathlessness 50
 breaths 35
@@ -9065,7 +9065,7 @@ brevetting 60
 breviaries 50
 breviary 50
 brevity 35
-brew 35
+brew 35 BREW
 brewed 35
 brewer 40
 breweries 35
@@ -9345,7 +9345,7 @@ broth 35
 brothel 40
 brothels 40
 brother 10
-brotherhood 35
+brotherhood 35 Brotherhood
 brotherhoods 35
 brotherliness 50
 brotherly 35
@@ -9368,7 +9368,7 @@ browner 35
 brownest 35
 brownfield 55
 brownie 35
-brownies 35
+brownies 35 Brownies
 browning 35
 brownish 40
 brownness 60
@@ -9400,7 +9400,7 @@ bruit 55
 bruited 55
 bruiting 55
 bruits 55
-brunch 35
+brunch 35 BRUNCH
 brunched 35
 brunches 35
 brunching 35
@@ -9482,7 +9482,7 @@ btx 55 BTX
 bub 55
 bubble 20
 bubbled 35
-bubblegum 55
+bubblegum 55 BUBBLEGUM
 bubbles 35
 bubblier 35
 bubbliest 35
@@ -9558,7 +9558,7 @@ buds 35
 budweiser 40 Budweiser
 buell 50
 buff 35
-buffalo 35
+buffalo 35 Buffalo
 buffaloed 35
 buffaloes 35
 buffaloing 35
@@ -9699,7 +9699,7 @@ bullshitters 55
 bullshitting 40
 bullwhip 55
 bullwhips 55
-bully 35
+bully 35 BULLY
 bullying 35
 bulrush 50
 bulrushes 50
@@ -9739,7 +9739,7 @@ bumptiously 60
 bumptiousness 55
 bumpy 35
 bums 35
-bun 35
+bun 35 BUN
 bunbun 40 BUNBUN
 bunch 20
 bunched 35
@@ -10025,7 +10025,7 @@ busyness 50
 busywork 40
 but 10
 butane 50
-butch 50
+butch 50 BUTCH
 butcher 35
 butchered 35
 butcheries 35
@@ -10050,8 +10050,8 @@ butterfat 50
 butterfingered 60
 butterfingers 40
 butterflied 35
-butterflies 35
-butterfly 35
+butterflies 35 Butterflies
+butterfly 35 Butterfly
 butterflying 35
 butterier 50
 butteries 50
@@ -10155,7 +10155,7 @@ bywords 50
 byzantine 55
 bzd 40 BZD
 bzp 55 BZP
-cab 35
+cab 35 CAB
 cabal 50
 caballero 60
 caballeros 60
@@ -10224,9 +10224,9 @@ cackling 35
 cacophonies 50
 cacophonous 50
 cacophony 50
-cacti 35
+cacti 35 Cacti
 cactus 35
-cad 35
+cad 35 CAD
 cadaver 40
 cadaverous 50
 cadavers 40
@@ -10311,7 +10311,7 @@ cake 20
 caked 35
 cakephp 40 CakePHP
 cakes 20
-cakewalk 55
+cakewalk 55 Cakewalk
 cakewalks 60
 caking 35
 cal 40 CAL
@@ -10414,7 +10414,7 @@ calligraphist 60
 calligraphists 60
 calligraphy 35
 calling 10
-callings 35
+callings 35 Callings
 calliope 50
 calliopes 50
 callisthenics 50
@@ -10482,7 +10482,7 @@ camcorder 40
 camcorders 40
 came 10
 camedia 40 CAMEDIA
-camel 35
+camel 35 Camel
 camelhair 60
 camellia 40
 camellias 40
@@ -10562,7 +10562,7 @@ canals 35
 canard 50
 canards 50
 canaries 35
-canary 35
+canary 35 Canary
 canasta 50
 canbe 40 CanBe
 cancan 50
@@ -10613,7 +10613,7 @@ candlewicks 60
 candling 35
 candor 35
 candour 35
-candy 35
+candy 35 Candy
 candyfloss 55
 candying 35
 cane 35
@@ -10739,7 +10739,7 @@ cantor 50
 cantors 50
 cantos 50
 cants 50
-canvas 35
+canvas 35 Canvas
 canvasback 50
 canvasbacks 50
 canvased 35
@@ -10845,7 +10845,7 @@ capstans 50
 capstone 60
 capstones 60
 capsular 60
-capsule 35
+capsule 35 CAPSULE
 capsuled 35
 capsules 35
 capsuling 35
@@ -10904,7 +10904,7 @@ carapace 50
 carapaces 50
 carat 35
 carats 35
-caravan 35
+caravan 35 Caravan
 caravans 35
 caravansaries 60
 caravansary 60
@@ -11067,10 +11067,10 @@ carnality 60
 carnally 50
 carnation 35
 carnations 35
-carnelian 50
+carnelian 50 CARNELIAN
 carnelians 50
 carnies 60
-carnival 35
+carnival 35 CARNIVAL
 carnivals 35
 carnivora 60
 carnivore 35
@@ -11120,7 +11120,7 @@ carpels 50
 carpenter 35
 carpentered 35
 carpentering 35
-carpenters 35
+carpenters 35 Carpenters
 carpentry 35
 carper 60
 carpers 60
@@ -11155,7 +11155,7 @@ carried 10
 carrier 20
 carriers 35
 carries 10
-carrion 35
+carrion 35 CARRION
 carrot 20
 carrots 20
 carroty 55
@@ -11222,7 +11222,7 @@ casa 40 Casa
 casaba 60
 casabas 60
 casbee 40 CASBEE
-cascade 35
+cascade 35 CASCADE
 cascaded 35
 cascades 35
 cascading 35
@@ -11371,7 +11371,7 @@ catalyze 50
 catalyzed 50
 catalyzes 50
 catalyzing 50
-catamaran 40
+catamaran 40 CATAMARAN
 catamarans 40
 catan 40 Catan
 catapult 35
@@ -12233,7 +12233,7 @@ chariot 35
 charioteer 50
 charioteers 50
 chariots 35
-charisma 35
+charisma 35 CHARISMA
 charismatic 35
 charismatics 35
 charitable 20
@@ -12397,7 +12397,7 @@ cheekily 50
 cheekiness 50
 cheeking 35
 cheeks 35
-cheeky 50
+cheeky 50 Cheeky
 cheep 35
 cheeped 35
 cheeping 35
@@ -12441,7 +12441,7 @@ cheesiest 50
 cheesiness 60
 cheesing 35
 cheesy 50
-cheetah 35
+cheetah 35 Cheetah
 cheetahs 35
 chef 35
 cheffle 50
@@ -12479,15 +12479,15 @@ chequers 35
 cheques 10
 chequing 10
 cher 40 Cher
-cherish 35
+cherish 35 Cherish
 cherished 35
 cherishes 35
 cherishing 35
 cheroot 50
 cheroots 50
-cherries 35
+cherries 35 Cherries
 cherrsee 40 CHERRSEE
-cherry 35
+cherry 35 Cherry
 cherryhearts 40 CherryHearts
 cherrypick 50
 cherrypy 40 CherryPy
@@ -12619,7 +12619,7 @@ chili 35
 chilies 35
 chill 35
 chilled 35
-chiller 35
+chiller 35 Chiller
 chillers 50
 chillest 35
 chilli 35
@@ -12633,7 +12633,7 @@ chillings 40
 chillness 60
 chills 35
 chilly 35
-chime 35
+chime 35 Chime
 chimed 35
 chimer 60
 chimera 50
@@ -12641,7 +12641,7 @@ chimeras 50
 chimeric 60
 chimerical 50
 chimers 60
-chimes 35
+chimes 35 Chimes
 chiming 35
 chimney 35
 chimneys 35
@@ -12651,7 +12651,7 @@ chimpanzee 35
 chimpanzees 35
 chimps 35
 chin 35
-china 35
+china 35 China
 chinaware 60
 chinchilla 50
 chinchillas 50
@@ -12744,7 +12744,7 @@ chitterlings 50
 chivalrous 35
 chivalrously 50
 chivalrousness 60
-chivalry 35
+chivalry 35 Chivalry
 chive 40
 chives 40
 chivied 55
@@ -12767,7 +12767,7 @@ chlorinates 40
 chlorinating 40
 chlorination 50
 chlorine 35
-chloroform 35
+chloroform 35 Chloroform
 chloroformed 35
 chloroforming 35
 chloroforms 35
@@ -12910,17 +12910,17 @@ chromatic 50
 chromatically 60
 chromatin 60
 chromatography 60
-chrome 35
+chrome 35 Chrome
 chromed 35
 chromes 35
 chroming 35
-chromium 35
+chromium 35 Chromium
 chromosomal 55
 chromosome 35
 chromosomes 35
 chronic 35
 chronically 35
-chronicle 35
+chronicle 35 CHRONICLE
 chronicled 35
 chronicler 50
 chroniclers 50
@@ -12935,7 +12935,7 @@ chronologies 35
 chronologist 60
 chronologists 60
 chronology 35
-chronometer 50
+chronometer 50 CHRONOMETER
 chronometers 50
 chronos 50 Chronos
 chrp 40 CHRP
@@ -12948,7 +12948,7 @@ chu 40 CHU
 chub 60
 chubbier 35
 chubbiest 35
-chubbiness 50
+chubbiness 50 Chubbiness
 chubby 35
 chubs 60
 chuchu 40 ChuChu
@@ -12979,7 +12979,7 @@ chumming 35
 chummy 35
 chump 40
 chumps 40
-chums 35
+chums 35 CHUMS
 chumunote 50 ChumuNote
 chun 40 CHuN
 chunder 55
@@ -13034,7 +13034,7 @@ ciabatta 50
 ciabattas 50
 cial 40 CIAL
 ciam 40 CIAM
-ciao 55
+ciao 55 Ciao
 ciaos 60
 ciara 40 Ciara
 ciat 55 CIAT
@@ -13092,7 +13092,7 @@ cinematography 50
 cing 40 CING
 cinii 40 CiNii
 cinnabar 50
-cinnamon 35
+cinnamon 35 Cinnamon
 cio 55 CIO
 cion 50
 cip 55 CIP
@@ -13179,7 +13179,7 @@ circumvented 35
 circumventing 35
 circumvention 35
 circumvents 35
-circus 35
+circus 35 CIRCUS
 circuses 35
 ciro 55 CIRO
 cirque 60
@@ -13213,7 +13213,7 @@ citizenry 50
 citizens 20
 citizenship 35
 citric 35
-citron 50
+citron 50 Citron
 citronella 50
 citrons 50
 citrus 35
@@ -13254,7 +13254,7 @@ cko 55 CKO
 clack 35
 clacked 35
 clacking 35
-clacks 35
+clacks 35 Clacks
 clad 35
 cladding 55
 claim 10
@@ -13297,7 +13297,7 @@ clamour 35
 clamoured 35
 clamouring 35
 clamours 35
-clamp 35
+clamp 35 CLAMP
 clampdown 40
 clampdowns 40
 clamped 35
@@ -13331,7 +13331,7 @@ clansman 55
 clansmen 55
 clanswoman 55
 clanswomen 55
-clap 35
+clap 35 CLAP
 clapboard 40
 clapboarded 40
 clapboarding 40
@@ -13408,7 +13408,7 @@ classmates 35
 classroom 35
 classrooms 35
 classwork 60
-classy 35
+classy 35 CLASSY
 clattanoia 40 Clattanoia
 clatter 35
 clattered 35
@@ -13499,7 +13499,7 @@ clematis 50
 clematises 50
 clemency 35
 clement 50
-clementine 55
+clementine 55 Clementine
 clementines 55
 clemently 60
 clench 35
@@ -13778,7 +13778,7 @@ clubbing 35
 clubfeet 50
 clubfoot 50
 clubfooted 60
-clubhouse 35
+clubhouse 35 Clubhouse
 clubhouses 35
 clubland 55
 clubs 20
@@ -13931,8 +13931,8 @@ coaxes 35
 coaxial 60
 coaxing 35
 coaxingly 55
-cob 35
-cobalt 35
+cob 35 COB
+cobalt 35 Cobalt
 cobber 55
 cobbers 55
 cobble 35
@@ -13947,7 +13947,7 @@ cobe 55 COBE
 cobnut 55
 cobnuts 55
 cobol 40 COBOL
-cobra 35
+cobra 35 COBRA
 cobras 35
 cobs 35
 cobweb 35
@@ -13971,7 +13971,7 @@ cochlea 50
 cochleae 50
 cochlear 60
 cochleas 50
-cock 35
+cock 35 Cock
 cockade 50
 cockades 50
 cockamamie 50
@@ -14013,11 +14013,11 @@ cockscombs 50
 cocksucker 50
 cocksuckers 50
 cocksure 50
-cocktail 35
+cocktail 35 Cocktail
 cocktails 35
 cocky 35
 coco 60
-cocoa 35
+cocoa 35 COCOA
 cocoas 35
 cocobat 40 COCOBAT
 cocoe 40 COCOE
@@ -14029,15 +14029,15 @@ cocomi 50 CoComi
 cocona 40 COCONA
 coconut 35
 coconuts 35
-cocoon 35
+cocoon 35 COCOON
 cocooned 35
 cocooning 35
 cocoons 35
 cocoro 40 COCORO
 cocorobo 40 COCOROBO
 cocos 60
-cod 35
-coda 50
+cod 35 COD
+coda 50 Coda
 codas 50
 codded 35
 codding 35
@@ -14200,7 +14200,7 @@ coiffured 50
 coiffures 50
 coiffuring 50
 coifs 50
-coil 35
+coil 35 COIL
 coiled 35
 coiling 35
 coils 35
@@ -14325,7 +14325,7 @@ collectivizing 50
 collector 35
 collectors 35
 collects 10
-colleen 50
+colleen 50 Colleen
 colleens 50
 college 10
 colleges 10
@@ -14422,7 +14422,7 @@ colored 20
 coloreds 35
 colorfast 50
 colorfastness 60
-colorful 35
+colorful 35 Colorful
 colorfully 50
 colorfulness 60
 coloring 20
@@ -14553,7 +14553,7 @@ comestible 35
 comestibles 35
 comet 35
 cometik 50 CoMETIK
-comets 35
+comets 35 COMETS
 comeuppance 40
 comeuppances 40
 comfier 40
@@ -15161,7 +15161,7 @@ concomitantly 55
 concomitants 50
 concon 50
 conconjump 40 CONCONJUMP
-concord 35
+concord 35 CONCORD
 concordance 35
 concordances 50
 concordant 50
@@ -15252,7 +15252,7 @@ condone 20
 condoned 35
 condones 35
 condoning 35
-condor 35
+condor 35 Condor
 condors 35
 condos 40
 conduce 50
@@ -16131,7 +16131,7 @@ conventioneer 55
 conventioneers 55
 conventions 10
 convents 35
-converge 35
+converge 35 Converge
 converged 35
 convergence 35
 convergences 50
@@ -16208,7 +16208,7 @@ convulsions 35
 convulsive 35
 convulsively 50
 cony 55
-coo 35
+coo 35 COO
 cooed 35
 cooing 35
 cook 20
@@ -16243,11 +16243,11 @@ coolly 35
 coolness 40
 coolon 40 COOLON
 cools 20
-coon 50
+coon 50 COON
 coons 50
 coonskin 60
 coonskins 60
-coop 35
+coop 35 COOP
 cooped 35
 cooper 35
 cooperage 60
@@ -16281,7 +16281,7 @@ coot 50
 cootie 50
 cooties 50
 coots 50
-cop 35
+cop 35 COP
 copa 55 COPA
 copacetic 60
 copay 60
@@ -16293,7 +16293,7 @@ copied 10
 copier 35
 copiers 35
 copies 10
-copilot 40
+copilot 40 Copilot
 copilots 40
 coping 20
 copings 50
@@ -16306,7 +16306,7 @@ copper 20
 copperhead 35
 copperheads 35
 copperplate 55
-coppers 35
+coppers 35 COPPERS
 coppery 50
 copping 35
 copra 50
@@ -16458,7 +16458,7 @@ corolla 50
 corollaries 50
 corollary 35
 corollas 50
-corona 50
+corona 50 Corona
 coronal 60
 coronals 60
 coronaries 35
@@ -16616,7 +16616,7 @@ cosmetic 35
 cosmetically 50
 cosmetician 60
 cosmeticians 60
-cosmetics 35
+cosmetics 35 COSMETICS
 cosmetologist 50
 cosmetologists 50
 cosmetology 50
@@ -16635,9 +16635,9 @@ cosmologies 50
 cosmologist 50
 cosmologists 50
 cosmology 20
-cosmonaut 35
+cosmonaut 35 COSMONAUT
 cosmonauts 35
-cosmopolitan 35
+cosmopolitan 35 COSMOPOLITAN
 cosmopolitanism 60
 cosmopolitans 35
 cosmos 35
@@ -16689,7 +16689,7 @@ cotes 50
 cotillion 50
 cotillions 50
 cots 35
-cottage 35
+cottage 35 Cottage
 cottager 55
 cottagers 55
 cottages 35
@@ -16713,7 +16713,7 @@ cottonwoods 35
 cottony 60
 cotyledon 50
 cotyledons 50
-couch 35
+couch 35 COUCH
 couched 35
 couches 35
 couchette 55
@@ -16968,7 +16968,7 @@ covey 50
 coveys 50
 covidiot 50
 cow 20
-coward 35
+coward 35 Coward
 cowardice 35
 cowardliness 50
 cowardly 35
@@ -17021,7 +17021,7 @@ cowshed 55
 cowsheds 55
 cowslip 50
 cowslips 50
-cox 35
+cox 35 COX
 coxcomb 50
 coxcombs 50
 coxed 55
@@ -17147,7 +17147,7 @@ cramps 20
 crams 35
 cranberries 35
 cranberry 35
-crane 35
+crane 35 CRaNE
 craned 35
 cranes 35
 cranial 50
@@ -17238,7 +17238,7 @@ crayon 35
 crayoned 35
 crayoning 35
 crayons 35
-craze 35
+craze 35 CRAZE
 crazed 35
 crazes 35
 crazier 35
@@ -17378,7 +17378,7 @@ crept 35
 crepuscular 55
 crescendo 35
 crescendos 35
-crescent 35
+crescent 35 CRESCENT
 crescents 35
 cress 50
 crest 35
@@ -17660,7 +17660,7 @@ croupier 50
 croupiers 50
 croupiest 50
 croupy 50
-crow 35
+crow 35 CROW
 crowbar 35
 crowbars 35
 crowd 20
@@ -17678,10 +17678,10 @@ crowfoot 60
 crowfoots 60
 crowing 35
 crown 20
-crowned 35
+crowned 35 CROWNED
 crowning 35
 crowns 35
-crows 35
+crows 35 CROWS
 crozier 50
 croziers 50
 crp 55 CRP
@@ -17702,7 +17702,7 @@ cruciform 50
 cruciforms 50
 crucify 35
 crucifying 35
-crud 40
+crud 40 CRUD
 cruddier 40
 cruddiest 40
 cruddy 40
@@ -17770,7 +17770,7 @@ crupper 60
 cruppers 60
 crusade 35
 crusaded 35
-crusader 35
+crusader 35 Crusader
 crusaders 35
 crusades 35
 crusading 35
@@ -17883,7 +17883,7 @@ cube 20
 cubed 35
 cubelia 50
 cuber 60
-cubers 60
+cubers 60 CUBERS
 cubes 35
 cubic 20
 cubical 50
@@ -17932,7 +17932,7 @@ cuezero 40 CUEZERO
 cuff 35
 cuffed 35
 cuffing 35
-cuffs 35
+cuffs 35 CUFFS
 cui 55 CUI
 cuil 40 Cuil
 cuing 35
@@ -18081,7 +18081,7 @@ curious 10
 curiously 20
 curiousness 60
 curium 60
-curl 35
+curl 35 CURL
 curled 35
 curler 40
 curlers 40
@@ -18122,7 +18122,7 @@ curs 50
 curse 20
 cursed 35
 cursedly 60
-curses 35
+curses 35 Curses
 cursing 35
 cursive 50
 cursively 60
@@ -18225,7 +18225,7 @@ cutey 55
 cuteys 55
 cuticle 35
 cuticles 35
-cutie 55
+cutie 55 CUTiE
 cuties 55
 cutlass 50
 cutlasses 50
@@ -18290,7 +18290,7 @@ cyclist 20
 cyclists 20
 cyclometer 60
 cyclometers 60
-cyclone 35
+cyclone 35 Cyclone
 cyclones 35
 cyclonic 50
 cyclopedia 60
@@ -18309,7 +18309,7 @@ cylindrical 35
 cymbal 35
 cymbalist 60
 cymbalists 60
-cymbals 35
+cymbals 35 Cymbals
 cymru 40 Cymru
 cynic 20
 cynical 20
@@ -18409,7 +18409,7 @@ daguerreotype 50
 daguerreotyped 50
 daguerreotypes 50
 daguerreotyping 50
-dahlia 50
+dahlia 50 DAHLIA
 dahlias 50
 dahon 40 DAHON
 daichi 40 Daichi
@@ -18445,7 +18445,7 @@ daises 35
 daisies 35
 daiso 40 DAISO
 daisuke 50 Daisuke
-daisy 35
+daisy 35 DAISY
 daita 40 DAITA
 daiva 40 DAIVA
 daizystripper 40 DaizyStripper
@@ -18503,7 +18503,7 @@ damping 35
 damply 50
 dampness 35
 damps 35
-dams 35
+dams 35 DAMS
 damsel 35
 damselflies 60
 damselfly 60
@@ -18518,7 +18518,7 @@ danceroid 40 DANCEROID
 dancers 35
 dances 20
 dancing 20
-dandelion 35
+dandelion 35 Dandelion
 dandelions 35
 dander 50
 dandier 35
@@ -18611,7 +18611,7 @@ darning 35
 darns 35
 darpa 40 DARPA
 dars 50 DARS
-dart 35
+dart 35 Dart
 dartboard 50
 dartboards 50
 darted 35
@@ -18697,15 +18697,15 @@ dawdles 35
 dawdling 35
 dawn 20
 dawned 35
-dawning 35
+dawning 35 Dawning
 dawns 35
 dax 40 DAX
 day 10
 daybed 50
 daybeds 50
-daybreak 35
+daybreak 35 DAYBREAK
 daycare 55
-daydream 35
+daydream 35 Daydream
 daydreamed 35
 daydreamer 40
 daydreamers 40
@@ -18723,14 +18723,14 @@ dazedly 60
 dazes 35
 dazing 35
 dazn 40 DAZN
-dazzle 35
+dazzle 35 DAZZLE
 dazzled 35
 dazzler 60
 dazzlers 60
 dazzles 35
 dazzling 35
 dazzlingly 55
-db 50
+db 50 DB
 dbb 40 DBB
 dbms 40 DBMS
 dcom 40 DCOM
@@ -18803,9 +18803,9 @@ dearer 35
 dearest 35
 dearests 55
 dearies 55
-dearly 35
+dearly 35 Dearly
 dearness 50
-dears 35
+dears 35 DearS
 dearth 35
 dearths 35
 deary 55
@@ -19143,7 +19143,7 @@ decoration 35
 decorations 35
 decorative 35
 decoratively 55
-decorator 35
+decorator 35 DECORATOR
 decorators 35
 decorous 35
 decorously 50
@@ -19542,7 +19542,7 @@ dele 50
 delectable 35
 delectably 55
 delectation 50
-delegate 35
+delegate 35 Delegate
 delegated 35
 delegates 35
 delegating 35
@@ -19839,7 +19839,7 @@ demoralize 35
 demoralized 35
 demoralizes 35
 demoralizing 35
-demos 40
+demos 40 DEMOS
 demote 35
 demoted 35
 demotes 35
@@ -19904,8 +19904,8 @@ denigrated 40
 denigrates 40
 denigrating 40
 denigration 50
-denim 35
-denims 35
+denim 35 DENIM
+denims 35 DENIMS
 denitrification 60
 denizen 50
 denizens 50
@@ -20009,7 +20009,7 @@ departmentally 60
 departments 20
 departs 35
 departure 20
-departures 35
+departures 35 DEPARTURES
 depend 10
 dependability 50
 dependable 35
@@ -20278,7 +20278,7 @@ descendent 35
 descender 50
 descending 20
 descends 20
-descent 35
+descent 35 DESCENT
 descents 35
 describable 35
 describe 10
@@ -20453,7 +20453,7 @@ destitute 35
 destitution 35
 destroy 10
 destroyed 10
-destroyer 35
+destroyer 35 Destroyer
 destroyers 35
 destroying 10
 destroys 10
@@ -20515,7 +20515,7 @@ determinant 50
 determinants 50
 determinate 50
 determination 20
-determinations 35
+determinations 35 DETERMINATIONS
 determine 10
 determined 10
 determinedly 55
@@ -20555,7 +20555,7 @@ detour 35
 detoured 35
 detouring 35
 detours 35
-detox 40
+detox 40 DETOX
 detoxed 40
 detoxes 40
 detoxification 50
@@ -20665,7 +20665,7 @@ devotee 35
 devotees 35
 devotes 10
 devoting 10
-devotion 35
+devotion 35 DEVOTION
 devotional 50
 devotionals 50
 devotions 35
@@ -20678,7 +20678,7 @@ devouter 35
 devoutest 35
 devoutly 35
 devoutness 50
-dew 35
+dew 35 DEW
 dewberries 50
 dewberry 50
 dewclaw 60
@@ -20771,7 +20771,7 @@ diameters 35
 diametric 60
 diametrical 50
 diametrically 35
-diamond 35
+diamond 35 DIAMOND
 diamondback 60
 diamondbacks 60
 diamonds 35
@@ -20871,7 +20871,7 @@ diddlysquat 55
 diddums 55
 didgeridoo 55
 didgeridoos 55
-dido 60
+dido 60 Dido
 didoes 60
 didst 60
 die 10
@@ -21020,7 +21020,7 @@ dilettantism 50
 diligence 35
 diligent 35
 diligently 35
-dill 35
+dill 35 Dill
 dillies 50
 dills 35
 dilly 50
@@ -21067,11 +21067,11 @@ dimpled 35
 dimples 35
 dimpling 35
 dimply 60
-dims 35
+dims 35 DIMS
 dimwit 50
 dimwits 50
 dimwitted 50
-din 35
+din 35 DIN
 dinar 55
 dinars 55
 dine 20
@@ -21115,7 +21115,7 @@ dinners 35
 dinnertime 55
 dinnerware 55
 dinning 35
-dinosaur 35
+dinosaur 35 DINOSAUR
 dinosaurs 35
 dins 35
 dint 50
@@ -21458,7 +21458,7 @@ discontinuities 50
 discontinuity 35
 discontinuous 50
 discontinuously 60
-discord 35
+discord 35 Discord
 discordance 60
 discordant 35
 discordantly 60
@@ -22218,7 +22218,7 @@ diuretics 50
 diurnal 50
 diurnally 50
 div 40 DIV
-diva 50
+diva 50 DIVA
 divalent 60
 divan 50
 divans 50
@@ -22339,7 +22339,7 @@ dobbed 55
 dobbin 60
 dobbing 55
 dobbins 60
-doberman 55
+doberman 55 DOBERMAN
 dobermans 55
 doblog 40 Doblog
 dobro 60
@@ -22352,7 +22352,7 @@ docilely 50
 docility 50
 dock 35
 docked 35
-docker 55
+docker 55 Docker
 dockers 55
 docket 40
 docketed 40
@@ -22432,7 +22432,7 @@ dogcart 55
 dogcarts 55
 dogcatcher 50
 dogcatchers 50
-doge 60
+doge 60 DOGE
 dogeared 60
 dogecoin 40 Dogecoin
 doges 60
@@ -22515,7 +22515,7 @@ dollop 40
 dolloped 40
 dolloping 40
 dollops 40
-dolls 35
+dolls 35 Dolls
 dollsnest 50 DollsNest
 dolly 35
 dolmen 50
@@ -22525,7 +22525,7 @@ dolor 60
 dolorous 50
 dolorously 60
 dolour 60
-dolphin 35
+dolphin 35 Dolphin
 dolphins 35
 dolt 50
 doltish 50
@@ -22572,7 +22572,7 @@ domineers 40
 doming 35
 dominion 35
 dominions 35
-domino 35
+domino 35 DOMINO
 dominoes 35
 dommune 40 DOMMUNE
 domo 40 DOMO
@@ -22611,7 +22611,7 @@ doodad 40
 doodads 40
 doodah 55
 doodahs 55
-doodle 35
+doodle 35 Doodle
 doodlebug 60
 doodlebugs 60
 doodled 35
@@ -22663,7 +22663,7 @@ dooryard 60
 dooryards 60
 dopa 60
 dopamine 60
-dope 35
+dope 35 DOPE
 doped 35
 doper 60
 dopers 60
@@ -22991,7 +22991,7 @@ drainpipes 50
 drains 20
 drake 40
 drakes 40
-dram 50
+dram 50 DRAM
 drama 20
 dramagix 40 Dramagix
 dramas 35
@@ -23080,7 +23080,7 @@ dreamiest 35
 dreamily 50
 dreaminess 55
 dreaming 20
-dreamland 50
+dreamland 50 Dreamland
 dreamless 50
 dreamlike 50
 dreams 20
@@ -23137,7 +23137,7 @@ driest 35
 drift 20
 drifted 35
 drifter 40
-drifters 40
+drifters 40 DRIFTERS
 drifting 35
 driftnet 55
 driftnets 55
@@ -23439,7 +23439,7 @@ dumbfounding 35
 dumbfounds 35
 dumbly 50
 dumbness 50
-dumbo 55
+dumbo 55 Dumbo
 dumbos 55
 dumbstruck 55
 dumbwaiter 50
@@ -23492,7 +23492,7 @@ dunner 50
 dunnest 50
 dunning 50
 dunno 35
-duns 50
+duns 50 DUNS
 duo 35
 duodecimal 60
 duodena 50
@@ -23531,7 +23531,7 @@ during 10
 duron 40 Duron
 durst 60
 durum 60
-dusk 35
+dusk 35 Dusk
 duskier 35
 duskiest 35
 duskiness 60
@@ -23615,7 +23615,7 @@ dynamical 35
 dynamically 20
 dynamics 20
 dynamism 40
-dynamite 35
+dynamite 35 Dynamite
 dynamited 35
 dynamiter 60
 dynamiters 60
@@ -23692,7 +23692,7 @@ earn 20
 earned 20
 earner 35
 earners 35
-earnest 35
+earnest 35 Earnest
 earnestly 35
 earnestness 35
 earnests 35
@@ -23712,7 +23712,7 @@ ears 20
 earshot 35
 earsplitting 40
 earth 10
-earthbound 55
+earthbound 55 Earthbound
 earthed 35
 earthen 50
 earthenware 50
@@ -23823,7 +23823,7 @@ ecd 55 ECD
 ece 55 ECE
 echelon 50
 echelons 50
-echidna 60
+echidna 60 ECHIDNA
 echinoderm 60
 echinoderms 60
 echl 55 ECHL
@@ -23839,7 +23839,7 @@ eclectic 35
 eclectically 50
 eclecticism 50
 eclectics 50
-eclipse 35
+eclipse 35 Eclipse
 eclipsed 35
 eclipses 35
 eclipsing 35
@@ -23899,7 +23899,7 @@ ecstasy 35
 ecstatic 35
 ecstatically 50
 ect 55 ECT
-ecu 55
+ecu 55 ECU
 ecumenical 35
 ecumenically 50
 ecumenicism 60
@@ -23944,7 +23944,7 @@ edibles 35
 edict 35
 edicts 35
 edification 40
-edifice 35
+edifice 35 EDIFICE
 edifices 35
 edified 40
 edifier 60
@@ -24017,7 +24017,7 @@ eeepc 55 EeePC
 eeg 55 EEG
 eek 55
 eel 35
-eels 35
+eels 35 EELS
 eep 55 EEP
 eerie 35
 eerier 35
@@ -24138,7 +24138,7 @@ egocentrically 55
 egocentricity 55
 egocentrics 40
 egoism 35
-egoist 50
+egoist 50 EGOIST
 egoistic 50
 egoistical 60
 egoistically 60
@@ -24653,7 +24653,7 @@ emendations 50
 emended 50
 emending 50
 emends 50
-emerald 35
+emerald 35 Emerald
 emeralds 35
 emerge 20
 emerged 20
@@ -24704,7 +24704,7 @@ emitters 60
 emitting 35
 emnet 40 EMnet
 emo 50
-emoji 50
+emoji 50 Emoji
 emojis 50
 emollient 50
 emollients 50
@@ -24745,7 +24745,7 @@ empathized 40
 empathizes 40
 empathizing 40
 empathy 35
-emperor 35
+emperor 35 Emperor
 emperors 35
 emphases 35
 emphasis 10
@@ -24788,7 +24788,7 @@ empowered 35
 empowering 35
 empowerment 40
 empowers 35
-empress 35
+empress 35 EMPRESS
 empresses 35
 emptied 20
 emptier 35
@@ -24799,9 +24799,9 @@ emptiness 35
 empty 10
 emptying 20
 empyrean 60
-ems 50
+ems 50 EMS
 emscripten 40 Emscripten
-emu 50
+emu 50 EMU
 emulate 20
 emulated 35
 emulates 35
@@ -24823,7 +24823,7 @@ emulsions 35
 emus 50
 emv 55 EMV
 emyli 40 Emyli
-en 60
+en 60 EN
 enable 10
 enabled 20
 enabler 55
@@ -25206,7 +25206,7 @@ enlightening 20
 enlightenment 20
 enlightens 20
 enlist 35
-enlisted 35
+enlisted 35 Enlisted
 enlistee 50
 enlistees 50
 enlisting 35
@@ -25280,7 +25280,7 @@ ensconce 40
 ensconced 40
 ensconces 40
 ensconcing 40
-ensemble 35
+ensemble 35 Ensemble
 ensembles 35
 enshrine 35
 enshrined 35
@@ -25354,7 +25354,7 @@ enthrall 35
 enthralled 35
 enthralling 35
 enthrallment 60
-enthralls 35
+enthralls 35 ENTHRALLS
 enthralment 60
 enthrals 35
 enthrone 50
@@ -25569,7 +25569,7 @@ epilogue 35
 epilogues 35
 epinephrine 60
 epiphanies 60
-epiphany 55
+epiphany 55 Epiphany
 epiphone 40 Epiphone
 epirb 55 EPIRB
 episcopacy 50
@@ -25706,7 +25706,7 @@ equivocation 50
 equivocations 50
 equivocator 60
 equivocators 60
-er 55
+er 55 ER
 era 20
 eradicable 60
 eradicate 35
@@ -25730,7 +25730,7 @@ erasures 50
 eratoho 50
 erb 55 ERB
 erbium 60
-ere 50
+ere 50 ERE
 erect 35
 erected 35
 erectile 50
@@ -25746,7 +25746,7 @@ erelong 60
 eremite 60
 eremites 60
 erena 40 ERENA
-erg 50
+erg 50 ERG
 erga 40 ERGA
 ergo 20
 ergonomic 35
@@ -25825,7 +25825,7 @@ erysipelas 60
 erythrocyte 50
 erythrocytes 50
 erythromycin 60
-es 40
+es 40 ES
 esa 40 ESA
 esac 55 ESAC
 esaka 50 ESAKA
@@ -25989,7 +25989,7 @@ estruses 60
 estsoft 40 ESTsoft
 estuaries 40
 estuary 40
-eta 50
+eta 50 ETA
 etas 60
 etb 40 ETB
 etbe 55 ETBE
@@ -26011,7 +26011,7 @@ etf 55 ETF
 ethane 60
 ethanol 55
 ether 35
-ethereal 35
+ethereal 35 Ethereal
 ethereally 50
 ethic 20
 ethical 20
@@ -26107,12 +26107,12 @@ euphemistically 40
 euphonious 55
 euphoniously 60
 euphony 50
-euphoria 40
+euphoria 40 EUPHORIA
 euphoric 40
 euphorically 55
 eur 40 EUR
 euratom 40 EURATOM
-eureka 35
+eureka 35 EUREKA
 euribor 40 EURIBOR
 euro 50
 eurobeat 50 EUROBEAT
@@ -26125,7 +26125,7 @@ eurosatory 40 EUROSATORY
 eurovision 50
 eurox 40 EUROX
 eutectic 50
-euthanasia 35
+euthanasia 35 Euthanasia
 euthanize 60
 euthanized 60
 euthanizes 60
@@ -26202,7 +26202,7 @@ evenness 35
 evens 10
 evensong 55
 event 10
-eventful 35
+eventful 35 Eventful
 eventfully 50
 eventfulness 50
 eventide 50
@@ -26300,7 +26300,7 @@ ewers 50
 ewes 35
 ewf 40 EWF
 ewi 40 EWI
-ex 40
+ex 40 EX
 exabyte 60
 exabytes 60
 exacerbate 35
@@ -26368,7 +26368,7 @@ exceeded 20
 exceeding 20
 exceedingly 20
 exceeds 20
-excel 35
+excel 35 Excel
 excelled 35
 excellence 35
 excellencies 60
@@ -26601,9 +26601,9 @@ exigency 50
 exigent 50
 exiguity 60
 exiguous 50
-exile 35
+exile 35 EXILE
 exiled 35
-exiles 35
+exiles 35 EXILES
 exilim 40 EXILIM
 exiling 35
 exim 40 Exim
@@ -26625,7 +26625,7 @@ exiting 20
 exits 20
 exo 40 EXO
 exobiology 60
-exodus 35
+exodus 35 EXODUS
 exoduscore 50 EXODUSCORE
 exoduses 35
 exogenous 60
@@ -27144,9 +27144,9 @@ eyewitnesses 35
 ezfg 55 EZFG
 ezln 55 EZLN
 ezweb 40 EZweb
-fa 50
+fa 50 FA
 faa 55 FAA
-fab 55
+fab 55 FAB
 fable 35
 fabled 50
 fables 35
@@ -27297,7 +27297,7 @@ fairer 20
 fairest 20
 fairground 40
 fairgrounds 40
-fairies 35
+fairies 35 Fairies
 fairing 60
 fairings 60
 fairlife 40 Fairlife
@@ -27365,7 +27365,7 @@ falseness 50
 falser 35
 falsest 35
 falsetto 35
-falsettos 35
+falsettos 35 FALSETTOS
 falsie 55
 falsies 55
 falsifiable 50
@@ -27439,7 +27439,7 @@ fancying 35
 fancywork 60
 fandango 55
 fandangos 55
-fandom 50
+fandom 50 Fandom
 fanfare 35
 fanfares 35
 fang 35
@@ -27701,7 +27701,7 @@ fawner 60
 fawners 60
 fawning 35
 fawns 35
-fax 40
+fax 40 FAX
 faxed 40
 faxes 40
 faxing 40
@@ -27768,7 +27768,7 @@ feasters 60
 feasting 35
 feasts 35
 feat 20
-feather 35
+feather 35 FEATHER
 featherbedding 50
 featherbrained 55
 feathered 35
@@ -27826,7 +27826,7 @@ federating 40
 federation 35
 federations 35
 fediverse 50 Fediverse
-fedora 50
+fedora 50 Fedora
 fedoras 50
 feds 35
 fee 20
@@ -27940,7 +27940,7 @@ femm 40 FEMM
 femoral 50
 femur 50
 femurs 50
-fen 35
+fen 35 FEN
 fence 20
 fenced 35
 fencer 50
@@ -28092,7 +28092,7 @@ fewer 10
 fewest 10
 fewness 60
 fey 50
-fez 35
+fez 35 FEZ
 fezzes 35
 ffa 55 FFA
 ffb 55 FFB
@@ -28113,7 +28113,7 @@ fia 40 FIA
 fiapf 55 FIAPF
 fiasco 35
 fiascoes 35
-fiat 40
+fiat 40 FIAT
 fiats 40
 fib 35
 fiba 40 FIBA
@@ -28173,7 +28173,7 @@ fictions 35
 fictitious 35
 fictitiously 60
 fictive 60
-ficus 60
+ficus 60 Ficus
 fiddle 20
 fiddled 20
 fiddler 35
@@ -28221,7 +28221,7 @@ fierier 35
 fieriest 35
 fieriness 50
 fiery 35
-fiesta 35
+fiesta 35 Fiesta
 fiestas 35
 fifa 40 FIFA
 fife 50
@@ -28241,7 +28241,7 @@ fifties 35
 fiftieth 35
 fiftieths 35
 fifty 20
-fig 35
+fig 35 FIG
 fight 10
 fightback 55
 fighter 20
@@ -28355,7 +28355,7 @@ finaglers 50
 finagles 40
 finagling 40
 final 10
-finale 35
+finale 35 Finale
 finales 35
 finalisation 55
 finalise 20
@@ -28380,7 +28380,7 @@ financially 20
 financier 35
 financiers 35
 financing 35
-finch 35
+finch 35 Finch
 finches 35
 find 10
 finder 40
@@ -28438,7 +28438,7 @@ finishes 10
 finishing 10
 finite 10
 finitely 50
-fink 50
+fink 50 Fink
 finked 50
 finking 50
 finks 50
@@ -28450,7 +28450,7 @@ fins 35
 fintech 40 FinTech
 fiona 50 Fiona
 fip 55 FIP
-fir 35
+fir 35 FIR
 fire 10
 firearm 35
 firearms 35
@@ -28585,7 +28585,7 @@ fission 35
 fissionable 60
 fissure 35
 fissures 35
-fist 35
+fist 35 FIST
 fistfight 60
 fistfights 60
 fistful 50
@@ -28629,7 +28629,7 @@ fixative 50
 fixatives 50
 fixed 10
 fixedly 50
-fixer 50
+fixer 50 FIXER
 fixers 50
 fixes 10
 fixing 10
@@ -28638,7 +28638,7 @@ fixity 50
 fixture 35
 fixtures 35
 fiz 55 FIZ
-fizz 35
+fizz 35 Fizz
 fizzbuzz 40 FizzBuzz
 fizzed 35
 fizzes 35
@@ -28702,7 +28702,7 @@ flail 35
 flailed 35
 flailing 35
 flails 35
-flair 35
+flair 35 FLAIR
 flairs 35
 flak 35
 flake 35
@@ -28763,7 +28763,7 @@ flapper 50
 flappers 50
 flapping 35
 flaps 35
-flare 35
+flare 35 Flare
 flared 35
 flares 35
 flareup 60
@@ -29025,7 +29025,7 @@ floater 50
 floaters 50
 floating 10
 floats 10
-flock 35
+flock 35 Flock
 flocked 35
 flocking 35
 flocks 35
@@ -29075,7 +29075,7 @@ floppily 60
 floppiness 50
 flopping 35
 floppy 20
-flops 35
+flops 35 FLOPS
 flora 35
 floral 35
 floras 35
@@ -29145,7 +29145,7 @@ flowerpot 40
 flowerpots 40
 flowers 20
 flowerwall 40 Flowerwall
-flowery 35
+flowery 35 Flowery
 flowey 40 Flowey
 flowing 20
 flown 10
@@ -29185,7 +29185,7 @@ flukes 35
 flukier 50
 flukiest 50
 fluky 50
-flume 50
+flume 50 Flume
 flumes 50
 flummox 50
 flummoxed 50
@@ -29310,7 +29310,7 @@ foaminess 60
 foaming 35
 foams 35
 foamy 35
-fob 50
+fob 50 FOB
 fobbed 50
 fobbing 50
 fobs 50
@@ -29323,7 +29323,7 @@ focuses 35
 focusing 35
 fodder 35
 fodders 35
-foe 35
+foe 35 FOE
 foes 35
 fof 55 FOF
 fog 20
@@ -29365,7 +29365,7 @@ folds 20
 folern 50
 foliage 35
 folic 60
-folio 50
+folio 50 Folio
 folios 50
 folk 10
 folklore 35
@@ -29584,7 +29584,7 @@ forefeet 50
 forefinger 35
 forefingers 35
 forefoot 50
-forefront 35
+forefront 35 Forefront
 forefronts 35
 foregather 50
 foregathered 50
@@ -29959,7 +29959,7 @@ fowl 35
 fowled 35
 fowling 35
 fowls 35
-fox 35
+fox 35 FOX
 foxconn 40 FOXCONN
 foxdie 50 FOXDIE
 foxed 35
@@ -30042,7 +30042,7 @@ frames 20
 framework 20
 frameworks 35
 framing 35
-franc 35
+franc 35 Franc
 france 50 France
 franchise 35
 franchised 35
@@ -30103,7 +30103,7 @@ fraudulence 50
 fraudulent 35
 fraudulently 35
 fraught 35
-fray 35
+fray 35 FRAY
 frayed 35
 fraying 35
 frays 35
@@ -30121,7 +30121,7 @@ freakish 50
 freakishly 55
 freakishness 55
 freaks 20
-freaky 50
+freaky 50 FREAKY
 freckle 35
 freckled 35
 freckles 35
@@ -30326,7 +30326,7 @@ fringing 35
 fripperies 50
 frippery 50
 fripside 50 fripSide
-frisk 35
+frisk 35 FRISK
 frisked 35
 friskier 35
 friskiest 35
@@ -30518,7 +30518,7 @@ ftv 55 FTV
 fubuki 50
 fuchsia 50
 fuchsias 50
-fuck 40
+fuck 40 Fuck
 fucked 40
 fucker 40
 fuckers 40
@@ -30735,7 +30735,7 @@ furrowed 35
 furrowing 35
 furrows 35
 furry 20
-furs 35
+furs 35 FURS
 further 10
 furtherance 50
 furthered 35
@@ -30808,7 +30808,7 @@ futzed 50
 futzes 50
 futzing 50
 fuwamoco 50 FUWAMOCO
-fuzz 35
+fuzz 35 FUZZ
 fuzzed 35
 fuzzes 35
 fuzzier 35
@@ -30822,7 +30822,7 @@ fwd 55 FWD
 fyt 40 FYT
 fzr 55 FZR
 gaap 40 GAAP
-gab 35
+gab 35 GAB
 gaba 40 GABA
 gaball 40 GABALL
 gaban 40 GABAN
@@ -30874,7 +30874,7 @@ gaffers 55
 gaffes 40
 gaffing 50
 gaffs 50
-gag 35
+gag 35 GAG
 gaga 55
 gagaaling 40 GaGaalinG
 gagaga 40 GAGAGA
@@ -30892,7 +30892,7 @@ gain 10
 gaina 40 GAINA
 gainax 50 GAINAX
 gained 10
-gainer 55
+gainer 55 GAINER
 gainers 55
 gainful 35
 gainfully 50
@@ -30911,8 +30911,8 @@ gaits 35
 gajin 40 Gajin
 gakken 50 Gakken
 gakumanplus 40 GAKUMANplus
-gal 35
-gala 35
+gal 35 GAL
+gala 35 GALA
 galactic 20
 galapagos 40 GALAPAGOS
 galas 35
@@ -30950,7 +30950,7 @@ gallivanting 35
 gallivants 35
 gallon 35
 gallons 35
-gallop 35
+gallop 35 GALLOP
 galloped 35
 galloping 35
 gallops 35
@@ -30993,7 +30993,7 @@ gambler 35
 gamblers 35
 gambles 35
 gambling 35
-gambol 50
+gambol 50 GAMBOL
 gamboled 50
 gamboling 50
 gambolled 50
@@ -31014,7 +31014,7 @@ gamera 50 GAMERA
 gamers 40 GAMERS
 games 10
 gamesmanship 50
-gamest 35
+gamest 35 GAMEST
 gamester 60
 gamesters 60
 gamete 50
@@ -31029,7 +31029,7 @@ gamines 50
 gaminess 60
 gaming 35
 gamins 50
-gamma 35
+gamma 35 Gamma
 gammas 50
 gammon 55
 gammy 55
@@ -31055,7 +31055,7 @@ gangrenes 35
 gangrening 35
 gangrenous 50
 gangs 35
-gangsta 55
+gangsta 55 GANGSTA
 gangstas 55
 gangster 35
 gangsters 35
@@ -31113,7 +31113,7 @@ gargle 35
 gargled 35
 gargles 35
 gargling 35
-gargoyle 35
+gargoyle 35 Gargoyle
 gargoyles 35
 garioa 40 GARIOA
 garish 35
@@ -31133,7 +31133,7 @@ garner 50
 garnered 50
 garnering 50
 garners 50
-garnet 35
+garnet 35 Garnet
 garnets 35
 garnidelia 40 GARNiDELiA
 garnish 35
@@ -31248,7 +31248,7 @@ gator 55
 gators 55
 gatsby 40 GATSBY
 gatt 40 GATT
-gauche 40
+gauche 40 Gauche
 gauchely 60
 gaucheness 55
 gaucher 40
@@ -31364,7 +31364,7 @@ gearwheel 50
 gearwheels 50
 geats 50
 gec 55 GEC
-gecko 50
+gecko 50 Gecko
 geckos 50
 geddit 55
 gee 35
@@ -31373,7 +31373,7 @@ geeing 35
 geek 40
 geekier 40
 geekiest 40
-geeks 40
+geeks 40 GEEKS
 geeky 40
 gees 35
 geese 35
@@ -31397,7 +31397,7 @@ gelled 40
 gelling 40
 gels 40
 gelugugu 40 GELUGUGU
-gem 35
+gem 35 GEM
 gemballa 50 Gemballa
 gemini 50 Gemini
 gemmology 60
@@ -31471,7 +31471,7 @@ generously 35
 generousness 60
 genes 20
 geneses 35
-genesis 35
+genesis 35 Genesis
 genetic 20
 genetically 20
 geneticist 35
@@ -31483,7 +31483,7 @@ geniality 50
 genially 35
 genic 40 GENIC
 geniculate 60
-genie 35
+genie 35 GENIE
 genies 35
 genii 35
 genital 35
@@ -31562,7 +31562,7 @@ geocaching 50
 geocentric 50
 geocentrically 60
 geochemistry 60
-geode 50
+geode 50 Geode
 geodes 50
 geodesic 50
 geodesics 50
@@ -31781,7 +31781,7 @@ gifts 20
 gig 20
 gigabit 50
 gigabits 50
-gigabyte 40
+gigabyte 40 GIGABYTE
 gigabytes 40
 gigadelic 50
 gigahertz 50
@@ -31806,12 +31806,12 @@ giggliest 50
 giggling 35
 giggly 50
 gigo 40 GIGO
-gigolo 50
+gigolo 50 Gigolo
 gigolos 50
-gigs 35
+gigs 35 GiGS
 gii 55 GII
 giii 40 GIII
-gild 35
+gild 35 GILD
 gilded 35
 gilder 60
 gilders 60
@@ -31828,7 +31828,7 @@ gimbals 60
 gimcrack 50
 gimcrackery 60
 gimcracks 50
-gimlet 50
+gimlet 50 Gimlet
 gimleted 50
 gimleting 50
 gimlets 50
@@ -31838,14 +31838,14 @@ gimmick 35
 gimmickry 50
 gimmicks 35
 gimmicky 40
-gimp 60
+gimp 60 GIMP
 gimped 60
 gimping 60
 gimps 60
 gimpy 50
 gin 20
 ginganeko 40 GINGANEKO
-ginger 35
+ginger 35 GINGER
 gingerbread 35
 gingered 55
 gingering 55
@@ -31867,7 +31867,7 @@ ginuwine 40 Ginuwine
 gios 40 GIOS
 gip 55 GIP
 gipper 40 GIPPER
-giraffe 35
+giraffe 35 Giraffe
 giraffes 35
 gird 50
 girded 50
@@ -31904,7 +31904,7 @@ gis 55 GIS
 gisele 40 GISELe
 gisho 40 GISHO
 gist 35
-git 55
+git 55 GIT
 gitadora 40 GITADORA
 gite 55
 gites 55
@@ -31991,7 +31991,7 @@ glandes 60
 glands 35
 glandular 35
 glans 60
-glare 35
+glare 35 Glare
 glared 35
 glares 35
 glaring 35
@@ -32051,7 +32051,7 @@ glibly 35
 glibness 50
 glide 35
 glided 35
-glider 35
+glider 35 Glider
 gliders 35
 glides 35
 gliding 35
@@ -32080,7 +32080,7 @@ glistering 60
 glisters 60
 glitch 40
 glitches 40
-glitter 35
+glitter 35 Glitter
 glitterati 55
 glittered 35
 glittering 35
@@ -32197,7 +32197,7 @@ glummest 35
 glumness 50
 gluon 60
 gluons 60
-glut 35
+glut 35 GLUT
 gluten 50
 glutenous 60
 glutinous 50
@@ -32239,7 +32239,7 @@ gnarliest 40
 gnarling 35
 gnarls 35
 gnarly 40
-gnash 35
+gnash 35 Gnash
 gnashed 35
 gnashes 35
 gnashing 35
@@ -32263,7 +32263,7 @@ gnomic 55
 gnomish 50
 gnosis 40 GNOSIS
 gnp 55 GNP
-gnu 35
+gnu 35 GNU
 gnupg 40 GnuPG
 gnus 35
 gnustep 40 GNUstep
@@ -32365,7 +32365,7 @@ goethe 40 GOETHE
 gofer 40
 gofers 40
 goga 40 GOGA
-goggle 35
+goggle 35 Goggle
 goggled 50
 goggles 35
 goggling 50
@@ -32426,7 +32426,7 @@ gondoliers 50
 gone 10
 goner 35
 goners 35
-gong 35
+gong 35 GONG
 gonged 35
 gonging 35
 gongs 35
@@ -32469,8 +32469,8 @@ goofiest 35
 goofiness 60
 goofing 35
 goofs 35
-goofy 35
-google 50
+goofy 35 Goofy
+google 50 Google
 googled 50
 googles 50
 googlies 55
@@ -32483,7 +32483,7 @@ gooks 50
 goon 35
 goons 35
 goop 50
-goose 35
+goose 35 GOOSE
 gooseberries 50
 gooseberry 50
 goosebumps 60
@@ -32496,7 +32496,7 @@ goosestepping 55
 goosesteps 55
 goosing 35
 gopan 40 GOPAN
-gopher 35
+gopher 35 Gopher
 gophers 35
 gopro 40 GoPro
 gore 35
@@ -32556,7 +32556,7 @@ got 10
 gota 40 GOTA
 gotaisetsu 40 GOTAISETSU
 gotch 40 Gotch
-gotcha 55
+gotcha 55 Gotcha
 gotcharocka 40 GOTCHAROCKA
 goth 55
 gothic 50 Gothic
@@ -32831,7 +32831,7 @@ grasps 35
 grass 20
 grassed 35
 grasses 35
-grasshopper 35
+grasshopper 35 GrassHopper
 grasshoppers 35
 grassier 35
 grassiest 35
@@ -33067,7 +33067,7 @@ grimaces 35
 grimacing 35
 grime 35
 grimed 35
-grimes 35
+grimes 35 Grimes
 grimier 35
 grimiest 35
 griminess 60
@@ -33288,7 +33288,7 @@ growths 35
 groyne 35
 groynes 35
 grp 40 GRP
-grub 35
+grub 35 GRUB
 grubbed 35
 grubber 60
 grubbers 60
@@ -33346,7 +33346,7 @@ grunt 35
 grunted 35
 grunting 35
 grunts 35
-gs 40
+gs 40 GS
 gse 55 GSE
 gsi 55 GSI
 gsk 55 GSK
@@ -33393,7 +33393,7 @@ guarder 60
 guarders 60
 guardhouse 50
 guardhouses 50
-guardian 35
+guardian 35 Guardian
 guardians 35
 guardianship 50
 guarding 20
@@ -33498,7 +33498,7 @@ gulf 20
 gulfs 35
 gull 35
 gulled 35
-gullet 35
+gullet 35 GULLET
 gullets 35
 gullibility 40
 gullible 20
@@ -33963,7 +33963,7 @@ hallucinogenics 40
 hallucinogens 50
 hallway 35
 hallways 35
-halo 35
+halo 35 Halo
 haloed 35
 halogen 50
 halogens 50
@@ -34231,7 +34231,7 @@ hardbacks 50
 hardball 40
 hardboard 55
 hardbound 60
-hardcore 55
+hardcore 55 Hardcore
 hardcover 40
 hardcovers 40
 harden 20
@@ -34341,7 +34341,7 @@ harnessed 35
 harnesses 35
 harnessing 35
 haroid 40 HAROiD
-harp 35
+harp 35 HARP
 harped 35
 harpies 50
 harping 35
@@ -34374,7 +34374,7 @@ harrumph 55
 harrumphed 55
 harrumphing 55
 harrumphs 55
-harry 35
+harry 35 Harry
 harrying 35
 harsh 20
 harsher 35
@@ -34389,7 +34389,7 @@ haruki 40 HARUKI
 haruko 40 HARUKO
 haruna 40 HARUNA
 harurunrun 50 HARURUNRUN
-harvest 35
+harvest 35 HARVEST
 harvested 35
 harvester 35
 harvesters 35
@@ -34563,7 +34563,7 @@ hazarding 35
 hazardous 35
 hazardously 60
 hazards 20
-haze 35
+haze 35 HAZE
 hazed 35
 hazel 35
 hazelnut 40
@@ -34739,8 +34739,8 @@ hearses 35
 heart 10
 heartache 35
 heartaches 35
-heartbeat 35
-heartbeats 35
+heartbeat 35 Heartbeat
+heartbeats 35 Heartbeats
 heartbreak 35
 heartbreaking 40
 heartbreaks 35
@@ -34755,14 +34755,14 @@ hearth 35
 hearthrug 55
 hearthrugs 55
 hearths 35
-hearthstone 60
+hearthstone 60 Hearthstone
 hearthstones 60
 heartier 35
 hearties 35
 heartiest 35
 heartily 20
 heartiness 50
-heartland 40
+heartland 40 HEARTLAND
 heartlands 40
 heartless 35
 heartlessly 50
@@ -34785,7 +34785,7 @@ heated 20
 heatedly 35
 heater 35
 heaters 35
-heath 35
+heath 35 HEATH
 heathen 35
 heathendom 60
 heathenish 50
@@ -34797,7 +34797,7 @@ heating 20
 heatproof 55
 heats 20
 heatstroke 50
-heatwave 55
+heatwave 55 HEATWAVE
 heatwaves 55
 heave 35
 heaved 35
@@ -34835,7 +34835,7 @@ heckles 35
 heckling 35
 hectare 50
 hectares 50
-hectic 35
+hectic 35 HECTIC
 hectically 50
 hectogram 60
 hectograms 60
@@ -34849,7 +34849,7 @@ hectoring 50
 hectors 50
 hedge 35
 hedged 35
-hedgehog 35
+hedgehog 35 Hedgehog
 hedgehogs 35
 hedgehop 60
 hedgehopped 60
@@ -35050,7 +35050,7 @@ henpecks 50
 hens 35
 hentai 50 Hentai
 hentaifilm 50 HENTAIFILM
-hep 50
+hep 50 HEP
 heparin 60
 hepatic 50
 hepatitis 35
@@ -35144,7 +35144,7 @@ heroic 20
 heroically 40
 heroics 50
 heroin 20
-heroine 35
+heroine 35 Heroine
 heroines 55
 heroins 35
 heroism 35
@@ -35163,7 +35163,7 @@ herrings 20
 hers 35
 herself 10
 herstory 40 HERSTORY
-hertz 40
+hertz 40 Hertz
 hes 10
 hesh 40 HESH
 hesitance 60
@@ -35199,7 +35199,7 @@ hewer 50
 hewers 50
 hewing 35
 hews 35
-hex 50
+hex 50 HEX
 hexadecimal 20
 hexagon 35
 hexagonal 35
@@ -35222,12 +35222,12 @@ hfp 55 HFP
 hhh 40 HHH
 hi 35
 hia 55 HIA
-hiatus 35
+hiatus 35 HIATUS
 hiatuses 35
 hibachi 50
 hibachis 50
 hibari 40 HIBARI
-hibernate 35
+hibernate 35 Hibernate
 hibernated 35
 hibernates 35
 hibernating 35
@@ -35428,8 +35428,8 @@ hippodromes 60
 hippopotamus 35
 hippopotamuses 35
 hippos 40
-hippy 35
-hips 35
+hippy 35 HIPPY
+hips 35 HIPS
 hipster 55
 hipsters 55
 hiragana 60
@@ -35506,7 +35506,7 @@ hitters 50
 hitting 10
 hitz 40 Hitz
 hiv 55 HIV
-hive 35
+hive 35 Hive
 hived 35
 hives 35
 hiving 35
@@ -35517,7 +35517,7 @@ hla 40 HLA
 hmc 55 HMC
 hmi 55 HMI
 hmjm 40 HMJM
-hmm 55
+hmm 55 HMM
 hmmwv 50 HMMWV
 hms 55 HMS
 hmv 55 HMV
@@ -35550,7 +35550,7 @@ hoaxes 35
 hoaxing 35
 hob 50
 hobbies 35
-hobbit 35
+hobbit 35 Hobbit
 hobble 35
 hobbled 35
 hobbler 60
@@ -35692,7 +35692,7 @@ holograms 40
 holograph 50
 holographic 50
 holographs 50
-holography 50
+holography 50 Holography
 hololens 40 HoloLens
 hololive 50
 holostars 50
@@ -35718,7 +35718,7 @@ homecoming 40
 homecomings 40
 homed 35
 homegrown 50
-homeland 35
+homeland 35 HOMELAND
 homelands 35
 homeless 35
 homelessness 40
@@ -35937,7 +35937,7 @@ hooligan 40
 hooliganism 50
 hooligans 40
 hoon 40 HOON
-hoop 35
+hoop 35 HOOP
 hooped 35
 hooping 35
 hoopla 50
@@ -35950,7 +35950,7 @@ hooted 35
 hootenannies 60
 hootenanny 60
 hooter 35
-hooters 50
+hooters 50 HOOTERS
 hooting 35
 hoots 35
 hootsuite 40 HootSuite
@@ -36187,7 +36187,7 @@ hounded 35
 hounding 35
 hounds 35
 hour 10
-hourglass 35
+hourglass 35 Hourglass
 hourglasses 35
 houri 60
 houris 60
@@ -36275,11 +36275,11 @@ howdy 40
 however 10
 howitzer 50
 howitzers 50
-howl 35
+howl 35 HOWL
 howled 35
 howler 50
 howlers 50
-howling 35
+howling 35 HOWLING
 howls 35
 hows 35
 howsoever 50
@@ -36333,7 +36333,7 @@ huddled 35
 huddles 35
 huddling 35
 hudson 40 Hudson
-hue 35
+hue 35 Hue
 hued 35
 hues 35
 huff 35
@@ -36345,7 +36345,7 @@ huffiness 60
 huffing 35
 huffs 35
 huffy 35
-hug 35
+hug 35 HUG
 huge 10
 hugely 20
 hugeness 50
@@ -36447,7 +36447,7 @@ humiliation 35
 humiliations 35
 humility 35
 hummed 35
-hummer 60
+hummer 60 HUMMER
 hummers 60
 humming 35
 hummingbird 35
@@ -36526,7 +36526,7 @@ hunks 35
 hunky 55
 hunt 10
 hunted 20
-hunter 35
+hunter 35 HUNTER
 hunters 35
 hunting 20
 huntress 50
@@ -36551,7 +36551,7 @@ hurrah 35
 hurrahed 35
 hurrahing 35
 hurrahs 35
-hurricane 35
+hurricane 35 Hurricane
 hurricanes 35
 hurried 35
 hurriedly 35
@@ -36575,7 +36575,7 @@ husbandman 60
 husbandmen 60
 husbandry 50
 husbands 35
-hush 35
+hush 35 HUSH
 hushed 35
 hushes 35
 hushing 35
@@ -36631,7 +36631,7 @@ hyde 40 HYDE
 hydra 50
 hydrangea 50
 hydrangeas 50
-hydrant 35
+hydrant 35 HYDRANT
 hydrants 35
 hydras 50
 hydrate 50
@@ -36691,7 +36691,7 @@ hydrotherapy 50
 hydrous 60
 hydroxide 60
 hydroxides 60
-hyena 35
+hyena 35 HYENA
 hyenas 35
 hygiene 35
 hygienic 35
@@ -36858,7 +36858,7 @@ ibanez 40 Ibanez
 ibc 55 IBC
 ibcs 55 IBCS
 ibd 55 IBD
-ibex 50
+ibex 50 IBEX
 ibexes 50
 ibf 55 IBF
 ibidem 60
@@ -36888,7 +36888,7 @@ icebreakers 35
 icecap 50
 icecaps 50
 iced 35
-iceman 60
+iceman 60 Iceman
 icemen 60
 ices 35
 icex 40 ICEx
@@ -37045,7 +37045,7 @@ idolizes 35
 idolizing 35
 idols 35
 idom 40 IDOM
-ids 50
+ids 50 IDS
 idyll 50
 idyllic 35
 idyllically 55
@@ -37068,7 +37068,7 @@ ifl 55 IFL
 ifla 40 IFLA
 ifo 55 IFO
 ifp 55 IFP
-ifs 35
+ifs 35 IFS
 ifttt 40 IFTTT
 igc 55 IGC
 igcc 55 IGCC
@@ -37081,11 +37081,11 @@ igm 55 IGM
 igneous 50
 ignio 40 IGNIO
 ignitable 60
-ignite 35
+ignite 35 IGNITE
 ignited 35
 ignites 35
 igniting 35
-ignition 35
+ignition 35 Ignition
 ignitions 35
 ignoble 50
 ignobly 50
@@ -37202,7 +37202,7 @@ illustration 20
 illustrations 20
 illustrative 35
 illustratively 60
-illustrator 35
+illustrator 35 Illustrator
 illustrators 35
 illustrious 35
 illustriously 60
@@ -37407,7 +37407,7 @@ immutable 40
 immutably 50
 imo 55 IMO
 imovie 50 iMovie
-imp 35
+imp 35 IMP
 impact 10
 impacted 35
 impacting 35
@@ -38009,7 +38009,7 @@ inclusions 35
 inclusive 20
 inclusively 50
 inclusiveness 60
-incognito 35
+incognito 35 Incognito
 incognitos 35
 incoherence 35
 incoherent 20
@@ -38135,7 +38135,7 @@ incubating 35
 incubation 35
 incubator 35
 incubators 35
-incubus 50
+incubus 50 INCUBUS
 incubuses 50
 inculcate 50
 inculcated 50
@@ -38426,7 +38426,7 @@ ineligibles 35
 ineligibly 60
 ineluctable 50
 ineluctably 50
-inept 35
+inept 35 INEPT
 ineptitude 35
 ineptly 50
 ineptness 50
@@ -38530,7 +38530,7 @@ inferiority 20
 inferiors 35
 infernal 50
 infernally 60
-inferno 35
+inferno 35 Inferno
 infernos 35
 inferred 35
 inferring 35
@@ -38584,7 +38584,7 @@ infirmaries 35
 infirmary 35
 infirmities 35
 infirmity 35
-infix 35
+infix 35 Infix
 inflame 35
 inflamed 35
 inflames 35
@@ -38723,7 +38723,7 @@ ingratiation 60
 ingratitude 35
 ingredient 20
 ingredients 20
-ingress 50
+ingress 50 Ingress
 ingresses 50
 ingrowing 55
 ingrown 50
@@ -38971,7 +38971,7 @@ inroad 40
 inroads 40
 inrush 60
 inrushes 60
-ins 35
+ins 35 INS
 insalubrious 55
 insane 20
 insanely 35
@@ -40008,7 +40008,7 @@ irascibly 55
 irate 20
 irately 50
 irateness 50
-ire 35
+ire 35 IRE
 ireful 60
 ireland 50 Ireland
 irem 50
@@ -40019,7 +40019,7 @@ iridescence 35
 iridescent 35
 iridescently 60
 iridium 50
-iris 35
+iris 35 Iris
 irises 35
 irish 50 Irish
 irix 40 IRIX
@@ -40169,7 +40169,7 @@ isle 35
 isles 35
 islet 50
 islets 50
-ism 50
+ism 50 ISM
 isms 50
 iso 55 ISO
 isobar 50
@@ -40309,11 +40309,11 @@ izumi 40 IZUMI
 izumo 40 IZUMO
 jaa 55 JAA
 jaabourbonz 40 JaaBourBonz
-jab 35
+jab 35 JAB
 jaba 40 JABA
 jabba 40 JABBA
 jabbed 35
-jabber 35
+jabber 35 Jabber
 jabbered 35
 jabberer 50
 jabberers 50
@@ -40360,7 +40360,7 @@ jackstraws 60
 jaco 40 Jaco
 jacquard 60
 jada 40 JADA
-jade 35
+jade 35 JADE
 jaded 35
 jadedly 60
 jadedness 60
@@ -40382,7 +40382,7 @@ jaggedest 35
 jaggedly 50
 jaggedness 50
 jags 50
-jaguar 35
+jaguar 35 JAGUAR
 jaguars 35
 jaiku 40 Jaiku
 jail 20
@@ -40441,7 +40441,7 @@ janmei 40 JanMei
 janog 40 JANOG
 january 40 January
 jap 55 JAP
-japan 50
+japan 50 Japan
 japanese 50 Japanese
 japanist 40 Japanist
 japanize 40 Japanize
@@ -40471,10 +40471,10 @@ jas 40 JAS
 jasdaq 40 JASDAQ
 jasdf 40 JASDF
 jasky 40 JASKY
-jasmine 50
+jasmine 50 JASMINE
 jasmines 50
 jason 40 JASON
-jasper 50
+jasper 50 Jasper
 jasrac 40 JASRAC
 jasso 40 JASSO
 jato 60
@@ -40492,7 +40492,7 @@ jauntiness 50
 jaunting 35
 jaunts 35
 jaunty 35
-java 60
+java 60 Java
 javacc 40 JavaCC
 javafx 40 JavaFX
 javaone 40 JavaOne
@@ -40513,11 +40513,11 @@ jawline 55
 jawlines 55
 jaws 35
 jaxa 40 JAXA
-jay 35
+jay 35 Jay
 jaybird 60
 jaybirds 60
 jays 35
-jaywalk 35
+jaywalk 35 JAYWALK
 jaywalked 35
 jaywalker 35
 jaywalkers 35
@@ -40551,7 +40551,7 @@ jeans 20
 jed 40 JED
 jedec 40 JEDEC
 jedi 50 JEDI
-jeep 50
+jeep 50 Jeep
 jeeps 50
 jeepta 40 Jeepta
 jeer 35
@@ -40590,7 +40590,7 @@ jennet 60
 jennets 60
 jenni 40 JENNI
 jennies 60
-jenny 60
+jenny 60 Jenny
 jenya 40 Jenya
 jeopardise 35
 jeopardised 35
@@ -40628,7 +40628,7 @@ jesse 40 JESSE
 jessy 40 JESSY
 jest 20
 jested 35
-jester 35
+jester 35 JESTER
 jesters 35
 jesting 35
 jestingly 60
@@ -40649,10 +40649,10 @@ jettison 35
 jettisoned 35
 jettisoning 35
 jettisons 35
-jetty 35
+jetty 35 Jetty
 jeugia 40 JEUGIA
 jew 60
-jewel 35
+jewel 35 Jewel
 jeweled 35
 jeweler 35
 jewelers 35
@@ -40665,7 +40665,7 @@ jewellery 35
 jewelling 35
 jewelries 35
 jewelry 35
-jewels 35
+jewels 35 JEWELS
 jfc 55 JFC
 jfe 55 JFE
 jfk 55 JFK
@@ -40720,7 +40720,7 @@ jimdo 40 Jimdo
 jimin 40 JIMIN
 jimmied 50
 jimmies 50
-jimmy 50
+jimmy 50 Jimmy
 jimmying 50
 jimsaku 40 JIMSAKU
 jimsonweed 60
@@ -40818,7 +40818,7 @@ jocundly 50
 jodhpurs 50
 joe 40 JOE
 joelle 40 Joelle
-joey 55
+joey 55 JOEY
 joeys 55
 jog 35
 joga 40 JOGA
@@ -40832,9 +40832,9 @@ joggles 50
 joggling 50
 joglis 40 JOGLIS
 jogs 35
-john 40
+john 40 John
 johnnies 55
-johnny 55
+johnny 55 Johnny
 johnnycake 60
 johnnycakes 60
 johns 40
@@ -40859,7 +40859,7 @@ jojoba 55
 jojolands 50 JOJOLands
 joke 10
 joked 20
-joker 35
+joker 35 JOKER
 jokers 35
 jokes 20
 jokey 55
@@ -40998,7 +40998,7 @@ jubeat 50
 jubilant 35
 jubilantly 50
 jubilation 35
-jubilee 35
+jubilee 35 JUBILEE
 jubilees 35
 jucika 50 Jucika
 judal 40 JUDAL
@@ -41068,7 +41068,7 @@ jukebox 40
 jukeboxes 40
 juki 40 JUKI
 julep 50
-juleps 50
+juleps 50 JULEPS
 julia 40 Julia
 julian 40 Julian
 julienne 50
@@ -41197,7 +41197,7 @@ jython 40 Jython
 jza 40 JZA
 kabbalah 60
 kaboom 50
-kabuki 55
+kabuki 55 KABUKI
 kabuto 40 KABUTO
 kaddish 60
 kaddishes 60
@@ -41231,7 +41231,7 @@ kal 55 KAL
 kalafina 40 Kalafina
 kaldi 40 KALDI
 kale 50
-kaleidoscope 35
+kaleidoscope 35 Kaleidoscope
 kaleidoscopes 35
 kaleidoscopic 50
 kaleidxscope 50 KALEIDXSCOPE
@@ -41274,7 +41274,7 @@ kaori 40 KAORI
 kaoru 40 KAORU
 kaos 40 KAOS
 kapok 50
-kappa 60
+kappa 60 Kappa
 kappas 60
 kappei 40 KAPPEI
 kaput 40
@@ -41286,11 +41286,11 @@ karaokes 50
 karasawa 50 KARASAWA
 karasu 50
 karat 35
-karate 35
+karate 35 KARATE
 karats 35
 karen 50
 karin 40 Karin
-karma 40
+karma 40 Karma
 karmic 60
 karory 50
 karoshi 50 KAROSHI
@@ -41538,7 +41538,7 @@ khp 55 KHP
 khr 40 KHR
 khtml 55 KHTML
 khv 55 KHV
-khz 50
+khz 50 kHz
 kibana 40 Kibana
 kibble 60
 kibbled 60
@@ -41614,7 +41614,7 @@ killdeer 50
 killdeers 50
 killed 10
 killer 20
-killers 35
+killers 35 KILLERS
 killing 10
 killings 35
 killjoy 50
@@ -41668,7 +41668,7 @@ kindest 35
 kindhearted 40
 kindheartedly 60
 kindheartedness 60
-kindle 35
+kindle 35 Kindle
 kindled 35
 kindles 35
 kindlier 35
@@ -41728,7 +41728,7 @@ kinswomen 50
 kintetsu 40 Kintetsu
 kinto 40 KINTO
 kinza 40 Kinza
-kiosk 35
+kiosk 35 Kiosk
 kiosks 35
 kioxia 50
 kip 55
@@ -41788,7 +41788,7 @@ kittenish 50
 kittens 35
 kitties 35
 kitting 55
-kitty 35
+kitty 35 Kitty
 kiva 40 Kiva
 kiwamu 50 KIWAMU
 kiwi 35
@@ -41846,7 +41846,7 @@ kmnz 50 KMNZ
 kmot 50 KMOT
 kmt 40 KMT
 kna 40 KNA
-knack 35
+knack 35 KNACK
 knacker 35
 knackered 55
 knackering 55
@@ -41989,7 +41989,7 @@ kofxiv 50 KOFXIV
 kofxv 50 KOFXV
 koh 40 KOH
 kohaku 40 KOHAKU
-kohl 55
+kohl 55 KOHL
 kohlrabi 50
 kohlrabies 50
 kohta 40 KOHTA
@@ -42096,8 +42096,8 @@ krs 55 KRS
 krug 40 KRUG
 krush 40 Krush
 kry 55 KRY
-krypton 50
-ks 40
+krypton 50 Krypton
+ks 40 KS
 ksc 55 KSC
 ksd 40 KSD
 kseries 40 Kseries
@@ -42150,7 +42150,7 @@ kvetches 55
 kvetching 55
 kvk 40 KVK
 kvm 55 KVM
-kw 40
+kw 40 kW
 kwd 40 KWD
 kween 40 KWEEN
 kwh 40 kWh
@@ -42169,7 +42169,7 @@ kyoritsu 40 KYORITSU
 kyou 50 KYOU
 kyt 55 KYT
 kzt 40 KZT
-la 50
+la 50 LA
 lab 20
 labcry 40 LABCRY
 label 10
@@ -42285,7 +42285,7 @@ lads 35
 lady 10
 ladybird 50
 ladybirds 50
-ladybug 35
+ladybug 35 Ladybug
 ladybugs 35
 ladyfinger 50
 ladyfingers 50
@@ -42306,7 +42306,7 @@ lagging 35
 lagitagida 40 LAGITAGIDA
 lagniappe 50
 lagniappes 50
-lagoon 35
+lagoon 35 LAGOON
 lagoons 35
 lagrangian 50 Lagrangian
 lags 35
@@ -42354,7 +42354,7 @@ lambskin 50
 lambskins 50
 lambswool 55
 lamda 40 LaMDA
-lame 35
+lame 35 LAME
 lamebrain 50
 lamebrained 60
 lamebrains 50
@@ -42639,7 +42639,7 @@ lateraling 35
 laterally 50
 laterals 35
 latest 10
-latex 35
+latex 35 LaTeX
 lath 35
 lathe 35
 lathed 35
@@ -42698,7 +42698,7 @@ launcher 35
 launchers 35
 launches 20
 launching 20
-launchpad 60
+launchpad 60 Launchpad
 launchpads 60
 launder 35
 laundered 35
@@ -43051,13 +43051,13 @@ legatees 50
 legates 50
 legation 50
 legations 50
-legato 50
+legato 50 Legato
 legatos 50
 legend 20
 legendarily 60
 legendary 20
 legenders 50 Legenders
-legends 35
+legends 35 Legends
 legerdemain 50
 legged 35
 leggendaria 50 LEGGENDARIA
@@ -43146,7 +43146,7 @@ lemme 35
 lemming 50
 lemmings 50
 lemon 20
-lemonade 35
+lemonade 35 LEMONADE
 lemonades 55
 lemongrass 55
 lemons 35
@@ -43191,7 +43191,7 @@ leon 40 LEON
 leona 50 LEONA
 leonine 50
 leopaldon 40 LEOPALDON
-leopard 35
+leopard 35 Leopard
 leopardess 60
 leopardesses 60
 leopards 35
@@ -43286,7 +43286,7 @@ leveraging 35
 levered 35
 levering 35
 levers 35
-leviathan 50
+leviathan 50 Leviathan
 leviathans 50
 levied 35
 levier 60
@@ -43354,9 +43354,9 @@ liaises 40
 liaising 40
 liaison 20
 liaisons 35
-liar 35
+liar 35 LIAR
 liars 35
-lib 40
+lib 40 LIB
 libation 50
 libations 50
 libber 60
@@ -43402,7 +43402,7 @@ libertarian 35
 libertarians 50
 liberties 20
 libertine 50
-libertines 50
+libertines 50 Libertines
 liberty 20
 libidinal 60
 libidinous 50
@@ -43420,7 +43420,7 @@ libreoffice 40 LibreOffice
 libressl 40 LibreSSL
 librettist 50
 librettists 50
-libretto 35
+libretto 35 Libretto
 librettos 50
 librie 40 LIBRIe
 libro 40 LIBRO
@@ -43488,7 +43488,7 @@ lifebuoy 60
 lifebuoys 60
 lifecam 40 LifeCam
 lifeforms 35
-lifeguard 35
+lifeguard 35 LIFEGUARD
 lifeguards 35
 lifeless 35
 lifelessly 60
@@ -43610,7 +43610,7 @@ lilt 35
 lilted 35
 lilting 35
 lilts 35
-lily 35
+lily 35 Lily
 limahl 40 Limahl
 limb 20
 limber 35
@@ -43619,7 +43619,7 @@ limbering 35
 limberness 60
 limbers 35
 limbless 50
-limbo 35
+limbo 35 LIMBO
 limbos 40
 limbs 20
 lime 35
@@ -43687,7 +43687,7 @@ lindsay 40 Lindsay
 lindt 40 Lindt
 lindwurm 40 Lindwurm
 line 10
-lineage 35
+lineage 35 Lineage
 lineages 35
 lineal 50
 lineally 50
@@ -43777,7 +43777,7 @@ lionize 50
 lionized 50
 lionizes 50
 lionizing 50
-lions 35
+lions 35 LIONS
 lip 20
 liphlich 40 LIPHLICH
 lipid 50
@@ -43856,7 +43856,7 @@ listen 10
 listenable 55
 listened 20
 listener 20
-listeners 35
+listeners 35 LISTENERS
 listening 20
 listenradio 40 ListenRadio
 listens 20
@@ -43873,7 +43873,7 @@ litanies 35
 litany 35
 litchi 50
 litchis 50
-lite 40
+lite 40 LITE
 liter 20
 litera 40 LITERA
 literacy 35
@@ -43987,7 +43987,7 @@ livings 35
 lixil 40 LIXIL
 liyuu 50 Liyuu
 liza 40 LIZA
-lizard 35
+lizard 35 LIZARD
 lizards 35
 llama 35
 llamas 35
@@ -44003,7 +44003,7 @@ lmms 55 LMMS
 lmo 40 LMO
 lmroid 50 LMROID
 lng 55 LNG
-lo 50
+lo 50 LO
 load 10
 loadable 35
 loaded 10
@@ -44130,7 +44130,7 @@ locoweed 50
 locoweeds 50
 locum 55
 locums 55
-locus 50
+locus 50 LOCUS
 locust 35
 locusts 35
 locution 50
@@ -44149,7 +44149,7 @@ lodges 35
 lodging 35
 lodgings 35
 loewe 40 LOEWE
-loft 35
+loft 35 LOFT
 lofted 35
 loftier 35
 loftiest 35
@@ -44201,7 +44201,7 @@ logoff 50
 logoffs 50
 logon 50
 logons 50
-logos 40
+logos 40 LOGOS
 logotype 50
 logotypes 50
 logout 50
@@ -44231,7 +44231,7 @@ loll 35
 lolled 35
 lollies 55
 lolling 35
-lollipop 35
+lollipop 35 Lollipop
 lollipops 35
 lollop 55
 lolloped 55
@@ -44268,7 +44268,7 @@ longevity 35
 longhair 50
 longhairs 50
 longhand 35
-longhorn 50
+longhorn 50 Longhorn
 longhorns 50
 longhouse 55
 longhouses 55
@@ -44313,7 +44313,7 @@ loomed 35
 looming 35
 looms 35
 loon 35
-loonie 35
+loonie 35 LOONIE
 loonier 35
 loonies 35
 looniest 35
@@ -44412,7 +44412,7 @@ lotte 40 LOTTE
 lotteries 35
 lottery 35
 lotto 50
-lotus 35
+lotus 35 Lotus
 lotuses 35
 louche 55
 loud 20
@@ -44424,7 +44424,7 @@ loudly 10
 loudmouth 40
 loudmouthed 40
 loudmouths 40
-loudness 35
+loudness 35 LOUDNESS
 loudspeaker 35
 loudspeakers 35
 lough 55
@@ -44471,7 +44471,7 @@ lovechild 60
 loved 20
 lovedelivery 50 LOVEDELIVERY
 loveholic 40 LOVEHOLIC
-loveless 50
+loveless 50 LOVELESS
 loveletter 40 LOVELETTER
 lovelier 35
 lovelies 35
@@ -44488,7 +44488,7 @@ lover 20
 lovers 20
 loverssoul 40 LOVERSSOUL
 loves 20
-lovesick 40
+lovesick 40 LOVESICK
 lovey 55
 loveys 55
 loviii 50
@@ -44500,7 +44500,7 @@ lowboy 60
 lowboys 60
 lowbrow 40
 lowbrows 40
-lowdown 35
+lowdown 35 LOWDOWN
 lowed 35
 lower 10
 lowercase 40
@@ -44548,7 +44548,7 @@ lrd 40 LRD
 lrffxiii 40 LRFFXIII
 lrt 55 LRT
 lrv 55 LRV
-ls 40
+ls 40 LS
 lsb 55 LSB
 lsd 55 LSD
 lse 55 LSE
@@ -44698,7 +44698,7 @@ lumpy 35
 lunacies 35
 lunacy 35
 lunakate 40 Lunakate
-lunar 35
+lunar 35 LUNAR
 lunascape 40 Lunascape
 lunatic 20
 lunatics 35
@@ -44726,7 +44726,7 @@ lungful 55
 lungfuls 55
 lunging 35
 lungs 20
-lunkhead 60
+lunkhead 60 LUNKHEAD
 lunkheads 60
 lupin 35
 lupine 35
@@ -44770,7 +44770,7 @@ lustiest 35
 lustily 50
 lustiness 50
 lusting 35
-lustre 35
+lustre 35 Lustre
 lustreless 60
 lustrous 35
 lustrously 60
@@ -44783,7 +44783,7 @@ lutenist 60
 lutenists 60
 lutes 35
 lutetium 60
-lux 60
+lux 60 Lux
 luxrender 50 LuxRender
 luxuriance 50
 luxuriant 35
@@ -44826,7 +44826,7 @@ lynchers 60
 lynches 35
 lynching 35
 lynchings 40
-lynx 50
+lynx 50 Lynx
 lynxes 50
 lyoto 40 LYOTO
 lyre 35
@@ -44845,13 +44845,13 @@ lysosomal 60
 lysosomes 60
 lzh 55 LZH
 lzma 55 LZMA
-ma 35
+ma 35 MA
 maami 40 MAAMI
 maas 40 MaaS
 mab 55 MAB
 mabinogi 50 Mabinogi
-mac 55
-macabre 35
+mac 55 MAC
+macabre 35 MACABRE
 macadam 50
 macadamia 55
 macadamias 55
@@ -44943,7 +44943,7 @@ maddened 35
 maddening 35
 maddeningly 40
 maddens 35
-madder 35
+madder 35 MADDER
 madders 50
 maddest 35
 madding 60
@@ -44951,7 +44951,7 @@ made 10
 mademoiselle 50
 mademoiselles 50
 madeon 40 Madeon
-madhouse 35
+madhouse 35 MADHOUSE
 madhouses 35
 madjick 50 Madjick
 madkid 40 MADKID
@@ -44983,7 +44983,7 @@ maelstroms 35
 maersk 40 MAERSK
 maestro 50
 maestros 50
-mafia 55
+mafia 55 MAFIA
 mafias 55
 mafiosi 55
 mafioso 55
@@ -45110,7 +45110,7 @@ mailing 20
 mailings 40
 maillot 60
 maillots 60
-mailman 35
+mailman 35 Mailman
 mailmen 35
 mails 20
 mailshot 55
@@ -45163,7 +45163,7 @@ maizes 35
 majestic 35
 majestically 35
 majesties 35
-majesty 35
+majesty 35 MAJESTY
 maji 40 MAJI
 majolica 60
 major 10
@@ -45283,7 +45283,7 @@ malocclusion 60
 malodorous 50
 malpractice 35
 malpractices 35
-malt 35
+malt 35 MALT
 malta 40 MALTA
 malted 35
 malteds 50
@@ -45300,13 +45300,13 @@ malts 35
 malty 60
 malware 50
 malwarebytes 40 Malwarebytes
-mam 55
+mam 55 MAM
 mama 35
 mamama 50
 mamas 35
 mamba 55
 mambas 55
-mambo 50
+mambo 50 Mambo
 mamboed 50
 mamboing 50
 mambos 50
@@ -45386,7 +45386,7 @@ maneuverings 55
 maneuvers 35
 manful 50
 manfully 50
-manga 50
+manga 50 MaNga
 manganese 50
 mangapolo 40 MANGAPOLO
 mangax 40 MangaX
@@ -45470,7 +45470,7 @@ manliest 35
 manlike 60
 manliness 35
 manly 35
-manna 50
+manna 50 MANNA
 manned 20
 mannequin 35
 mannequins 35
@@ -45577,7 +45577,7 @@ maps 20
 maql 40 MAQL
 maquia 40 MAQUIA
 maquillage 40 MAQuillAGE
-mar 35
+mar 35 MAR
 marabou 50
 marabous 50
 marabout 60
@@ -45657,7 +45657,7 @@ marijuana 35
 marimba 50
 marimbas 50
 marin 50 MaRiN
-marina 35
+marina 35 MARINA
 marinade 40
 marinaded 40
 marinades 40
@@ -45682,7 +45682,7 @@ maritally 60
 maritime 35
 marjoram 50
 mark 10
-markdown 40
+markdown 40 Markdown
 markdowns 40
 marked 10
 markedly 35
@@ -45711,7 +45711,7 @@ marksmanship 50
 marksmen 35
 markup 40
 markups 40
-marl 60
+marl 60 MARL
 marlin 50
 marlinespike 60
 marlinespikes 60
@@ -45752,7 +45752,7 @@ marrows 35
 marry 10
 marrydoll 40 MarryDoll
 marrying 20
-mars 35
+mars 35 Mars
 marsh 35
 marshal 35
 marshaled 35
@@ -45797,7 +45797,7 @@ maruosa 40 Maruosa
 maruwa 40 MARUWA
 maruzen 40 MARUZEN
 marv 40 MARV
-marvel 35
+marvel 35 MARVEL
 marveled 35
 marveling 35
 marvell 40 Marvell
@@ -45829,7 +45829,7 @@ masculines 35
 masculinity 40
 maser 60
 masers 60
-mash 35
+mash 35 MASH
 mashed 35
 masher 50
 mashers 50
@@ -45883,7 +45883,7 @@ massing 35
 massive 10
 massively 20
 massiveness 50
-mast 35
+mast 35 MAST
 mastectomies 50
 mastectomy 50
 masted 60
@@ -45901,12 +45901,12 @@ mastermind 35
 masterminded 35
 masterminding 35
 masterminds 35
-masterpiece 35
+masterpiece 35 MASTERPIECE
 masterpieces 35
 masters 20
 masterstroke 50
 masterstrokes 50
-masterwork 50
+masterwork 50 MASTERWORK
 masterworks 50
 mastery 35
 masthead 50
@@ -45920,7 +45920,7 @@ mastication 50
 mastiff 50
 mastiffs 50
 mastitis 55
-mastodon 50
+mastodon 50 Mastodon
 mastodons 50
 mastoid 50
 mastoids 50
@@ -46022,7 +46022,7 @@ matrons 35
 matroska 40 Matroska
 mats 35
 matsuri 40 MATSURI
-matt 35
+matt 35 Matt
 matte 35
 matted 35
 mattel 40 Mattel
@@ -46075,9 +46075,9 @@ maunders 50
 mausoleum 35
 mausoleums 35
 mauve 35
-maven 50
+maven 50 Maven
 mavens 50
-maverick 35
+maverick 35 MAVERICK
 mavericks 35
 maw 50
 mawkish 40
@@ -46093,7 +46093,7 @@ maxilla 50
 maxillae 50
 maxillary 50
 maxim 35
-maxima 35
+maxima 35 Maxima
 maximal 35
 maximally 50
 maximisation 50
@@ -46118,7 +46118,7 @@ maybes 35
 mayday 40
 maydays 40
 mayflies 50
-mayflower 50
+mayflower 50 Mayflower
 mayflowers 50
 mayfly 50
 mayhem 35
@@ -46369,7 +46369,7 @@ meetings 10
 meets 10
 meetup 60
 meetups 60
-meg 40
+meg 40 MEG
 mega 55
 megabbs 40 Megabbs
 megabit 60
@@ -46388,7 +46388,7 @@ megahertz 50
 megalith 50
 megalithic 55
 megaliths 50
-megalomania 40
+megalomania 40 MEGALOMANIA
 megalomaniac 35
 megalomaniacs 40
 megalopolis 50
@@ -46406,7 +46406,7 @@ megapixel 50
 megapixels 50
 megaromania 40 Megaromania
 megaryu 40 MEGARYU
-megastar 55
+megastar 55 MEGASTAR
 megastars 55
 megaton 35
 megatons 35
@@ -46492,8 +46492,8 @@ memberships 35
 membrane 35
 membranes 35
 membranous 50
-meme 50
-memento 35
+meme 50 Meme
+memento 35 Memento
 mementos 35
 memes 50
 memo 35
@@ -46648,7 +46648,7 @@ mercilessly 35
 mercilessness 60
 merck 40 Merck
 mercosur 40 MERCOSUR
-mercurial 50
+mercurial 50 Mercurial
 mercurially 60
 mercuric 50
 mercury 20
@@ -46751,7 +46751,7 @@ messeigneurs 60
 messenger 35
 messengers 35
 messes 20
-messiah 50
+messiah 50 Messiah
 messiahs 50
 messianic 55
 messier 35
@@ -46808,7 +46808,7 @@ metalworking 60
 metamo 40 METAMO
 metamorphic 50
 metamorphism 50
-metamorphose 35
+metamorphose 35 Metamorphose
 metamorphosed 50
 metamorphoses 35
 metamorphosing 50
@@ -46921,7 +46921,7 @@ mettaton 50 Mettaton
 mettle 35
 mettlesome 50
 mevius 40 MEVIUS
-mew 35
+mew 35 MEW
 mewed 35
 mewing 35
 mewl 50
@@ -46960,7 +46960,7 @@ mhk 55 MHK
 mhrise 50 MHRise
 mhxx 50 MHXX
 mhz 40 MHz
-mi 40
+mi 40 MI
 mia 40 MIA
 miami 50 Miami
 miaow 35
@@ -47059,7 +47059,7 @@ microwaved 35
 microwaves 35
 microwaving 35
 mics 55
-mid 50
+mid 50 MID
 midair 40
 midday 20
 midden 60
@@ -47085,7 +47085,7 @@ midge 50
 midges 50
 midget 35
 midgets 35
-midi 60
+midi 60 MIDI
 midicronica 40 MIDICRONICA
 midis 60
 midland 50
@@ -47170,12 +47170,12 @@ miiverse 40 Miiverse
 mij 55 MIJ
 miju 40 Miju
 mika 40 MIKA
-mikado 60
+mikado 60 MIKADO
 mikados 60
 mikako 40 MIKAKO
 mikami 40 MIKAMI
 mikan 50
-mike 35
+mike 35 MIKE
 miked 35
 mikes 35
 mikiko 40 MIKIKO
@@ -47208,7 +47208,7 @@ miles 10
 milestone 35
 milestones 35
 milet 50
-milf 50
+milf 50 MILF
 milfs 50
 mili 40 Mili
 milieu 40
@@ -47256,7 +47256,7 @@ milkmaids 50
 milkman 35
 milkmen 35
 milks 35
-milkshake 50
+milkshake 50 MilkShake
 milkshakes 50
 milksop 50
 milksops 50
@@ -47529,7 +47529,7 @@ minutest 35
 minutia 50
 minutiae 50
 minuting 35
-minx 50
+minx 50 MINX
 minxes 50
 minxzone 40 MinxZone
 mion 40 MION
@@ -47543,7 +47543,7 @@ miraclemoon 50 MiracleMoon
 miracles 20
 miraculous 20
 miraculously 35
-mirage 35
+mirage 35 MIRAGE
 mirages 35
 mirai 40 MIRAI
 miraikan 40 Miraikan
@@ -47925,7 +47925,7 @@ mistiness 50
 misting 35
 mistletoe 35
 mistook 10
-mistral 60
+mistral 60 Mistral
 mistrals 60
 mistranslated 50
 mistreat 40
@@ -48420,7 +48420,7 @@ monkshood 60
 monkshoods 60
 mono 40
 monobright 50 MONOBRIGHT
-monochromatic 50
+monochromatic 50 Monochromatic
 monochrome 20
 monochromes 40
 monocle 50
@@ -48451,7 +48451,7 @@ monograph 50
 monographs 50
 monolingual 40
 monolinguals 40
-monolith 40
+monolith 40 MONOLITH
 monolithic 35
 monoliths 40
 monologist 60
@@ -48564,7 +48564,7 @@ moonbug 40 Moonbug
 mooned 35
 mooning 35
 moonless 55
-moonlight 35
+moonlight 35 MOONLIGHT
 moonlighted 35
 moonlighter 50
 moonlighters 50
@@ -48580,7 +48580,7 @@ moonshiners 60
 moonshines 50
 moonshot 50
 moonshots 50
-moonstone 50
+moonstone 50 MOONSTONE
 moonstones 50
 moonstruck 50
 moonwalk 60
@@ -48675,7 +48675,7 @@ morning 10
 mornings 10
 morningwood 40 Morningwood
 morns 35
-morocco 50
+morocco 50 Morocco
 moroha 40 MOROHA
 moron 20
 moronic 35
@@ -48761,7 +48761,7 @@ mossiest 35
 mossy 35
 most 10
 mostly 10
-mot 60
+mot 60 MOT
 mote 50
 motel 35
 motels 35
@@ -48769,7 +48769,7 @@ motes 50
 motet 55
 motets 55
 moth 35
-mothball 35
+mothball 35 MOTHBALL
 mothballed 35
 mothballing 35
 mothballs 35
@@ -48782,7 +48782,7 @@ motherfuckers 40
 motherfucking 50
 motherhood 35
 mothering 35
-motherland 50
+motherland 50 Motherland
 motherlands 50
 motherless 50
 motherliness 50
@@ -49029,7 +49029,7 @@ mrsa 40 MRSA
 mrt 55 MRT
 mrta 40 MRTA
 mrtg 55 MRTG
-ms 35
+ms 35 MS
 msa 55 MSA
 msbuild 40 MSBuild
 msc 55 MSC
@@ -49061,7 +49061,7 @@ mtr 55 MTR
 mtsat 40 MTSAT
 mttr 55 MTTR
 mtv 55 MTV
-mu 35
+mu 35 MU
 mua 55 MUA
 muc 40 MUC
 mucc 40 MUCC
@@ -49147,7 +49147,7 @@ mugginess 35
 mugging 35
 muggings 40
 muggins 55
-muggle 50
+muggle 50 Muggle
 muggles 50
 muggy 35
 mugs 20
@@ -49358,7 +49358,7 @@ muscular 35
 muscularity 50
 muscularly 60
 musculature 50
-muse 35
+muse 35 MUSE
 museca 50 MUSECA
 mused 35
 muses 35
@@ -49366,7 +49366,7 @@ musette 60
 musettes 60
 museum 20
 museums 20
-mush 35
+mush 35 MUSH
 mushed 35
 musher 55
 mushers 55
@@ -49439,7 +49439,7 @@ mustaches 35
 mustachio 60
 mustachioed 55
 mustachios 60
-mustang 35
+mustang 35 Mustang
 mustangs 35
 mustard 35
 muster 35
@@ -49610,7 +49610,7 @@ mzone 40 Mzone
 mztis 50 MZTIS
 naan 55
 naans 55
-nab 35
+nab 35 NAB
 nabaztag 40 Nabaztag
 nabbed 35
 nabbing 35
@@ -49630,7 +49630,7 @@ nacreous 60
 nacs 40 NACS
 nacsis 40 NACSIS
 nad 40 NAD
-nadir 50
+nadir 50 Nadir
 nadirs 50
 nae 55
 naff 55
@@ -49755,7 +49755,7 @@ narcissist 40
 narcissistic 40
 narcissists 40
 narcissu 50
-narcissus 50
+narcissus 50 Narcissus
 narcolepsy 55
 narcoleptic 55
 narcoses 60
@@ -49829,7 +49829,7 @@ nasturtium 50
 nasturtiums 50
 nasty 10
 nat 40 NAT
-natal 50
+natal 50 Natal
 natalie 40 Natalie
 natch 55
 natin 40 NATIN
@@ -49918,12 +49918,12 @@ nauseously 55
 nauseousness 55
 nautical 35
 nautically 50
-nautilus 50
+nautilus 50 Nautilus
 nautiluses 50
 naval 35
 navar 40 NAVAR
 nave 50
-navel 35
+navel 35 Navel
 navels 35
 naver 40 NAVER
 naves 50
@@ -50167,7 +50167,7 @@ nematode 50
 nematodes 50
 nemerle 40 Nemerle
 nemeses 50
-nemesis 50
+nemesis 50 NEMESIS
 neo 55 NEO
 neoballad 40 NeoBallad
 neoclassic 50
@@ -50186,7 +50186,7 @@ neolithic 55
 neologism 50
 neologisms 50
 neom 40 NEOM
-neon 35
+neon 35 Neon
 neonatal 50
 neonate 50
 neonates 50
@@ -50249,7 +50249,7 @@ nest 20
 nestage 40 NESTAGE
 nested 20
 nesting 20
-nestle 35
+nestle 35 Nestle
 nestled 35
 nestles 35
 nestling 35
@@ -50259,11 +50259,11 @@ net 10
 netatalk 40 Netatalk
 netball 55
 netbanco 40 NETBANCO
-netbook 50
+netbook 50 Netbook
 netbooks 50
 netease 50 NetEase
 nethack 40 NetHack
-nether 35
+nether 35 Nether
 netherlands 40 Netherlands
 nethermost 50
 netherworld 55
@@ -50415,7 +50415,7 @@ newsworthiness 60
 newsworthy 40
 newsy 35
 newt 35
-newton 35
+newton 35 Newton
 newtons 50
 newts 35
 newwy 40 Newwy
@@ -50429,7 +50429,7 @@ nextone 40 NexTone
 nextstage 50 NextStage
 nextstep 40 NEXTSTEP
 nexuiz 40 Nexuiz
-nexus 50
+nexus 50 NEXUS
 nexuses 50
 nexz 40 NEXZ
 nezumi 50
@@ -50454,7 +50454,7 @@ nhl 55 NHL
 nhn 55 NHN
 niacin 50
 niantic 40 Niantic
-nib 50
+nib 50 NIB
 nibble 35
 nibbled 35
 nibbler 50
@@ -50475,7 +50475,7 @@ niches 35
 nick 20
 nicked 20
 nickel 35
-nickelodeon 50
+nickelodeon 50 Nickelodeon
 nickelodeons 50
 nickels 35
 nicker 60
@@ -50493,7 +50493,7 @@ niconico 50
 nicos 40 NICOS
 nicosound 40 NicoSound
 nicotalk 50
-nicotine 35
+nicotine 35 NICOTINE
 nics 40 NICS
 nict 40 NICT
 nicu 55 NICU
@@ -50507,17 +50507,17 @@ niff 55
 niffy 55
 niftier 35
 niftiest 35
-nifty 35
+nifty 35 Nifty
 nigaito 50 NIGAITO
 nigeria 50 Nigeria
-nigga 50
+nigga 50 Nigga
 niggard 50
 niggardliness 50
 niggardly 50
 niggards 50
 niggas 50
 niggaz 50
-nigger 40
+nigger 40 Nigger
 niggers 40
 niggle 40
 niggled 40
@@ -50571,7 +50571,7 @@ nightsticks 50
 nighttime 35
 nightwatchman 55
 nightwatchmen 55
-nightwear 55
+nightwear 55 Nightwear
 nih 55 NIH
 nihilism 50
 nihilist 50
@@ -50596,7 +50596,7 @@ nimbler 35
 nimblest 35
 nimbly 35
 nimbus 50
-nimby 55
+nimby 55 NIMBY
 nimda 40 Nimda
 nimh 40 NiMH
 nimoca 50
@@ -50617,7 +50617,7 @@ ninetieth 35
 ninetieths 35
 ninety 35
 ning 40 Ning
-ninja 50
+ninja 50 Ninja
 ninjala 50 Ninjala
 ninjas 50
 ninku 40 NINKU
@@ -50649,7 +50649,7 @@ nir 40 NIR
 nira 55 NIRA
 nirgilis 40 NIRGILIS
 nirs 55 NIRS
-nirvana 50
+nirvana 50 Nirvana
 nis 55 NIS
 nisa 55 NISA
 nisc 40 NISC
@@ -50681,7 +50681,7 @@ nitric 60
 nitrification 60
 nitrite 60
 nitrites 60
-nitro 60
+nitro 60 NiTRo
 nitrocellulose 60
 nitrogen 35
 nitrogenous 50
@@ -50792,7 +50792,7 @@ noised 35
 noiseless 35
 noiselessly 35
 noiselessness 50
-noisemaker 50
+noisemaker 50 NOISEMAKER
 noisemakers 50
 noises 20
 noisier 35
@@ -50810,7 +50810,7 @@ nokko 40 NOKKO
 nol 55 NOL
 nolza 40 NOLZA
 noma 40 NOMA
-nomad 35
+nomad 35 NOMAD
 nomadic 35
 nomads 35
 nomenclature 35
@@ -51373,7 +51373,7 @@ nourishes 35
 nourishing 35
 nourishment 35
 nous 50
-nova 35
+nova 35 NOVA
 novae 50
 novas 50
 novel 10
@@ -51469,7 +51469,7 @@ nsu 55 NSU
 nsx 55 NSX
 ntc 55 NTC
 ntfs 55 NTFS
-nth 50
+nth 50 NTH
 ntk 40 NTK
 ntn 55 NTN
 ntp 55 NTP
@@ -51728,13 +51728,13 @@ oarswoman 55
 oarswomen 55
 oas 40 OAS
 oases 35
-oasis 35
+oasis 35 Oasis
 oasys 40 OASYS
 oat 40
 oatcake 55
 oatcakes 55
 oaten 50
-oath 35
+oath 35 Oath
 oaths 35
 oatmeal 35
 oats 40
@@ -51830,7 +51830,7 @@ obliterated 35
 obliterates 35
 obliterating 35
 obliteration 35
-oblivion 35
+oblivion 35 Oblivion
 oblivious 35
 obliviously 50
 obliviousness 50
@@ -52066,7 +52066,7 @@ oddballs 50
 odder 35
 oddest 35
 oddities 35
-oddity 35
+oddity 35 Oddity
 oddly 20
 oddment 55
 oddments 55
@@ -52206,7 +52206,7 @@ ofttimes 60
 ogc 55 OGC
 ogg 40 Ogg
 ogin 50
-ogle 35
+ogle 35 OGLE
 ogled 35
 ogler 60
 oglers 60
@@ -52257,7 +52257,7 @@ oils 35
 oilskin 50
 oilskins 55
 oily 35
-oink 40
+oink 40 OINK
 oinked 40
 oinking 40
 oinks 40
@@ -52269,7 +52269,7 @@ oisca 40 OISCA
 oisix 40 Oisix
 oji 40 OJI
 ojt 55 OJT
-ok 35
+ok 35 OK
 okama 40 OKAMA
 okapi 60
 okapis 60
@@ -52326,7 +52326,7 @@ olives 35
 olivia 50 OLIVIA
 olm 55 OLM
 olympic 50 Olympic
-om 60
+om 60 OM
 oma 55 OMA
 oman 50 Oman
 omarion 40 Omarion
@@ -52334,7 +52334,7 @@ ombudsman 40
 ombudsmen 40
 omc 55 OMC
 omd 40 OMD
-omega 35
+omega 35 OMEGA
 omegas 50
 omegat 40 OmegaT
 omelet 35
@@ -52456,7 +52456,7 @@ oop 55 OOP
 oops 40
 oorutaichi 40 OORUTAICHI
 ootemori 40 OOTEMORI
-ooze 35
+ooze 35 Ooze
 oozed 35
 oozes 35
 oozier 60
@@ -52486,7 +52486,7 @@ opcw 55 OPCW
 opd 55 OPD
 ope 60
 opec 40 OPEC
-oped 60
+oped 60 OPED
 open 10
 opencast 55
 opened 10
@@ -52590,7 +52590,7 @@ opprobrious 50
 opprobriously 60
 opprobrium 50
 oprc 55 OPRC
-ops 55
+ops 55 OPS
 opt 20
 opted 20
 opteron 40 Opteron
@@ -52644,7 +52644,7 @@ opuses 20
 opv 55 OPV
 oqo 55 OQO
 or 10
-oracle 35
+oracle 35 Oracle
 oracles 35
 oracular 50
 oral 20
@@ -52676,7 +52676,7 @@ oratorio 50
 oratorios 50
 orators 35
 oratory 35
-orb 50
+orb 50 ORB
 orbea 40 ORBEA
 orbi 40 Orbi
 orbicular 60
@@ -52685,7 +52685,7 @@ orbit 20
 orbital 20
 orbitals 35
 orbited 35
-orbiter 60
+orbiter 60 Orbiter
 orbiters 60
 orbiting 35
 orbits 35
@@ -52808,7 +52808,7 @@ orients 20
 orifice 35
 orifices 50
 origa 50 Origa
-origami 50
+origami 50 Origami
 origin 10
 original 10
 originality 35
@@ -53123,11 +53123,11 @@ outlaid 35
 outlandish 35
 outlandishly 50
 outlandishness 55
-outlast 35
+outlast 35 Outlast
 outlasted 35
 outlasting 35
 outlasts 35
-outlaw 35
+outlaw 35 OUTLAW
 outlawed 35
 outlawing 35
 outlaws 35
@@ -53223,7 +53223,7 @@ outriders 50
 outrigger 50
 outriggers 50
 outright 20
-outrun 35
+outrun 35 OutRun
 outrunning 35
 outruns 35
 outs 35
@@ -53245,7 +53245,7 @@ outshouted 60
 outshouting 60
 outshouts 60
 outside 10
-outsider 35
+outsider 35 OUTSIDER
 outsiders 35
 outsides 35
 outsize 50
@@ -53320,7 +53320,7 @@ outworn 50
 ouya 40 Ouya
 ouzo 55
 ouzos 55
-ova 35
+ova 35 OVA
 oval 35
 ovall 40 Ovall
 ovals 35
@@ -53460,7 +53460,7 @@ overdo 35
 overdoes 35
 overdoing 35
 overdone 35
-overdose 35
+overdose 35 Overdose
 overdosed 35
 overdoses 35
 overdosing 35
@@ -53542,7 +53542,7 @@ overflowed 35
 overflowing 35
 overflown 55
 overflows 35
-overfly 55
+overfly 55 Overfly
 overflying 55
 overfond 60
 overfull 50
@@ -53603,7 +53603,7 @@ overkill 35
 overladen 55
 overlaid 35
 overlain 35
-overland 35
+overland 35 Overland
 overlap 20
 overlapped 35
 overlapping 35
@@ -53624,7 +53624,7 @@ overlook 20
 overlooked 20
 overlooking 20
 overlooks 20
-overlord 50
+overlord 50 OVERLORD
 overlords 50
 overly 20
 overlying 35
@@ -53716,7 +53716,7 @@ overruling 35
 overrun 35
 overrunning 35
 overruns 35
-overs 35
+overs 35 OVERS
 oversampling 35
 oversaw 35
 oversea 60
@@ -53843,7 +53843,7 @@ overtly 35
 overtone 20
 overtones 20
 overtook 35
-overture 35
+overture 35 Overture
 overtures 35
 overturn 35
 overturned 35
@@ -53898,14 +53898,14 @@ ovulating 50
 ovulation 50
 ovule 50
 ovules 50
-ovum 35
+ovum 35 OVUM
 ovw 40 OVW
 ow 40
 owe 10
 owed 10
 owes 10
 owing 10
-owl 35
+owl 35 OWL
 owlet 50
 owlets 50
 owlish 50
@@ -53964,13 +53964,13 @@ oxygenation 50
 oxymora 50
 oxymoron 50
 oystars 40 OYSTARS
-oyster 35
+oyster 35 OYSTER
 oysters 35
 ozawa 40 OZAWA
 ozma 40 OZMA
 ozone 20
 ozrosaurus 40 OZROSAURUS
-pa 35
+pa 35 PA
 paas 40 PaaS
 paba 40 PABA
 pablum 60
@@ -54090,7 +54090,7 @@ pagination 35
 paging 20
 pagoda 35
 pagodas 35
-pah 55
+pah 55 PAH
 paid 10
 paidy 50
 pail 35
@@ -54121,7 +54121,7 @@ paintboxes 55
 paintbrush 40
 paintbrushes 40
 painted 20
-painter 35
+painter 35 Painter
 painterly 55
 painters 40
 painting 20
@@ -54143,7 +54143,7 @@ pal 35
 palace 20
 palaces 35
 paladin 60
-paladins 60
+paladins 60 Paladins
 palaeolithic 55
 palaeontologist 35
 palaeontologists 35
@@ -54197,7 +54197,7 @@ pales 35
 palest 35
 palestine 50
 palet 40 Palet
-palette 35
+palette 35 Palette
 palettes 35
 palfrey 60
 palfreys 60
@@ -54233,7 +54233,7 @@ palling 35
 pallor 35
 palls 35
 pally 55
-palm 35
+palm 35 PALM
 palmate 60
 palmed 35
 palmetto 50
@@ -54265,7 +54265,7 @@ palpitates 50
 palpitating 50
 palpitation 50
 palpitations 50
-pals 35
+pals 35 PALS
 palsied 50
 palsies 50
 palsy 50
@@ -54307,7 +54307,7 @@ pancreases 35
 pancreatic 35
 pancreatitis 60
 panda 35
-pandas 35
+pandas 35 Pandas
 pandemic 50
 pandemics 50
 pandemonium 35
@@ -54377,7 +54377,7 @@ pantheistic 50
 pantheists 50
 pantheon 50
 pantheons 50
-panther 35
+panther 35 Panther
 panthers 35
 pantie 35
 panties 35
@@ -54401,7 +54401,7 @@ pantyliner 60
 pantywaist 60
 pantywaists 60
 paok 40 PAOK
-pap 35
+pap 35 PAP
 papa 35
 papacies 35
 papacy 35
@@ -54451,7 +54451,7 @@ paprika 35
 paps 50
 papuwa 40 PAPUWA
 papyri 35
-papyrus 35
+papyrus 35 Papyrus
 paqa 40 PAQA
 par 20
 parable 35
@@ -54461,7 +54461,7 @@ parabolas 50
 parabolic 50
 paracetamol 55
 paracetamols 55
-parachute 35
+parachute 35 PARACHUTE
 parachuted 35
 parachutes 35
 parachuting 35
@@ -54563,13 +54563,13 @@ paraquat 55
 paras 55
 parasailing 50
 parascending 55
-parasite 35
+parasite 35 Parasite
 parasites 35
 parasitic 35
 parasitical 55
 parasitically 55
 parasitism 60
-parasol 35
+parasol 35 Parasol
 parasols 35
 parasympathetic 60
 parasympathetics 60
@@ -54822,7 +54822,7 @@ parvenu 50
 parvenus 50
 pas 35
 pasar 40 Pasar
-pascal 60
+pascal 60 Pascal
 pascals 60
 paschal 50
 pasco 40 Pasco
@@ -54840,7 +54840,7 @@ passage 20
 passages 20
 passageway 35
 passageways 35
-passbook 35
+passbook 35 Passbook
 passbooks 35
 passcode 40 PassCode
 passed 10
@@ -55133,7 +55133,7 @@ payback 55
 paybacks 55
 paycheck 40
 paychecks 40
-payday 40
+payday 40 PAYDAY
 paydays 40
 payed 10
 payee 40
@@ -55205,7 +55205,7 @@ pds 55 PDS
 pdt 55 PDT
 pdu 55 PDU
 pdvsa 40 PDVSA
-pea 35
+pea 35 PEA
 peace 10
 peaceable 35
 peaceably 40
@@ -55220,11 +55220,11 @@ peacemakers 35
 peacemaking 60
 peaces 35
 peacetime 40
-peach 35
+peach 35 Peach
 peaches 35
 peachier 60
 peachiest 60
-peachy 55
+peachy 55 Peachy
 peacock 35
 peacocks 35
 peafowl 50
@@ -55244,7 +55244,7 @@ peals 35
 peanut 20
 peanuts 20
 pear 35
-pearl 35
+pearl 35 Pearl
 pearled 35
 pearlier 50
 pearliest 50
@@ -55263,7 +55263,7 @@ peat 35
 peatier 60
 peatiest 60
 peaty 55
-pebble 35
+pebble 35 Pebble
 pebbled 35
 pebbles 35
 pebbling 35
@@ -55418,7 +55418,7 @@ peewees 50
 peewit 55
 peewits 55
 pefc 55 PEFC
-peg 35
+peg 35 PEG
 pegasus 40 PEGASUS
 pegboard 60
 pegboards 60
@@ -55513,7 +55513,7 @@ penfriend 55
 penfriends 55
 penguin 20
 penguins 35
-penicillin 35
+penicillin 35 PENICILLIN
 penile 50
 peninsula 35
 peninsular 50
@@ -55566,7 +55566,7 @@ pensiveness 50
 pent 50
 pentacle 60
 pentacles 60
-pentagon 35
+pentagon 35 Pentagon
 pentagonal 35
 pentagons 35
 pentagram 60
@@ -55604,12 +55604,12 @@ peoples 20
 peopling 35
 pep 35
 pepped 35
-pepper 35
+pepper 35 Pepper
 peppercorn 50
 peppercorns 50
 peppered 35
 peppering 35
-peppermint 35
+peppermint 35 Peppermint
 peppermints 35
 pepperoni 40
 pepperonis 40
@@ -55734,7 +55734,7 @@ performer 35
 performers 35
 performing 10
 performs 10
-perfume 35
+perfume 35 Perfume
 perfumed 35
 perfumen 50
 perfumer 60
@@ -55833,7 +55833,7 @@ perks 35
 perky 35
 perl 40 Perl
 perm 40
-permafrost 50
+permafrost 50 PERMAFROST
 permalink 40 Permalink
 permanence 35
 permanency 55
@@ -55932,7 +55932,7 @@ persisting 35
 persists 35
 persnickety 50
 person 10
-persona 35
+persona 35 Persona
 personable 35
 personae 40
 personage 50
@@ -55951,7 +55951,7 @@ personalizing 35
 personally 10
 personals 35
 personalty 60
-personas 55
+personas 55 Personas
 personification 35
 personifications 35
 personified 35
@@ -55986,7 +55986,7 @@ persuasions 35
 persuasive 35
 persuasively 35
 persuasiveness 40
-pert 35
+pert 35 PERT
 pertain 35
 pertained 35
 pertaining 35
@@ -56081,7 +56081,7 @@ petard 50
 petards 50
 petcock 60
 petcocks 60
-peter 35
+peter 35 Peter
 petered 35
 petering 35
 peters 35
@@ -56167,7 +56167,7 @@ pgk 40 PGK
 pgm 55 PGM
 pgp 55 PGP
 pgr 55 PGR
-ph 50
+ph 50 pH
 phablet 40 Phablet
 phaeton 60
 phaetons 60
@@ -56190,7 +56190,7 @@ phantasmagorias 50
 phantasmagorical 55
 phantasmal 60
 phantasms 50
-phantom 35
+phantom 35 Phantom
 phantoms 35
 pharaoh 50
 pharaohs 50
@@ -56231,7 +56231,7 @@ pheasants 35
 phenacetin 60
 phenobarbital 50
 phenol 60
-phenom 55
+phenom 55 Phenom
 phenomena 20
 phenomenal 35
 phenomenally 35
@@ -56243,8 +56243,8 @@ phenoms 55
 phenotype 50
 pheromone 50
 pheromones 50
-phew 55
-phi 60
+phew 55 Phew
+phi 60 PHI
 phial 50
 phials 50
 phigros 50 Phigros
@@ -56302,7 +56302,7 @@ philters 50
 philtre 50
 philtres 50
 phis 60
-phish 50
+phish 50 Phish
 phished 50
 phisher 50
 phishers 50
@@ -56504,7 +56504,7 @@ piazza 50
 piazzas 50
 pibroch 60
 pibrochs 60
-pic 55
+pic 55 PIC
 pica 50
 picador 55
 picadors 55
@@ -56547,7 +56547,7 @@ picks 10
 pickup 35
 pickups 35
 picky 35
-picnic 35
+picnic 35 PiCNiC
 picnicked 35
 picnicker 50
 picnickers 50
@@ -56558,7 +56558,7 @@ picoani 50 PicoAni
 picopico 50 PicoPico
 picot 60
 picots 60
-pics 55
+pics 55 PICS
 picsel 40 Picsel
 pictaps 40 PICTAPS
 pictbridge 40 PictBridge
@@ -56600,7 +56600,7 @@ piecrusts 60
 pied 50
 pieing 50
 pier 35
-pierce 35
+pierce 35 Pierce
 pierced 35
 pierces 35
 piercing 35
@@ -56706,7 +56706,7 @@ pillager 60
 pillagers 60
 pillages 35
 pillaging 35
-pillar 35
+pillar 35 PILLAR
 pillared 55
 pillars 35
 pillbox 50
@@ -56803,7 +56803,7 @@ pinkeye 50
 pinkie 40
 pinkies 40
 pinking 35
-pinkish 50
+pinkish 50 Pinkish
 pinkloop 40 PINKLOOP
 pinkness 55
 pinko 55
@@ -56846,19 +56846,19 @@ pinyin 60
 pinyon 60
 pinyons 60
 pio 55 PIO
-pioneer 35
+pioneer 35 Pioneer
 pioneered 35
 pioneering 35
 pioneers 35
 pious 35
 piously 40
 piousness 55
-pip 50
+pip 50 PIP
 pipe 10
 piped 35
 pipeline 20
 pipelines 35
-piper 50
+piper 50 Piper
 pipers 50
 pipes 20
 pipette 55
@@ -57113,7 +57113,7 @@ planers 55
 planes 20
 planet 10
 planetarian 50
-planetarium 35
+planetarium 35 PLANETARIUM
 planetariums 35
 planetary 20
 planets 20
@@ -57188,7 +57188,7 @@ platformed 35
 platforming 35
 platforms 35
 plating 35
-platinum 35
+platinum 35 PLATINUM
 platitude 35
 platitudes 35
 platitudinous 50
@@ -57433,7 +57433,7 @@ plugholes 55
 plugin 50
 plugins 50
 plugs 20
-plum 35
+plum 35 Plum
 plumage 35
 plumb 35
 plumbed 35
@@ -57441,7 +57441,7 @@ plumber 35
 plumbers 35
 plumbing 35
 plumbs 35
-plume 35
+plume 35 Plume
 plumed 35
 plumes 35
 plumier 60
@@ -57657,7 +57657,7 @@ pokier 35
 pokiest 35
 poking 35
 poky 35
-pol 50
+pol 50 POL
 pola 40 POLA
 poland 50 Poland
 polar 20
@@ -57689,7 +57689,7 @@ polemicist 55
 polemicists 55
 polemics 35
 poles 35
-polestar 50
+polestar 50 POLESTAR
 polestars 50
 police 10
 policed 35
@@ -58090,7 +58090,7 @@ portage 50
 portaged 50
 portages 50
 portaging 50
-portal 35
+portal 35 Portal
 portals 35
 portcullis 50
 portcullises 50
@@ -58141,7 +58141,7 @@ portugal 50 Portugal
 portulaca 60
 pose 20
 posed 20
-poser 50
+poser 50 Poser
 posers 50
 poses 20
 poseur 50
@@ -58170,7 +58170,7 @@ positron 50
 positrons 50
 posits 50
 posix 40 POSIX
-posse 40
+posse 40 POSSE
 posses 40
 possess 20
 possessed 20
@@ -58404,7 +58404,7 @@ pouts 35
 pov 40 POV
 poverty 20
 povo 50
-pow 55
+pow 55 POW
 powder 20
 powdered 35
 powdering 35
@@ -58491,7 +58491,7 @@ praiseworthy 35
 praising 35
 praline 50
 pralines 50
-pram 35
+pram 35 PRAM
 prams 55
 prance 35
 pranced 35
@@ -58646,7 +58646,7 @@ predating 40
 predator 35
 predators 35
 predatory 35
-predawn 60
+predawn 60 Predawn
 predecease 50
 predeceased 50
 predeceases 50
@@ -58833,7 +58833,7 @@ premeditation 35
 premeds 60
 premenstrual 50
 premier 35
-premiere 35
+premiere 35 Premiere
 premiered 35
 premieres 35
 premiering 35
@@ -59078,7 +59078,7 @@ pretence 35
 pretences 35
 pretend 20
 pretended 20
-pretender 35
+pretender 35 Pretender
 pretenders 35
 pretending 20
 pretends 20
@@ -59211,10 +59211,10 @@ priggish 50
 priggishness 55
 prigs 50
 prilit 55 PRILIT
-prim 35
+prim 35 Prim
 prima 50 PRIMA
 primacy 40
-primal 35
+primal 35 PRIMAL
 primaries 35
 primarily 20
 primary 10
@@ -59259,7 +59259,7 @@ princeliest 40
 princeliness 60
 princely 40
 princes 35
-princess 35
+princess 35 Princess
 princesses 35
 principal 20
 principalities 35
@@ -59306,7 +59306,7 @@ prised 35
 prises 20
 prising 35
 prisism 50 PRISISM
-prism 35
+prism 35 PRISM
 prismatic 50
 prismic 40 PRISMIC
 prisms 35
@@ -59473,7 +59473,7 @@ prodigals 35
 prodigies 35
 prodigious 35
 prodigiously 50
-prodigy 35
+prodigy 35 Prodigy
 prods 35
 produce 10
 produced 10
@@ -59604,7 +59604,7 @@ progress 10
 progressed 20
 progresses 20
 progressing 20
-progression 35
+progression 35 Progression
 progressions 35
 progressive 35
 progressively 35
@@ -59730,7 +59730,7 @@ pronouncements 35
 pronounces 20
 pronouncing 20
 pronouns 35
-pronto 40
+pronto 40 PRONTO
 pronuclear 60
 pronunciation 20
 pronunciations 35
@@ -59917,7 +59917,7 @@ prospectors 35
 prospects 20
 prospectus 35
 prospectuses 35
-prosper 35
+prosper 35 PROSPER
 prospered 35
 prospering 35
 prosperity 35
@@ -60110,7 +60110,7 @@ pruriently 55
 pry 35
 prying 35
 psa 55 PSA
-psalm 35
+psalm 35 Psalm
 psalmist 50
 psalmists 50
 psalms 35
@@ -60312,7 +60312,7 @@ puffiness 50
 puffing 35
 puffins 50
 puffs 35
-puffy 35
+puffy 35 PUFFY
 pug 50
 pugilism 50
 pugilist 50
@@ -60322,7 +60322,7 @@ pugnacious 35
 pugnaciously 50
 pugnaciousness 60
 pugnacity 50
-pugs 50
+pugs 50 Pugs
 puke 35
 puked 35
 pukes 35
@@ -60386,7 +60386,7 @@ pulverize 35
 pulverized 35
 pulverizes 35
 pulverizing 35
-puma 35
+puma 35 PUMA
 pumas 35
 pumice 35
 pumices 35
@@ -60419,7 +60419,7 @@ punches 20
 punchier 50
 punchiest 50
 punching 20
-punchline 35
+punchline 35 PUNCHLINE
 punchlines 55
 punchy 50
 punctilio 60
@@ -60478,7 +60478,7 @@ punters 35
 punting 35
 punts 20
 puny 35
-pup 35
+pup 35 PUP
 pupa 50
 pupae 50
 pupal 50
@@ -60516,7 +60516,7 @@ pureed 35
 pureeing 35
 purees 35
 purely 10
-pureness 50
+pureness 50 Pureness
 purepure 50 PurePure
 purer 35
 purest 35
@@ -60551,7 +60551,7 @@ puritanically 50
 puritanism 50
 puritans 40
 purity 20
-purl 50
+purl 50 PURL
 purled 50
 purlieu 60
 purlieus 60
@@ -60788,7 +60788,7 @@ quacking 35
 quacks 35
 quad 40
 quadra 40 Quadra
-quadrangle 35
+quadrangle 35 QUADRANGLE
 quadrangles 35
 quadrangular 50
 quadrant 35
@@ -60845,7 +60845,7 @@ quainter 35
 quaintest 35
 quaintly 50
 quaintness 50
-quake 35
+quake 35 Quake
 quaked 35
 quakes 35
 quaking 35
@@ -61085,7 +61085,7 @@ quinoa 60
 quinrose 40 QuinRose
 quins 55
 quinsy 60
-quint 55
+quint 55 Quint
 quintessence 35
 quintessences 35
 quintessential 40
@@ -61157,7 +61157,7 @@ quon 50 QUON
 quondam 50
 quoq 40 QUOQ
 quorate 55
-quorum 35
+quorum 35 QUORUM
 quorums 35
 quota 20
 quotability 60
@@ -61177,7 +61177,7 @@ quovadis 50 QuoVadis
 qureate 50
 quruli 40 QURULI
 qwai 40 Qwai
-qwerty 55
+qwerty 55 QWERTY
 qwiki 40 Qwiki
 qypthone 40 QYPTHONE
 raak 40 RAAK
@@ -61263,7 +61263,7 @@ radial 35
 radially 50
 radials 35
 radian 60
-radiance 35
+radiance 35 Radiance
 radians 60
 radiant 35
 radiantly 50
@@ -61346,7 +61346,7 @@ raffle 35
 raffled 35
 raffles 35
 raffling 35
-raft 35
+raft 35 Raft
 rafted 35
 rafter 35
 rafters 35
@@ -61391,7 +61391,7 @@ raid 20
 raided 35
 raiden 50 RAIDEN
 raider 35
-raiders 35
+raiders 35 Raiders
 raiding 35
 raids 20
 raika 40 RAIKA
@@ -61454,7 +61454,7 @@ rajah 50
 rajahs 50
 rajas 40 RAJAS
 rajaton 40 Rajaton
-rake 35
+rake 35 Rake
 raked 35
 rakes 35
 raking 35
@@ -61499,7 +61499,7 @@ rammstein 50 RAMMSTEIN
 ramona 40 RAMONA
 ramones 40 RAMONES
 ramp 35
-rampage 35
+rampage 35 RAMPAGE
 rampaged 35
 rampages 35
 rampaging 35
@@ -61516,7 +61516,7 @@ ramrod 35
 ramrodded 35
 ramrodding 35
 ramrods 35
-rams 35
+rams 35 RAMS
 ramshackle 35
 ran 10
 rance 50 Rance
@@ -61609,7 +61609,7 @@ rape 20
 raped 35
 raper 60
 rapers 60
-rapes 35
+rapes 35 RAPES
 rapeseed 60
 raphael 40 Raphael
 rapid 10
@@ -61644,7 +61644,7 @@ rapprochements 40
 raps 35
 rapscallion 50
 rapscallions 50
-rapt 35
+rapt 35 RAPT
 raptly 60
 raptness 60
 raptor 55
@@ -61674,7 +61674,7 @@ rarities 35
 rarity 35
 rascal 35
 rascally 50
-rascals 35
+rascals 35 Rascals
 rash 20
 rasher 35
 rashers 50
@@ -61810,7 +61810,7 @@ ravelled 35
 ravelling 35
 ravellings 35
 ravels 35
-raven 35
+raven 35 RAVEN
 ravened 35
 ravening 35
 ravenous 35
@@ -61847,7 +61847,7 @@ raychell 40 Raychell
 rayflower 40 Rayflower
 rayman 40 Rayman
 rayon 35
-rays 35
+rays 35 RAYS
 raze 35
 razed 35
 razes 35
@@ -62021,7 +62021,7 @@ reanimating 50
 reanimation 60
 reap 35
 reaped 35
-reaper 35
+reaper 35 REAPER
 reapers 35
 reaping 35
 reappear 35
@@ -62151,12 +62151,12 @@ rebecca 40 REBECCA
 rebel 35
 rebelled 35
 rebelling 35
-rebellion 35
+rebellion 35 Rebellion
 rebellions 35
 rebellious 35
 rebelliously 50
 rebelliousness 50
-rebels 35
+rebels 35 REBELS
 rebid 60
 rebidding 60
 rebids 60
@@ -62169,11 +62169,11 @@ reboil 60
 reboiled 60
 reboiling 60
 reboils 60
-reboot 55
+reboot 55 Reboot
 rebooted 55
 rebooting 55
 reboots 55
-reborn 35
+reborn 35 REBORN
 rebound 35
 rebounded 35
 rebounding 35
@@ -62293,7 +62293,7 @@ receptiveness 50
 receptivity 50
 receptor 50
 receptors 50
-recess 35
+recess 35 Recess
 recessed 35
 recesses 35
 recessing 35
@@ -62805,7 +62805,7 @@ redmine 40 Redmine
 redneck 40
 rednecks 40
 redness 40
-redo 35
+redo 35 Redo
 redoes 35
 redoing 35
 redolence 50
@@ -63210,7 +63210,7 @@ regain 20
 regained 35
 regaining 35
 regains 35
-regal 35
+regal 35 REGAL
 regale 35
 regaled 35
 regalement 60
@@ -63411,7 +63411,7 @@ reincarnate 35
 reincarnated 35
 reincarnates 35
 reincarnating 35
-reincarnation 35
+reincarnation 35 Reincarnation
 reincarnations 35
 reincorporate 60
 reincorporated 60
@@ -63522,7 +63522,7 @@ rejiggering 55
 rejiggers 55
 rejigging 55
 rejigs 55
-rejoice 35
+rejoice 35 Rejoice
 rejoiced 35
 rejoices 35
 rejoicing 35
@@ -63780,7 +63780,7 @@ remittance 35
 remittances 35
 remitted 35
 remitting 35
-remix 55
+remix 55 Remix
 remixed 55
 remixes 55
 remixing 55
@@ -64097,7 +64097,7 @@ repleteness 60
 repletes 35
 repleting 35
 repletion 50
-replica 35
+replica 35 Replica
 replicas 35
 replicate 35
 replicated 35
@@ -64586,7 +64586,7 @@ restaurants 20
 restaurateur 50
 restaurateurs 50
 rested 20
-restful 35
+restful 35 RESTful
 restfuller 35
 restfullest 35
 restfully 50
@@ -64682,7 +64682,7 @@ resupplied 50
 resupplies 50
 resupply 50
 resupplying 50
-resurface 35
+resurface 35 Resurface
 resurfaced 35
 resurfaces 35
 resurfacing 35
@@ -64772,7 +64772,7 @@ reticulations 55
 retie 60
 retied 60
 reties 60
-retina 35
+retina 35 Retina
 retinal 50
 retinas 35
 retinue 40
@@ -64892,7 +64892,7 @@ returnables 35
 returned 10
 returnee 50
 returnees 50
-returner 55
+returner 55 Returner
 returners 55
 returning 10
 returns 10
@@ -64945,7 +64945,7 @@ revealingly 55
 revealings 40
 reveals 10
 reveille 50
-revel 35
+revel 35 REVEL
 revelation 20
 revelations 35
 reveled 35
@@ -64972,7 +64972,7 @@ revenuer 60
 revenuers 60
 revenues 35
 revenus 40 Revenus
-reverb 60
+reverb 60 Reverb
 reverberate 35
 reverberated 35
 reverberates 35
@@ -65061,7 +65061,7 @@ revivalism 55
 revivalist 50
 revivalists 50
 revivals 35
-revive 35
+revive 35 Revive
 revived 35
 revives 35
 revivification 50
@@ -65134,7 +65134,7 @@ reweigh 60
 reweighed 60
 reweighing 60
 reweighs 60
-rewind 35
+rewind 35 Rewind
 rewindable 50
 rewinding 40
 rewinds 40
@@ -65202,14 +65202,14 @@ rheumy 50
 rhinestone 40
 rhinestones 40
 rhinitis 60
-rhino 35
-rhinoceros 35
+rhino 35 Rhino
+rhinoceros 35 RHINOCEROS
 rhinoceroses 35
 rhinoplasty 60
 rhinos 35
 rhinovirus 60
 rhinoviruses 60
-rhizome 50
+rhizome 50 RHIZOME
 rhizomes 50
 rho 50
 rhodium 50
@@ -65229,7 +65229,7 @@ rhymer 60
 rhymers 60
 rhymes 35
 rhymescientist 40 Rhymescientist
-rhymester 60
+rhymester 60 RHYMESTER
 rhymesters 60
 rhyming 35
 rhythm 20
@@ -65285,12 +65285,12 @@ ricocheted 35
 ricocheting 35
 ricochets 35
 ricoh 50
-ricotta 50
+ricotta 50 Ricotta
 rid 10
 riddance 35
 ridden 20
 ridding 10
-riddle 35
+riddle 35 RIDDLE
 riddled 35
 riddles 35
 riddling 35
@@ -65331,7 +65331,7 @@ riffles 50
 riffling 50
 riffraff 50
 riffs 50
-rifle 35
+rifle 35 Rifle
 rifled 35
 rifleman 50
 riflemen 50
@@ -65552,7 +65552,7 @@ rivalry 35
 rivals 20
 rive 60
 rived 60
-riven 50
+riven 50 RIVEN
 river 10
 riverbank 60
 riverbanks 60
@@ -65584,7 +65584,7 @@ rizin 40 RIZIN
 rizumu 40 Rizumu
 rkgk 50
 rkrn 50 RKRN
-roach 35
+roach 35 ROACH
 roaches 35
 road 10
 roadbed 50
@@ -65599,7 +65599,7 @@ roadie 55
 roadies 55
 roadkill 40
 roadmap 50
-roadrunner 40
+roadrunner 40 Roadrunner
 roadrunners 40
 roads 20
 roadshow 50
@@ -65622,7 +65622,7 @@ roaming 35
 roams 35
 roan 50
 roans 50
-roar 35
+roar 35 Roar
 roared 35
 roarer 60
 roarers 60
@@ -65643,7 +65643,7 @@ robberies 35
 robbers 35
 robbery 35
 robbing 35
-robe 35
+robe 35 ROBE
 robed 35
 robes 35
 robihachi 50 RobiHachi
@@ -65687,7 +65687,7 @@ rockbound 60
 rocked 35
 rocker 35
 rockeries 55
-rockers 35
+rockers 35 ROCKERS
 rockery 55
 rocket 20
 rocketed 35
@@ -65722,7 +65722,7 @@ roger 50
 rogered 50
 rogering 50
 rogers 50
-rogue 35
+rogue 35 Rogue
 roguelike 50
 roguery 50
 rogues 35
@@ -65775,7 +65775,7 @@ roman 20
 romance 20
 romanced 35
 romancer 60
-romancers 60
+romancers 60 Romancers
 romances 35
 romancing 35
 romancrew 40 Romancrew
@@ -65796,7 +65796,7 @@ romanticized 40
 romanticizes 40
 romanticizing 40
 romantics 35
-romeo 60
+romeo 60 ROMEO
 romeos 60
 romes 40 ROMES
 romi 40 Romi
@@ -65829,7 +65829,7 @@ rooked 35
 rookeries 50
 rookery 50
 rookie 35
-rookies 35
+rookies 35 ROOKIES
 rooking 35
 rooks 35
 rooky 40 Rooky
@@ -65847,7 +65847,7 @@ roomier 35
 roomiest 35
 roominess 50
 rooming 35
-roommate 35
+roommate 35 ROOMMATE
 roommates 35
 rooms 10
 roomy 35
@@ -65866,7 +65866,7 @@ rooters 60
 rooting 35
 rootkit 60
 rootkits 60
-rootless 40
+rootless 40 Rootless
 rootlessness 55
 rootlet 60
 rootlets 60
@@ -65875,7 +65875,7 @@ rope 20
 roped 35
 roper 60
 ropers 60
-ropes 35
+ropes 35 Ropes
 ropier 55
 ropiest 55
 roping 35
@@ -65893,14 +65893,14 @@ rosebush 50
 rosebushes 50
 roselia 40 Roselia
 rosemary 35
-roses 35
+roses 35 Roses
 rosetta 40 Rosetta
 rosette 50
 rosettes 50
 rosewater 55
 rosewood 50
 rosewoods 50
-rosier 35
+rosier 35 ROSIER
 rosiest 35
 rosily 50
 rosin 50
@@ -65958,7 +65958,7 @@ rotundness 50
 rouage 40 ROUAGE
 rouble 50
 roubles 50
-rouge 35
+rouge 35 ROUGE
 rouged 35
 rouges 35
 rough 10
@@ -66133,7 +66133,7 @@ rubles 50
 rubric 35
 rubrics 50
 rubs 35
-ruby 35
+ruby 35 Ruby
 rubygems 40 RubyGems
 rubykaigi 40 RubyKaigi
 rucca 40 RUCCA
@@ -66261,7 +66261,7 @@ rumpus 50
 rumpuses 50
 rums 35
 run 10
-runabout 50
+runabout 50 RUNABOUT
 runabouts 50
 runaround 40
 runarounds 40
@@ -66269,7 +66269,7 @@ runaway 35
 runaways 35
 rundown 35
 rundowns 35
-rune 35
+rune 35 RUNE
 runes 35
 runescape 40 Runescape
 rung 20
@@ -66279,7 +66279,7 @@ runlet 60
 runlets 60
 runnel 50
 runnels 50
-runner 35
+runner 35 Runner
 runners 35
 runnier 35
 runniest 35
@@ -66320,7 +66320,7 @@ rusks 50
 russet 50
 russets 50
 russia 50 Russia
-rust 35
+rust 35 RUST
 rusted 35
 rustic 35
 rustically 50
@@ -66411,10 +66411,10 @@ saboteurs 35
 sabots 60
 sabra 60
 sabras 60
-sabre 35
+sabre 35 SABRE
 sabres 35
 sabrina 40 SABRINA
-sac 35
+sac 35 SAC
 saccharin 40
 saccharine 50
 sacchin 40 SACCHIN
@@ -66498,7 +66498,7 @@ sads 40 SADS
 saeko 50 SAEKO
 saenskin 50 SAENSKIN
 saf 55 SAF
-safari 35
+safari 35 Safari
 safaried 35
 safariing 35
 safaris 35
@@ -66525,7 +66525,7 @@ sagacious 50
 sagaciously 55
 sagacity 50
 sagas 35
-sage 35
+sage 35 Sage
 sagebrush 35
 sagely 55
 sager 35
@@ -66607,7 +66607,7 @@ salaciousness 50
 salacity 60
 salad 35
 salads 35
-salamander 50
+salamander 50 Salamander
 salamanders 50
 salami 35
 salamis 35
@@ -66657,7 +66657,7 @@ sallow 35
 sallower 35
 sallowest 35
 sallowness 55
-sally 35
+sally 35 Sally
 sallying 50
 salmon 35
 salmonella 40
@@ -66749,7 +66749,7 @@ sampling 20
 samplings 50
 samsonite 40 Samsonite
 samsung 50 Samsung
-samurai 50
+samurai 50 SAMURAI
 sanaa 40 SANAA
 sanada 40 SANADA
 sanae 40 SANAE
@@ -66864,7 +66864,7 @@ sankeibiz 40 SankeiBiz
 sankyo 40 SANKYO
 sanova 40 SANOVA
 sanrio 50 Sanrio
-sans 50
+sans 50 Sans
 sansan 40 Sansan
 sanserif 35
 sansui 40 SANSUI
@@ -66874,7 +66874,7 @@ sanzar 40 SANZAR
 sao 55 SAO
 saori 40 Saori
 saoriiiii 40 Saoriiiii
-sap 35
+sap 35 SAP
 sapica 40 SAPICA
 sapience 50
 sapiens 60
@@ -66920,7 +66920,7 @@ sardonically 50
 sareee 40 Sareee
 sarge 55
 sarges 55
-sari 35
+sari 35 SARI
 sariel 50 Sariel
 sarina 40 SARINA
 saris 35
@@ -67013,7 +67013,7 @@ satisfying 10
 satisfyingly 55
 sato 40 SATO
 satomi 40 SATOMI
-satori 60
+satori 60 SATORI
 satrap 50
 satraps 50
 satsugai 50 SATSUGAI
@@ -67277,7 +67277,7 @@ scapula 50
 scapulae 50
 scapular 60
 scapulars 60
-scar 35
+scar 35 SCAR
 scarab 50
 scarabs 50
 scaramouche 50
@@ -67289,7 +67289,7 @@ scarcest 35
 scarcities 55
 scarcity 35
 scare 20
-scarecrow 35
+scarecrow 35 SCARECROW
 scarecrows 35
 scared 20
 scaremonger 55
@@ -67326,7 +67326,7 @@ scarring 35
 scars 35
 scarves 35
 scary 35
-scat 50
+scat 50 SCAT
 scathach 50
 scathing 35
 scathingly 50
@@ -67526,7 +67526,7 @@ scientist 20
 scientists 20
 scimitar 50
 scimitars 50
-scintilla 50
+scintilla 50 Scintilla
 scintillas 50
 scintillate 40
 scintillated 40
@@ -67611,7 +67611,7 @@ scornfully 40
 scorning 35
 scorns 35
 scorpion 35
-scorpions 35
+scorpions 35 Scorpions
 scotch 20
 scotched 40
 scotches 35
@@ -67955,7 +67955,7 @@ scuttling 35
 scuzzier 50
 scuzziest 50
 scuzzy 50
-scythe 35
+scythe 35 SCYTHE
 scythed 35
 scythes 35
 scything 35
@@ -68076,8 +68076,8 @@ seasonality 55
 seasonally 50
 seasoned 35
 seasoning 35
-seasonings 35
-seasons 35
+seasonings 35 SeasoningS
+seasons 35 SEASONS
 seat 20
 seatbelt 50
 seated 35
@@ -68511,7 +68511,7 @@ senorita 60
 senoritas 60
 senors 60
 senpai 50 SENPAI
-sens 60
+sens 60 SENS
 sensation 20
 sensational 35
 sensationalise 55
@@ -68557,7 +68557,7 @@ sensitized 50
 sensitizes 50
 sensitizing 50
 sensor 35
-sensors 35
+sensors 35 SENSORS
 sensory 35
 sensual 35
 sensualist 60
@@ -68592,8 +68592,8 @@ sentimentalizes 50
 sentimentalizing 50
 sentimentally 50
 sentiments 20
-sentinel 50
-sentinels 50
+sentinel 50 Sentinel
+sentinels 50 Sentinels
 sentries 35
 sentry 35
 senya 50 Senya
@@ -68675,7 +68675,7 @@ seraglio 50
 seraglios 50
 serape 50
 serapes 50
-seraph 50
+seraph 50 Seraph
 seraphic 50
 seraphs 50
 serbia 50 Serbia
@@ -68742,7 +68742,7 @@ serology 60
 serotonin 55
 serous 50
 serow 50
-serpent 35
+serpent 35 Serpent
 serpentine 50
 serpents 35
 serrate 60
@@ -68828,7 +68828,7 @@ seungri 40 SEUNGRI
 seuss 40 Seuss
 seven 10
 sevens 35
-seventeen 35
+seventeen 35 SEVENTEEN
 seventeens 35
 seventeenth 35
 seventeenths 35
@@ -68904,7 +68904,7 @@ sgi 55 SGI
 sgm 55 SGM
 sgml 55 SGML
 sgp 55 SGP
-sh 40
+sh 40 SH
 shabbier 35
 shabbiest 35
 shabbily 35
@@ -68939,11 +68939,11 @@ shadowier 35
 shadowiest 35
 shadowing 35
 shadowless 50 SHADOWLESS
-shadows 35
+shadows 35 SHADOWS
 shadowverse 40 Shadowverse
 shadowy 35
 shads 50
-shady 35
+shady 35 SHADY
 shaft 35
 shafted 35
 shafting 35
@@ -69023,7 +69023,7 @@ shampooer 60
 shampooers 60
 shampooing 35
 shampoos 35
-shamrock 35
+shamrock 35 SHAMROCK
 shamrocks 35
 shams 35
 shanadoo 40 SHANADOO
@@ -69033,7 +69033,7 @@ shanghai 50
 shanghaied 50
 shanghaiing 50
 shanghais 50
-shank 50
+shank 50 SHANK
 shanks 50
 shannon 50 Shannon
 shantae 50 Shantae
@@ -69181,7 +69181,7 @@ sheikdom 50
 sheikdoms 50
 sheikh 35
 sheikhs 35
-sheila 55
+sheila 55 SHEILA
 sheilas 55
 shein 40 SHEIN
 shekel 50
@@ -69223,7 +69223,7 @@ sherbets 35
 sheriff 35
 sheriffs 35
 sherries 35
-sherry 35
+sherry 35 Sherry
 shes 35
 shew 60
 shewed 60
@@ -69233,7 +69233,7 @@ shews 60
 shh 55
 shhis 50 SHHis
 shiatsu 55
-shibboleth 50
+shibboleth 50 Shibboleth
 shibboleths 50
 shied 35
 shield 35
@@ -69267,7 +69267,7 @@ shillings 50
 shills 50
 shim 50
 shimmed 50
-shimmer 35
+shimmer 35 SHIMMER
 shimmered 35
 shimmering 35
 shimmers 35
@@ -69391,7 +69391,7 @@ shittiest 40
 shitting 40
 shitty 40
 shiv 60
-shiver 35
+shiver 35 SHIVER
 shivered 35
 shivering 35
 shivers 35
@@ -69436,7 +69436,7 @@ shoestrings 35
 shoetree 55
 shoetrees 55
 shogo 40 Shogo
-shogun 50
+shogun 50 SHOGUN
 shogunate 60
 shoguns 50
 shoji 40 Shoji
@@ -69705,7 +69705,7 @@ shuffler 50
 shufflers 50
 shuffles 35
 shuffling 35
-shun 35
+shun 35 SHUN
 shunn 50 Shunn
 shunned 35
 shunning 35
@@ -69794,7 +69794,7 @@ sickliest 35
 sickly 35
 sickness 35
 sicknesses 35
-sicko 55
+sicko 55 Sicko
 sickos 55
 sickout 55
 sickouts 55
@@ -69871,7 +69871,7 @@ sieges 35
 siem 40 SIEM
 sienna 55
 sier 40 SIer
-sierra 35
+sierra 35 SIERRA
 sierras 50
 siesta 35
 siestas 35
@@ -70047,7 +70047,7 @@ silversmiths 35
 silverthorne 40 Silverthorne
 silverware 35
 silvery 35
-sim 50
+sim 50 SIM
 simcity 40 SimCity
 simd 40 SIMD
 simeji 40 Simeji
@@ -70203,7 +70203,7 @@ sinuses 35
 sinusitis 50
 sinusoidal 50
 sion 40 SION
-sip 35
+sip 35 SIP
 siphon 35
 siphoned 35
 siphoning 35
@@ -70217,7 +70217,7 @@ sips 35
 sir 20
 sire 35
 sired 35
-siren 35
+siren 35 SIREN
 sirens 35
 sires 35
 siring 35
@@ -70229,7 +70229,7 @@ siroccos 50
 sirrah 55
 sirree 60
 sirs 35
-sis 50
+sis 50 SIS
 sisal 50
 sises 50
 sissier 35
@@ -70370,7 +70370,7 @@ skewering 35
 skewers 35
 skewing 35
 skews 35
-ski 35
+ski 35 SKI
 skibob 55
 skibobs 55
 skid 35
@@ -70392,7 +70392,7 @@ skilfully 40
 skilfulness 60
 skill 10
 skilled 20
-skillet 35
+skillet 35 Skillet
 skillets 35
 skillful 35
 skillfully 40
@@ -70427,7 +70427,7 @@ skinnier 35
 skinniest 35
 skinniness 50
 skinning 35
-skinny 35
+skinny 35 Skinny
 skins 35
 skint 55
 skintight 40
@@ -70521,7 +70521,7 @@ skylarking 50
 skylarks 50
 skylight 35
 skylights 35
-skyline 35
+skyline 35 SKYLINE
 skylines 35
 skymark 50 Skymark
 skype 50 Skype
@@ -70543,7 +70543,7 @@ slab 35
 slabbed 35
 slabbing 35
 slabs 35
-slack 35
+slack 35 Slack
 slacked 35
 slacken 35
 slackened 35
@@ -70564,7 +70564,7 @@ slagheap 55
 slagheaps 55
 slags 50
 slain 35
-slake 35
+slake 35 SLAKE
 slaked 35
 slakes 35
 slaking 35
@@ -70572,7 +70572,7 @@ slalom 40
 slalomed 40
 slaloming 40
 slaloms 40
-slam 35
+slam 35 SLAM
 slammed 35
 slammer 50
 slammers 50
@@ -70621,7 +70621,7 @@ slathered 40
 slathering 40
 slathers 40
 slating 35
-slats 35
+slats 35 SLATS
 slatted 55
 slattern 50
 slatternly 50
@@ -70651,7 +70651,7 @@ slavishness 60
 slaw 50
 slay 35
 slayed 55
-slayer 50
+slayer 50 Slayer
 slayers 50
 slaying 35
 slayings 40
@@ -70692,7 +70692,7 @@ sleekly 50
 sleekness 50
 sleeks 35
 sleep 10
-sleeper 35
+sleeper 35 SLEEPER
 sleepers 35
 sleepier 35
 sleepiest 35
@@ -70731,7 +70731,7 @@ sleighs 35
 sleight 60
 sleights 60
 sleipnir 40 Sleipnir
-slender 35
+slender 35 Slender
 slenderer 35
 slenderest 35
 slenderise 50
@@ -70819,7 +70819,7 @@ slipcase 55
 slipcases 55
 slipcover 50
 slipcovers 50
-slipknot 50
+slipknot 50 SlipKnoT
 slipknots 50
 slippage 50
 slippages 50
@@ -70960,7 +70960,7 @@ sluiced 35
 sluices 35
 sluicing 35
 sluing 50
-slum 35
+slum 35 SLUM
 slumber 35
 slumbered 35
 slumbering 35
@@ -71003,7 +71003,7 @@ sluttier 60
 sluttiest 60
 sluttish 50
 slutty 55
-sly 35
+sly 35 SLY
 slyer 35
 slyest 35
 slyly 35
@@ -71051,7 +71051,7 @@ smartphones 50
 smarts 35
 smartwatch 50
 smartwatches 50
-smarty 60
+smarty 60 Smarty
 smartypants 60
 smash 20
 smashed 20
@@ -71240,7 +71240,7 @@ snaking 35
 snaky 50
 snap 35
 snapchat 40 Snapchat
-snapdragon 50
+snapdragon 50 Snapdragon
 snapdragons 50
 snappeas 40 Snappeas
 snapped 35
@@ -71551,11 +71551,11 @@ soaps 35
 soapstone 50
 soapsuds 50
 soapy 35
-soar 35
+soar 35 SOAR
 soared 35
 soaring 35
 soars 35
-sob 35
+sob 35 SOB
 sobbed 35
 sobbing 35
 sobbingly 60
@@ -71570,7 +71570,7 @@ sobers 35
 sobriety 35
 sobriquet 50
 sobriquets 50
-sobs 35
+sobs 35 SOBS
 soccer 35
 sociability 50
 sociable 35
@@ -71663,7 +71663,7 @@ softest 35
 softether 40 SoftEther
 softhearted 40
 softies 40
-softly 35
+softly 35 Softly
 softness 35
 software 10
 softwood 50
@@ -71690,7 +71690,7 @@ sojourner 60
 sojourners 60
 sojourning 35
 sojourns 35
-sol 50
+sol 50 SOL
 solace 35
 solaced 35
 solaces 35
@@ -71792,8 +71792,8 @@ solitaire 35
 solitaires 35
 solitaries 35
 solitariness 55
-solitary 35
-solitude 35
+solitary 35 SOLITARY
+solitude 35 SOLITUDE
 solize 40 SOLIZE
 solo 20
 soloed 35
@@ -71867,7 +71867,7 @@ somnolent 50
 sompo 40 SOMPO
 somunia 50
 son 10
-sonar 50
+sonar 50 SONAR
 sonars 50
 sonata 35
 sonatas 35
@@ -71875,7 +71875,7 @@ sonatina 60
 sonatinas 60
 sonet 40 SONET
 song 20
-songbird 50
+songbird 50 Songbird
 songbirds 50
 songbook 55
 songbooks 55
@@ -72080,7 +72080,7 @@ souping 35
 soupnote 40 Soupnote
 soups 35
 soupy 50
-sour 35
+sour 35 SOUR
 source 10
 sourced 35
 sourceforge 40 SourceForge
@@ -72154,7 +72154,7 @@ soybean 40
 soybeans 40
 soyjoy 40 SOYJOY
 sozzled 55
-spa 35
+spa 35 SPA
 space 10
 spacecraft 35
 spacecrafts 35
@@ -72240,21 +72240,21 @@ spares 20
 sparest 35
 sparing 35
 sparingly 40
-spark 35
+spark 35 Spark
 sparked 35
 sparkers 50 SPARKERS
 sparkier 55
 sparkiest 55
 sparking 35
-sparkle 35
+sparkle 35 Sparkle
 sparkled 35
 sparkler 35
 sparklers 35
 sparkles 35
 sparkling 35
 sparkly 55
-sparks 35
-sparky 55
+sparks 35 Sparks
+sparky 55 SPARKY
 sparred 35
 sparring 35
 sparrow 35
@@ -72268,7 +72268,7 @@ sparseness 40
 sparser 35
 sparsest 35
 sparsity 50
-spartan 50
+spartan 50 Spartan
 spas 35
 spasm 35
 spasmodic 35
@@ -72320,7 +72320,7 @@ speakers 10
 speaking 10
 speakings 60
 speaks 10
-spear 35
+spear 35 SPEAR
 speared 35
 spearfish 60
 spearfished 60
@@ -72334,7 +72334,7 @@ spearheads 35
 spearing 35
 spearmint 35
 spears 35
-spec 50
+spec 50 SPEC
 special 10
 specialisation 35
 specialisations 35
@@ -72454,7 +72454,7 @@ speedster 50
 speedsters 50
 speedup 50
 speedups 50
-speedway 40
+speedway 40 SPEEDWAY
 speedways 40
 speedwell 60
 speedy 35
@@ -72523,7 +72523,7 @@ spheroidal 50
 spheroids 50
 sphincter 50
 sphincters 50
-sphinx 35
+sphinx 35 Sphinx
 sphinxes 35
 spi 55 SPI
 spic 55
@@ -72568,7 +72568,7 @@ spikier 50
 spikiest 50
 spikiness 55
 spiking 35
-spiky 50
+spiky 50 Spiky
 spill 20
 spillage 50
 spillages 50
@@ -72664,7 +72664,7 @@ spitefullest 35
 spitefully 50
 spitefulness 50
 spites 35
-spitfire 50
+spitfire 50 SPITFIRE
 spitfires 50
 spiting 35
 spits 20
@@ -72699,7 +72699,7 @@ splattered 35
 splattering 35
 splatters 35
 splatting 40
-splay 40
+splay 40 SPLAY
 splayed 40
 splayfeet 60
 splayfoot 60
@@ -72823,7 +72823,7 @@ spool 20
 spooled 35
 spooling 35
 spools 35
-spoon 35
+spoon 35 SPOON
 spoonbill 50
 spoonbills 50
 spooned 35
@@ -72840,7 +72840,7 @@ spoors 50
 spoozys 40 SPOOZYS
 sporadic 35
 sporadically 40
-spore 35
+spore 35 Spore
 spored 50
 spores 35
 sporing 50
@@ -72981,7 +72981,7 @@ sprocket 50
 sprockets 50
 sprog 55
 sprogs 55
-sprout 35
+sprout 35 SprouT
 sprouted 35
 sprouting 35
 sprouts 35
@@ -73030,7 +73030,7 @@ spurted 35
 spurting 35
 spurts 35
 sputa 60
-sputnik 60
+sputnik 60 Sputnik
 sputniks 60
 sputter 35
 sputtered 35
@@ -73049,7 +73049,7 @@ spying 35
 spyke 40 SPYKE
 spymaster 55
 spymasters 55
-spyware 50
+spyware 50 Spyware
 sqex 40 SQEX
 sql 55 SQL
 sqlite 40 SQLite
@@ -73116,7 +73116,7 @@ squawkers 60
 squawking 35
 squawks 35
 squaws 50
-squeak 35
+squeak 35 Squeak
 squeaked 35
 squeaker 60
 squeakers 60
@@ -73157,7 +73157,7 @@ squelching 35
 squelchy 55
 squib 55
 squibs 55
-squid 35
+squid 35 Squid
 squidgy 55
 squids 35
 squiffy 55
@@ -73183,7 +73183,7 @@ squirmiest 50
 squirming 35
 squirms 35
 squirmy 50
-squirrel 35
+squirrel 35 Squirrel
 squirreled 35
 squirreling 35
 squirrelled 35
@@ -73652,7 +73652,7 @@ steamos 40 SteamOS
 steampunk 60
 steamroll 40
 steamrolled 40
-steamroller 35
+steamroller 35 Steamroller
 steamrollered 35
 steamrollering 35
 steamrollers 35
@@ -73712,7 +73712,7 @@ steiff 40 Steiff
 stein 50
 steins 50
 stella 50
-stellar 35
+stellar 35 STELLAR
 stellaris 50
 stem 20
 stemless 60
@@ -73923,7 +73923,7 @@ stimulation 20
 stimulative 55
 stimuli 35
 stimulus 35
-sting 35
+sting 35 STING
 stinger 35
 stingers 35
 stingier 35
@@ -74134,7 +74134,7 @@ storeys 20
 storied 50
 stories 20
 storing 10
-stork 35
+stork 35 STORK
 storks 35
 storm 20
 stormed 35
@@ -74532,8 +74532,8 @@ studied 10
 studiedly 60
 studies 10
 studio 20
-studios 35
-studious 35
+studios 35 StudioS
+studious 35 STUDIOUS
 studiously 50
 studiousness 55
 studs 35
@@ -75004,7 +75004,7 @@ succoured 35
 succouring 35
 succours 35
 succubi 55
-succubus 55
+succubus 55 Succubus
 succulence 50
 succulency 60
 succulent 35
@@ -75142,7 +75142,7 @@ suiting 10
 suitor 35
 suitors 35
 suits 10
-sukiyaki 50
+sukiyaki 50 SUKIYAKI
 sulfa 60
 sulfate 50
 sulfates 50
@@ -75236,7 +75236,7 @@ summons 35
 summonsed 35
 summonses 35
 summonsing 35
-sumo 50
+sumo 50 SUMO
 sumou 50 SUMOU
 sump 50
 sumps 50
@@ -75273,7 +75273,7 @@ sunburning 35
 sunburns 35
 sunburst 60
 sunbursts 60
-sundae 35
+sundae 35 SUNDAE
 sundaes 35
 sunday 50
 sundays 40 SUNDAYS
@@ -75437,7 +75437,7 @@ supernal 60
 supernatural 20
 supernaturally 55
 supernaturals 35
-supernova 50
+supernova 50 SUPERNOVA
 supernovae 50
 supernovas 50
 supernumeraries 50
@@ -75471,7 +75471,7 @@ supersized 50
 supersizes 50
 supersizing 50
 supersonic 35
-superstar 35
+superstar 35 SUPERSTAR
 superstars 35
 superstate 55
 superstates 55
@@ -75572,7 +75572,7 @@ suppurated 50
 suppurates 50
 suppurating 50
 suppuration 50
-supra 60
+supra 60 SUPRA
 supranational 50
 supremacist 50
 supremacists 50
@@ -75593,7 +75593,7 @@ surcharging 35
 surcingle 60
 surcingles 60
 sure 10
-surefire 40
+surefire 40 SUREFIRE
 surefooted 50
 surely 10
 sureness 50
@@ -75625,7 +75625,7 @@ surgeon 35
 surgeons 35
 surgeries 35
 surgery 20
-surges 35
+surges 35 Surges
 surgical 35
 surgically 40
 surging 35
@@ -75839,7 +75839,7 @@ swarms 35
 swarthier 35
 swarthiest 35
 swarthy 35
-swash 50
+swash 50 SWASH
 swashbuckler 50
 swashbucklers 50
 swashbuckling 50
@@ -75848,7 +75848,7 @@ swashes 50
 swashing 50
 swastika 50
 swastikas 50
-swat 35
+swat 35 SWAT
 swatch 40
 swatches 40
 swath 50
@@ -75864,7 +75864,7 @@ swattered 50
 swattering 50
 swatters 50
 swatting 35
-sway 35
+sway 35 SWAY
 swayback 60
 swaybacked 50
 swayed 35
@@ -75933,7 +75933,7 @@ sweetly 35
 sweetmeat 50
 sweetmeats 50
 sweetness 35
-sweets 35
+sweets 35 SweetS
 sweety 40 Sweety
 swell 35
 swelled 35
@@ -75956,13 +75956,13 @@ swerved 35
 swerves 35
 swerving 35
 swf 55 SWF
-swift 35
+swift 35 Swift
 swifter 35
 swiftest 35
 swiftly 35
 swiftness 50
 swifts 35
-swig 35
+swig 35 SWIG
 swigged 35
 swigging 35
 swigs 35
@@ -75976,7 +75976,7 @@ swimmers 40
 swimming 20
 swimmingly 55
 swims 20
-swimsuit 40
+swimsuit 40 Swimsuit
 swimsuits 40
 swimwear 55
 swimy 40 Swimy
@@ -76040,7 +76040,7 @@ swoon 35
 swooned 35
 swooning 35
 swoons 35
-swoop 35
+swoop 35 Swoop
 swooped 35
 swooping 35
 swoops 35
@@ -76058,7 +76058,7 @@ swordsmanship 55
 swordsmen 50
 swore 20
 sworn 20
-swot 55
+swot 55 SWOT
 swots 55
 swotted 55
 swotting 55
@@ -76168,7 +76168,7 @@ synagogues 35
 synapse 35
 synapses 35
 synaptic 55
-sync 40
+sync 40 Sync
 synced 40
 synchronicity 55
 synchronisation 35
@@ -76285,7 +76285,7 @@ syzygys 40 SYZYGYS
 szbh 55 SZBH
 szri 50
 szud 50 SZUD
-ta 55
+ta 55 TA
 tab 20
 tabbed 35
 tabbies 35
@@ -76407,7 +76407,7 @@ tagro 40 TAGRO
 tags 35
 taicoclub 40 TAICOCLUB
 taidada 50 TAIDADA
-taiga 60
+taiga 60 TAIGA
 taigas 60
 taiji 40 TAIJI
 taiki 40 TAIKI
@@ -76619,7 +76619,7 @@ tangling 35
 tango 35
 tangoed 35
 tangoing 35
-tangos 35
+tangos 35 TANGOS
 tangs 35
 tangy 40
 tanisige 50 Tanisige
@@ -76812,7 +76812,7 @@ tasting 20
 tastings 55
 tasty 35
 tat 50
-tatami 60
+tatami 60 TATAMI
 tatamis 60
 tater 55
 taters 55
@@ -76918,7 +76918,7 @@ taxonomic 50
 taxonomies 50
 taxonomist 60
 taxonomists 60
-taxonomy 50
+taxonomy 50 Taxonomy
 taxpayer 20
 taxpayers 20
 taxpaying 60
@@ -77039,7 +77039,7 @@ techs 50
 techwave 40 TechWave
 tectonic 55
 tectonics 50
-ted 55
+ted 55 TED
 teddies 55
 teddy 55
 teddyloid 40 TeddyLoid
@@ -77048,7 +77048,7 @@ tediously 35
 tediousness 50
 tedium 35
 teds 55
-tee 35
+tee 35 TEE
 teed 35
 teeda 40 TEEDA
 teeing 35
@@ -77104,7 +77104,7 @@ teleconferenced 50
 teleconferences 50
 teleconferencing 50
 telegenic 55
-telegram 35
+telegram 35 Telegram
 telegrams 35
 telegraph 35
 telegraphed 35
@@ -77325,7 +77325,7 @@ tendrils 35
 tends 10
 tenement 35
 tenements 35
-tenet 35
+tenet 35 TENET
 tenets 35
 tenfold 50
 tenga 40 TENGA
@@ -77554,7 +77554,7 @@ testings 60
 testis 35
 testlink 40 TestLink
 testng 40 TestNG
-testosterone 50
+testosterone 50 Testosterone
 tests 10
 testy 40
 tetanus 35
@@ -77746,7 +77746,7 @@ thermometric 60
 thermonuclear 40
 thermoplastic 50
 thermoplastics 50
-thermos 50
+thermos 50 THERMOS
 thermoses 50
 thermostat 35
 thermostatic 50
@@ -77819,7 +77819,7 @@ thingummy 55
 thingy 55
 think 10
 thinkable 55
-thinker 35
+thinker 35 Thinker
 thinkers 35
 thinking 10
 thinkpad 40 ThinkPad
@@ -77923,7 +77923,7 @@ threadier 60
 threadiest 60
 threading 35
 threadlike 60
-threads 35
+threads 35 Threads
 thready 60
 threat 10
 threaten 20
@@ -77952,7 +77952,7 @@ threshold 20
 thresholds 35
 threw 10
 thrice 35
-thrift 35
+thrift 35 Thrift
 thriftier 35
 thriftiest 35
 thriftily 50
@@ -77967,7 +77967,7 @@ thrillers 35
 thrilling 35
 thrillingly 55
 thrills 35
-thrive 35
+thrive 35 THRIVE
 thrived 35
 thrives 35
 thriving 35
@@ -77990,7 +77990,7 @@ thromboses 50
 thrombosis 50
 thrombotic 60
 thrombus 60
-throne 35
+throne 35 Throne
 thrones 35
 throng 35
 thronged 35
@@ -78089,7 +78089,7 @@ thwarted 35
 thwarting 35
 thwarts 35
 thy 20
-thyme 35
+thyme 35 THYME
 thymine 60
 thymus 50
 thymuses 50
@@ -78097,13 +78097,13 @@ thyroid 35
 thyroidal 60
 thyroids 35
 thyself 50
-ti 50
+ti 50 TI
 tia 40 Tia
-tiara 35
+tiara 35 Tiara
 tiaras 35
 tiat 40 TIAT
 tibet 50 Tibet
-tibia 50
+tibia 50 Tibia
 tibiae 50
 tibial 60
 tibor 40 TIBOR
@@ -78179,7 +78179,7 @@ tiered 55
 tierra 40 Tierra
 tiers 35
 ties 10
-tiff 35
+tiff 35 TIFF
 tiffed 35
 tiffing 35
 tiffs 35
@@ -78211,7 +78211,7 @@ tiida 40 TIIDA
 tiktok 40 TikTok
 til 55
 tilapia 60
-tilde 35
+tilde 35 TILDE
 tildes 50
 tile 20
 tiled 35
@@ -78249,7 +78249,7 @@ timekeeper 35
 timekeepers 35
 timekeeping 55
 timelapse 50
-timeless 35
+timeless 35 Timeless
 timelessly 55
 timelessness 50
 timelesz 50
@@ -78309,7 +78309,7 @@ tincture 50
 tinctured 50
 tinctures 50
 tincturing 50
-tinder 35
+tinder 35 Tinder
 tinderbox 40
 tinderboxes 40
 tine 50
@@ -78426,10 +78426,10 @@ tissue 35
 tissues 35
 tist 40 TIST
 tit 35
-titan 50
+titan 50 Titan
 titanfall 50 Titanfall
 titania 50 Titania
-titanic 50
+titanic 50 Titanic
 titanium 50
 titans 50
 titbit 35
@@ -78560,7 +78560,7 @@ toffs 55
 tofu 40
 tofubeats 50
 tog 40
-toga 35
+toga 35 TOGA
 togaed 60
 togas 35
 together 10
@@ -78675,7 +78675,7 @@ tomoka 40 TOMOKA
 tomomi 40 Tomomi
 tomoo 40 TOMOO
 tomorrow 10
-tomorrows 35
+tomorrows 35 Tomorrows
 tomosuke 40 TOMOSUKE
 tomovsky 40 TOMOVSKY
 tomoya 40 TOMOYA
@@ -78730,7 +78730,7 @@ tonsure 50
 tonsured 50
 tonsures 50
 tonsuring 50
-tony 50
+tony 50 Tony
 too 10
 tooboe 50 TOOBOE
 took 10
@@ -78814,7 +78814,7 @@ topologically 50
 topology 35
 topped 35
 topper 55
-toppers 55
+toppers 55 TOPPERS
 topping 35
 toppings 40
 topple 35
@@ -78831,8 +78831,8 @@ topspin 55
 topvalu 40 TOPVALU
 toque 50
 toques 50
-tor 50
-torch 35
+tor 50 Tor
+torch 35 TORCH
 torchbearer 60
 torchbearers 60
 torched 35
@@ -78853,7 +78853,7 @@ tormentor 35
 tormentors 35
 torments 35
 torn 20
-tornado 35
+tornado 35 Tornado
 tornadoes 35
 toronto 50 Toronto
 torpedo 35
@@ -78887,7 +78887,7 @@ tortellini 60
 tortes 50
 tortilla 35
 tortillas 35
-tortoise 35
+tortoise 35 Tortoise
 tortoisecvs 40 TortoiseCVS
 tortoisehg 40 TortoiseHg
 tortoises 35
@@ -78959,7 +78959,7 @@ totting 35
 toucan 35
 toucans 35
 touch 10
-touchable 60
+touchable 60 TOUCHABLE
 touchdown 35
 touchdowns 35
 touched 10
@@ -79080,7 +79080,7 @@ towropes 55
 tows 35
 toxaemia 50
 toxemia 50
-toxic 35
+toxic 35 Toxic
 toxicities 55
 toxicity 40
 toxicological 55
@@ -79291,7 +79291,7 @@ transacts 35
 transatlantic 35
 transceiver 50
 transceivers 50
-transcend 35
+transcend 35 Transcend
 transcended 35
 transcendence 40
 transcendent 50
@@ -79539,7 +79539,7 @@ travailing 50
 travails 50
 travel 10
 traveled 20
-traveler 35
+traveler 35 Traveler
 travelers 35
 traveling 20
 travelings 20
@@ -79643,7 +79643,7 @@ trembles 35
 trembling 35
 tremendous 20
 tremendously 20
-tremolo 50
+tremolo 50 Tremolo
 tremolos 50
 tremor 35
 tremors 35
@@ -79763,7 +79763,7 @@ tricolours 50
 tricoro 50
 tricycle 35
 tricycles 35
-trident 40
+trident 40 Trident
 tridents 40
 tried 10
 triennial 50
@@ -79856,7 +79856,7 @@ tripodal 60
 tripods 35
 tripos 20
 tripped 35
-tripper 55
+tripper 55 TRIPPER
 trippers 55
 tripping 35
 trips 20
@@ -79909,7 +79909,7 @@ trivialized 40
 trivializes 40
 trivializing 40
 trivially 20
-trivium 60
+trivium 60 Trivium
 triwa 40 TRIWA
 trix 40 TRIX
 trochaic 60
@@ -80134,7 +80134,7 @@ tryst 50
 trysted 50
 trysting 50
 trysts 50
-ts 40
+ts 40 TS
 tsan 40 TSAN
 tsar 35
 tsarists 55
@@ -80153,7 +80153,7 @@ tsukemen 40 TSUKEMEN
 tsukino 50 TsukiNo
 tsukinosora 40 TSUKINOSORA
 tsumuzi 40 TSUMUZI
-tsunami 50
+tsunami 50 TSUNAMI
 tsunamis 50
 tsunderplane 50 Tsunderplane
 tsunehito 40 Tsunehito
@@ -80337,7 +80337,7 @@ turfy 60
 turgid 35
 turgidity 50
 turgidly 50
-turkey 35
+turkey 35 Turkey
 turkeys 35
 turmeric 50
 turmerics 50
@@ -80419,8 +80419,8 @@ tutting 55
 tuttis 60
 tutu 50
 tutus 50
-tux 40
-tuxedo 35
+tux 40 Tux
+tuxedo 35 Tuxedo
 tuxedos 35
 tuxes 40
 tuyoshi 50
@@ -80433,7 +80433,7 @@ twaddler 60
 twaddlers 60
 twaddles 50
 twaddling 50
-twain 50
+twain 50 TWAIN
 twang 35
 twanged 35
 twangier 60
@@ -80496,10 +80496,10 @@ twigging 35
 twiggy 50
 twigs 35
 twigy 40 TWIGY
-twilight 35
+twilight 35 Twilight
 twilio 40 Twilio
 twilit 55
-twill 50
+twill 50 TWILL
 twilled 50
 twilog 40 Twilog
 twin 20
@@ -80545,7 +80545,7 @@ twists 20
 twisty 55
 twit 40
 twitcasting 40 TwitCasting
-twitch 35
+twitch 35 Twitch
 twitched 35
 twitches 35
 twitchier 55
@@ -80555,7 +80555,7 @@ twitchy 55
 twitpic 40 Twitpic
 twits 40
 twitted 40
-twitter 35
+twitter 35 Twitter
 twittered 35
 twittering 35
 twitters 35
@@ -80595,7 +80595,7 @@ typeface 35
 typefaces 40
 typepad 40 TypePad
 types 10
-typescript 35
+typescript 35 TypeScript
 typescripts 50
 typeset 20
 typesets 20
@@ -80611,7 +80611,7 @@ typewriting 40
 typewritten 40
 typewrote 40
 typhoid 35
-typhoon 35
+typhoon 35 Typhoon
 typhoons 35
 typhus 35
 typical 10
@@ -80649,7 +80649,7 @@ tyrannizes 35
 tyrannizing 35
 tyrannosaur 50
 tyrannosaurs 50
-tyrannosaurus 50
+tyrannosaurus 50 Tyrannosaurus
 tyrannosauruses 50
 tyrannous 50
 tyranny 35
@@ -80669,7 +80669,7 @@ ubdc 55
 uber 40 Uber
 ubiquitous 35
 ubiquitously 50
-ubiquity 40
+ubiquity 40 Ubiquity
 ubisoft 40 Ubisoft
 ubm 55 UBM
 uboc 55 UBOC
@@ -80715,7 +80715,7 @@ ugliness 35
 ugly 10
 ugsf 55 UGSF
 ugume 50 UGUME
-uh 40
+uh 40 UH
 uhb 55 UHB
 uhf 55 UHF
 uht 55 UHT
@@ -80765,7 +80765,7 @@ ultralights 60
 ultraman 50 ULTRAMAN
 ultramarine 50
 ultramodern 60
-ultras 50
+ultras 50 ULTRAS
 ultrashort 60
 ultrasone 40 ULTRASONE
 ultrasonic 35
@@ -80803,7 +80803,7 @@ umk 55 UMK
 uml 55 UML
 umlaut 50
 umlauts 50
-ump 50
+ump 50 UMP
 umpc 55 UMPC
 umped 50
 umping 50
@@ -80915,7 +80915,7 @@ unaware 10
 unawareness 55
 unawares 35
 unbaked 60
-unbalance 55
+unbalance 55 UNBALANCE
 unbalanced 20
 unbalances 55
 unbalancing 55
@@ -80953,7 +80953,7 @@ unbleached 55
 unblemished 55
 unblinking 55
 unblinkingly 55
-unblock 35
+unblock 35 Unblock
 unblocked 35
 unblocking 35
 unblocks 35
@@ -80973,7 +80973,7 @@ unbound 50
 unbounded 40
 unbowed 55
 unbranded 50
-unbreakable 35
+unbreakable 35 Unbreakable
 unbridgeable 55
 unbridled 40
 unbroken 35
@@ -81011,7 +81011,7 @@ uncertain 10
 uncertainly 40
 uncertainties 35
 uncertainty 20
-unchain 60
+unchain 60 UNCHAIN
 unchained 60
 unchaining 60
 unchains 60
@@ -81332,7 +81332,7 @@ underneaths 35
 undernourished 35
 undernourishment 55
 underpaid 40
-underpants 35
+underpants 35 Underpants
 underpart 60
 underparts 60
 underpass 35
@@ -81661,7 +81661,7 @@ unfolds 35
 unforced 60
 unforeseeable 50
 unforeseen 35
-unforgettable 35
+unforgettable 35 Unforgettable
 unforgettably 50
 unforgivable 35
 unforgivably 55
@@ -81804,7 +81804,7 @@ unicef 40 UNICEF
 unicellular 60
 unicode 50 Unicode
 unicon 40 UNICON
-unicorn 35
+unicorn 35 UNICORN
 unicorns 35
 unicredit 40 UniCredit
 unicus 50 UNICUS
@@ -81907,7 +81907,7 @@ uniquely 20
 uniqueness 35
 uniquer 35
 uniquest 35
-unis 55
+unis 55 UNIS
 uniscribe 40 Uniscribe
 unisex 40
 unison 35
@@ -82036,7 +82036,7 @@ unloosens 60
 unlooses 50
 unloosing 50
 unlovable 60
-unloved 50
+unloved 50 UNloved
 unlovelier 60
 unloveliest 60
 unlovely 55
@@ -82249,7 +82249,7 @@ unreachable 50
 unread 20
 unreadable 20
 unready 50
-unreal 35
+unreal 35 Unreal
 unrealised 50
 unrealistic 20
 unrealistically 50
@@ -82485,7 +82485,7 @@ unsteady 40
 unstinting 55
 unstintingly 55
 unstop 50
-unstoppable 40
+unstoppable 40 Unstoppable
 unstopped 50
 unstopping 50
 unstops 50
@@ -82560,7 +82560,7 @@ untidiness 50
 untidy 20
 untie 35
 untied 35
-unties 35
+unties 35 UNTIES
 until 10
 untimelier 40
 untimeliest 40
@@ -82568,7 +82568,7 @@ untimeliness 50
 untimely 40
 untiring 35
 untiringly 50
-untitled 50
+untitled 50 UNTITLED
 unto 20
 untold 35
 untouchable 40
@@ -82746,7 +82746,7 @@ upkeep 35
 upl 55 UPL
 upland 50
 uplands 50
-uplift 35
+uplift 35 UPLIFT
 uplifted 35
 uplifting 35
 upliftings 40
@@ -82916,7 +82916,7 @@ urinating 35
 urination 50
 urine 35
 url 55 URL
-urn 35
+urn 35 URN
 urns 35
 uroboros 40 UROBOROS
 urogenital 60
@@ -82957,7 +82957,7 @@ users 10
 uses 10
 usgs 55 USGS
 ush 40 USH
-usher 35
+usher 35 USHER
 ushered 35
 usherette 50
 usherettes 50
@@ -83020,7 +83020,7 @@ utm 55 UTM
 utmf 55 UTMF
 utmost 35
 utms 55 UTMS
-utopia 40
+utopia 40 UTOPIA
 utopias 40
 utsuwa 50 UTSUWA
 utter 20
@@ -83209,9 +83209,9 @@ vamp 50
 vamped 50
 vampillia 40 Vampillia
 vamping 50
-vampire 35
+vampire 35 Vampire
 vampires 35
-vamps 50
+vamps 50 VAMPS
 van 10
 vanadium 50
 vancouver 50 Vancouver
@@ -83229,7 +83229,7 @@ vandals 35
 vane 35
 vanes 35
 vanessa 40 Vanessa
-vanguard 35
+vanguard 35 Vanguard
 vanguards 35
 vanilla 35
 vanillas 35
@@ -83245,7 +83245,7 @@ vank 40 VANK
 vanned 35
 vanness 40 VANNESS
 vanning 35
-vanquish 35
+vanquish 35 VANQUISH
 vanquished 35
 vanquisher 60
 vanquishers 60
@@ -83256,7 +83256,7 @@ vans 10
 vantage 50
 vantages 50
 vap 40 VAP
-vape 50
+vape 50 VAPE
 vaped 50
 vapes 50
 vapid 50
@@ -83355,7 +83355,7 @@ vatting 35
 vaudeville 50
 vaudevillian 60
 vaudevillians 60
-vault 35
+vault 35 Vault
 vaulted 35
 vaulter 50
 vaulters 50
@@ -83436,7 +83436,7 @@ vehicle 20
 vehicles 20
 vehicular 40
 veibae 50 Veibae
-veil 35
+veil 35 Veil
 veiled 35
 veiling 35
 veils 35
@@ -83574,7 +83574,7 @@ verdigrised 50
 verdigrises 50
 verdigrising 50
 verdure 50
-verge 35
+verge 35 Verge
 verged 35
 verger 55
 vergers 55
@@ -83639,7 +83639,7 @@ vertebrae 35
 vertebral 50
 vertebrate 35
 vertebrates 35
-vertex 50
+vertex 50 VERTeX
 vertexes 50
 vertical 20
 vertically 20
@@ -83854,7 +83854,7 @@ vignettes 50
 vignetting 50
 vignettist 60
 vignettists 60
-vigor 35
+vigor 35 VIGOR
 vigorous 35
 vigorously 20
 vigour 35
@@ -83879,7 +83879,7 @@ village 20
 villager 35
 villagers 35
 villages 20
-villain 35
+villain 35 Villain
 villainies 35
 villainous 35
 villains 35
@@ -83908,7 +83908,7 @@ vindicators 50
 vindictive 35
 vindictively 50
 vindictiveness 50
-vine 35
+vine 35 Vine
 vinegar 35
 vinegary 50
 vines 35
@@ -83923,7 +83923,7 @@ vintners 50
 vinyl 20
 vinyls 35
 viol 50
-viola 35
+viola 35 Viola
 violable 50
 violas 35
 violate 20
@@ -84045,7 +84045,7 @@ visitors 20
 visits 20
 visor 35
 visors 35
-vista 35
+vista 35 Vista
 vistas 35
 vistlip 50
 visual 20
@@ -84068,7 +84068,7 @@ visualizes 35
 visualizing 35
 visually 20
 visuals 35
-vita 60
+vita 60 Vita
 vitae 60
 vital 10
 vitalisation 60
@@ -84131,7 +84131,7 @@ vivas 50
 vivi 40 ViVi
 vivia 40 VIVIA
 vivian 50 Vivian
-vivid 35
+vivid 35 ViViD
 vivider 35
 vividest 35
 vividly 35
@@ -84227,7 +84227,7 @@ vodka 35
 vodkas 55
 voez 40 VOEZ
 vofan 40 VOFAN
-vogue 35
+vogue 35 VOGUE
 vogues 35
 voguish 50
 voice 10
@@ -84266,7 +84266,7 @@ volatilized 60
 volatilizes 60
 volatilizing 60
 volcanic 35
-volcano 35
+volcano 35 VOLCANO
 volcanoes 35
 vole 50
 voles 50
@@ -84318,7 +84318,7 @@ vomit 20
 vomited 35
 vomiting 35
 vomits 35
-voodoo 35
+voodoo 35 Voodoo
 voodooed 35
 voodooing 35
 voodooism 50
@@ -84454,7 +84454,7 @@ vulnerability 35
 vulnerable 20
 vulnerably 50
 vulpine 60
-vulture 35
+vulture 35 Vulture
 vultures 35
 vulturous 60
 vulva 50
@@ -84474,7 +84474,7 @@ wab 55 WAB
 wac 55 WAC
 wacc 40 WACC
 wacca 50 WACCA
-wack 50
+wack 50 WACK
 wacker 50
 wackest 50
 wackier 40
@@ -84543,7 +84543,7 @@ wagon 35
 wagoner 50
 wagoners 50
 wagons 35
-wags 35
+wags 35 WAGs
 wagtail 55
 wagtails 55
 waif 35
@@ -84583,7 +84583,7 @@ waitress 35
 waitresses 35
 waits 10
 waitstaff 60
-waive 35
+waive 35 Waive
 waived 35
 waiver 35
 waivers 35
@@ -84606,7 +84606,7 @@ wakings 60
 wakwak 40 WAKWAK
 wale 50
 waled 50
-wales 50
+wales 50 Wales
 walfas 50 Walfas
 waling 50
 walk 10
@@ -84681,7 +84681,7 @@ wanderings 55
 wanderlust 50
 wanderlusts 50
 wanders 20
-wands 35
+wands 35 WANDS
 wane 35
 waned 35
 wanes 35
@@ -84701,7 +84701,7 @@ wanking 55
 wanks 55
 wanly 50
 wanna 35
-wannabe 40
+wannabe 40 Wannabe
 wannabee 55
 wannabees 55
 wannabes 40
@@ -84827,7 +84827,7 @@ warwick 50 Warwick
 wary 20
 warzy 40 WARZY
 was 10
-wasabi 60
+wasabi 60 WASABI
 wash 10
 washable 35
 washables 35
@@ -84861,7 +84861,7 @@ washstands 50
 washtub 50
 washtubs 50
 washy 60
-wasp 35
+wasp 35 WASP
 waspish 50
 waspishly 55
 waspishness 60
@@ -84899,7 +84899,7 @@ watchable 55
 watchband 50
 watchbands 50
 watchdog 35
-watchdogs 35
+watchdogs 35 WatchDogs
 watched 10
 watcher 50
 watchers 50
@@ -84912,12 +84912,12 @@ watchmaker 40
 watchmakers 40
 watchmaking 60
 watchman 35
-watchmen 35
+watchmen 35 Watchmen
 watchstrap 55
 watchstraps 55
 watchtower 50
 watchtowers 50
-watchword 35
+watchword 35 Watchword
 watchwords 35
 water 10
 waterbed 40
@@ -84989,7 +84989,7 @@ wattle 50
 wattled 50
 wattles 50
 wattling 50
-watts 35
+watts 35 Watts
 watusi 40 Watusi
 watwing 40 WATWING
 wav 55 WAV
@@ -85158,7 +85158,7 @@ weatherstripping 60
 weatherstrips 60
 weave 35
 weaved 35
-weaver 35
+weaver 35 WEAVER
 weavers 35
 weaves 35
 weaving 35
@@ -85212,7 +85212,7 @@ wedging 35
 wedlock 35
 weds 20
 wee 20
-weed 35
+weed 35 WEED
 weeded 35
 weeder 50
 weeders 50
@@ -85605,7 +85605,7 @@ whirled 35
 whirligig 50
 whirligigs 50
 whirling 35
-whirlpool 35
+whirlpool 35 Whirlpool
 whirlpools 35
 whirls 35
 whirlwind 35
@@ -85732,7 +85732,7 @@ whomever 50
 whomsoever 50
 whoop 20
 whooped 35
-whoopee 50
+whoopee 50 WHOOPEE
 whoopees 50
 whooper 60
 whoopers 60
@@ -85847,7 +85847,7 @@ wigwags 50
 wigwam 35
 wigwams 35
 wii 40 Wii
-wiki 50
+wiki 50 Wiki
 wikibooks 40 Wikibooks
 wikileaks 40 Wikileaks
 wikimedia 40 Wikimedia
@@ -85885,7 +85885,7 @@ wildflower 50
 wildflowers 50
 wildfly 40 WildFly
 wildfowl 50
-wildlife 35
+wildlife 35 WILDLIFE
 wildly 20
 wildness 35
 wilds 35
@@ -85981,7 +85981,7 @@ windjammers 50
 windlass 50
 windlasses 50
 windless 55
-windmill 35
+windmill 35 Windmill
 windmilled 35
 windmilling 35
 windmills 35
@@ -86051,7 +86051,7 @@ wingtips 40
 winier 60
 winiest 60
 wining 35
-wink 35
+wink 35 Wink
 winked 35
 winker 60
 winkers 60
@@ -86076,7 +86076,7 @@ winnowers 60
 winnowing 50
 winnows 50
 winny 40 Winny
-wino 40
+wino 40 WINO
 winos 40
 wins 10
 winsome 35
@@ -86097,7 +86097,7 @@ winterize 50
 winterized 50
 winterizes 50
 winterizing 50
-winters 35
+winters 35 WINTERS
 wintertime 35
 wintrier 35
 wintriest 35
@@ -86157,7 +86157,7 @@ wishful 35
 wishfully 50
 wishing 10
 wising 55
-wisp 35
+wisp 35 WISP
 wispier 35
 wispiest 35
 wisps 35
@@ -86233,9 +86233,9 @@ wives 20
 wiving 60
 wix 40 WiX
 wixoss 40 WIXOSS
-wiz 35
+wiz 35 Wiz
 wizard 20
-wizardry 50
+wizardry 50 Wizardry
 wizardryonline 50
 wizards 35
 wizbiz 40 WizBiz
@@ -86287,7 +86287,7 @@ wolfhound 50
 wolfhounds 50
 wolfing 35
 wolfish 50
-wolfram 50
+wolfram 50 Wolfram
 wolfs 35
 wolverine 50
 wolverines 50
@@ -86338,7 +86338,7 @@ wonders 10
 wonderswan 40 WonderSwan
 wondrous 20
 wondrously 50
-wonk 55
+wonk 55 WONK
 wonkier 60
 wonkiest 60
 wonks 55
@@ -86662,7 +86662,7 @@ wreckers 50
 wrecking 20
 wrecks 20
 wren 20
-wrench 35
+wrench 35 WRENCH
 wrenched 35
 wrenches 35
 wrenching 35
@@ -86815,7 +86815,7 @@ xeon 40 Xeon
 xepher 50 Xepher
 xerographic 50
 xerography 50
-xerox 55
+xerox 55 Xerox
 xeroxed 55
 xeroxes 55
 xeroxing 55
@@ -86886,10 +86886,10 @@ yachtswomen 55
 yagni 40 YAGNI
 yagoo 50 YAGOO
 yahako 40 YahaKo
-yahoo 50
+yahoo 50 Yahoo
 yahoos 50
 yaiba 40 YAIBA
-yak 35
+yak 35 YAK
 yakked 35
 yakking 35
 yakko 40 YAKKO
@@ -86901,7 +86901,7 @@ yamada 40 YAMADA
 yamato 40 YAMATO
 yamaton 50 YamatoN
 yaml 40 YAML
-yammer 50
+yammer 50 Yammer
 yammered 50
 yammerer 60
 yammerers 60
@@ -86972,7 +86972,7 @@ ycv 55 YCV
 ydk 55 YDK
 ye 50
 yea 50
-yeah 40
+yeah 40 Yeah
 yeahs 40
 year 10
 yearbook 40
@@ -86998,7 +86998,7 @@ yebisu 40 YEBISU
 yeg 55 YEG
 yegg 60
 yeggs 60
-yell 35
+yell 35 YELL
 yelled 35
 yelling 35
 yellow 10
@@ -87013,7 +87013,7 @@ yellowness 55
 yellows 35
 yellowy 55
 yells 35
-yelp 35
+yelp 35 Yelp
 yelped 35
 yelping 35
 yelps 35
@@ -87025,7 +87025,7 @@ yeomen 50
 yeonjun 40 YEONJUN
 yep 40
 yeps 40
-yer 55
+yer 55 YER
 yes 10
 yeses 35
 yeshiva 50
@@ -87118,7 +87118,7 @@ yokel 35
 yokels 35
 yokes 35
 yoking 35
-yolk 35
+yolk 35 YOLK
 yolked 60
 yolks 35
 yomban 40 YOMBAN
@@ -87175,7 +87175,7 @@ yttrium 50
 ytv 55 YTV
 yuan 55
 yuasa 40 YUASA
-yucca 50
+yucca 50 Yucca
 yuccas 50
 yuck 35
 yuckier 40
@@ -87276,7 +87276,7 @@ zazy 40 ZAZY
 zbrush 40 ZBrush
 zdf 55 ZDF
 zdnet 40 ZDnet
-zeal 35
+zeal 35 ZEAL
 zealot 50
 zealotry 55
 zealots 50
@@ -87300,7 +87300,7 @@ zeito 50
 zektbach 40 Zektbach
 zelda 40 ZELDA
 zenfone 50 Zenfone
-zenith 35
+zenith 35 ZENITH
 zeniths 35
 zenrin 40 ZENRIN
 zeolite 60
@@ -87365,7 +87365,7 @@ zingy 55
 zink 40 ZINK
 zinnia 50
 zinnias 50
-zip 35
+zip 35 ZIP
 zipang 40 ZIPANG
 ziploc 40 Ziploc
 zipped 35
@@ -87404,7 +87404,7 @@ zoho 40 Zoho
 zoids 40 ZOIDS
 zojirushi 40 ZOJIRUSHI
 zombie 35
-zombies 35
+zombies 35 ZOMBIES
 zombiu 40 ZombiU
 zonal 50
 zonally 55
