@@ -35,6 +35,16 @@ def clean_desktop():
     for h, title, cls, _ in windows():
         if cls not in ('Shell_TrayWnd', 'Progman', 'WorkerW') and title:
             user32.ShowWindow(h, 6)
+    # desktop icons out of sight
+    for top in ('Progman', 'WorkerW'):
+        h = user32.FindWindowW(top, None)
+        while h:
+            dv = user32.FindWindowExW(h, None, 'SHELLDLL_DefView', None)
+            if dv:
+                lv = user32.FindWindowExW(dv, None, 'SysListView32', None)
+                if lv:
+                    user32.ShowWindow(lv, 0)
+            h = user32.FindWindowExW(None, h, top, None)
 
 
 def notepad_style():
@@ -102,13 +112,9 @@ def notepad(x=360, y=170, w=1200, h=620, text=None):
     return hw, edit, (wr.left, wr.top, wr.right, wr.bottom), (r.left, r.top, r.right, r.bottom)
 
 
-def close(hw):
-    user32.PostMessageW(hw, 0x0010, 0, 0)
+def close(hw=None):
+    run('taskkill', '/f', '/im', 'notepad.exe')
     time.sleep(0.8)
-    dlg = find(lambda w_: w_[2] == '#32770' and 'Notepad' in w_[1], 3)
-    if dlg:
-        focus(dlg[0]); tap('n')
-    time.sleep(0.5)
 
 
 class Clip:
@@ -198,12 +204,22 @@ def scene_context():
     close(hw)
 
 
+def scene_warm():
+    """First use of the IME after install is slow; not filmed."""
+    hw, edit, wr, er = notepad()
+    type_keys('tesutodesu', 0.2)
+    time.sleep(2.0)
+    tap('enter')
+    time.sleep(1.0)
+    close(hw)
+
+
 def scene_long():
     hw, edit, wr, er = notepad()
     tap('enter')
     c = Clip(f'{IME}-long')
     time.sleep(0.8)
-    c.keys('kaiginosiryouwomiyasukusimasita.', 0.16)
+    c.keys('kaiginosiryouwomiyasukusimasita.', 0.28)
     time.sleep(1.6)
     if IME != 'mio':
         c.key('space', 1.2)
@@ -282,9 +298,10 @@ def scene_shelf():
     shelf = [w_ for w_ in wins if w_[2].startswith('Qt') or 'Sakiyomi' in w_[2] or 'コピー' in w_[1]]
     say('shelf windows', shelf)
     if shelf:
-        x0, y0, x1, y1 = shelf[0][3]
+        panel = [w_ for w_ in shelf if w_[2] == 'SakiyomiCopyShelfPanel'] or shelf
+        x0, y0, x1, y1 = panel[0][3]
         c.ev('drag')
-        drag((x0 + x1) // 2, y0 + 70, 400, wr2[1] + 140, 1.2)
+        drag(x0 + 170, y0 + 101, 420, wr2[1] + 150, 1.4)
         time.sleep(1.5)
         shot(f'{IME}-shelf-after-drag')
     c.done(window=wr, window2=wr2, wins=[(t, cl, r) for _, t, cl, r in wins])
@@ -314,8 +331,8 @@ def main():
     clean_desktop()
     time.sleep(2)
     shot('desktop')
-    steps = [scene_auto, scene_long, scene_context] if IME != 'mio' else \
-        [scene_context, scene_auto, scene_long, scene_typo, scene_memo, scene_history,
+    steps = [scene_warm, scene_auto, scene_long] if IME != 'mio' else \
+        [scene_warm, scene_auto, scene_long, scene_typo, scene_memo, scene_history,
          scene_shelf, scene_windows]
     for s in steps:
         try:
