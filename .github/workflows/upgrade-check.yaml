@@ -31,8 +31,7 @@ jobs:
           . tools/upgrade_check/versions.sh
           mkdir -p w
           curl -fsSL -o w/old.msi "$OLD_MSI_URL"
-          gh run download "$NEW_RUN" --repo "$GITHUB_REPOSITORY" -n Mozc64_x64.msi -D w/new
-          mv w/new/*.msi w/new.msi
+          curl -fsSL -o w/new.msi "$NEW_MSI_URL"
           ls -l w; sha256sum w/*.msi
       - name: Update and compare
         env:

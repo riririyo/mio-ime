@@ -278,7 +278,7 @@ def main():
 
     say('--- 2. the bridge: the same msi in the old repository')
     releases.clear()
-    releases[old_question] = release('riririyo/run-with-you-ime', tag, NEW, 'sakiyomi.msi')
+    releases[old_question] = release('riririyo/run-with-you-ime', 'build-20261222-1308-8e0430b', NEW, 'sakiyomi.msi')
     open_check()
     hit, w = wait_text(['新しい版があります', 'ではありませんでした', '確認できませんでした', '最新です'], 90)
     check(hit == '新しい版があります', f'old version finds the bridge (got {hit})')
@@ -392,6 +392,17 @@ def main():
                 if w: shot('new-ready-renamed', window_box(w))
             close_check()
         say('asked:', asked)
+    say('--- 5. the real GitHub')
+    lines = [l for l in HOSTS.read_text().splitlines() if 'github.com' not in l]
+    HOSTS.write_text('\n'.join(lines) + '\n')
+    run('ipconfig', '/flushdns')
+    time.sleep(3)
+    asked.clear()
+    open_check()
+    hit, w = wait_text(['いつもの場所では', '新しい版があります', '確認できませんでした', '最新です'], 90)
+    check(hit == '最新です' and not asked, f'mio asks the real GitHub: {hit}')
+    if w: shot('real-github', window_box(w))
+    close_check()
 
 
 try:
