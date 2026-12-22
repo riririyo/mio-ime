@@ -19,7 +19,6 @@ PROFILE = pathlib.Path(os.environ['USERPROFILE']) / 'AppData/LocalLow/Mozc'
 MIO_TIP = '0411:{10A67BC8-22FA-4A59-90DC-2546652C56BF}{186F700C-71CF-43FE-A00E-AACB1D9E6D3D}'
 MS_TIP = '0411:{03B5835F-F03C-411B-9CE2-AA23E1171E36}{A76C93D9-5523-4E90-AAFA-4DB112F9AC76}'
 GAP = 0.06
-VK.update(s=0x20)
 edit = hw = None
 results = []
 
@@ -202,7 +201,11 @@ def sentences():
     for i, (want, kana) in enumerate(rows):
         case('live', f's{i}', romaji(kana) + '{e}', want)
     for i, (want, kana) in enumerate(rows):
-        case('space', f's{i}', romaji(kana) + '{s}{e}', want)
+        case('space1', f's{i}', romaji(kana) + '{s}{e}', want)
+    # With live conversion the first Space goes back to the reading; the
+    # second one converts.
+    for i, (want, kana) in enumerate(rows):
+        case('space2', f's{i}', romaji(kana) + '{s}{s}{e}', want)
     for i, (want, kana) in enumerate(rows):
         kind, t = slip(romaji(kana), rng)
         case('slip', f's{i}-{kind}', t + '{s}{e}', want, romaji(kana))
