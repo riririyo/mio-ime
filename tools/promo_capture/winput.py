@@ -356,8 +356,8 @@ class _DpiSet(ctypes.Structure):
 def _source():
     np_, nm = ctypes.c_uint32(), ctypes.c_uint32()
     user32.GetDisplayConfigBufferSizes(2, ctypes.byref(np_), ctypes.byref(nm))
-    paths = (ctypes.c_byte * (72 * max(1, np_.value)))()
-    modes = (ctypes.c_byte * (64 * max(1, nm.value)))()
+    paths = (ctypes.c_ubyte * (72 * max(1, np_.value)))()
+    modes = (ctypes.c_ubyte * (64 * max(1, nm.value)))()
     r = user32.QueryDisplayConfig(2, ctypes.byref(np_), paths, ctypes.byref(nm), modes, None)
     raw = bytes(paths[:12])
     lo, hi, sid = (int.from_bytes(raw[0:4], 'little'), int.from_bytes(raw[4:8], 'little', signed=True),
