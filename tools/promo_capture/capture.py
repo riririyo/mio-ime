@@ -16,6 +16,8 @@ PROFILE = pathlib.Path(os.environ['USERPROFILE']) / 'AppData/LocalLow/Mozc'
 MIO_TIP = '0411:{10A67BC8-22FA-4A59-90DC-2546652C56BF}{186F700C-71CF-43FE-A00E-AACB1D9E6D3D}'
 MS_TIP = '0411:{03B5835F-F03C-411B-9CE2-AA23E1171E36}{A76C93D9-5523-4E90-AAFA-4DB112F9AC76}'
 meta = {'ime': IME, 'clips': {}}
+SCALE = 175  # screen scale: the IME's windows drawn large and sharp
+S = SCALE / 100
 
 
 def run(*a, timeout=600):
@@ -53,14 +55,14 @@ def clean_desktop():
 def notepad_style():
     k = winreg.CreateKey(winreg.HKEY_CURRENT_USER, r'Software\Microsoft\Notepad')
     winreg.SetValueEx(k, 'lfFaceName', 0, winreg.REG_SZ, 'Yu Gothic UI')
-    winreg.SetValueEx(k, 'iPointSize', 0, winreg.REG_DWORD, 260)
+    winreg.SetValueEx(k, 'iPointSize', 0, winreg.REG_DWORD, 200)
     winreg.SetValueEx(k, 'StatusBar', 0, winreg.REG_DWORD, 0)
     winreg.SetValueEx(k, 'fWrap', 0, winreg.REG_DWORD, 1)
     winreg.SetValueEx(k, 'lfWeight', 0, winreg.REG_DWORD, 400)
 
 
 def languages():
-    first, second = (MIO_TIP, MS_TIP) if IME == 'mio' else (MS_TIP, MIO_TIP)
+    first, second = (MS_TIP, MIO_TIP) if IME == 'msime' else (MIO_TIP, MS_TIP)
     say('languages', ps(
         "$l = New-WinUserLanguageList ja-JP; $l[0].InputMethodTips.Clear(); "
         f"$l[0].InputMethodTips.Add('{first}'); $l[0].InputMethodTips.Add('{second}'); "
@@ -90,7 +92,7 @@ def install():
     time.sleep(6)
 
 
-def notepad(x=360, y=170, w=1200, h=620, text=None):
+def notepad(x=150, y=110, w=1500, h=560, text=None):
     before = {x_[0] for x_ in windows()}
     subprocess.Popen(['notepad.exe'])
     win = find(lambda w_: w_[2] == 'Notepad' and w_[0] not in before, 20)
@@ -104,7 +106,7 @@ def notepad(x=360, y=170, w=1200, h=620, text=None):
     user32.PostMessageW(hw, 0x0050, 0, hkl)
     time.sleep(0.8)
     r = wintypes.RECT(); user32.GetWindowRect(edit, ctypes.byref(r))
-    click(r.left + 600, r.bottom - 40)
+    click(r.left + 600, r.bottom - 60)
     time.sleep(0.4)
     combo('ctrl', 'end')
     mouse_move(1915, 560)
@@ -207,7 +209,8 @@ def scene_context():
     close(hw)
 
 
-SENTENCES = {'s1': 'mitumoriwoasitaokurimasu.'}
+SENTENCES = {'s1': 'mitumoriwoasitaokurimasu.', 's2': 'kaiginosiryouwokakuninnsimasu.',
+             's3': 'siryouhakyouyuuhuxorudaniarimasu.', 's4': 'raisyuunoyoteiwoosietekudasai.'}
 
 
 def scene_sentences():
@@ -250,16 +253,32 @@ def scene_long():
 
 
 def scene_memo():
-    """Ordinary typing so that 月末まとめ has something to count."""
-    hw, edit, wr, er = notepad()
-    for line in ('kaiginosiryouwokakuninsimasu.', 'kaiginoyoteiwokyouyuusimasu.',
-                 'siryounokakuninwoonegaisimasu.', 'asitanokaiginisankasimasu.',
-                 'yoteiwokakuninsitekudasai.', 'kaiginosiryouwoatodeokurimasu.'):
-        type_keys(line, 0.06)
-        time.sleep(0.8)
-        tap('enter')
-        time.sleep(0.4)
-    close(hw)
+    """Ordinary typing, a long stretch, so that 月末まとめ has something real to count.
+    Each sentence: typed, Space, Enter. Then halves of sentences with Space, where
+    the gray text may finish them (Enter takes it)."""
+    lines = (pathlib.Path(__file__).resolve().parent / 'corpus.txt').read_text().split()
+    minutes = float(os.environ.get('PROMO_MEMO_MINUTES', '3'))
+    end = time.monotonic() + minutes * 60
+    n = 0
+    while time.monotonic() < end:
+        hw, edit, wr, er = notepad()
+        for line in lines:
+            if time.monotonic() > end:
+                break
+            if n % 3 == 2:
+                type_keys(line[:max(8, len(line) // 2)], 0.06)
+            else:
+                type_keys(line, 0.06)
+            time.sleep(0.4)
+            tap('space'); time.sleep(0.6)
+            tap('enter'); time.sleep(0.3)
+            tap('enter'); time.sleep(0.2)
+            n += 1
+            if n % 40 == 0:
+                say('memo', n, 'lines')
+                shot(f'memo-{n}')
+        close(hw)
+    say('memo done', n, 'lines')
 
 
 def scene_history():
@@ -301,24 +320,26 @@ def scene_shelf():
     subprocess.Popen([str(DIR / 'mozc_broker.exe'), '--mode=copy_shelf'])
     time.sleep(3)
     say('shelf host', user32.FindWindowW('SakiyomiCopyShelfHost', None))
-    hw, edit, wr, er = notepad(80, 120, 900, 420, text)
+    hw, edit, wr, er = notepad(80, 90, 1000, 440, text)
     page = W / 'note.html'
     page.write_text('<!doctype html><meta charset=utf-8><title>メモ</title>'
                     '<style>html,body{margin:0;height:100%;background:#fff}'
                     'textarea{box-sizing:border-box;width:100%;height:100%;border:0;outline:0;'
-                    'padding:18px 22px;font:34px "Yu Gothic UI",sans-serif;color:#1d2125;resize:none}</style>'
+                    'padding:12px 14px;font:26px "Yu Gothic UI",sans-serif;color:#1d2125;resize:none}</style>'
                     '<textarea autofocus></textarea>', encoding='utf-8')
     chrome = r'C:\Program Files\Google\Chrome\Application\chrome.exe'
     before = {x_[0] for x_ in windows()}
     subprocess.Popen([chrome, f'--app={page.as_uri()}', '--no-first-run', '--no-default-browser-check',
                       '--disable-features=Translate', f'--user-data-dir={W / "chrome"}',
-                      '--window-position=80,600', '--window-size=900,360'])
+                      '--window-position=46,330', '--window-size=572,220'])
     cw = find(lambda w_: w_[0] not in before and 'メモ' in w_[1], 30)
     say('chrome note', cw)
     time.sleep(2)
     if cw:
-        place(cw[0], 80, 600, 900, 360)
-    wr2 = cw[3] if cw else (80, 600, 980, 960)
+        place(cw[0], 80, 580, 1000, 390)
+        time.sleep(0.5)
+        cw = find(lambda w_: w_[0] == cw[0], 5) or cw
+    wr2 = cw[3] if cw else (80, 580, 1080, 970)
     focus(hw)
     c = Clip(f'{IME}-shelf')
     time.sleep(0.8)
@@ -338,7 +359,7 @@ def scene_shelf():
         panel = [w_ for w_ in shelf if w_[2] == 'SakiyomiCopyShelfPanel'] or shelf
         x0, y0, x1, y1 = panel[0][3]
         c.ev('drag')
-        drag(x0 + 38, y0 + 101, 360, wr2[1] + 160, 1.4)
+        drag(x0 + int(38 * S), y0 + int(101 * S), 420, wr2[1] + 200, 1.4)
         time.sleep(1.5)
         shot(f'{IME}-shelf-after-drag')
     c.done(window=wr, window2=wr2, wins=[(t, cl, r) for _, t, cl, r in wins])
@@ -347,7 +368,7 @@ def scene_shelf():
 
 
 def scene_windows():
-    for mode in ('monthly_recap', 'config_dialog', 'welcome'):
+    for mode in ('config_dialog', 'welcome'):
         before = {x_[0] for x_ in windows()}
         subprocess.Popen([str(DIR / 'mozc_tool.exe'), f'--mode={mode}'])
         w = find(lambda w_: w_[0] not in before and w_[1] and w_[2] != 'Notepad', 20)
@@ -359,20 +380,40 @@ def scene_windows():
             time.sleep(1)
 
 
+def scene_recap():
+    for mode in ('monthly_recap',):
+        before = {x_[0] for x_ in windows()}
+        subprocess.Popen([str(DIR / 'mozc_tool.exe'), f'--mode={mode}'])
+        w = find(lambda w_: w_[0] not in before and w_[1] and w_[2] != 'Notepad', 20)
+        time.sleep(3)
+        if w:
+            shot(f'{IME}-{mode}', w[3], full=True)
+            c = Clip(f'{IME}-recap-window')
+            time.sleep(2)
+            c.done(window=w[3])
+            user32.PostMessageW(w[0], 0x0010, 0, 0)
+            time.sleep(1)
+
+
 def main():
     set_resolution(1920, 1080)
     time.sleep(2)
     notepad_style()
-    if IME == 'mio':
+    if IME in ('mio', 'recap'):
         install()
     languages()
     clean_desktop()
-    time.sleep(2)
+    import imageio_ffmpeg
+    dpi_aware_exe(imageio_ffmpeg.get_ffmpeg_exe())
+    say('scale', set_scale(SCALE), screen_size())
+    time.sleep(3)
     shot('desktop')
-    if IME != 'mio':
+    if IME == 'recap':
+        steps = [scene_warm, scene_memo, scene_recap]
+    elif IME != 'mio':
         steps = [scene_warm, scene_sentences]
     else:
-        steps = [scene_warm, scene_auto, scene_typo, scene_sentences, scene_memo,
+        steps = [scene_warm, scene_auto, scene_typo, scene_sentences,
                  scene_history, scene_shelf, scene_windows]
     for s in steps:
         try:
