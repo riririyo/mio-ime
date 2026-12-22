@@ -564,6 +564,14 @@ bool RenderTextCoverage(int size, int inner, absl::string_view text,
     // Integer offsets keep the glyph on the pixel grid (crisp strokes).
     const int dx = (size - ink_w) / 2 - min_x;
     const int dy = (size - ink_h) / 2 - min_y;
+    // Grayscale antialiasing can leave thin strokes without a single fully
+    // covered pixel (gray-blue text). Stretch so the strongest pixel is 255:
+    // the strokes are white, the edges stay smooth.
+    unsigned max_coverage = 0;
+    for (int i = 0; i < canvas * canvas; ++i) {
+      const uint8_t* p = bits + static_cast<size_t>(i) * 4;
+      max_coverage = std::max<unsigned>(max_coverage, std::max({p[0], p[1], p[2]}));
+    }
     for (int y = 0; y < size; ++y) {
       for (int x = 0; x < size; ++x) {
         const int sx = x - dx;
@@ -572,8 +580,9 @@ bool RenderTextCoverage(int size, int inner, absl::string_view text,
           continue;
         }
         const uint8_t* p = bits + (static_cast<size_t>(sy) * canvas + sx) * 4;
-        (*coverage)[static_cast<size_t>(y) * size + x] =
-            std::max({p[0], p[1], p[2]});
+        const unsigned c = std::max({p[0], p[1], p[2]});
+        (*coverage)[static_cast<size_t>(y) * size + x] = static_cast<uint8_t>(
+            std::min(255u, (c * 255u + max_coverage / 2) / max_coverage));
       }
     }
     return true;

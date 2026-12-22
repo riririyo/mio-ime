@@ -243,13 +243,17 @@ TEST_F(TextIconTest, CreateBadgeIcon) {
       EXPECT_EQ(edge.rgbRed, 47) << size;
       EXPECT_EQ(edge.rgbGreen, 91) << size;
       EXPECT_EQ(edge.rgbBlue, 234) << size;
-      // Some text pixels are white.
+      // Some text pixels are white, and no text pixel is on the antialiased
+      // edge of the square (the text is not clipped by it).
       bool has_white = false;
+      int light_on_edge = 0;
       for (const RGBQUAD& p : pixels) {
         has_white |= p.rgbReserved == 0xff && p.rgbRed == 0xff &&
                      p.rgbGreen == 0xff && p.rgbBlue == 0xff;
+        if (p.rgbRed > 47 + 40 && p.rgbReserved < 0xff) ++light_on_edge;
       }
       EXPECT_TRUE(has_white) << size;
+      EXPECT_EQ(light_on_edge, 0) << size;
     }
   }
 }

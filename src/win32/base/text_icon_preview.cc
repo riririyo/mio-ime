@@ -246,6 +246,65 @@ void FontProbe() {
               name == face ? "match" : "SUBSTITUTED");
 }
 
+// Numbers about each new mark (the MS Gothic used on Windows): the badge
+// box, the box of the text/shield pixels (lighter than the badge), how far it
+// is from the badge edge, and how many pixels are pure white.
+void PrintBadgeStats() {
+  const int badge_r = GetRValue(TextIcon::kBadgeColor);
+  for (const Mark& mark : kMarks) {
+    for (int size : kSizes) {
+      wil::unique_hicon icon(MakeIcon(true, mark, size, 0));
+      ICONINFO info = {};
+      if (!icon || !::GetIconInfo(icon.get(), &info)) {
+        std::printf("STAT FAILED\n");
+        continue;
+      }
+      wil::unique_hbitmap color(info.hbmColor);
+      wil::unique_hbitmap mask(info.hbmMask);
+      BITMAPINFO bmi = {};
+      bmi.bmiHeader.biSize = sizeof(bmi.bmiHeader);
+      bmi.bmiHeader.biWidth = size;
+      bmi.bmiHeader.biHeight = -size;
+      bmi.bmiHeader.biPlanes = 1;
+      bmi.bmiHeader.biBitCount = 32;
+      bmi.bmiHeader.biCompression = BI_RGB;
+      std::vector<RGBQUAD> px(static_cast<size_t>(size) * size);
+      wil::unique_hdc dc(::CreateCompatibleDC(nullptr));
+      ::GetDIBits(dc.get(), color.get(), 0, size, px.data(), &bmi,
+                  DIB_RGB_COLORS);
+      int bx0 = size, by0 = size, bx1 = -1, by1 = -1;
+      int ix0 = size, iy0 = size, ix1 = -1, iy1 = -1;
+      int white = 0, light_on_edge = 0, partial_alpha = 0;
+      for (int y = 0; y < size; ++y) {
+        for (int x = 0; x < size; ++x) {
+          const RGBQUAD& p = px[static_cast<size_t>(y) * size + x];
+          if (p.rgbReserved > 0) {
+            bx0 = std::min(bx0, x); bx1 = std::max(bx1, x);
+            by0 = std::min(by0, y); by1 = std::max(by1, y);
+          }
+          if (p.rgbReserved > 0 && p.rgbReserved < 255) ++partial_alpha;
+          if (p.rgbRed > badge_r + 40) {
+            ix0 = std::min(ix0, x); ix1 = std::max(ix1, x);
+            iy0 = std::min(iy0, y); iy1 = std::max(iy1, y);
+            if (p.rgbReserved < 255) ++light_on_edge;
+          }
+          if (p.rgbReserved == 255 && p.rgbRed == 255 && p.rgbGreen == 255 &&
+              p.rgbBlue == 255) {
+            ++white;
+          }
+        }
+      }
+      const int margin = std::min({ix0 - bx0, iy0 - by0, bx1 - ix1, by1 - iy1});
+      std::printf("STAT %s%s size=%d badge=(%d,%d)-(%d,%d) ink=(%d,%d)-(%d,%d) "
+                  "ink_size=%dx%d margin=%d white_px=%d light_px_on_edge=%d "
+                  "edge_alpha_px=%d\n",
+                  mark.text, mark.shield ? "+shield" : "", size, bx0, by0, bx1,
+                  by1, ix0, iy0, ix1, iy1, ix1 - ix0 + 1, iy1 - iy0 + 1,
+                  margin, white, light_on_edge, partial_alpha);
+    }
+  }
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -256,6 +315,7 @@ int main(int argc, char** argv) {
   const std::string dir = argv[1];
   FontProbe();
   AlphaProbe();
+  PrintBadgeStats();
 
   struct Background {
     const char* name;
