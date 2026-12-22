@@ -23,3 +23,8 @@ r16	kaigino{e}	会議の	ふつう
 r17	kinouwotuika{e}	機能を追加	同音
 r18	2026{e}	2026	数字
 r19	saiyop{s}{e}	採用|最優先	文字2つ
+r20	siryouwookuttekudasai{e}	資料を送ってください	学習の準備
+r20b	siryou{s}{e}	しりょう	資料を に変わらない
+r20c	siryou{e}	資料	ひらがなで1回確定しても漢字のまま
+r21	file{s}{e}	file	打ったとおりの英単語
+r21b	notion{s}{e}	notion|Notion	打ったとおりの英単語
