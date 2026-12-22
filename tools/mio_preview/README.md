@@ -14,7 +14,7 @@ The real settings window (real `config_dialog.cc` and `config.proto`, only the c
     apt-get install protobuf-compiler libprotobuf-dev qt6-tools-dev-tools
     settings/build.sh ./settings_preview
     ./settings_preview OUT [dark] [WxH]  # settings-NN: every page; full-NN: long pages whole
-    ./settings_preview --show [dark]
+    ./settings_preview --show [dark]     # MIO_PAGE=5 opens page 5, MIO_PASTE=1 the window for pasting, MIO_SWITCH=1 changes the theme
     ./settings_preview --save            # turns every switch once and prints the setting that was saved
 
     ./check_qt.sh                        # do the windows use a part of Qt that mio is shipped without? (needs clang)

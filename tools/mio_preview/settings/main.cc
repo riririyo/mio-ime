@@ -28,6 +28,7 @@
 #include "client/client_interface.h"
 #include "gui/config_dialog/config_dialog.h"
 #include "gui/config_dialog/mio_widgets.h"
+#include "gui/config_dialog/paste_learn_dialog.h"
 #include "../preview_palette.h"
 
 namespace mozc::client {
@@ -106,6 +107,16 @@ int main(int argc, char** argv) {
   auto* nav = d.findChild<QWidget*>("nav");
   d.resize(size.isValid() ? size : QSize(920, 680));  // the size on a usual screen
   d.show();
+  // MIO_PASTE: the small window behind 「文章を貼る…」.
+  if (getenv("MIO_PASTE")) {
+    d.hide();
+    mozc::gui::PasteLearnDialog p(nullptr);
+    if (show) _exit(p.exec());
+    p.show();
+    for (int k = 0; k < 6; ++k) QApplication::processEvents();
+    p.grab().save(QString("%1/paste%2.png").arg(out).arg(dark ? "-dark" : ""));
+    _exit(0);
+  }
   if (const char* page = getenv("MIO_PAGE")) nav->findChildren<QAbstractButton*>()[atoi(page) - 1]->click();
   // Prints what gets the focus, for walking through with Tab.
   if (getenv("MIO_FOCUS")) QObject::connect(&app, &QApplication::focusChanged, [](QWidget*, QWidget* w) {

@@ -2390,7 +2390,7 @@ Branch `sakiyomi-r17` (from `sakiyomi-r16-paco`).
 
 ## Windows redrawn (2026-12-22, branch wip/ui-redesign)
 
-One look for はじめに, 月末まとめ, モジレコ and the whole settings window, light and dark. Only the look, the words
+One look for はじめに, 月末まとめ, モジレコ, 前に書いた文章から覚える and the whole settings window, light and dark. Only the look, the words
 and the ways to use them changed: setting keys, file names and what is recorded are the same.
 
 - `gui/config_dialog/mio_style.*`: colors (light / dark from the palette), the style sheet, water lines, key caps,

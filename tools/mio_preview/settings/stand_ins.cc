@@ -30,7 +30,6 @@ void RendererStyleHandler::ApplyCandidateRubyFont(const std::string&, RendererSt
 #include "base/config_file_stream.h"
 #include "base/process.h"
 #include "gui/config_dialog/combobox_delegate.h"
-#include "gui/config_dialog/paste_learn_dialog.h"
 #include "config/roman_table_presets.h"
 #include "session/first_run_welcome.h"
 namespace mozc {
@@ -39,7 +38,6 @@ size_t Util::CharsLen(absl::string_view s) { size_t n = 0; for (unsigned char c 
 std::unique_ptr<std::istream> ConfigFileStream::Open(absl::string_view, std::ios_base::openmode) { return nullptr; }
 bool Process::OpenBrowser(absl::string_view) { return true; }
 bool Process::SpawnMozcProcess(absl::string_view, absl::string_view, size_t*) { return true; }
-namespace gui { void PasteLearnDialog::Run(QWidget*) {} }
 namespace session { bool FirstRunWelcome::MarkShown() { return true; } }
 namespace config {
 Config ConfigHandler::GetProductDefaultConfig() { return Config(); }
