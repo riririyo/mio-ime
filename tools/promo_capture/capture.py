@@ -55,7 +55,7 @@ def clean_desktop():
 def notepad_style():
     k = winreg.CreateKey(winreg.HKEY_CURRENT_USER, r'Software\Microsoft\Notepad')
     winreg.SetValueEx(k, 'lfFaceName', 0, winreg.REG_SZ, 'Yu Gothic UI')
-    winreg.SetValueEx(k, 'iPointSize', 0, winreg.REG_DWORD, 200)
+    winreg.SetValueEx(k, 'iPointSize', 0, winreg.REG_DWORD, 320)
     winreg.SetValueEx(k, 'StatusBar', 0, winreg.REG_DWORD, 0)
     winreg.SetValueEx(k, 'fWrap', 0, winreg.REG_DWORD, 1)
     winreg.SetValueEx(k, 'lfWeight', 0, winreg.REG_DWORD, 400)
@@ -320,12 +320,12 @@ def scene_shelf():
     subprocess.Popen([str(DIR / 'mozc_broker.exe'), '--mode=copy_shelf'])
     time.sleep(3)
     say('shelf host', user32.FindWindowW('SakiyomiCopyShelfHost', None))
-    hw, edit, wr, er = notepad(80, 90, 1000, 440, text)
+    hw, edit, wr, er = notepad(80, 90, 1250, 440, text)
     page = W / 'note.html'
     page.write_text('<!doctype html><meta charset=utf-8><title>メモ</title>'
                     '<style>html,body{margin:0;height:100%;background:#fff}'
                     'textarea{box-sizing:border-box;width:100%;height:100%;border:0;outline:0;'
-                    'padding:12px 14px;font:26px "Yu Gothic UI",sans-serif;color:#1d2125;resize:none}</style>'
+                    'padding:12px 14px;font:36px "Yu Gothic UI",sans-serif;color:#1d2125;resize:none}</style>'
                     '<textarea autofocus></textarea>', encoding='utf-8')
     chrome = r'C:\Program Files\Google\Chrome\Application\chrome.exe'
     before = {x_[0] for x_ in windows()}
@@ -336,10 +336,10 @@ def scene_shelf():
     say('chrome note', cw)
     time.sleep(2)
     if cw:
-        place(cw[0], 80, 580, 1000, 390)
+        place(cw[0], 80, 580, 1100, 390)
         time.sleep(0.5)
         cw = find(lambda w_: w_[0] == cw[0], 5) or cw
-    wr2 = cw[3] if cw else (80, 580, 1080, 970)
+    wr2 = cw[3] if cw else (80, 580, 1180, 970)
     focus(hw)
     c = Clip(f'{IME}-shelf')
     time.sleep(0.8)
