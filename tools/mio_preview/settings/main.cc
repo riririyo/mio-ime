@@ -101,6 +101,8 @@ int main(int argc, char** argv) {
     if (w == nullptr) return;
     std::fprintf(stderr, "focus: %s %s [%s]\n", w->metaObject()->className(), qPrintable(w->objectName()), qPrintable(w->accessibleName()));
   });
+  // MIO_SWITCH: the theme changes while the window is open.
+  if (getenv("MIO_SWITCH")) QTimer::singleShot(2500, [&] { PreviewPalette(&app, !dark); });
   // The stand-ins leave some of the clean-up at the end out: go without it.
   if (show) _exit(app.exec());
   if (save) {

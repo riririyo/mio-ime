@@ -10411,7 +10411,9 @@ void ConfigDialog::BuildShell() {
   }
   mio::SteadyScrollBar(rwy_scroll_);
   nav_->on_select = [this](int page) { ShowPage(page); };
-  mio::FollowTheme(shell, [shell]() {
+  // Watched at the window: a widget below it hears of a new palette late or
+  // not at all once it has a style sheet of its own.
+  mio::FollowTheme(this, [shell]() {
     shell->setStyleSheet(mio::WindowStyle());
   });
   nav_->Select(0);
