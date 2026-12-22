@@ -1341,6 +1341,12 @@ bool EngineConverter::EvaluateExternalConversionSegments(
       conversion_request, segments, evaluated_segments);
 }
 
+std::optional<ConversionPath> EngineConverter::BestPath(
+    absl::string_view key) const {
+  if (!converter_) return std::nullopt;
+  return converter_->BestPath(key);
+}
+
 void EngineConverter::LookupUserDictionaryPrefixEntries(
     absl::string_view key,
     std::vector<UserDictionaryLookupResult>* results) const {

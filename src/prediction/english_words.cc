@@ -152,7 +152,8 @@ int EnglishLexicon::WordCost(absl::string_view word) {
                    : size <= 20 ? 8500
                    : size <= 35 ? 9500
                    : size <= 40 ? 10500
-                                : 11000;
+                   : size <= 55 ? 11000
+                                : 11500;
   // Very short words are easily something else.
   return word.size() <= 2 ? cost + 1500 : word.size() == 3 ? cost + 500 : cost;
 }

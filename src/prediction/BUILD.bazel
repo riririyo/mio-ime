@@ -801,10 +801,28 @@ mozc_cc_library(
     hdrs = ["typo_search.h"],
     visibility = [
         "//evaluation/sakiyomi:__pkg__",
+        "//rewriter:__pkg__",
         "//session:__pkg__",
     ],
     deps = [
         "//base:embedded_file",
+        "//composer:table",
+        "@com_google_absl//absl/strings",
+    ],
+)
+
+mozc_cc_library(
+    name = "typo_answer",
+    srcs = ["typo_answer.cc"],
+    hdrs = ["typo_answer.h"],
+    visibility = [
+        "//evaluation/sakiyomi:__pkg__",
+        "//rewriter:__pkg__",
+        "//session:__pkg__",
+    ],
+    deps = [
+        ":english_words",
+        ":typo_search",
         "//composer:table",
         "@com_google_absl//absl/strings",
     ],
@@ -1224,12 +1242,12 @@ mozc_cc_library(
     name = "personal_memory",
     srcs = [
         "personal_memory.cc",
-        "//data/continuation:english_words.inc",
-        "//data/continuation:typo_words.inc",
     ],
     hdrs = ["personal_memory.h"],
     visibility = ["//:__subpackages__"],
     deps = [
+        ":english_words",
+        ":typo_search",
         "//base:clock",
         "//base:file_util",
         "//base:system_util",

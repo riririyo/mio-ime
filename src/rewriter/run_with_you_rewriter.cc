@@ -39,6 +39,7 @@
 #include <utility>
 #include <vector>
 
+#include "absl/strings/match.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/string_view.h"
 #include "absl/time/time.h"
@@ -51,6 +52,8 @@
 #include "prediction/topic_clusters.h"
 #include "prediction/topic_context.h"
 #include "prediction/topic_memory.h"
+#include "prediction/typo_answer.h"
+#include "prediction/typo_search.h"
 #include "protocol/commands.pb.h"
 #include "protocol/config.pb.h"
 #include "request/conversion_request.h"
@@ -153,6 +156,36 @@ bool NativeTopOf(absl::string_view app, absl::string_view key,
   if (it == NativeTops().end()) return false;
   *value = it->second;
   return true;
+}
+
+// Puts the Japanese of letters into the list (not learned: the key is the
+// letters).
+void PutJapanese(const std::string& value, size_t index, Segment* segment) {
+  for (size_t i = 0; i < segment->candidates_size(); ++i) {
+    if (segment->candidate(i).value == value) {
+      if (i > index) {
+        segment->move_candidate(static_cast<int>(i), static_cast<int>(index));
+      }
+      return;
+    }
+  }
+  index = std::min(index, segment->candidates_size());
+  converter::Candidate* inserted =
+      segment->insert_candidate(static_cast<int>(index));
+  if (inserted == nullptr) return;
+  const converter::Candidate& base = segment->candidate(index == 0 ? 1 : 0);
+  inserted->key = segment->key();
+  inserted->content_key = segment->key();
+  inserted->value = value;
+  inserted->content_value = value;
+  inserted->lid = base.lid;
+  inserted->rid = base.rid;
+  inserted->cost = base.cost;
+  inserted->wcost = base.wcost;
+  inserted->structure_cost = base.structure_cost;
+  inserted->attributes |= converter::Attribute::NO_LEARNING |
+                          converter::Attribute::NO_VARIANTS_EXPANSION |
+                          converter::Attribute::NO_MODIFICATION;
 }
 
 // Moves the candidate whose value is `value` to the top. Meta candidates
@@ -759,32 +792,51 @@ bool RunWithYouRewriter::Rewrite(const ConversionRequest& request,
       (request.request_type() == ConversionRequest::CONVERSION ||
        request.request_type() == ConversionRequest::SUGGESTION)) {
     const std::string raw = request.composer().GetRawString();
-    if (raw.size() >= 4 && raw.size() <= 24) {
+    if (raw.size() >= 2 && raw.size() <= 90) {
       const std::string app =
           AppTone::NormalizeExeName(request.context().application_exe_name());
       TypoLearned::MaybeLoadFile();
       TypoRequest typo;
       typo.raw = raw;
-      typo.has_leftover = HasAsciiLetter(segment->key());
-      typo.preceding = std::string(request.context().preceding_text());
-      if (typo.preceding.size() > 300) {
-        typo.preceding = typo.preceding.substr(typo.preceding.size() - 300);
+      // What the user corrected before, then what the search at Space found.
+      std::vector<std::string> found;
+      std::string japanese;  // of letters typed in the alphanumeric mode
+      for (TypoSuggestion& s :
+           prediction::SuggestTypos(typo, TypoLearned::Global())) {
+        found.push_back(std::move(s.value));
       }
-      for (const auto& [word, weight] :
-           TopicMemory::Global().Topics(NowSeconds(), kMaxTopicWords, app)) {
-        typo.topic_words.push_back(word);
+      if (request.request_type() == ConversionRequest::CONVERSION) {
+        for (prediction::TypoAnswer& answer :
+             prediction::LastTypoAnswers::Get(raw)) {
+          if (answer.kind == prediction::SlipKind::kJapanese) {
+            japanese = std::move(answer.value);
+          } else if (answer.kind != prediction::SlipKind::kEnglish) {
+            found.push_back(std::move(answer.value));
+          }
+        }
       }
-      const std::vector<TypoSuggestion> found =
-          prediction::SuggestTypos(typo, TypoLearned::Global());
       // Every typed word is remembered (RAM, 180 s, per application): the slip
       // is often a plain kana word (つぺっく) that never shows a leftover
       // letter, and it is only learned if the next commit is a near miss.
-      NoteRecentRaw(app, raw, NowSeconds());
+      if (raw.size() >= 4 && raw.size() <= 24) {
+        NoteRecentRaw(app, raw, NowSeconds());
+      }
       size_t index = 1;
-      for (const TypoSuggestion& t : found) {
+      if (!japanese.empty()) {
+        // Space was pressed to convert: not the letters again, unless they
+        // are an English word.
+        std::string lower = raw;
+        for (char& c : lower) {
+          if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+        }
+        PutJapanese(japanese, prediction::EnglishWords::IsWord(lower) ? 1 : 0,
+                    segment);
+        changed = true;
+      }
+      for (const std::string& value : found) {
         bool present = false;
         for (size_t i = 0; i < segment->candidates_size(); ++i) {
-          if (segment->candidate(i).value == t.value) present = true;
+          if (segment->candidate(i).value == value) present = true;
         }
         if (present) continue;
         converter::Candidate* inserted = segment->insert_candidate(
@@ -793,8 +845,8 @@ bool RunWithYouRewriter::Rewrite(const ConversionRequest& request,
         const converter::Candidate& base = segment->candidate(0);
         inserted->key = segment->key();
         inserted->content_key = segment->key();
-        inserted->value = t.value;
-        inserted->content_value = t.value;
+        inserted->value = value;
+        inserted->content_value = value;
         inserted->lid = base.lid;
         inserted->rid = base.rid;
         inserted->cost = base.cost;
@@ -864,7 +916,11 @@ bool RunWithYouRewriter::Rewrite(const ConversionRequest& request,
       }
     }
     if (present) continue;
-    const int index = c.top ? top_index : after_index;
+    const int index =
+        c.top ? top_index
+              : static_cast<int>(std::min<size_t>(
+                    std::max<size_t>(after_index, c.index),
+                    segment->candidates_size()));
     converter::Candidate* inserted = segment->insert_candidate(index);
     if (inserted == nullptr) continue;
     const converter::Candidate& base = segment->candidate(c.top ? index + 1 : 0);
@@ -893,8 +949,19 @@ bool RunWithYouRewriter::Rewrite(const ConversionRequest& request,
 }
 
 namespace {
+// True when `typed` is only the beginning of `typing` or of something else
+// that was typed after it.
+bool OnTheWay(absl::string_view typed, absl::string_view typing,
+              const std::vector<RecentRaw>& recent, absl::string_view raw) {
+  if (absl::StartsWith(typing, typed)) return true;
+  for (const RecentRaw& r : recent) {
+    if (r.raw.size() > raw.size() && absl::StartsWith(r.raw, raw)) return true;
+  }
+  return false;
+}
+
 // The user retyped a slip: pair the recent mistyped romaji with the word that
-// was committed (only words of the built-in list, only a near miss).
+// was committed (only a near miss of it).
 void LearnTypos(const ConversionRequest& request, const Segments& segments) {
   const std::string app =
       AppTone::NormalizeExeName(request.context().application_exe_name());
@@ -911,7 +978,7 @@ void LearnTypos(const ConversionRequest& request, const Segments& segments) {
   for (const Segment& segment : segments.conversion_segments()) {
     if (segment.candidates_size() == 0) continue;
     const std::string& value = segment.candidate(0).value;
-    std::vector<std::string> typings = prediction::TypoRomajiOf(value);
+    std::vector<std::string> typings;
     // Any committed word: its reading as romaji is what the slip is compared
     // with (スペック <- つぺっく). Only readings of 3+ kana, nothing else.
     if (segment.candidate(0).key.empty() ? segment.key().size() >= 9
@@ -934,6 +1001,9 @@ void LearnTypos(const ConversionRequest& request, const Segments& segments) {
           break;
         }
         if (cost > limit) continue;
+        // On the way to the word, not a slip: utiyasu of utiyasui, and the
+        // same letters of a mistyped word that went on.
+        if (OnTheWay(typed, typing, recent, r.raw)) break;
         if (TypoLearned::Global().Record(r.raw, value) &&
             request.config().run_with_you_learn_notice()) {
           SetNotice("「" + r.raw + "」は「" + value + "」の打ち間違いだと覚えました");
@@ -1039,11 +1109,16 @@ void RunWithYouRewriter::Finish(const ConversionRequest& request,
     // Learn only a change the user made: the converter's own first choice
     // for this reading was something else.
     std::string native_top;
-    if (!NativeTopOf(app, key, &native_top) || native_top == chosen.value) {
+    if (!NativeTopOf(app, key, &native_top)) continue;
+    if (native_top == chosen.value) {
+      // Back to the converter's own choice: an earlier habit is over.
+      memory.Forget(app, key, chosen.value);
       continue;
     }
-    const bool strong = (chosen.attributes & converter::Attribute::RERANKED) ||
-                        chosen.value == key;
+    // Picked from the list. The plain reading also comes from Space alone, so
+    // it takes two times.
+    const bool strong = (chosen.attributes & converter::Attribute::RERANKED) &&
+                        chosen.value != key;
     if (memory.Record(app, key, chosen.value, strong, now) &&
         config.run_with_you_learn_notice()) {
       SetNotice(AppNameForNotice(app) + " では、「" + key + "」を「" +

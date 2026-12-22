@@ -320,6 +320,12 @@ class EngineConverterInterface {
     return false;
   }
 
+  // The cheapest conversion of `key` by the dictionary alone. Changes nothing
+  // here (see ConverterInterface::BestPath).
+  virtual std::optional<ConversionPath> BestPath(absl::string_view key) const {
+    return std::nullopt;
+  }
+
   // Fix the suggestion candidate.  True is returned if the selected
   // candidate is successfully committed.
   virtual bool CommitSuggestionByIndex(size_t index,

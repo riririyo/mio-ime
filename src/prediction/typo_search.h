@@ -64,7 +64,8 @@ struct TypoPath {
 using TypoCostFn =
     std::function<std::optional<TypoPath>(absl::string_view kana)>;
 
-// kEnglish is no slip: (a part of) the letters is an English word.
+// No slips: kEnglish, (a part of) the letters is an English word; kJapanese,
+// the letters typed in the alphanumeric mode are Japanese.
 enum class SlipKind {
   kSwap,
   kExtra,
@@ -72,7 +73,8 @@ enum class SlipKind {
   kNear,
   kVowel,
   kDouble,
-  kEnglish
+  kEnglish,
+  kJapanese
 };
 const char* SlipKindName(SlipKind kind);
 

@@ -6,9 +6,8 @@
 
 SCOWL (http://wordlist.aspell.net, Copyright 2000-2016 Kevin Atkinson, see
 THIRD_PARTY_NOTICES.md) sorts words by how common they are: size 10 is the most
-common. Sizes up to 55 are used, plus the computer words that this project
-already had (src/data/continuation/english_words.inc). One "word size" line
-each, sorted by word, lower case, letters only.
+common. Sizes up to 60 are used. One "word size" line each, sorted by word,
+lower case, letters only.
 
 Names written in Latin letters (YouTube, iPhone) are not in SCOWL. They come
 from the dictionary that mio ships (Mozc, SudachiDict and the other sources in
@@ -26,7 +25,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "..", "..", "src", "data")
-SIZES = (10, 20, 35, 40, 50, 55)
+SIZES = (10, 20, 35, 40, 50, 55, 60)
 
 
 LETTERS = {
@@ -67,10 +66,6 @@ def main():
           word = word.lower()
           if re.fullmatch("[a-z]{2,16}", word):
             words.setdefault(word, size)
-  with open(os.path.join(DATA, "continuation", "english_words.inc"),
-            encoding="utf-8") as f:
-    for word in re.findall(r'\{"([a-z]+)", \d\}', f.read()):
-      words.setdefault(word, 35)
   lines = ["%s %d\n" % (word, size) for word, size in words.items()]
   if len(sys.argv) > 2:
     for word, (size, value) in names(sys.argv[2], words).items():

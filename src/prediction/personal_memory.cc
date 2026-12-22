@@ -51,6 +51,8 @@
 #include "base/file_util.h"
 #include "base/system_util.h"
 #include "base/util.h"
+#include "prediction/english_words.h"
+#include "prediction/typo_search.h"
 
 namespace mozc::prediction {
 namespace {
@@ -61,22 +63,6 @@ constexpr absl::string_view kAppMemoryFile = "app_conversion_memory.tsv";
 constexpr absl::string_view kMyInfoFile = "my_info.tsv";
 constexpr absl::string_view kNumberFile = "number_style_learned.tsv";
 constexpr absl::string_view kTypoFile = "typo_learned.tsv";
-
-struct EnglishRow {
-  const char* word;
-  int dev;
-};
-constexpr EnglishRow kEnglish[] = {
-#include "data/continuation/english_words.inc"
-};
-
-struct TypoRow {
-  const char* romaji;
-  const char* value;
-};
-constexpr TypoRow kTypoWords[] = {
-#include "data/continuation/typo_words.inc"
-};
 
 constexpr absl::string_view kDevApps[] = {
     "code.exe",     "cursor.exe",     "devenv.exe",   "idea64.exe",
@@ -307,6 +293,23 @@ bool AppConversionMemory::Record(absl::string_view app, absl::string_view key,
   // Newly applicable: crossed the threshold with this choice. Repeating an
   // already learned choice returns false (no second notice).
   return before < kApplyThreshold && vit->second.count >= kApplyThreshold;
+}
+
+void AppConversionMemory::Forget(absl::string_view app, absl::string_view key,
+                                 absl::string_view value) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  const auto it = rows_.find(Key{std::string(app), std::string(key)});
+  if (it == rows_.end()) return;
+  for (auto i = it->second.begin(); i != it->second.end();) {
+    if (i->first == value) {
+      ++i;
+      continue;
+    }
+    i = it->second.erase(i);
+    --total_;
+    dirty_ = true;
+  }
+  if (it->second.empty()) rows_.erase(it);
 }
 
 std::string AppConversionMemory::Preferred(absl::string_view app,
@@ -610,30 +613,9 @@ std::string CopyHistory::RecentItem(int64_t now,
 
 // ---- EnglishWords ----
 
-namespace {
-const EnglishRow* FindEnglish(absl::string_view word) {
-  const EnglishRow* begin = std::begin(kEnglish);
-  const EnglishRow* end = std::end(kEnglish);
-  const EnglishRow* it = std::lower_bound(
-      begin, end, word, [](const EnglishRow& row, absl::string_view w) {
-        return absl::string_view(row.word) < w;
-      });
-  if (it != end && absl::string_view(it->word) == word) return it;
-  return nullptr;
-}
-}  // namespace
-
 // static
 bool EnglishWords::IsWord(absl::string_view word) {
-  const EnglishRow* row = FindEnglish(word);
-  if (row == nullptr) return false;
-  return word.size() >= 4 || (row->dev != 0 && word.size() >= 3);
-}
-
-// static
-bool EnglishWords::IsDevWord(absl::string_view word) {
-  const EnglishRow* row = FindEnglish(word);
-  return row != nullptr && row->dev != 0;
+  return word.size() >= 3 && EnglishLexicon::Size(word) > 0;
 }
 
 // static
@@ -643,9 +625,6 @@ bool EnglishWords::IsDevApp(absl::string_view normalized_exe_name) {
   }
   return false;
 }
-
-// static
-size_t EnglishWords::Size() { return std::size(kEnglish); }
 
 // ---- extra candidates ----
 
@@ -713,24 +692,30 @@ std::vector<ExtraCandidate> ComputeExtraCandidates(const ExtraRequest& request,
       if (IsAsciiUpper(c)) c = static_cast<char>(c - 'A' + 'a');
     }
     if (shape_ok && EnglishWords::IsWord(lower)) {
-      bool dev = EnglishWords::IsDevWord(lower) ||
-                 EnglishWords::IsDevApp(request.app);
-      if (!dev) {
-        for (const std::string& word : request.topic_words) {
-          std::string w = word;
-          for (char& c : w) {
-            if (IsAsciiUpper(c)) c = static_cast<char>(c - 'A' + 'a');
-          }
-          if (IsAsciiOnly(w) && EnglishWords::IsDevWord(w)) {
-            dev = true;
-            break;
-          }
+      bool in_topic = false;
+      for (const std::string& word : request.topic_words) {
+        std::string w = word;
+        for (char& c : w) {
+          if (IsAsciiUpper(c)) c = static_cast<char>(c - 'A' + 'a');
         }
+        in_topic = in_topic || w == lower;
       }
+      bool leftover = false;
+      for (const char c : request.key) {
+        leftover = leftover || static_cast<unsigned char>(c) < 0x80;
+      }
+      const int cost = EnglishLexicon::WordCost(lower);
+      const int kana_cost = KanaCost(request.key);
       ExtraCandidate c;
-      c.value = request.raw;
+      c.value = lower == request.raw ? EnglishLexicon::Written(lower)
+                                     : request.raw;
       c.description = "英単語";
-      c.top = dev;
+      // Letters left over are no Japanese.
+      constexpr int kTopicBonus = 3000;
+      c.top = leftover || (in_topic && cost < kana_cost + kTopicBonus) ||
+              (EnglishWords::IsDevApp(request.app) && cost < kana_cost);
+      // An ordinary Japanese reading keeps its first candidates.
+      if (cost > kana_cost) c.index = 3;
       out.push_back(std::move(c));
     }
   }
@@ -1013,21 +998,6 @@ bool ReplaceAll(std::string* text, absl::string_view from, absl::string_view to)
   return any;
 }
 
-struct NormalizedTypo {
-  std::string typing;
-  const char* value;
-};
-const std::vector<NormalizedTypo>& NormalizedLexicon() {
-  static const std::vector<NormalizedTypo>* v = [] {
-    auto* out = new std::vector<NormalizedTypo>();
-    for (const TypoRow& row : kTypoWords) {
-      out->push_back({NormalizeRomaji(row.romaji), row.value});
-    }
-    return out;
-  }();
-  return *v;
-}
-
 bool IsLowerAlpha(absl::string_view s) {
   if (s.empty()) return false;
   for (char c : s) {
@@ -1170,19 +1140,11 @@ int TypoDistance(absl::string_view typed, absl::string_view word, int limit) {
   return d[n][m];
 }
 
-std::vector<std::string> TypoRomajiOf(absl::string_view value) {
-  std::vector<std::string> out;
-  for (const NormalizedTypo& row : NormalizedLexicon()) {
-    if (absl::string_view(row.value) == value) out.push_back(row.typing);
-  }
-  return out;
-}
-
 bool TypoLearned::Record(absl::string_view typed, absl::string_view value) {
   const std::string key = NormalizeRomaji(typed);
   if (!IsLowerAlpha(key) || key.size() < 3 || key.size() > 24) return false;
   // Any word the user committed after the slip (the rewriter only calls this
-  // for a near miss of the committed reading), not only the built-in list.
+  // for a near miss of the committed reading).
   if (value.empty() || value.size() > 96 ||
       value.find_first_of("\t\r\n") != absl::string_view::npos) {
     return false;
@@ -1225,7 +1187,7 @@ std::string TypoLearned::Serialize() const {
   std::lock_guard<std::mutex> lock(mutex_);
   std::string out =
       "# sakiyomi: typing slips you corrected (typed romaji, word, times).\n"
-      "# Only words of the built-in list are kept. Delete this file to forget.\n";
+      "# Delete this file to forget.\n";
   for (const auto& [key, values] : pairs_) {
     for (const auto& [value, count] : values) {
       absl::StrAppend(&out, key, "\t", value, "\t", count, "\n");
@@ -1241,15 +1203,10 @@ size_t TypoLearned::Load(absl::string_view tsv) {
   ForEachLine(tsv, [&](absl::string_view line) {
     const auto f = SplitTabs(line);
     int64_t count = 0;
-    if (f.size() != 3 || !IsLowerAlpha(f[0]) || !ParseInt(f[2], &count) ||
-        count < 1 || count > 99 || pairs_.size() >= kMaxPairs) {
+    if (f.size() != 3 || !IsLowerAlpha(f[0]) || f[1].empty() ||
+        f[1].size() > 96 || !ParseInt(f[2], &count) || count < 1 || count > 99 || pairs_.size() >= kMaxPairs) {
       return;
     }
-    bool known = false;
-    for (const TypoRow& row : kTypoWords) {
-      if (absl::string_view(row.value) == f[1]) known = true;
-    }
-    if (!known) return;
     pairs_[std::string(f[0])][std::string(f[1])] = static_cast<int>(count);
     ++n;
   });
@@ -1321,58 +1278,12 @@ std::vector<TypoSuggestion> SuggestTypos(const TypoRequest& request,
   for (char c : request.raw) {
     lower += (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c;
   }
-  if (!IsLowerAlpha(lower) || lower.size() < 4 || lower.size() > 24 ||
-      request.max_results == 0) {
-    return out;
+  if (!IsLowerAlpha(lower) || lower.size() < 3) return out;
+  for (std::string& value : learned.Lookup(lower)) {
+    if (out.size() >= request.max_results) break;
+    if (TypoFix::IsRejected({lower, value})) continue;
+    out.push_back({std::move(value), 0, true});
   }
-  const std::string typed = NormalizeRomaji(lower);
-  const auto add = [&](const std::string& value, int cost, bool is_learned) {
-    for (const TypoSuggestion& s : out) {
-      if (s.value == value) return;
-    }
-    out.push_back({value, cost, is_learned});
-  };
-  // 1. What the user corrected before.
-  for (const std::string& value : learned.Lookup(typed)) add(value, 0, true);
-
-  // 2. The lexicon: one slip for short typings, two from 5 letters on.
-  const int limit = typed.size() >= 5 ? 4 : 2;
-  struct Hit {
-    int cost;
-    size_t order;
-    const char* value;
-  };
-  std::vector<Hit> hits;
-  const std::vector<NormalizedTypo>& lexicon = NormalizedLexicon();
-  for (size_t i = 0; i < lexicon.size(); ++i) {
-    const int cost = TypoDistance(typed, lexicon[i].typing, limit);
-    if (cost == 0 || cost > limit) continue;  // 0: typed correctly
-    hits.push_back({cost, i, lexicon[i].value});
-  }
-  // A correct typing of some word means nothing was mistyped.
-  for (const NormalizedTypo& row : lexicon) {
-    if (row.typing == typed && out.empty()) return out;
-  }
-  std::sort(hits.begin(), hits.end(), [&](const Hit& a, const Hit& b) {
-    if (a.cost != b.cost) return a.cost < b.cost;
-    return a.order < b.order;
-  });
-  for (const Hit& hit : hits) {
-    const std::string value = hit.value;
-    bool in_context = request.preceding.find(value) != std::string::npos;
-    for (const std::string& topic : request.topic_words) {
-      if (topic == value) in_context = true;
-    }
-    if (!request.has_leftover && !in_context) continue;
-    add(value, hit.cost, false);
-  }
-  // Learned pairs first, then by cost; at most `max_results`.
-  std::stable_sort(out.begin(), out.end(),
-                   [](const TypoSuggestion& a, const TypoSuggestion& b) {
-                     if (a.learned != b.learned) return a.learned;
-                     return a.cost < b.cost;
-                   });
-  if (out.size() > request.max_results) out.resize(request.max_results);
   return out;
 }
 

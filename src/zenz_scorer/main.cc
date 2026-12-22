@@ -24,6 +24,7 @@
 #include <thread>
 #include <vector>
 
+#include "zenz/zenz_score_prompt.h"
 #include "zenz/zenz_wire_protocol.h"
 #include "zenz_scorer/synchronous_io_deadline.h"
 
@@ -1144,15 +1145,15 @@ bool LaunchLlamaServer(const Options& options,
   return true;
 }
 
-bool HttpPostCompletion(
+// Posts one body to /completion; `*response_body` is what came back.
+bool HttpPostBody(
     const Options& options,
     int port,
-    const std::string& prompt,
+    const std::string& body,
     uint32_t timeout_msec,
-    uint32_t max_output_chars,
-    std::string* value,
+    std::string* response_body_out,
     std::string* debug) {
-  value->clear();
+  response_body_out->clear();
   debug->clear();
 
   HINTERNET session = WinHttpOpen(
@@ -1197,47 +1198,6 @@ bool HttpPostCompletion(
     *debug = "winhttp_open_request_failed";
     return false;
   }
-
-  const int requested_n_predict =
-      max_output_chars > 0 ? static_cast<int>(max_output_chars)
-                          : options.n_predict;
-  const int n_predict =
-      std::max(4, std::min(options.n_predict, requested_n_predict));
-
-  std::string body;
-  body += "{";
-  body += "\"prompt\":\"";
-  body += JsonEscapeUtf8(prompt);
-  body += "\",";
-  body += "\"n_predict\":";
-  body += std::to_string(n_predict);
-  body += ",";
-  body += "\"temperature\":0.0,";
-  body += "\"top_k\":1,";
-  body += "\"top_p\":1.0,";
-  body += "\"stream\":false,";
-  body += "\"cache_prompt\":true,";
-  body += "\"stop\":["
-          "\"\\uee00\","
-          "\"\\uee01\","
-          "\"\\uee02\","
-          "\"\\uee03\","
-          "\"\\uee04\","
-          "\"\\uee05\","
-          "\"\\uee06\","
-          "\"\\uee07\","
-          "\"\\uee08\","
-          "\"\\uee09\","
-          "\"\\uee0a\","
-          "\"\\uee0b\","
-          "\"\\uee0c\","
-          "\"\\uee0d\","
-          "\"\\uee0e\","
-          "\"\\uee0f\","
-          "\"\\n\","
-          "\"\\r\""
-          "]";
-  body += "}";
 
   std::wstring headers = L"Content-Type: application/json; charset=utf-8\r\n";
   headers += L"Authorization: Bearer ";
@@ -1316,6 +1276,109 @@ bool HttpPostCompletion(
   WinHttpCloseHandle(request);
   WinHttpCloseHandle(connect);
   WinHttpCloseHandle(session);
+
+  *response_body_out = std::move(response_body);
+  *debug = "ok";
+  return true;
+}
+
+bool HttpPostScores(
+    const Options& options,
+    int port,
+    const std::string& prompt,
+    uint32_t timeout_msec,
+    std::string* value,
+    std::string* debug) {
+  std::vector<mozc::zenz::ZenzScoreItem> items;
+  if (!mozc::zenz::ParseZenzScorePrompt(prompt, &items)) {
+    *debug = "bad_score_prompt";
+    return false;
+  }
+  const DWORD start = GetTickCount();
+  size_t lines = 0;
+  for (const mozc::zenz::ZenzScoreItem& item : items) {
+    const DWORD elapsed = GetTickCount() - start;
+    if (elapsed >= timeout_msec) {
+      *debug = "score_timeout";
+      return lines >= mozc::zenz::kZenzScoreMinLines;
+    }
+    std::string json;
+    if (!HttpPostBody(options, port, mozc::zenz::BuildZenzScoreJsonBody(item),
+                      timeout_msec - elapsed, &json, debug)) {
+      return lines >= mozc::zenz::kZenzScoreMinLines;
+    }
+    const std::string line = mozc::zenz::ZenzScoreLineFromJson(json, item);
+    if (line.empty()) {
+      *debug = "score_not_found";
+      return false;
+    }
+    if (!value->empty()) *value += '\n';
+    *value += line;
+    ++lines;
+  }
+  return true;
+}
+
+bool HttpPostCompletion(
+    const Options& options,
+    int port,
+    const std::string& prompt,
+    uint32_t timeout_msec,
+    uint32_t max_output_chars,
+    std::string* value,
+    std::string* debug) {
+  value->clear();
+  debug->clear();
+  if (mozc::zenz::IsZenzScorePrompt(prompt)) {
+    return HttpPostScores(options, port, prompt, timeout_msec, value, debug);
+  }
+
+  const int requested_n_predict =
+      max_output_chars > 0 ? static_cast<int>(max_output_chars)
+                          : options.n_predict;
+  const int n_predict =
+      std::max(4, std::min(options.n_predict, requested_n_predict));
+
+  std::string body;
+  body += "{";
+  body += "\"prompt\":\"";
+  body += JsonEscapeUtf8(prompt);
+  body += "\",";
+  body += "\"n_predict\":";
+  body += std::to_string(n_predict);
+  body += ",";
+  body += "\"temperature\":0.0,";
+  body += "\"top_k\":1,";
+  body += "\"top_p\":1.0,";
+  body += "\"stream\":false,";
+  body += "\"cache_prompt\":true,";
+  body += "\"stop\":["
+          "\"\\uee00\","
+          "\"\\uee01\","
+          "\"\\uee02\","
+          "\"\\uee03\","
+          "\"\\uee04\","
+          "\"\\uee05\","
+          "\"\\uee06\","
+          "\"\\uee07\","
+          "\"\\uee08\","
+          "\"\\uee09\","
+          "\"\\uee0a\","
+          "\"\\uee0b\","
+          "\"\\uee0c\","
+          "\"\\uee0d\","
+          "\"\\uee0e\","
+          "\"\\uee0f\","
+          "\"\\n\","
+          "\"\\r\""
+          "]";
+  body += "}";
+
+  std::string response_body;
+  if (!HttpPostBody(options, port, body, timeout_msec, &response_body,
+                    debug)) {
+    return false;
+  }
 
   std::string content;
   if (!ExtractJsonStringField(response_body, "content", &content)) {

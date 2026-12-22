@@ -70,6 +70,9 @@ class AppConversionMemory {
   // (it was not applied before): the moment to tell the user "learned".
   bool Record(absl::string_view app, absl::string_view key,
               absl::string_view value, bool strong, int64_t now);
+  // Drops what was remembered for `key` except `value`.
+  void Forget(absl::string_view app, absl::string_view key,
+              absl::string_view value);
   // The value to put first for `key` in `app`, or "" when nothing is
   // remembered strongly enough.
   std::string Preferred(absl::string_view app, absl::string_view key) const;
@@ -170,14 +173,10 @@ class CopyHistory {
 // English words (data/continuation/english_words.inc).
 class EnglishWords {
  public:
-  // True for a lower case word of the list with at least 4 letters (3 for
-  // programming words).
+  // True for a lower case word of the English list with 3 letters or more.
   static bool IsWord(absl::string_view word);
-  // True for programming / IT words.
-  static bool IsDevWord(absl::string_view word);
   // True for editors, terminals and other developer tools ("code.exe").
   static bool IsDevApp(absl::string_view normalized_exe_name);
-  static size_t Size();
 };
 
 // The extra candidates for one reading (what the rewriter inserts).
@@ -198,6 +197,8 @@ struct ExtraCandidate {
   // True when it should come before the native top candidate (an English word
   // while the user is writing code); otherwise it follows the top one.
   bool top = false;
+  // The place in the list when it is not on top.
+  size_t index = 1;
 };
 
 // The readings that open the copy history.
@@ -285,15 +286,11 @@ struct TypoSuggestion {
 // Returns a value greater than `limit` when it exceeds it.
 int TypoDistance(absl::string_view typed, absl::string_view word, int limit);
 
-// Typings (normalized) of the lexicon entries whose surface is `value`.
-std::vector<std::string> TypoRomajiOf(absl::string_view value);
-
 // Pairs (typed romaji -> surface) learned from the user's own corrections.
 class TypoLearned {
  public:
   static constexpr size_t kMaxPairs = 500;
   // True the first time a pair is seen (the moment to tell the user).
-  // Only surfaces of the built-in lexicon are accepted.
   bool Record(absl::string_view typed, absl::string_view value);
   std::vector<std::string> Lookup(absl::string_view typed) const;
   size_t size() const;
@@ -313,16 +310,12 @@ class TypoLearned {
 };
 
 struct TypoRequest {
-  std::string raw;            // typed romaji (any case)
-  bool has_leftover = false;  // the reading still has Latin letters in it
-  std::string preceding;      // text before the cursor
-  std::vector<std::string> topic_words;
+  std::string raw;  // typed romaji (any case)
   size_t max_results = 2;
 };
 
-// At most `max_results` words that `raw` could have been meant as. Without a
-// leftover Latin letter or a learned pair a word is only offered when the
-// context (the text before, the topic) already contains it.
+// At most `max_results` words that the user corrected this very typing to
+// before (and did not take back).
 std::vector<TypoSuggestion> SuggestTypos(const TypoRequest& request,
                                          const TypoLearned& learned);
 

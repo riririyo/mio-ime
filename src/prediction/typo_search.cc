@@ -103,6 +103,7 @@ int Penalty(SlipKind kind) {
     case SlipKind::kVowel:
       return 3000;
     case SlipKind::kEnglish:
+    case SlipKind::kJapanese:
       return 0;
   }
   return 4000;
@@ -126,6 +127,8 @@ const char* SlipKindName(SlipKind kind) {
       return "double";
     case SlipKind::kEnglish:
       return "english";
+    case SlipKind::kJapanese:
+      return "japanese";
   }
   return "";
 }

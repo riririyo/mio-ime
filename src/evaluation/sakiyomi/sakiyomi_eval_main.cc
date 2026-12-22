@@ -390,7 +390,10 @@ class ZenzHttpClient : public session::ZenzClient {
     r.port = port_;
     r.n_predict = 64;
     r.api_key = absl::GetFlag(FLAGS_zenz_api_key);
-    r.timeout_msec = timeout_ms_;
+    // Reading scores (U+EE0F) are asked while Space waits: the real limit.
+    r.timeout_msec = request.prompt.starts_with("\xEE\xB8\x8F")
+                         ? request.timeout_msec
+                         : timeout_ms_;
     r.max_output_chars = request.max_output_chars;
     r.prompt = request.prompt;
     const auto t0 = std::chrono::steady_clock::now();

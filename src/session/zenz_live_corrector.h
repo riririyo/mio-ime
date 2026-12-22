@@ -143,6 +143,11 @@ class ZenzLiveCorrector {
   // llama-server's own compute is not guaranteed.
   void CancelPending();
 
+  // Waits for the result of `generation` at most this long. A result that
+  // comes later is dropped.
+  std::optional<ZenzLiveResponse> WaitResult(uint32_t generation,
+                                             absl::Duration timeout);
+
   // Returns the latest result only if its generation matches.
   std::optional<ZenzLiveResponse> TakeResult(uint32_t generation);
 
@@ -153,6 +158,7 @@ class ZenzLiveCorrector {
 
   std::mutex mu_;
   std::condition_variable cv_;
+  std::condition_variable result_cv_;
 
   bool started_ = false;
   bool stop_ = false;

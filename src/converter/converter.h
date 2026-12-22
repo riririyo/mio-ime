@@ -141,6 +141,8 @@ class Converter final : public ConverterInterface {
       absl::Span<const ExternalConversionSegment> segments,
       std::vector<ExternalConversionSegment>* evaluated_segments) const override;
 
+  std::optional<ConversionPath> BestPath(absl::string_view key) const override;
+
   void CancelConversion(Segments* segments) const override;
   void ResetConversion(Segments* segments) const override;
   void RevertConversion(Segments* segments) const override;

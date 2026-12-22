@@ -1640,6 +1640,8 @@ mozc_cc_library(
         "//prediction:topic_clusters",
         "//prediction:topic_context",
         "//prediction:topic_memory",
+        "//prediction:typo_answer",
+        "//prediction:typo_search",
         "//protocol:commands_cc_proto",
         "//protocol:config_cc_proto",
         "//request:conversion_request",

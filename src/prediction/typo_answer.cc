@@ -1,0 +1,264 @@
+// Copyright 2026 Run with you contributors (BSD-3-Clause, same terms as Mozc).
+// All rights reserved.
+//
+// Redistribution and use in source and binary forms, with or without
+// modification, are permitted provided that the following conditions are
+// met:
+//
+//     * Redistributions of source code must retain the above copyright
+// notice, this list of conditions and the following disclaimer.
+//     * Redistributions in binary form must reproduce the above
+// copyright notice, this list of conditions and the following disclaimer
+// in the documentation and/or other materials provided with the
+// distribution.
+//     * Neither the name of Google Inc. nor the names of its
+// contributors may be used to endorse or promote products derived from
+// this software without specific prior written permission.
+//
+// THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+// "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+// LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+// A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+// OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+// SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+// LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+// DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+// THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+// (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+// OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+#include "prediction/typo_answer.h"
+
+#include <algorithm>
+#include <cstddef>
+#include <mutex>  // NOLINT
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "absl/strings/string_view.h"
+#include "composer/table.h"
+#include "prediction/english_words.h"
+#include "prediction/typo_search.h"
+
+namespace mozc::prediction {
+namespace {
+
+// Measured with src/evaluation/sakiyomi (see SAKIYOMI.md): 2,000 sentences
+// typed correctly and 3,800 with one slip.
+//
+// With the reading model: gain + kCostPerNat * (its log probability of the
+// new reading - of the typed one).
+constexpr int kCostPerNat = 500;
+constexpr int kScoredMinGain = -1500;
+constexpr int kScoredSure = 3500;
+constexpr int kScoredMaybe = 1500;
+// Without it: the gain alone.
+constexpr int kSure = 1500;
+constexpr int kMaybe = 300;
+// English against a clean reading: a Japanese reading costs the model about
+// this much; when the typed one costs more, English becomes likelier.
+constexpr double kUsualNatsPerChar = 3.0;
+constexpr double kUsualNatsStart = 3.0;
+// Readings the model is asked about.
+constexpr size_t kMaxScored = 2;
+// Characters after a change that still tell something about it.
+constexpr size_t kAfterChange = 6;
+// Added to the cost of letters that only look like English.
+constexpr int kUnknownEnglish = 3000;
+
+// Kana are 3 bytes each.
+size_t Chars(absl::string_view kana) { return kana.size() / 3; }
+std::string Cut(absl::string_view kana, size_t begin, size_t end) {
+  return std::string(kana.substr(begin * 3, (end - begin) * 3));
+}
+
+struct Change {
+  size_t begin = 0;      // first character that differs
+  size_t typed_end = 0;  // the end of the compared part in the typed reading
+  size_t new_end = 0;    // ... and in the new one
+};
+
+Change Compare(absl::string_view typed, absl::string_view kana) {
+  const size_t n = Chars(typed), m = Chars(kana);
+  const size_t common = std::min(n, m);
+  Change c;
+  while (c.begin < common &&
+         typed.substr(c.begin * 3, 3) == kana.substr(c.begin * 3, 3)) {
+    ++c.begin;
+  }
+  size_t tail = 0;
+  while (tail < common - c.begin && typed.substr((n - 1 - tail) * 3, 3) ==
+                                        kana.substr((m - 1 - tail) * 3, 3)) {
+    ++tail;
+  }
+  const size_t after = std::min(tail, kAfterChange);
+  c.typed_end = n - tail + after;
+  c.new_end = m - tail + after;
+  return c;
+}
+
+double Sum(const std::vector<double>& values, size_t begin, size_t end) {
+  double sum = 0;
+  for (size_t i = begin; i < end && i < values.size(); ++i) sum += values[i];
+  return sum;
+}
+
+// Adds what the model says to the gains. False when it gave no answer.
+bool AddScores(const std::string& typed, const ReadingScoreFn& score,
+               std::vector<TypoFound>* found) {
+  if (!score) return false;
+  std::vector<size_t> index;
+  std::vector<Change> changes;
+  size_t first = Chars(typed), last = 0;
+  const bool english =
+      std::any_of(found->begin(), found->end(), [](const TypoFound& one) {
+        return one.slip.kind == SlipKind::kEnglish;
+      });
+  for (size_t i = 0; i < found->size() && index.size() < kMaxScored; ++i) {
+    if ((*found)[i].slip.kind == SlipKind::kEnglish) continue;
+    index.push_back(i);
+    changes.push_back(Compare(typed, (*found)[i].slip.kana));
+    first = std::min(first, changes.back().begin);
+    last = std::max(last, changes.back().typed_end);
+  }
+  if (english) {
+    first = 0;
+    last = Chars(typed);
+  }
+  if (index.empty() && !english) return true;
+  std::vector<ReadingPart> parts;
+  if (first < last) {
+    parts.push_back({Cut(typed, 0, first), Cut(typed, first, last)});
+  }
+  const size_t offset = parts.size();
+  for (size_t k = 0; k < index.size(); ++k) {
+    const std::string& kana = (*found)[index[k]].slip.kana;
+    const Change& c = changes[k];
+    if (c.new_end <= c.begin) return false;
+    parts.push_back(
+        {Cut(kana, 0, c.begin), Cut(kana, c.begin, c.new_end)});
+  }
+  std::vector<std::vector<double>> scores;
+  // The answer may stop after the first change (no time left).
+  if (!score(parts, &scores) || scores.size() < offset + !index.empty()) {
+    return false;
+  }
+  std::vector<TypoFound> kept;
+  for (size_t k = 0; k < index.size() && offset + k < scores.size(); ++k) {
+    TypoFound one = std::move((*found)[index[k]]);
+    const Change& c = changes[k];
+    const std::vector<double>& after = scores[offset + k];
+    double delta = Sum(after, 0, after.size());
+    if (offset > 0) {
+      delta -= Sum(scores[0], c.begin - first, c.typed_end - first);
+    }
+    one.gain += static_cast<int>(kCostPerNat * delta);
+    kept.push_back(std::move(one));
+  }
+  for (TypoFound& one : *found) {
+    if (one.slip.kind != SlipKind::kEnglish) continue;
+    const double usual = kUsualNatsStart + kUsualNatsPerChar * scores[0].size();
+    const double typed_cost = -Sum(scores[0], 0, scores[0].size());
+    one.gain +=
+        static_cast<int>(kCostPerNat * std::max(0.0, typed_cost - usual));
+    kept.push_back(std::move(one));
+  }
+  *found = std::move(kept);
+  return true;
+}
+
+}  // namespace
+
+std::vector<TypoAnswer> FindTypoAnswers(const composer::Table& table,
+                                   absl::string_view raw,
+                                   const TypoCostFn& cost,
+                                   const ReadingScoreFn& score,
+                                   const TypoAnswerOptions& options) {
+  std::vector<TypoAnswer> answers;
+  if (raw.empty() || raw.size() > options.max_raw) return answers;
+  TypoSearchOptions search;
+  search.max_results = options.max_results;
+  search.min_gain = score ? kScoredMinGain : kMaybe;
+  if (options.english) {
+    search.english = [](absl::string_view word, bool whole) {
+      const int known = EnglishLexicon::WordCost(word);
+      if (known > 0 || !whole || word.size() < 4) return known;
+      return EnglishLexicon::SpellingCost(word) + kUnknownEnglish;
+    };
+    search.written = EnglishLexicon::Written;
+  }
+  std::string text(raw);
+  for (int slips = 0; slips < options.max_slips; ++slips) {
+    TypoSearchResult result = SearchTypos(table, text, cost, search);
+    if (result.found.empty()) break;
+    const bool scored =
+        !result.typed_has_leftover &&
+        AddScores(result.typed_kana, score, &result.found);
+    std::stable_sort(result.found.begin(), result.found.end(),
+                     [](const TypoFound& x, const TypoFound& y) {
+                       return x.gain > y.gain;
+                     });
+    std::vector<TypoAnswer> step;
+    for (TypoFound& one : result.found) {
+      TypoAnswer answer;
+      if (result.typed_has_leftover) {
+        answer.sure = true;
+      } else {
+        answer.sure = one.gain >= (scored ? kScoredSure : kSure);
+        if (one.gain < (scored ? kScoredMaybe : kMaybe)) continue;
+      }
+      answer.value = std::move(one.value);
+      answer.raw = std::move(one.slip.raw);
+      answer.kana = std::move(one.slip.kana);
+      answer.kind = one.slip.kind;
+      answer.score = one.gain;
+      step.push_back(std::move(answer));
+    }
+    if (step.empty()) break;
+    if (slips > 0 && !step.front().sure) break;
+    // Another slip in the same text: the corrected text is searched again.
+    const bool again =
+        step.front().sure && step.front().kind != SlipKind::kEnglish;
+    text = step.front().raw;
+    if (slips == 0) {
+      answers = std::move(step);
+    } else {
+      answers.insert(answers.begin(), std::move(step.front()));
+    }
+    if (!again) break;
+  }
+  if (answers.size() > options.max_results) answers.resize(options.max_results);
+  return answers;
+}
+
+namespace {
+struct Last {
+  std::mutex mutex;
+  std::string raw;
+  std::vector<TypoAnswer> answers;
+};
+Last& LastState() {
+  static Last* last = new Last();
+  return *last;
+}
+}  // namespace
+
+// static
+void LastTypoAnswers::Set(absl::string_view raw,
+                          std::vector<TypoAnswer> answers) {
+  Last& last = LastState();
+  std::lock_guard<std::mutex> lock(last.mutex);
+  last.raw = std::string(raw);
+  last.answers = std::move(answers);
+}
+
+// static
+std::vector<TypoAnswer> LastTypoAnswers::Get(absl::string_view raw) {
+  Last& last = LastState();
+  std::lock_guard<std::mutex> lock(last.mutex);
+  if (raw.empty() || last.raw != raw) return {};
+  return last.answers;
+}
+
+}  // namespace mozc::prediction

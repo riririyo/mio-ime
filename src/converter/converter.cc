@@ -1314,6 +1314,30 @@ bool Converter::ResolveExternalConversionSegments(
   return true;
 }
 
+std::optional<ConversionPath> Converter::BestPath(
+    absl::string_view key) const {
+  if (key.empty()) return std::nullopt;
+  ConversionOptions options;
+  options.request_type = RequestType::PREDICTION;
+  options.max_conversion_candidates_size = 1;
+  options.kana_modifier_insensitive_conversion = false;
+  Segments segments;
+  segments.InitForConvert(key);
+  if (!immutable_converter_->Convert(options, &segments) ||
+      segments.conversion_segments_size() != 1 ||
+      segments.conversion_segment(0).candidates_size() == 0) {
+    return std::nullopt;
+  }
+  const Candidate& best = segments.conversion_segment(0).candidate(0);
+  // A cost of 0 is no answer of the lattice.
+  if (best.key != key || best.cost <= 0) return std::nullopt;
+  ConversionPath path{best.cost, best.value, {}};
+  for (const auto& phrase : best.inner_segments()) {
+    path.phrases.push_back(static_cast<int>(Util::CharsLen(phrase.GetKey())));
+  }
+  return path;
+}
+
 bool Converter::EvaluateExternalConversionSegments(
     const ConversionRequest& request,
     absl::Span<const ExternalConversionSegment> segments,

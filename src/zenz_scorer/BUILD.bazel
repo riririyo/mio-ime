@@ -29,6 +29,7 @@ mozc_cc_library(
         "@platforms//os:macos": [],
         "//conditions:default": ["@platforms//:incompatible"],
     }),
+    deps = ["//zenz:score_prompt"],
 )
 
 mozc_cc_test(
@@ -251,7 +252,10 @@ mozc_cc_binary(
         "//conditions:default": ["@platforms//:incompatible"],
     }),
     visibility = ["//visibility:public"],
-    deps = ["//zenz:wire_protocol"] + select({
+    deps = [
+        "//zenz:score_prompt",
+        "//zenz:wire_protocol",
+    ] + select({
         "@platforms//os:linux": [
             ":linux_inference_threads",
             ":posix_runtime",
