@@ -1208,7 +1208,7 @@ bool HttpPostBody(
       request,
       headers.c_str(),
       static_cast<DWORD>(-1L),
-      body.data(),
+      const_cast<char*>(body.data()),
       static_cast<DWORD>(body.size()),
       static_cast<DWORD>(body.size()),
       0);
