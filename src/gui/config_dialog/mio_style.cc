@@ -244,6 +244,10 @@ class ThemeWatch : public QObject {
         CurrentTheme().dark != dark_) {
       dark_ = CurrentTheme().dark;
       restyle_();
+      for (QLabel* label : object->findChildren<QLabel*>()) {
+        const QString html = label->property("html").toString();
+        if (!html.isEmpty()) SetColorText(label, html);
+      }
     }
     return QObject::eventFilter(object, event);
   }
@@ -268,6 +272,15 @@ class EnterFilter : public QObject {
   }
 };
 }  // namespace
+
+void SetColorText(QLabel* label, const QString& html) {
+  const Theme& t = CurrentTheme();
+  label->setProperty("html", html);
+  QString text = html;
+  text.replace(QStringLiteral("@sub"), t.sub.name());
+  text.replace(QStringLiteral("@danger"), t.danger.name());
+  label->setText(text);
+}
 
 void PressWithEnter(QPushButton* button) {
   static auto* filter = new EnterFilter;

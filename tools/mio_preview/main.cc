@@ -4,6 +4,7 @@
 //   MODE: welcome recap empty off history long many image toast show-NAME
 //         frames (the four pages of はじめに, 40 ms apart)
 // MIO_T=<ms> holds the moving pictures at one moment.
+// MIO_SWITCH=1 changes the theme 2.5 s after the start.
 #include <QApplication>
 #include <QComboBox>
 #include <QDialog>
@@ -84,6 +85,8 @@ int main(int c, char** v) {
   QApplication::setStyle(QStyleFactory::create("fusion"));
   QApplication app(c, v);
   PreviewPalette(&app, dark);
+  // MIO_SWITCH: the theme changes while the window is open.
+  if (getenv("MIO_SWITCH")) QTimer::singleShot(2500, [&] { PreviewPalette(&app, !dark); });
   const std::string prof = Profile();
   QDir(QString::fromStdString(prof)).removeRecursively();
   QDir().mkpath(QString::fromStdString(prof));

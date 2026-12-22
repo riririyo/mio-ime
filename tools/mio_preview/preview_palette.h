@@ -4,9 +4,10 @@
 #include <QColor>
 #include <QFont>
 #include <QPalette>
+#include <QStyle>
 inline void PreviewPalette(QApplication* app, bool dark) {
   app->setFont(QFont("Yu Gothic UI", 9));
-  if (!dark) return;
+  if (!dark) { app->setPalette(app->style()->standardPalette()); return; }
   QPalette p;
   const QColor w(32, 32, 32), b(45, 45, 45), t(255, 255, 255);
   p.setColor(QPalette::Window, w);

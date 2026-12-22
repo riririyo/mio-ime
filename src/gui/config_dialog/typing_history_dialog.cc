@@ -500,12 +500,13 @@ QWidget* TypingHistoryDialog::BuildRecords() {
   row->addWidget(exclude_button_);
   column->addLayout(row);
   column->addSpacing(8);
-  column->addWidget(MakeLabel(
+  QLabel* legend = MakeLabel(QString(), "sub", page);
+  mio::SetColorText(
+      legend,
       QStringLiteral("<b>クリックでコピー</b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"
-                     "<s style=\"color:%1;\">取り消し線</s>&nbsp;は消した文字"
-                     "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;＊&nbsp;はパスワード")
-          .arg(mio::CurrentTheme().danger.name()),
-      "sub", page));
+                     "<s style=\"color:@danger;\">取り消し線</s>&nbsp;は消した"
+                     "文字&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;＊&nbsp;はパスワード"));
+  column->addWidget(legend);
   column->addSpacing(8);
 
   list_ = new QListWidget(page);

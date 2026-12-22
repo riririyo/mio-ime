@@ -505,8 +505,9 @@ QWidget* MakePage(QWidget* picture, const QString& title, const QString& body,
   head->setWordWrap(true);
   layout->addWidget(head);
   layout->addSpacing(8);
-  auto* text = new QLabel(body, page);
+  auto* text = new QLabel(page);
   text->setTextFormat(Qt::RichText);
+  mio::SetColorText(text, body);
   text->setWordWrap(true);
   text->setAlignment(Qt::AlignLeft | Qt::AlignTop);
   layout->addWidget(text);
@@ -527,8 +528,7 @@ QString Paragraphs(const QStringList& lines) {
 }
 
 QString Sub(const QString& text) {
-  return QStringLiteral("<span style=\"color:%1;\">%2</span>")
-      .arg(CurrentTheme().sub.name(), text);
+  return QStringLiteral("<span style=\"color:@sub;\">%1</span>").arg(text);
 }
 
 }  // namespace

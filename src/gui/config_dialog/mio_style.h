@@ -13,6 +13,7 @@
 
 #include <QColor>
 #include <QFont>
+#include <QLabel>
 #include <QLayout>
 #include <QList>
 #include <QRectF>
@@ -58,6 +59,9 @@ QString WindowStyle();
 void FollowTheme(QWidget* window, std::function<void()> restyle);
 enum class Kind { kPrimary, kPlain, kQuiet, kDanger };
 void SetKind(QPushButton* button, Kind kind);
+// Rich text with colors of the theme in it, written @sub and @danger. It
+// changes with the theme when FollowTheme was called for a parent.
+void SetColorText(QLabel* label, const QString& html);
 // Enter presses the button that has the focus and nothing else. Qt would give
 // Enter to the default button of the window (or, with autoDefault, move the
 // default around).
