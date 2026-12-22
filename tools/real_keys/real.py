@@ -6,7 +6,7 @@ open Notepad, installs new over it, and goes on typing in that same Notepad
 without a restart (what a user who does not restart has), then in a new one.
 Every line of the log is one case. Nothing is published.
 """
-import os, ctypes, json, os, pathlib, random, subprocess, sys, time, winreg
+import ctypes, json, os, pathlib, random, subprocess, sys, time, winreg
 from ctypes import wintypes
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from winput import *  # noqa
@@ -278,7 +278,7 @@ def main():
             for i, (want, kana) in enumerate(lines('sentences.tsv')[:12]):
                 case('live-wait', f's{i}', romaji(kana) + '{e}', want, wait=2.2)
             import zenz_time
-            pipes = [p for p in os.listdir(r'\\.\pipe') if 'zenz' in p.lower()]
+            pipes = [p for p in os.listdir('\\\\.\\pipe\\') if 'zenz' in p.lower()]
             say('pipes', pipes)
             for p in pipes:
                 if 'smalllm' not in p:
