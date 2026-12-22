@@ -810,6 +810,7 @@ class Session {
   // typed. First Space: the word; second: the reading as typed; third: the
   // ordinary Space (conversion).
   bool MaybeHandleSpaceDidYouMean(commands::Command* command);
+  bool MaybeShowDidYouMeanWord(commands::Command* command);
   // What the typed letters could have been meant as, by the dictionary and,
   // when it runs, by Zenz (prediction/typo_answer.h).
   std::vector<prediction::TypoAnswer> FindTypoAnswersForComposition();

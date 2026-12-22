@@ -2463,7 +2463,9 @@ Until 1.2.14 「もしかして」 knew 244 words and English 1,108 words, both 
 - **Zenz judges** (`prediction/typo_answer`, `zenz/zenz_score_prompt.h`): when Zenz runs, it is asked how likely the
   readings are, typed and changed. No new model and no new protocol: the scorer lets llama-server produce exactly that
   reading (a grammar allows nothing else) and adds up the probabilities. 260 ms at most, else the dictionary decides
-  alone. Up to three slips in one text, one after the other.
+  alone. Up to three slips in one text, one after the other. The search asks before a planned live correction does
+  (one scorer, one question at a time), and a busy scorer is waited for instead of given up after 60 ms: with a long
+  text before the cursor the search went without an answer (found with real keys on Windows after about 80 sentences).
 - **English** (`prediction/english_words`, `data/english/words.txt`, `tools/english/make_english_words.py`): 87,000
   words with how common they are; also inside a sentence (`kyouhameetinggaaru`). Names are written as the dictionary
   writes them (YouTube). Unknown letters are judged by how English they look.
@@ -2495,7 +2497,7 @@ Until 1.2.14 「もしかして」 knew 244 words and English 1,108 words, both 
   資料を, and the next しりょう + Space gave 資料を (233 wrong pairs in 490 commits, now 1). Whatever the committed text
   went through on its way, and what was committed itself, is forgotten (`LearnTypos`). The file of 1.2.14 is read
   once more without such pairs (`# slips-only`). A slip that is a reading of its own (かいご) comes with Space only from
-  the second time.
+  the second time; Enter on the word that Space showed teaches it at once.
 - **A reading committed as typed is learned from the second time in a row.** One Space + Enter (Space goes back to the
   reading) used to make かいぎ stay hiragana from then on. Picked in the list, or instead of a learned word (まだ after
   未だ), it still counts at once. Rows of older files with one such commit need one more (`# kana-twice`).

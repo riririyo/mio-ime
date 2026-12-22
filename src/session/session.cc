@@ -8889,7 +8889,7 @@ std::vector<prediction::TypoAnswer> Session::FindTypoAnswersForComposition() {
                                 std::move(path->phrases)};
   };
   prediction::ReadingScoreFn score;
-  if (config.use_zenz_live_correction() && zenz_live_corrector_ != nullptr) {
+  if (config.use_zenz_live_correction()) {
     score = [this](const std::vector<prediction::ReadingPart>& parts,
                    std::vector<std::vector<double>>* scores) {
       return ScoreReadings(parts, scores);
@@ -8942,7 +8942,7 @@ bool Session::ScoreReadings(const std::vector<prediction::ReadingPart>& parts,
   }
   ZenzLiveRequest request;
   request.prompt = zenz::BuildZenzScorePrompt(items);
-  if (request.prompt.empty() || zenz_live_corrector_ == nullptr) return false;
+  if (request.prompt.empty()) return false;
   // Never the generation of a live correction.
   reading_score_generation_ = (reading_score_generation_ + 1) | 0x80000000u;
   request.generation = reading_score_generation_;
@@ -8950,13 +8950,20 @@ bool Session::ScoreReadings(const std::vector<prediction::ReadingPart>& parts,
   request.timeout_msec = kScorerMsec;
   request.max_output_chars = 256;
   request.issued_at = Clock::GetAbslTime();
-  zenz_live_corrector_->Submit(std::move(request));
+  EnsureZenzLiveCorrector()->Submit(std::move(request));
   const std::optional<ZenzLiveResponse> response =
       zenz_live_corrector_->WaitResult(reading_score_generation_,
                                        absl::Milliseconds(kBudgetMsec));
   return response.has_value() && response->ok && !response->timeout &&
          zenz::ParseZenzScores(response->value, items, scores);
 }
+
+namespace {
+// A typing that is a reading of its own (かいご) may well be meant: once
+// retyped as something else it is only in the list, from the second time on
+// Space shows the other word.
+constexpr int kTimesForReading = 2;
+}  // namespace
 
 // sakiyomi round 11 (owner's decision): when a "もしかして" word exists for
 // what is typed, the first Space shows that word (before a Zenz or live
@@ -8994,9 +9001,12 @@ bool Session::MaybeHandleSpaceDidYouMean(commands::Command* command) {
         key.special_key() == commands::KeyEvent::ENTER && !other_modifier &&
         context_->state() == ImeContext::COMPOSITION &&
         context_->composer().GetStringForPreedit() == space_cycle_->shown) {
-      // Enter on the word: this typing means it.
-      prediction::TypoLearned::Global().Record(space_cycle_->raw,
-                                               space_cycle_->shown);
+      // Enter on the word: this typing means it, also when it is a reading of
+      // its own (いらんなばあい).
+      for (int i = 0; i < kTimesForReading; ++i) {
+        prediction::TypoLearned::Global().Record(space_cycle_->raw,
+                                                 space_cycle_->shown);
+      }
       prediction::TypoLearned::FlushIfDue(
           absl::ToUnixSeconds(Clock::GetAbslTime()), /*force=*/false);
     }
@@ -9030,9 +9040,19 @@ bool Session::MaybeHandleSpaceDidYouMean(commands::Command* command) {
     }
   }
 
-  KeepZenzForSpace();
+  // One question to Zenz at a time. A live correction on its way is waited for
+  // first; one that is only planned comes after the search: with a long text
+  // before the cursor it takes so long that the search got no answer.
+  const bool live_first =
+      pending_zenz_live_.pending && pending_zenz_live_.submitted;
+  if (live_first) KeepZenzForSpace();
+  if (MaybeShowDidYouMeanWord(command)) return true;
+  if (!live_first) KeepZenzForSpace();
+  return false;
+}
 
-  // First Space: is there a "もしかして" word?
+// The first Space: is there a "もしかして" word?
+bool Session::MaybeShowDidYouMeanWord(commands::Command* command) {
   const config::Config& config = context_->GetConfig();
   if (!config.run_with_you_continuation() ||
       !config.run_with_you_typo_suggest() || config.incognito_mode()) {
@@ -9063,9 +9083,6 @@ bool Session::MaybeHandleSpaceDidYouMean(commands::Command* command) {
   const std::vector<prediction::TypoSuggestion> learned =
       prediction::SuggestTypos(typo, prediction::TypoLearned::Global());
   std::string fix;
-  // A typing that is a reading of its own (かいご) may well be meant: once
-  // corrected it is only in the list, from the second time on it is shown.
-  constexpr int kTimesForReading = 2;
   if (!learned.empty() &&
       (romaji_table_ == nullptr ||
        prediction::RomajiReading(*romaji_table_, typo.raw).empty() ||

@@ -601,6 +601,8 @@ TEST_F(SpaceDidYouMeanTest, EnterCommitsTheWord) {
   ASSERT_TRUE(SendSpecial(commands::KeyEvent::ENTER, &command));
   ASSERT_TRUE(command.output().has_result()) << Dump(command.output());
   EXPECT_EQ(command.output().result().value(), "最初");
+  // Accepted: Space shows it from now on, whatever the search says.
+  EXPECT_GE(prediction::TypoLearned::Global().Count("saiyop", "最初"), 3);
 }
 
 TEST_F(SpaceDidYouMeanTest, ComesBeforeTheLiveConversion) {
