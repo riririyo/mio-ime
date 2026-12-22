@@ -158,7 +158,7 @@ def scene_auto():
     tap('enter')
     c = Clip(f'{IME}-auto')
     time.sleep(0.8)
-    c.keys('kyouhaame')
+    c.keys('kyouhaame', 0.125)
     time.sleep(1.4)
     if IME != 'mio':
         c.key('space', 1.2)
@@ -315,7 +315,8 @@ def scene_history():
     if w:
         shot(f'{IME}-history-window', w[3], full=True)
         x0, y0, x1, y1 = w[3]
-        mouse_move(x0 + (x1 - x0) * 0.5, y0 + (y1 - y0) * 0.65)
+        # over the scroll bar, so that no row lights up under the pointer
+        mouse_move(x1 - 62, y0 + (y1 - y0) * 0.65)
         c = Clip(f'{IME}-history-window')
         time.sleep(1.0)
         for _ in range(8):
