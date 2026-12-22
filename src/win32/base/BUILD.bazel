@@ -32,6 +32,7 @@
 load(
     "//:build_defs.bzl",
     "MOZC_TAGS",
+    "mozc_cc_binary",
     "mozc_cc_library",
     "mozc_cc_test",
     "mozc_cc_win32_library",
@@ -334,6 +335,23 @@ mozc_cc_test(
         "//bazel/win32:gdi32",
         "//bazel/win32:user32",
         "//testing:gunit_main",
+        "@com_microsoft_wil//:wil",
+    ],
+)
+
+# sakiyomi: renders the taskbar input-mode marks to PNGs for CI
+# (.github/workflows/sakiyomi-icon-preview.yaml). Not shipped.
+mozc_cc_binary(
+    name = "text_icon_preview",
+    srcs = ["text_icon_preview.cc"],
+    features = features_gdi(),
+    tags = MOZC_TAGS.WIN_ONLY,
+    target_compatible_with = ["@platforms//os:windows"],
+    deps = [
+        ":text_icon",
+        "//base/win32:wide_char",
+        "//bazel/win32:gdi32",
+        "//bazel/win32:user32",
         "@com_microsoft_wil//:wil",
     ],
 )

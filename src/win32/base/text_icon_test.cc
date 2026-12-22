@@ -34,6 +34,7 @@
 
 #include <cstddef>
 #include <string>
+#include <vector>
 
 #include "base/win32/win_font_test_helper.h"
 #include "testing/gunit.h"
@@ -200,6 +201,57 @@ TEST_F(TextIconTest, CreateAdaptiveIconWithPrivacyShield) {
   EXPECT_EQ(mask_info.bmBitsPixel, 1);
   EXPECT_EQ(mask_info.bmWidth, kIconSize);
   EXPECT_EQ(mask_info.bmHeight, kIconSize);
+}
+
+// sakiyomi: the taskbar badge is a 32-bit alpha icon: transparent corners,
+// the blue square in between, white text in the middle area.
+TEST_F(TextIconTest, CreateBadgeIcon) {
+  for (const bool shield : {false, true}) {
+    for (const size_t size : {16, 20, 24, 32}) {
+      wil::unique_hicon icon(
+          shield ? TextIcon::CreateBadgeIconWithPrivacyShield(
+                       size, size, "A", GetTestFontName())
+                 : TextIcon::CreateBadgeIcon(size, size, "A",
+                                             GetTestFontName()));
+      ASSERT_TRUE(icon) << size;
+
+      ICONINFO info = {};
+      ASSERT_NE(::GetIconInfo(icon.get(), &info), 0);
+      wil::unique_hbitmap color_bmp(info.hbmColor);
+      wil::unique_hbitmap mask_bmp(info.hbmMask);
+      ASSERT_TRUE(color_bmp);
+      ASSERT_TRUE(mask_bmp);
+
+      BITMAPINFO bmi = {};
+      bmi.bmiHeader.biSize = sizeof(bmi.bmiHeader);
+      bmi.bmiHeader.biWidth = static_cast<LONG>(size);
+      bmi.bmiHeader.biHeight = -static_cast<LONG>(size);
+      bmi.bmiHeader.biPlanes = 1;
+      bmi.bmiHeader.biBitCount = 32;
+      bmi.bmiHeader.biCompression = BI_RGB;
+      std::vector<RGBQUAD> pixels(size * size);
+      wil::unique_hdc dc(::CreateCompatibleDC(nullptr));
+      ASSERT_EQ(::GetDIBits(dc.get(), color_bmp.get(), 0,
+                            static_cast<UINT>(size), pixels.data(), &bmi,
+                            DIB_RGB_COLORS),
+                static_cast<int>(size));
+      // Top-left corner: outside the rounded square.
+      EXPECT_EQ(pixels[0].rgbReserved, 0) << size;
+      // Left edge, middle row, one pixel in from the inset: opaque blue.
+      const RGBQUAD& edge = pixels[(size / 2) * size + (size + 8) / 16 + 1];
+      EXPECT_EQ(edge.rgbReserved, 0xff) << size;
+      EXPECT_EQ(edge.rgbRed, 47) << size;
+      EXPECT_EQ(edge.rgbGreen, 91) << size;
+      EXPECT_EQ(edge.rgbBlue, 234) << size;
+      // Some text pixels are white.
+      bool has_white = false;
+      for (const RGBQUAD& p : pixels) {
+        has_white |= p.rgbReserved == 0xff && p.rgbRed == 0xff &&
+                     p.rgbGreen == 0xff && p.rgbBlue == 0xff;
+      }
+      EXPECT_TRUE(has_white) << size;
+    }
+  }
 }
 
 }  // namespace

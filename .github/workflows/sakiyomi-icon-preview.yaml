@@ -1,0 +1,66 @@
+name: sakiyomi icon preview
+# sakiyomi: renders the taskbar input-mode marks (new blue badge and the old
+# text marks) at 16/20/24/32 px on dark and light backgrounds and uploads the
+# PNGs. Also runs the TextIcon unit test. Run by hand only.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    runs-on: windows-2025
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          submodules: false
+          persist-credentials: false
+
+      - name: Try to restore update_deps cache
+        uses: actions/cache@v5
+        with:
+          path: src/third_party_cache
+          key: update_deps-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src/build_tools/update_deps.py') }}
+
+      - name: Install Dependencies (no Qt, no WiX)
+        shell: cmd
+        working-directory: .\src
+        run: |
+          python build_tools/update_deps.py --noqt --nowix
+
+      - name: Build preview tool
+        shell: cmd
+        working-directory: .\src
+        run: |
+          call bazelisk build //win32/base:text_icon_preview > ..\bazel.log 2>&1
+          set RWY_RC=%errorlevel%
+          type ..\bazel.log
+          if not "%RWY_RC%"=="0" python -I ..\.github\scripts\annotate_log.py ..\bazel.log
+          exit /b %RWY_RC%
+
+      - name: Render marks
+        shell: cmd
+        working-directory: .\src
+        run: |
+          mkdir ..\icon-preview
+          bazel-bin\win32\base\text_icon_preview.exe ..\icon-preview
+
+      - name: upload preview
+        uses: actions/upload-artifact@v6
+        with:
+          name: sakiyomi-icon-preview
+          path: icon-preview/*.png
+          if-no-files-found: error
+
+      - name: TextIcon unit test
+        shell: cmd
+        working-directory: .\src
+        run: |
+          call bazelisk test //win32/base:text_icon_test --test_output=errors > ..\test.log 2>&1
+          set RWY_RC=%errorlevel%
+          type ..\test.log
+          exit /b %RWY_RC%

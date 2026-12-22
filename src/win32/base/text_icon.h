@@ -75,6 +75,22 @@ class TextIcon {
   static HICON CreateAdaptiveIconWithPrivacyShield(
       size_t width, size_t height, absl::string_view text,
       absl::string_view fontname, COLORREF text_color);
+
+  // sakiyomi: the taskbar input-mode mark. Draws |text| in white on a rounded
+  // square filled with sakiyomi blue (kBadgeColor, the color of
+  // product_icon_langbar.ico). The square is the same on light and dark
+  // taskbars. Antialiased 32-bit alpha icon (hbmColor + hbmMask), the same
+  // icon class as CreateAdaptiveIcon.
+  static constexpr COLORREF kBadgeColor = RGB(47, 91, 234);
+  static HICON CreateBadgeIcon(size_t width, size_t height,
+                               absl::string_view text,
+                               absl::string_view fontname);
+  // Same as CreateBadgeIcon, with the privacy shield of
+  // CreateAdaptiveIconWithPrivacyShield in the lower-right corner (white,
+  // outlined in kBadgeColor so it reads on the badge and on the taskbar).
+  static HICON CreateBadgeIconWithPrivacyShield(size_t width, size_t height,
+                                                absl::string_view text,
+                                                absl::string_view fontname);
 };
 
 }  // namespace win32

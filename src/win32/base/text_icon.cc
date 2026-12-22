@@ -479,5 +479,290 @@ HICON TextIcon::CreateAdaptiveIconWithPrivacyShield(
   return CreateAdaptiveIconInternal(width, height, text, fontname, text_color,
                                     true);
 }
+namespace {
+
+// Text coverage (0..255) for |text| centered in a |size| x |size| square,
+// fitted into |inner| pixels. The ink box (not the font cell) is centered so
+// that あ, A and _A all sit in the middle of the badge.
+bool RenderTextCoverage(int size, int inner, absl::string_view text,
+                        absl::string_view fontname,
+                        std::vector<uint8_t>* coverage) {
+  coverage->assign(static_cast<size_t>(size) * size, 0);
+  if (text.empty()) {
+    return true;
+  }
+  const std::wstring wide_text = win32::Utf8ToWide(text);
+  const std::wstring wide_fontname = win32::Utf8ToWide(fontname);
+  // Draw into a canvas twice as large so that nothing is clipped before the
+  // ink box is measured.
+  const int canvas = size * 2;
+
+  BITMAPINFO info = {};
+  info.bmiHeader.biSize = sizeof(info.bmiHeader);
+  info.bmiHeader.biWidth = canvas;
+  info.bmiHeader.biHeight = -canvas;
+  info.bmiHeader.biPlanes = 1;
+  info.bmiHeader.biBitCount = 32;
+  info.bmiHeader.biCompression = BI_RGB;
+  uint8_t* bits = nullptr;
+  wil::unique_hbitmap dib(::CreateDIBSection(
+      nullptr, &info, DIB_RGB_COLORS, reinterpret_cast<void**>(&bits),
+      nullptr, 0));
+  if (!dib.is_valid() || bits == nullptr) {
+    return false;
+  }
+  wil::unique_hdc dc(::CreateCompatibleDC(nullptr));
+  if (!dc.is_valid()) {
+    return false;
+  }
+  wil::unique_select_object old_bitmap(wil::SelectObject(dc.get(), dib.get()));
+
+  const int max_ink = std::max(inner - 2, 4);
+  int em = std::max(inner * 4 / 5, 6);
+  for (; em >= 6; --em) {
+    LOGFONT logfont = {};
+    logfont.lfHeight = -em;
+    logfont.lfWeight = FW_NORMAL;
+    logfont.lfCharSet = DEFAULT_CHARSET;
+    logfont.lfQuality = ANTIALIASED_QUALITY;
+    if (wcscpy_s(logfont.lfFaceName, wide_fontname.c_str()) != 0) {
+      return false;
+    }
+    wil::unique_hfont font(::CreateFontIndirect(&logfont));
+    if (!font.is_valid()) {
+      return false;
+    }
+    wil::unique_select_object old_font(wil::SelectObject(dc.get(), font.get()));
+    std::memset(bits, 0, static_cast<size_t>(canvas) * canvas * 4);
+    ::SetBkMode(dc.get(), TRANSPARENT);
+    ::SetTextColor(dc.get(), RGB(0xff, 0xff, 0xff));
+    RECT rect = {0, 0, canvas, canvas};
+    ::DrawTextW(dc.get(), wide_text.c_str(), static_cast<int>(wide_text.size()),
+                &rect, DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | DT_CENTER);
+    ::GdiFlush();
+
+    int min_x = canvas, min_y = canvas, max_x = -1, max_y = -1;
+    for (int y = 0; y < canvas; ++y) {
+      for (int x = 0; x < canvas; ++x) {
+        const uint8_t* p = bits + (static_cast<size_t>(y) * canvas + x) * 4;
+        if (std::max({p[0], p[1], p[2]}) != 0) {
+          min_x = std::min(min_x, x);
+          max_x = std::max(max_x, x);
+          min_y = std::min(min_y, y);
+          max_y = std::max(max_y, y);
+        }
+      }
+    }
+    if (max_x < 0) {
+      return true;  // No ink (e.g. a font without the glyph).
+    }
+    const int ink_w = max_x - min_x + 1;
+    const int ink_h = max_y - min_y + 1;
+    if ((ink_w > max_ink || ink_h > max_ink) && em > 6) {
+      continue;
+    }
+    // Integer offsets keep the glyph on the pixel grid (crisp strokes).
+    const int dx = (size - ink_w) / 2 - min_x;
+    const int dy = (size - ink_h) / 2 - min_y;
+    for (int y = 0; y < size; ++y) {
+      for (int x = 0; x < size; ++x) {
+        const int sx = x - dx;
+        const int sy = y - dy;
+        if (sx < 0 || sy < 0 || sx >= canvas || sy >= canvas) {
+          continue;
+        }
+        const uint8_t* p = bits + (static_cast<size_t>(sy) * canvas + sx) * 4;
+        (*coverage)[static_cast<size_t>(y) * size + x] =
+            std::max({p[0], p[1], p[2]});
+      }
+    }
+    return true;
+  }
+  return true;
+}
+
+// Rounded-square coverage (0..255), 4x4 supersampled.
+uint8_t RoundedSquareCoverage(int x, int y, double lo, double hi,
+                              double radius) {
+  int inside = 0;
+  for (int sy = 0; sy < 4; ++sy) {
+    for (int sx = 0; sx < 4; ++sx) {
+      const double px = x + (sx + 0.5) / 4.0;
+      const double py = y + (sy + 0.5) / 4.0;
+      if (px < lo || px > hi || py < lo || py > hi) {
+        continue;
+      }
+      const double cx = std::clamp(px, lo + radius, hi - radius);
+      const double cy = std::clamp(py, lo + radius, hi - radius);
+      const double ddx = px - cx;
+      const double ddy = py - cy;
+      if (ddx * ddx + ddy * ddy <= radius * radius) {
+        ++inside;
+      }
+    }
+  }
+  return static_cast<uint8_t>((inside * 255 + 8) / 16);
+}
+
+// Privacy shield pixels (the same polygon as the 1-bit icons), drawn one
+// pixel in from the right and bottom edges so that its outline fits.
+bool RenderShieldMask(int size, std::vector<uint8_t>* mask) {
+  mask->assign(static_cast<size_t>(size) * size, 0);
+  BITMAPINFO info = {};
+  info.bmiHeader.biSize = sizeof(info.bmiHeader);
+  info.bmiHeader.biWidth = size;
+  info.bmiHeader.biHeight = -size;
+  info.bmiHeader.biPlanes = 1;
+  info.bmiHeader.biBitCount = 32;
+  info.bmiHeader.biCompression = BI_RGB;
+  uint8_t* bits = nullptr;
+  wil::unique_hbitmap dib(::CreateDIBSection(
+      nullptr, &info, DIB_RGB_COLORS, reinterpret_cast<void**>(&bits),
+      nullptr, 0));
+  if (!dib.is_valid() || bits == nullptr) {
+    return false;
+  }
+  wil::unique_hdc dc(::CreateCompatibleDC(nullptr));
+  if (!dc.is_valid()) {
+    return false;
+  }
+  wil::unique_select_object old_bitmap(wil::SelectObject(dc.get(), dib.get()));
+  std::memset(bits, 0, static_cast<size_t>(size) * size * 4);
+  DrawPrivacyShield(dc.get(), size - 1, size - 1);
+  ::GdiFlush();
+  for (int i = 0; i < size * size; ++i) {
+    (*mask)[i] = bits[static_cast<size_t>(i) * 4 + 1] != 0 ? 1 : 0;
+  }
+  return true;
+}
+
+uint8_t Lerp(uint8_t from, uint8_t to, unsigned t) {
+  return static_cast<uint8_t>((from * (255u - t) + to * t + 127u) / 255u);
+}
+
+HICON CreateBadgeIconInternal(size_t width, size_t height,
+                              absl::string_view text,
+                              absl::string_view fontname,
+                              bool draw_privacy_shield) {
+  int safe_width = 0;
+  int safe_height = 0;
+  if (!SafeCast(width, safe_width) || !SafeCast(height, safe_height) ||
+      safe_width <= 0 || safe_width != safe_height || safe_width > 1024) {
+    LOG(ERROR) << "Unsupported badge size." << " width: " << width
+               << " height: " << height;
+    return nullptr;
+  }
+  const int size = safe_width;
+  // About 1px inset at 16px; corner radius about 22% of the size.
+  const int inset = std::max(1, (size + 8) / 16);
+  const double lo = inset;
+  const double hi = size - inset;
+  const double radius = size * 0.22;
+  const int inner = size - inset * 2;
+
+  std::vector<uint8_t> text_coverage;
+  if (!RenderTextCoverage(size, inner, text, fontname, &text_coverage)) {
+    return nullptr;
+  }
+  std::vector<uint8_t> shield;
+  if (draw_privacy_shield && !RenderShieldMask(size, &shield)) {
+    return nullptr;
+  }
+
+  BITMAPINFO color_info = {};
+  color_info.bmiHeader.biSize = sizeof(color_info.bmiHeader);
+  color_info.bmiHeader.biWidth = size;
+  color_info.bmiHeader.biHeight = -size;
+  color_info.bmiHeader.biPlanes = 1;
+  color_info.bmiHeader.biBitCount = 32;
+  color_info.bmiHeader.biCompression = BI_RGB;
+  uint8_t* color_buffer = nullptr;
+  wil::unique_hbitmap color(::CreateDIBSection(
+      nullptr, &color_info, DIB_RGB_COLORS,
+      reinterpret_cast<void**>(&color_buffer), nullptr, 0));
+  if (!color.is_valid() || color_buffer == nullptr) {
+    return nullptr;
+  }
+
+  const uint8_t badge_b = GetBValue(TextIcon::kBadgeColor);
+  const uint8_t badge_g = GetGValue(TextIcon::kBadgeColor);
+  const uint8_t badge_r = GetRValue(TextIcon::kBadgeColor);
+  const size_t mask_stride = (static_cast<size_t>(size) + 15) / 16 * 2;
+  std::vector<uint8_t> mask_bits(mask_stride * size, 0);
+
+  auto shield_at = [&](int x, int y) {
+    return x >= 0 && y >= 0 && x < size && y < size &&
+           shield[static_cast<size_t>(y) * size + x] != 0;
+  };
+
+  for (int y = 0; y < size; ++y) {
+    for (int x = 0; x < size; ++x) {
+      const size_t index = static_cast<size_t>(y) * size + x;
+      unsigned alpha = RoundedSquareCoverage(x, y, lo, hi, radius);
+      const unsigned t = alpha == 0 ? 0 : text_coverage[index];
+      uint8_t b = Lerp(badge_b, 0xff, t);
+      uint8_t g = Lerp(badge_g, 0xff, t);
+      uint8_t r = Lerp(badge_r, 0xff, t);
+      if (draw_privacy_shield) {
+        if (shield_at(x, y)) {
+          b = g = r = 0xff;
+          alpha = 0xff;
+        } else {
+          bool outline = false;
+          for (int oy = -1; oy <= 1 && !outline; ++oy) {
+            for (int ox = -1; ox <= 1 && !outline; ++ox) {
+              outline = shield_at(x + ox, y + oy);
+            }
+          }
+          if (outline) {
+            b = badge_b;
+            g = badge_g;
+            r = badge_r;
+            alpha = 0xff;
+          }
+        }
+      }
+      // Straight (non-premultiplied) alpha, as in 32-bit icon resources.
+      uint8_t* pixel = color_buffer + index * 4;
+      pixel[0] = b;
+      pixel[1] = g;
+      pixel[2] = r;
+      pixel[3] = static_cast<uint8_t>(alpha);
+      if (alpha == 0) {
+        // AND mask: 1 = transparent.
+        mask_bits[mask_stride * y + x / 8] |=
+            static_cast<uint8_t>(0x80u >> (x & 7));
+      }
+    }
+  }
+
+  wil::unique_hbitmap mask(
+      ::CreateBitmap(size, size, 1, 1, mask_bits.data()));
+  if (!mask.is_valid()) {
+    return nullptr;
+  }
+  ICONINFO output_info = {};
+  output_info.fIcon = TRUE;
+  output_info.hbmColor = color.get();
+  output_info.hbmMask = mask.get();
+  return ::CreateIconIndirect(&output_info);
+}
+
+}  // namespace
+
+// static
+HICON TextIcon::CreateBadgeIcon(size_t width, size_t height,
+                                absl::string_view text,
+                                absl::string_view fontname) {
+  return CreateBadgeIconInternal(width, height, text, fontname, false);
+}
+
+// static
+HICON TextIcon::CreateBadgeIconWithPrivacyShield(size_t width, size_t height,
+                                                 absl::string_view text,
+                                                 absl::string_view fontname) {
+  return CreateBadgeIconInternal(width, height, text, fontname, true);
+}
+
 }  // namespace win32
 }  // namespace mozc

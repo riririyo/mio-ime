@@ -254,8 +254,12 @@ std::string GetThemeIconString(UINT icon_id) {
 
 // Loads an icon which is appropriate for the current theme.
 // An icon ID 0 represents "no icon".
+// |taskbar_badge|: the Windows 8+ taskbar input-mode item (GUID_LBI_INPUTMODE)
+// draws its mode text in white on sakiyomi's blue rounded square. The menu
+// icons and the disabled "X" keep the plain text look.
 HICON LoadIconFromResource(HINSTANCE instance, UINT icon_id,
-                           bool show_privacy_shield = false) {
+                           bool show_privacy_shield = false,
+                           bool taskbar_badge = false) {
   const auto icon_size = ::GetSystemMetrics(SM_CYSMICON);
 
   // The bundled ms_disabled_a.ico has a fixed white alpha foreground.
@@ -285,6 +289,15 @@ HICON LoadIconFromResource(HINSTANCE instance, UINT icon_id,
   // keeps normal/private icons in the same 32-bit alpha icon class.
   const auto& theme_icon_text = GetThemeIconString(icon_id);
   if (!theme_icon_text.empty()) {
+    if (taskbar_badge) {
+      // sakiyomi (round 17): the same square on light and dark taskbars.
+      if (show_privacy_shield) {
+        return TextIcon::CreateBadgeIconWithPrivacyShield(
+            icon_size, icon_size, theme_icon_text, kTextIconFont);
+      }
+      return TextIcon::CreateBadgeIcon(icon_size, icon_size, theme_icon_text,
+                                       kTextIconFont);
+    }
     if (show_privacy_shield) {
       return TextIcon::CreateAdaptiveIconWithPrivacyShield(
           icon_size, icon_size, theme_icon_text, kTextIconFont,
@@ -891,9 +904,12 @@ STDMETHODIMP TipLangBarToggleButton::GetIcon(HICON* icon) {
   //  Excerpt: http://msdn.microsoft.com/en-us/library/ms628718.aspx
   //  The caller must free this icon when it is no longer required by
   //  calling DestroyIcon.
+  // The non-menu toggle button is the taskbar input-mode item
+  // (GUID_LBI_INPUTMODE); it shows sakiyomi's blue badge.
   *icon = LoadIconFromResource(TipDllModule::module_handle(),
                                data.icon_id_for_theme_,
-                               private_input_ && !disabled_);
+                               private_input_ && !disabled_,
+                               /*taskbar_badge=*/!IsMenuButton());
   return (*icon ? S_OK : E_FAIL);
 }
 
