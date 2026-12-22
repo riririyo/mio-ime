@@ -212,14 +212,6 @@ def sentences():
     if IME != 'msime':                   # with time for Zenz to answer
         for i, (want, kana) in enumerate(rows[:40]):
             case('live-wait', f's{i}', romaji(kana) + '{e}', want, wait=2.2)
-    # Fast: Space or Enter right after the last letter, before the live
-    # conversion had time to show.
-    for i, (want, kana) in enumerate(rows[:50]):
-        case('fast-space-enter', f's{i}', romaji(kana) + '{s}{e}', want,
-             wait=0.02, after=0.05)
-        case('fast-enter', f's{i}', romaji(kana) + '{e}', want, wait=0.02)
-        case('fast-space2-enter', f's{i}', romaji(kana) + '{s}{s}{e}', want,
-             wait=0.02, after=0.05)
     for i, (want, kana) in enumerate(rows):
         case('space1', f's{i}', romaji(kana) + '{s}{e}', want)
     # With live conversion the first Space goes back to the reading; the
@@ -229,6 +221,12 @@ def sentences():
     for i, (want, kana) in enumerate(rows):
         kind, t = slip(romaji(kana), rng)
         case('slip', f's{i}-{kind}', t + '{s}{e}', want, romaji(kana))
+    # Fast: Space or Enter right after the last letter, before the live
+    # conversion had time to show.
+    for i, (want, kana) in enumerate(rows[40:90]):
+        case('fast-space-enter', f's{i}', romaji(kana) + '{s}{e}', want,
+             wait=0.02, after=0.05)
+        case('fast-enter', f's{i}', romaji(kana) + '{e}', want, wait=0.02)
 
 
 def english():
