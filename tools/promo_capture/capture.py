@@ -2,6 +2,8 @@
 import os, pathlib, subprocess, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from winput import *  # noqa
+import ctypes
+from ctypes import wintypes
 
 W = pathlib.Path(sys.argv[1]).resolve()
 DIR = pathlib.Path(r'C:\Program Files (x86)\sakiyomi')
@@ -29,6 +31,15 @@ def main():
     mine = [x for x in t if 'mio' in x[2].lower() or 'sakiyomi' in x[2].lower() or 'mozc' in x[2].lower()]
     if mine:
         install_tip(mine[0][0], mine[0][1])
+    tip = '0411:{10A67BC8-22FA-4A59-90DC-2546652C56BF}{186F700C-71CF-43FE-A00E-AACB1D9E6D3D}'
+    out = run('powershell', '-NoProfile', '-Command',
+              "$l = New-WinUserLanguageList ja-JP; $l[0].InputMethodTips.Clear(); "
+              f"$l[0].InputMethodTips.Add('{tip}'); "
+              "$l[0].InputMethodTips.Add('0411:{03B5835F-F03C-411B-9CE2-AA23E1171E36}{A76C93D9-5523-4E90-AAFA-4DB112F9AC76}'); "
+              "$l.Add('en-US'); Set-WinUserLanguageList $l -Force; "
+              f"Set-WinDefaultInputMethodOverride -InputTip '{tip}'; "
+              "Get-WinUserLanguageList | Format-List | Out-String")
+    say('languages', out.returncode, out.stdout.decode('mbcs', 'replace')[-1500:], out.stderr.decode('mbcs', 'replace')[-500:])
     shot('after-install')
     subprocess.Popen(['notepad.exe'])
     w = find(lambda w: w[2] == 'Notepad' or 'Notepad' in w[1], 20)
@@ -44,7 +55,20 @@ def main():
     for _ in range(4):
         combo('ctrl', 'plus')
         time.sleep(0.1)
-    say('layout', keyboard_layout(h), 'ime open before', ime_status(edit))
+    say('layout', keyboard_layout(h))
+    hkl = user32.LoadKeyboardLayoutW('00000411', 1)
+    say('hkl', hex(hkl & 0xFFFFFFFF))
+    user32.PostMessageW(h, 0x0050, 0, hkl)
+    time.sleep(1.0)
+    say('layout after request', keyboard_layout(h))
+    if keyboard_layout(h) == '0x4090409':
+        combo('win', 'space')
+        time.sleep(1.0)
+        say('layout after win+space', keyboard_layout(h))
+    r = wintypes.RECT(); user32.GetWindowRect(edit, ctypes.byref(r))
+    click(r.left + 300, r.top + 200)
+    time.sleep(0.5)
+    say('ime open before', ime_status(edit))
     say('ime open set', ime_open(edit, True))
     if not ime_status(edit):
         tap('kanji')
