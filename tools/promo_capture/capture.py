@@ -94,6 +94,7 @@ def notepad(x=360, y=170, w=1200, h=620, text=None):
     click(r.left + 600, r.bottom - 40)
     time.sleep(0.4)
     combo('ctrl', 'end')
+    mouse_move(1915, 560)
     ime_open(edit, True)
     time.sleep(0.5)
     say('notepad', hex(hw), 'layout', keyboard_layout(hw), 'ime', ime_status(edit))
@@ -165,7 +166,7 @@ def scene_typo():
 def scene_context():
     hw, edit, wr, er = notepad()
     tap('enter')
-    c = Clip(f'{IME}-context')
+    c = Clip(f'{IME}-context-fresh')
     time.sleep(0.8)
     c.keys('kinou')
     time.sleep(2.5)
@@ -173,9 +174,18 @@ def scene_context():
     c.key('space', 1.2)
     c.key('space', 1.6)
     shot(f'{IME}-context-fresh-space2')
-    c.key('esc', 0.3); c.key('esc', 0.3); c.key('esc', 0.6)
-    c.keys('opusyonnwominaosita.', 0.18)
-    c.key('enter', 0.4)
+    c.key('enter', 1.0)
+    c.done(window=wr, edit=er)
+    close(hw)
+    hw, edit, wr, er = notepad()
+    tap('enter')
+    c = Clip(f'{IME}-context-after')
+    time.sleep(0.8)
+    c.keys('opusyonnwominaosita.', 0.2)
+    time.sleep(1.0)
+    if IME != 'mio':
+        c.key('space', 1.0)
+    c.key('enter', 0.5)
     c.key('enter', 0.8)
     c.keys('kinou')
     time.sleep(2.5)
@@ -185,6 +195,33 @@ def scene_context():
     shot(f'{IME}-context-after-space2')
     c.key('enter', 1.0)
     c.done(window=wr, edit=er)
+    close(hw)
+
+
+def scene_long():
+    hw, edit, wr, er = notepad()
+    tap('enter')
+    c = Clip(f'{IME}-long')
+    time.sleep(0.8)
+    c.keys('kaiginosiryouwomiyasukusimasita.', 0.16)
+    time.sleep(1.6)
+    if IME != 'mio':
+        c.key('space', 1.2)
+    c.key('enter', 1.2)
+    c.done(window=wr, edit=er)
+    close(hw)
+
+
+def scene_memo():
+    """Ordinary typing so that 月末まとめ has something to count."""
+    hw, edit, wr, er = notepad()
+    for line in ('kaiginosiryouwokakuninsimasu.', 'kaiginoyoteiwokyouyuusimasu.',
+                 'siryounokakuninwoonegaisimasu.', 'asitanokaiginisankasimasu.',
+                 'yoteiwokakuninsitekudasai.', 'kaiginosiryouwoatodeokurimasu.'):
+        type_keys(line, 0.06)
+        time.sleep(0.8)
+        tap('enter')
+        time.sleep(0.4)
     close(hw)
 
 
@@ -224,6 +261,9 @@ def line_range(edit, line):
 
 def scene_shelf():
     text = '見積もりを送ります。\r\n会議は3時からです。\r\n資料は共有フォルダにあります。'
+    subprocess.Popen([str(DIR / 'mozc_broker.exe'), '--mode=copy_shelf'])
+    time.sleep(3)
+    say('shelf host', user32.FindWindowW('SakiyomiCopyShelfHost', None))
     hw, edit, wr, er = notepad(80, 120, 900, 420, text)
     hw2, edit2, wr2, er2 = notepad(80, 600, 900, 360, '')
     focus(hw)
@@ -239,6 +279,14 @@ def scene_shelf():
     shot(f'{IME}-shelf-after-copy')
     wins = windows()
     say('windows', [(t, cl, r) for _, t, cl, r in wins][:40])
+    shelf = [w_ for w_ in wins if w_[2].startswith('Qt') or 'Sakiyomi' in w_[2] or 'コピー' in w_[1]]
+    say('shelf windows', shelf)
+    if shelf:
+        x0, y0, x1, y1 = shelf[0][3]
+        c.ev('drag')
+        drag((x0 + x1) // 2, y0 + 70, 400, wr2[1] + 140, 1.2)
+        time.sleep(1.5)
+        shot(f'{IME}-shelf-after-drag')
     c.done(window=wr, window2=wr2, wins=[(t, cl, r) for _, t, cl, r in wins])
     close(hw); close(hw2)
 
@@ -260,13 +308,15 @@ def main():
     set_resolution(1920, 1080)
     time.sleep(2)
     notepad_style()
-    install()
+    if IME == 'mio':
+        install()
     languages()
     clean_desktop()
     time.sleep(2)
     shot('desktop')
-    steps = [scene_auto, scene_context] if IME != 'mio' else \
-        [scene_auto, scene_typo, scene_context, scene_history, scene_shelf, scene_windows]
+    steps = [scene_auto, scene_long, scene_context] if IME != 'mio' else \
+        [scene_context, scene_auto, scene_long, scene_typo, scene_memo, scene_history,
+         scene_shelf, scene_windows]
     for s in steps:
         try:
             s()
