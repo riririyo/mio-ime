@@ -228,6 +228,15 @@ def slips(rows):
         case('slip', f's{i}-{kind}', t + '{s}{e}', want, romaji(kana))
 
 
+# Other slips, and Space after any time from at once to a second.
+def slips_any_time(rows):
+    rng = random.Random(11)
+    for i, (want, kana) in enumerate(rows):
+        kind, t = slip(romaji(kana), rng)
+        case('slip-any-time', f's{i}-{kind}', t + '{s}{e}', want, romaji(kana),
+             wait=rng.choice([0.05, 0.3, 0.5, 0.7, 0.75, 0.8, 1.0]))
+
+
 # Space or Enter right after the last letter, before the live conversion had
 # time to show.
 def fast(rows):
@@ -239,7 +248,7 @@ def fast(rows):
 
 def sentences():
     rows = lines('sentences.tsv')
-    for name, part in (('live', live), ('space', space), ('slip', slips),
+    for name, part in (('live', live), ('space', space), ('slip', slips), ('any', slips_any_time),
                        ('fast', fast)):
         if PART in ('', name):
             part(rows)
