@@ -107,6 +107,7 @@ int Penalty(SlipKind kind) {
       return 3000;
     case SlipKind::kFar:
       return 5500;
+    case SlipKind::kSeveral:
     case SlipKind::kEnglish:
     case SlipKind::kJapanese:
       return 0;
@@ -132,6 +133,8 @@ const char* SlipKindName(SlipKind kind) {
       return "double";
     case SlipKind::kFar:
       return "far";
+    case SlipKind::kSeveral:
+      return "several";
     case SlipKind::kEnglish:
       return "english";
     case SlipKind::kJapanese:
@@ -197,6 +200,42 @@ std::string RomajiReading(const composer::Table& table,
     if (static_cast<unsigned char>(c) < 0x80) return "";
   }
   return out;
+}
+
+std::vector<size_t> LeftoverPlaces(const composer::Table& table,
+                                   absl::string_view raw) {
+  std::vector<size_t> places;
+  std::string rest;
+  size_t end_of_rest = 0;
+  for (size_t i = 0; i <= raw.size(); ++i) {
+    const bool end = i == raw.size();
+    if (!end) {
+      rest.push_back(raw[i]);
+      end_of_rest = i + 1;
+    }
+    while (!rest.empty()) {
+      if (!end && table.HasSubRules(rest)) break;
+      size_t length = 0;
+      bool fixed = false;
+      const composer::Entry* entry = table.LookUpPrefix(rest, &length, &fixed);
+      std::string next;
+      bool good = entry != nullptr && length > 0 &&
+                  !(entry->result().empty() && entry->pending() == rest);
+      if (good) {
+        for (const char c : entry->result()) {
+          if (static_cast<unsigned char>(c) < 0x80) good = false;
+        }
+        next = absl::StrCat(entry->pending(), rest.substr(length));
+        if (next.size() >= rest.size()) good = false;
+      }
+      if (!good) {
+        places.push_back(end_of_rest - rest.size());
+        next = rest.substr(1);
+      }
+      rest = std::move(next);
+    }
+  }
+  return places;
 }
 
 std::vector<Slip> OneSlipReadings(const composer::Table& table,

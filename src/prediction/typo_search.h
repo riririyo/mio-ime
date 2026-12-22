@@ -74,6 +74,7 @@ enum class SlipKind {
   kVowel,
   kDouble,
   kFar,
+  kSeveral,
   kEnglish,
   kJapanese
 };
@@ -107,6 +108,10 @@ struct TypoSearchResult {
 // The reading of lower case romaji, or "" when letters are left over (a last
 // n is ん).
 std::string RomajiReading(const composer::Table& table, absl::string_view raw);
+
+// Where letters are left over: the first letter of each place that is no kana.
+std::vector<size_t> LeftoverPlaces(const composer::Table& table,
+                                   absl::string_view raw);
 
 // How unlikely a run of kana is, in conversion cost (from a kana trigram table
 // made from the dictionary itself, see tools/typo).

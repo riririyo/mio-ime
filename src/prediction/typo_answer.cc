@@ -32,6 +32,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <mutex>  // NOLINT
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -223,6 +224,55 @@ bool AddScores(const std::string& typed, const ReadingScoreFn& score,
   return true;
 }
 
+// Slips in several places that all leave letters over: no single change makes
+// clean kana. They are taken from the left, one part of the text at a time.
+std::optional<TypoFound> SearchSeveral(const composer::Table& table,
+                                       absl::string_view raw,
+                                       const TypoCostFn& cost,
+                                       const ReadingScoreFn& score,
+                                       int max_slips) {
+  TypoSearchOptions search;
+  search.max_results = kMaxScored;
+  std::string text(raw);
+  int penalty = 0;
+  for (int slips = 0; slips < max_slips; ++slips) {
+    const std::vector<size_t> places = LeftoverPlaces(table, text);
+    if (places.empty()) break;
+    // The part ends after the last vowel before the next place.
+    size_t end = text.size();
+    for (const size_t place : places) {
+      const size_t vowel = text.substr(0, place).find_last_of("aiueo");
+      if (vowel != std::string::npos && vowel > places.front()) {
+        end = vowel + 1;
+        break;
+      }
+    }
+    const std::string part = text.substr(0, end);
+    std::vector<TypoFound> found = SearchTypos(table, part, cost, search).found;
+    if (found.empty()) return std::nullopt;
+    if (end == text.size() && AddScoresOfLeftover(part, score, &found)) {
+      std::stable_sort(found.begin(), found.end(),
+                       [](const TypoFound& x, const TypoFound& y) {
+                         return x.gain > y.gain;
+                       });
+    }
+    penalty += found.front().slip.penalty;
+    text = found.front().slip.raw + text.substr(end);
+  }
+  TypoFound all;
+  all.slip.kana = RomajiReading(table, text);
+  if (all.slip.kana.empty()) return std::nullopt;
+  std::optional<TypoPath> path = cost(all.slip.kana);
+  if (!path.has_value()) return std::nullopt;
+  all.slip.raw = std::move(text);
+  all.slip.kind = SlipKind::kSeveral;
+  all.slip.penalty = penalty;
+  all.value = std::move(path->value);
+  all.cost = path->cost;
+  all.gain = -path->cost - penalty;
+  return all;
+}
+
 }  // namespace
 
 std::vector<TypoAnswer> FindTypoAnswers(const composer::Table& table,
@@ -252,6 +302,19 @@ std::vector<TypoAnswer> FindTypoAnswers(const composer::Table& table,
   std::string text(raw);
   for (int slips = 0; slips < options.max_slips; ++slips) {
     TypoSearchResult result = SearchTypos(table, text, cost, search);
+    if (slips == 0 && result.typed_has_leftover &&
+        std::none_of(result.found.begin(), result.found.end(),
+                     [&](const TypoFound& one) {
+                       return one.slip.kind != SlipKind::kEnglish ||
+                              EnglishLexicon::WordCost(one.slip.raw) > 0 ||
+                              one.value != one.slip.raw;
+                     })) {
+      if (std::optional<TypoFound> several =
+              SearchSeveral(table, text, cost, score, options.max_slips);
+          several.has_value()) {
+        result.found.push_back(*std::move(several));
+      }
+    }
     if (result.found.empty()) break;
     const bool scored =
         result.typed_has_leftover

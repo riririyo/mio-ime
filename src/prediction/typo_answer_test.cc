@@ -160,6 +160,18 @@ TEST_F(TypoAnswerTest, FarKeyOnlyForLeftoverLetters) {
   }
 }
 
+TEST_F(TypoAnswerTest, SlipsInSeveralPlaces) {
+  EXPECT_TRUE(LeftoverPlaces(table_, "ekimaedematterune").empty());
+  EXPECT_EQ(LeftoverPlaces(table_, "eikmaedematgerune"),
+            (std::vector<size_t>{2, 10}));
+  known_["えきまえでま"] = {3000, "駅前でま", {5, 1}};
+  known_["えきまえでまってるね"] = {6000, "駅前で待ってるね", {5, 5}};
+  const auto answers = FindTypoAnswers(table_, "ekmaedemattrune", Cost(),
+                                       nullptr, TypoAnswerOptions());
+  ASSERT_FALSE(answers.empty());
+  EXPECT_EQ(answers[0].value, "駅前で待ってるね");
+}
+
 TEST_F(TypoAnswerTest, EnglishLexicon) {
   EXPECT_GT(EnglishLexicon::Size("meeting"), 0);
   EXPECT_EQ(EnglishLexicon::Size("kitsune"), 0);
