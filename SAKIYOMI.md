@@ -2484,6 +2484,10 @@ Until 1.2.14 「もしかして」 knew 244 words and English 1,108 words, both 
   keys on Windows; the evaluation had always started with an empty topic). Now a shared kanji counts only between
   compounds of the same length that start with it (分量 / 文量 after 文章), never against a very common word, and a
   cluster only when it is a good part of what was typed. まだ and other hiragana are left alone.
+- **Zenz gets topic words only of one real topic** (`FocusedTopics`: two words of one coarse cluster that make up at
+  least 40% of what was typed), and an answer to such a prompt must keep the reading. Words that merely were typed made
+  Zenz put them into the next sentence (木の形 -> 旗の形): with the old rule 82.2% of 180 sentences in connected texts
+  were right, with the new one 85.0%, the same as without any topic; 簿記, 試験 -> 資格的 still works.
 - Learning: letters on the way to a word are no slips (`utiyasu`); learned slips stay after a restart; going back to the
   converter's own first choice ends an earlier habit.
 - Real keys: branch `wip/kana-real-keys` installs a build on a test Windows and types into Notepad (`tools/real_keys`).

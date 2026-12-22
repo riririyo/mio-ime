@@ -28,6 +28,13 @@ inline constexpr size_t kZenzTopicHintMaxWords = 4;
 // application and old) are left out.
 inline constexpr double kZenzTopicHintMinWeight = 0.15;
 
+// Keeps the words of the one topic the user is really writing about: words of
+// a coarse cluster that at least two of them share and that is a good part of
+// all (簿記, 試験). Words that merely were typed (木, 店) make Zenz put them into
+// the next sentence (木の形 became 旗の形).
+std::vector<std::pair<std::string, double>> FocusedTopics(
+    const std::vector<std::pair<std::string, double>>& topics);
+
 // Builds the topic text from `topics` (word, weight in [0, 1], strongest
 // first, as TopicMemory::Topics returns them): words joined with "、",
 // skipping weak words, words already in `left_context` (Zenz reads those

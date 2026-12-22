@@ -643,6 +643,7 @@ mozc_cc_library(
     hdrs = ["zenz_topic_hint.h"],
     deps = [
         "//base:util",
+        "//prediction:topic_clusters",
         "@com_google_absl//absl/strings:string_view",
     ],
 )

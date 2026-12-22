@@ -7824,6 +7824,7 @@ bool Session::MaybeScheduleZenzLiveCorrection(
   pending_zenz_live_.generation = zenz_live_generation_;
   pending_zenz_live_.key = live_conversion_key_;
   pending_zenz_live_.left_context = left_context_for_prompt;
+  pending_zenz_live_.with_topic = !prompt_options.topic.empty();
   pending_zenz_live_.right_context = right_context_for_prompt;
   pending_zenz_live_.context_class = assembled_context.left.context_class;
   pending_zenz_live_.mozc_value = live_conversion_value_;
@@ -8512,7 +8513,8 @@ bool Session::ApplyZenzLiveCorrectionResult(
                               adopted_value_privacy.reason));
   }
 
-  if (config.use_zenz_strict_reading_preservation()) {
+  if (config.use_zenz_strict_reading_preservation() ||
+      pending_zenz_live_.with_topic) {
     const ZenzValidationResult reading_validation = ValidateZenzStrictReading(
         context_->mutable_converter(), pending_zenz_live_.key, zenz_value);
     if (!reading_validation.accept) {
@@ -13218,7 +13220,7 @@ std::string Session::ZenzTopicFromMemory(
                      });
     topics = std::move(merged);
   }
-  return BuildZenzTopicHint(topics, left_context);
+  return BuildZenzTopicHint(FocusedTopics(topics), left_context);
 }
 
 bool Session::ZenzMayUseRecentTypedText() const {

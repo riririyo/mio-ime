@@ -3,15 +3,43 @@
 #include "session/zenz_topic_hint.h"
 
 #include <cstddef>
+#include <map>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "absl/strings/string_view.h"
 #include "base/util.h"
+#include "prediction/topic_clusters.h"
 
 namespace mozc {
 namespace session {
+
+std::vector<std::pair<std::string, double>> FocusedTopics(
+    const std::vector<std::pair<std::string, double>>& topics) {
+  constexpr int kMinWords = 2;
+  constexpr double kMinShare = 0.4;
+  std::map<int, std::pair<int, double>> clusters;  // words, weight
+  double total = 0;
+  for (const auto& [word, weight] : topics) {
+    total += weight;
+    const int coarse = prediction::TopicClusters::Lookup(word).coarse;
+    if (coarse < 0) continue;
+    auto& [words, sum] = clusters[coarse];
+    ++words;
+    sum += weight;
+  }
+  std::vector<std::pair<std::string, double>> kept;
+  for (const auto& topic : topics) {
+    const auto it =
+        clusters.find(prediction::TopicClusters::Lookup(topic.first).coarse);
+    if (it != clusters.end() && it->second.first >= kMinWords &&
+        it->second.second >= kMinShare * total) {
+      kept.push_back(topic);
+    }
+  }
+  return kept;
+}
 
 std::string BuildZenzTopicHint(
     const std::vector<std::pair<std::string, double>>& topics,

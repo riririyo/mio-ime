@@ -524,6 +524,8 @@ class Session {
     // Input actually sent to the model; original key remains unchanged.
     std::string prompt_reading;
     bool proper_name_proxy_active = false;
+    // The prompt has topic words: the answer must keep the reading.
+    bool with_topic = false;
     std::vector<ProtectedConversionSpan> protected_spans;
     std::vector<ZenzBaselineSegment> baseline_segments;
     absl::Time issued_at;

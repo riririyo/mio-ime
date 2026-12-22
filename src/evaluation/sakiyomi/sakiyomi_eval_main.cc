@@ -463,6 +463,7 @@ class Evaluator {
         plus != std::string::npos) {
       no_live_ = absl::StrContains(config_name_.substr(plus), "+nolive");
       plain_mode_ = absl::StrContains(config_name_.substr(plus), "+plain");
+      strict_ = absl::StrContains(config_name_.substr(plus), "+strict");
       config_name_.resize(plus);
     }
   }
@@ -498,6 +499,7 @@ class Evaluator {
     zenz_ = config_name_ == "zenz" || config_name_ == "zenz_notopic" ||
             config_name_ == "off_zenz";
     config.set_use_zenz_live_correction(zenz_);
+    config.set_use_zenz_strict_reading_preservation(strict_);
     if (zenz_) {
       const int zport = absl::GetFlag(FLAGS_zenz_port);
       if (zport <= 0) {
@@ -706,8 +708,10 @@ class Evaluator {
         if (end == std::string::npos) {
           // Zenz answers when the typing pauses, not after every key.
           const bool pause = i + 1 == line.size() || line[i + 1] == '<';
-          out = SendChar(line[i], zenz_ && pause,
-                         pause || !absl::GetFlag(FLAGS_script_fast));
+          // "<nowait>": the next key comes before any delayed callback.
+          const bool wait = line.compare(i + 1, 8, "<nowait>") != 0;
+          out = SendChar(line[i], zenz_ && pause && wait,
+                         wait && (pause || !absl::GetFlag(FLAGS_script_fast)));
           typed += line[i];
           if (pause) {
             PrintOutput(typed, out);
@@ -718,6 +722,7 @@ class Evaluator {
         }
         const std::string name = line.substr(i + 1, end - i - 1);
         i = end;
+        if (name == "nowait") continue;
         if (name == "new" || name == "reset") {
           SetupSession();
           if (name == "reset") {
@@ -1824,6 +1829,7 @@ class Evaluator {
   bool observe_typing_ = false;
   bool plain_mode_ = false;
   bool no_live_ = false;
+  bool strict_ = false;  // Zenz results must keep the reading
   config::Config saved_config_;
   std::unique_ptr<session::Session> session_;
   std::string field_text_;
