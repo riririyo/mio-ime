@@ -376,6 +376,17 @@ def scene_windows():
         say('window', mode, w)
         if w:
             shot(f'{IME}-{mode}', w[3], full=True)
+            if mode == 'config_dialog':
+                # the list of switches, scrolled slowly as a person would
+                x0, y0, x1, y1 = w[3]
+                mouse_move(x0 + (x1 - x0) * 0.6, y0 + (y1 - y0) * 0.5)
+                c = Clip(f'{IME}-settings-scroll')
+                time.sleep(1.0)
+                for _ in range(10):
+                    c.ev('wheel'); wheel(1); time.sleep(0.5)
+                time.sleep(1.0)
+                c.done(window=w[3])
+                shot(f'{IME}-{mode}-scrolled', w[3], full=True)
             user32.PostMessageW(w[0], 0x0010, 0, 0)
             time.sleep(1)
 
