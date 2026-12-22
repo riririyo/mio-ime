@@ -81,6 +81,7 @@
 #include "base/zenz_stats.h"
 #include "session/zenz_client_factory.h"
 #include "session/zenz_context_assembler.h"
+#include "rewriter/preferred_conversion.h"
 #include "session/zenz_prompt_builder.h"
 #include "zenz/zenz_score_prompt.h"
 #include "session/zenz_text_privacy_analyzer.h"
@@ -8981,7 +8982,12 @@ bool Session::MaybeHandleSpaceDidYouMean(commands::Command* command) {
   // Longer texts are not written to a file.
   constexpr size_t kMaxRememberedRaw = 40;
   if (!plain_space) {
-    if (real_key) same_as_reading_shown_.clear();
+    if (real_key) {
+      same_as_reading_shown_.clear();
+      typo_searched_raw_.clear();
+      space_zenz_key_.clear();
+      space_zenz_value_.clear();
+    }
     if (space_cycle_.has_value() && space_cycle_->step == 1 &&
         key.special_key() == commands::KeyEvent::ENTER && !other_modifier &&
         context_->state() == ImeContext::COMPOSITION &&
@@ -9022,6 +9028,8 @@ bool Session::MaybeHandleSpaceDidYouMean(commands::Command* command) {
     }
   }
 
+  KeepZenzForSpace();
+
   // First Space: is there a "もしかして" word?
   const config::Config& config = context_->GetConfig();
   if (!config.run_with_you_continuation() ||
@@ -9046,6 +9054,8 @@ bool Session::MaybeHandleSpaceDidYouMean(commands::Command* command) {
   prediction::TypoFix::MaybeLoadFile();
   prediction::TypoRequest typo;
   typo.raw = absl::AsciiStrToLower(composer.GetRawString());
+  if (!typo.raw.empty() && typo.raw == typo_searched_raw_) return false;
+  typo_searched_raw_ = typo.raw;
   typo.max_results = 1;
   // What the user corrected before comes first.
   const std::vector<prediction::TypoSuggestion> learned =
@@ -9170,6 +9180,33 @@ bool Session::MaybeHandleShiftEnterCommitReading(commands::Command* command) {
 // which starts an ordinary conversion. Nothing to undo (the shown text is the
 // reading itself) or a Zenz result picked by hand on an ordinary conversion
 // keeps the earlier behavior.
+void Session::KeepZenzForSpace() {
+  constexpr absl::Duration kMaxWait = absl::Milliseconds(120);
+  if (context_->state() != ImeContext::CONVERSION ||
+      !live_conversion_active_ || !live_conversion_from_composition_) {
+    return;
+  }
+  if (!HasVisibleZenzLiveCorrection() && pending_zenz_live_.pending) {
+    commands::Command unused;
+    if (!pending_zenz_live_.submitted) {
+      AdvancePendingZenzLiveCorrection(&unused,
+                                       /*refresh_output_on_submit=*/false);
+    }
+    if (zenz_live_corrector_ != nullptr && pending_zenz_live_.pending) {
+      const std::optional<ZenzLiveResponse> response =
+          zenz_live_corrector_->WaitResult(pending_zenz_live_.generation,
+                                           kMaxWait);
+      if (response.has_value()) {
+        ApplyZenzLiveCorrectionResult(*response, &unused);
+      }
+    }
+  }
+  if (HasVisibleZenzLiveCorrection()) {
+    space_zenz_key_ = zenz_live_key_;
+    space_zenz_value_ = zenz_live_value_;
+  }
+}
+
 bool Session::RevertLiveConversionToKana(commands::Command* command) {
   const bool zenz_visible = HasVisibleZenzLiveCorrection();
   const bool typing_live = live_conversion_active_ &&
@@ -11764,9 +11801,13 @@ bool Session::Convert(commands::Command* command) {
       context_->converter().conversion_preferences();
   explicit_preferences.prefer_zipcode_literal_top =
       context_->GetConfig().use_live_conversion();
-  if (!context_->mutable_converter()->Convert(
-          context_->composer(), context_->client_context(),
-          explicit_preferences)) {
+  if (!space_zenz_value_.empty() && space_zenz_key_ == composition) {
+    PreferredConversion::Set(space_zenz_key_, space_zenz_value_);
+  }
+  const bool converted = context_->mutable_converter()->Convert(
+      context_->composer(), context_->client_context(), explicit_preferences);
+  PreferredConversion::Clear();
+  if (!converted) {
     LOG(ERROR) << "Conversion failed for some reasons.";
     OutputComposition(command);
     return true;

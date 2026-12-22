@@ -693,9 +693,11 @@ class Evaluator {
         const size_t end =
             line[i] == '<' ? line.find('>', i) : std::string::npos;
         if (end == std::string::npos) {
-          out = SendChar(line[i], zenz_);
+          // Zenz answers when the typing pauses, not after every key.
+          const bool pause = i + 1 == line.size() || line[i + 1] == '<';
+          out = SendChar(line[i], zenz_ && pause);
           typed += line[i];
-          if (i + 1 == line.size() || line[i + 1] == '<') {
+          if (pause) {
             PrintOutput(typed, out);
             typed.clear();
           }
@@ -716,8 +718,13 @@ class Evaluator {
           std::cout << "   unknown key " << name << "\n";
           continue;
         }
+        const auto t0 = std::chrono::steady_clock::now();
         out = SendSpecial(it->second);
-        PrintOutput(absl::StrCat("<", name, ">"), out);
+        const double ms = std::chrono::duration<double, std::milli>(
+                              std::chrono::steady_clock::now() - t0)
+                              .count();
+        PrintOutput(absl::StrCat("<", name, "> ", static_cast<int>(ms), "ms"),
+                    out);
       }
     }
   }

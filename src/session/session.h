@@ -819,6 +819,8 @@ class Session {
                      std::vector<std::vector<double>>* scores);
   std::shared_ptr<const composer::Table> romaji_table_;
   uint32_t reading_score_generation_ = 0;
+  // What the search looked at last; the next Space on it does not search again.
+  std::string typo_searched_raw_;
   struct SpaceCycle {
     int step = 0;                   // 1: word shown, 2: reading shown
     composer::Composer original;    // as typed
@@ -829,6 +831,13 @@ class Session {
   // The reading for which Space opened the candidate list because the live
   // conversion is the reading itself.
   std::string same_as_reading_shown_;
+  // What Zenz made of the reading when Space was pressed: the conversion that
+  // Space starts prefers it.
+  std::string space_zenz_key_;
+  std::string space_zenz_value_;
+  // Keeps the Zenz result of the live conversion for that (waits a moment for
+  // one that is on its way).
+  void KeepZenzForSpace();
   // sakiyomi round 17: Shift+Enter while something is being composed commits
   // the reading as typed (input mode script), with no conversion and no
   // newline for the application. Nothing composed: not handled.

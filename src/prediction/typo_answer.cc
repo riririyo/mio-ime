@@ -63,7 +63,7 @@ constexpr double kUsualNatsStart = 3.0;
 // Readings the model is asked about.
 constexpr size_t kMaxScored = 2;
 // Characters after a change that still tell something about it.
-constexpr size_t kAfterChange = 6;
+constexpr size_t kAfterChange = 4;
 // Added to the cost of letters that only look like English.
 constexpr int kUnknownEnglish = 3000;
 

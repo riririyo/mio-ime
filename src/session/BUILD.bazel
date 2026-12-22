@@ -259,6 +259,7 @@ mozc_cc_library(
         "//protocol:commands_cc_proto",
         "//protocol:config_cc_proto",
         "//request:conversion_request",
+        "//rewriter:preferred_conversion",
         "//transliteration",
         "//zenz:score_prompt",
         "//zenz:unix_socket_path",

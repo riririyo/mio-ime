@@ -35,6 +35,7 @@
 #include <initializer_list>
 #include <map>
 #include <mutex>  // NOLINT
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -58,6 +59,8 @@
 #include "protocol/config.pb.h"
 #include "request/conversion_request.h"
 #include "rewriter/kana_helpers.h"
+#include "rewriter/preferred_conversion.h"
+#include "rewriter/rewriter_interface.h"
 #include "rewriter/sentence_rewrite.h"
 
 namespace mozc {
@@ -648,6 +651,13 @@ bool PreferTimeWords(const ConversionRequest& request,
 }
 }  // namespace
 
+std::optional<RewriterInterface::ResizeSegmentsRequest>
+RunWithYouRewriter::CheckResizeSegmentsRequest(const ConversionRequest& request,
+                                               const Segments& segments) const {
+  if (!Enabled(request)) return std::nullopt;
+  return ResizeForPreferred(request, segments);
+}
+
 bool RunWithYouRewriter::Rewrite(const ConversionRequest& request,
                                  Segments* segments) const {
   if (segments == nullptr || segments->conversion_segments_size() == 0) {
@@ -678,6 +688,9 @@ bool RunWithYouRewriter::Rewrite(const ConversionRequest& request,
     if (PreferTopicHomophones(request, evidence, segments)) changed = true;
     if (PreferTimeWords(request, evidence, segments)) changed = true;
   }
+
+  // 0d. What Zenz made of the whole reading.
+  if (ApplyPreferred(request, segments)) changed = true;
 
   // 1. The usual choice of this application (conversion, including live
   //    conversion, only).
