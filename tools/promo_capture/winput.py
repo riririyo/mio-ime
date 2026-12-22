@@ -102,6 +102,12 @@ def mouse(flag):
     user32.SendInput(1, ctypes.byref(i), ctypes.sizeof(INPUT))
 
 
+def wheel(notches):
+    i = INPUT(type=0)
+    i.mi = MOUSEINPUT(0, 0, ctypes.c_uint32(int(-120 * notches)).value, 0x0800, 0, 0)
+    user32.SendInput(1, ctypes.byref(i), ctypes.sizeof(INPUT))
+
+
 def click(x, y):
     mouse_move(x, y)
     time.sleep(0.05)
