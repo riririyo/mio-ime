@@ -128,6 +128,7 @@ class ConfigDialog : public QDialog, private Ui::ConfigDialog {
   // sakiyomi: when the dialog becomes active again, it takes over what the
   // copy shelf's menu or the モジレコ window changed meanwhile.
   void changeEvent(QEvent *event) override;
+  void showEvent(QShowEvent *event) override;
 
  private:
   bool GetConfig(config::Config *config);
@@ -211,6 +212,7 @@ class ConfigDialog : public QDialog, private Ui::ConfigDialog {
   QCheckBox* rwy_rewrite_menu_ = nullptr;
   QCheckBox* rwy_kana_helpers_ = nullptr;
   QCheckBox* rwy_zenz_topic_ = nullptr;
+  bool width_fitted_ = false;
   QCheckBox* rwy_small_lm_ = nullptr;
   QLabel* rwy_small_lm_status_ = nullptr;
   QPushButton* rwy_small_lm_download_ = nullptr;

@@ -1563,29 +1563,6 @@ ConfigDialog::ConfigDialog()
   IMEHotKeyDisabledCheckBox->setVisible(false);
 #endif  // _WIN32
 
-  // QScrollArea does not automatically propagate child minimumSizeHint().
-  // Recalculate the two tab widths after translations and platform filtering.
-  const auto synchronize_minimum_width = [](QScrollArea* area,
-                                            QWidget* contents,
-                                            QVBoxLayout* layout) {
-    layout->invalidate();
-    layout->activate();
-    const int content_width = contents->minimumSizeHint().width();
-    if (content_width > 0) {
-      const int scrollbar_width =
-          area->style()->pixelMetric(QStyle::PM_ScrollBarExtent, nullptr, area);
-      area->setMinimumWidth(content_width + scrollbar_width +
-                            2 * area->frameWidth());
-    }
-  };
-  synchronize_minimum_width(inputSupportScrollArea,
-                            inputSupportScrollAreaWidgetContents,
-                            inputSupportContentLayout);
-#if defined(_WIN32) || defined(__APPLE__)
-  synchronize_minimum_width(inputAppearanceScrollArea,
-                            inputAppearanceScrollAreaWidgetContents,
-                            inputAppearanceContentLayout);
-#endif  // _WIN32 || __APPLE__
   // Wide enough for the list and the cards, but never larger than the screen.
   setMinimumSize(860, 420);
   QSize size(920, 680);
@@ -10468,6 +10445,42 @@ void ConfigDialog::ShowMyInfoField() {
     }
     my_info_table_->setCurrentCell(row, 2);
   });
+}
+
+// Every page fits the window from side to side. How wide a page has to be is
+// known only here: before the window is shown, the look (fonts, paddings) is
+// not applied to its parts yet, and on Windows the measured width was larger
+// than the page, which pushed its right edge out of sight.
+void ConfigDialog::showEvent(QShowEvent *event) {
+  QDialog::showEvent(event);
+  if (event->spontaneous() || width_fitted_) return;
+  width_fitted_ = true;
+  ensurePolished();
+  int missing = 0;
+  const auto *first = findChild<QScrollArea *>("sakiyomiScrollArea");
+  if (first == nullptr) return;
+  const int shown = first->viewport()->width();
+  for (QScrollArea *area : configDialogTabWidget->findChildren<QScrollArea *>()) {
+    // The pages themselves, not the lists inside them.
+    if (area->widget() == nullptr ||
+        (configDialogTabWidget->indexOf(area) < 0 &&
+         configDialogTabWidget->indexOf(area->parentWidget()) < 0)) {
+      continue;
+    }
+    for (QWidget *w : area->widget()->findChildren<QWidget *>()) {
+      w->ensurePolished();
+    }
+    if (QLayout *layout = area->widget()->layout()) layout->invalidate();
+    missing = std::max(missing,
+                       area->widget()->minimumSizeHint().width() - shown);
+  }
+  if (missing <= 0) return;
+  int wide = width() + missing;
+  if (const QScreen *screen = QGuiApplication::primaryScreen()) {
+    wide = std::min(wide, screen->availableGeometry().width() - 48);
+  }
+  if (wide <= width()) return;  // the page then scrolls sideways
+  setMinimumWidth(wide);
 }
 
 void ConfigDialog::changeEvent(QEvent* event) {

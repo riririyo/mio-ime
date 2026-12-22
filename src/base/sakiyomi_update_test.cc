@@ -30,7 +30,9 @@
 #include "base/sakiyomi_update.h"
 #include "base/sakiyomi_urls.h"
 
+#include <algorithm>
 #include <cstdint>
+#include <iterator>
 #include <string>
 
 #include "testing/gunit.h"
@@ -118,6 +120,38 @@ TEST(SakiyomiUpdateTest, ParseLatestReleaseAuthorFirst) {
             "https://github.com/riririyo/mio-ime/releases/tag/"
             "build-20261204-1530-abc1234");
   EXPECT_TRUE(IsTrustedRelease(info));
+}
+
+// Size and checksum belong to the msi, in whatever order GitHub writes the
+// keys, and never to the uploader or to another file.
+TEST(SakiyomiUpdateTest, ParseLatestReleaseAnyOrder) {
+  const std::string head =
+      R"({"html_url": "https://github.com/a/b/releases/tag/build-20261204-1530-abc", "tag_name": "build-20261204-1530-abc", "assets": [{"name": "x \"{[ ]}.txt", "size": 1, "digest": "sha256:11", "browser_download_url": "https://github.com/a/b/releases/download/build-20261204-1530-abc/x.txt"}, )";
+  const std::string name = R"("name": "mio } ].msi")";
+  const std::string size = R"("size": 116105216)";
+  const std::string digest = "\"digest\": \"sha256:" + std::string(64, 'b') + "\"";
+  const std::string uploader =
+      R"("uploader": {"login": "u", "size": 7, "digest": "sha256:77", "x": {"size": 8}})";
+  const std::string url =
+      R"("browser_download_url": "https://github.com/a/b/releases/download/build-20261204-1530-abc/mio.msi")";
+  std::string parts[] = {name, size, digest, uploader, url};
+  std::sort(std::begin(parts), std::end(parts));
+  do {
+    std::string asset;
+    for (const std::string& part : parts) {
+      asset += (asset.empty() ? "" : ", ") + part;
+    }
+    ReleaseInfo info;
+    ASSERT_TRUE(ParseLatestRelease(
+        head + "{" + asset + R"(}, {"size": 9, "name": "z"}], "body": "[{"})",
+        &info));
+    EXPECT_EQ(info.msi_size, 116105216u) << asset;
+    EXPECT_EQ(info.msi_sha256, std::string(64, 'b')) << asset;
+    EXPECT_TRUE(IsTrustedRelease(info)) << asset;
+  } while (std::next_permutation(std::begin(parts), std::end(parts)));
+  // Cut off in the middle.
+  ReleaseInfo info;
+  EXPECT_FALSE(ParseLatestRelease(head + "{" + url, &info));
 }
 
 TEST(SakiyomiUpdateTest, ParseLatestReleaseWithoutSize) {

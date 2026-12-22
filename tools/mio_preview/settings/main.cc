@@ -107,6 +107,10 @@ int main(int argc, char** argv) {
   auto* area = d.findChild<QScrollArea*>("sakiyomiScrollArea");
   auto* nav = d.findChild<QWidget*>("nav");
   d.resize(size.isValid() ? size : QSize(920, 680));  // the size on a usual screen
+  // MIO_WIDE: one page has a part of this width.
+  if (const char* wide = getenv("MIO_WIDE")) {
+    d.findChild<QWidget*>("conversionStatusAppearanceGroupBox")->setMinimumWidth(atoi(wide));
+  }
   d.show();
   // MIO_PASTE: the small window behind 「文章を貼る…」.
   if (getenv("MIO_PASTE")) {

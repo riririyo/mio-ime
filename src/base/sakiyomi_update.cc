@@ -164,6 +164,44 @@ bool FindNumber(const std::string& json, const std::string& key,
   return false;
 }
 
+// The next object of the array that `*pos` stands in (at its "[" or after one
+// of its objects). `*own` gets the object's text without the objects inside it
+// (an asset holds its uploader, in any place), so that a key found in it is
+// the object's own. Returns false at the end of the array.
+bool NextObject(const std::string& json, size_t* pos, std::string* own) {
+  own->clear();
+  int depth = 0;
+  bool in_string = false;
+  for (size_t i = *pos + 1; i < json.size(); ++i) {
+    const char c = json[i];
+    const bool skipped = depth != 1;
+    if (in_string) {
+      if (c == '\\' && i + 1 < json.size()) {
+        if (!skipped) own->append(json, i, 2);
+        ++i;
+        continue;
+      }
+      if (c == '"') in_string = false;
+    } else if (c == '"') {
+      in_string = true;
+    } else if (c == '{') {
+      ++depth;
+      continue;
+    } else if (c == '}') {
+      if (--depth == 0) {
+        *pos = i;
+        return true;
+      }
+      if (depth < 0) return false;
+      continue;
+    } else if (c == ']' && depth == 0) {
+      return false;
+    }
+    if (!skipped) own->push_back(c);
+  }
+  return false;
+}
+
 bool EndsWith(const std::string& s, const std::string& suffix) {
   return s.size() >= suffix.size() &&
          s.compare(s.size() - suffix.size(), suffix.size(), suffix) == 0;
@@ -245,32 +283,25 @@ bool ParseLatestRelease(const std::string& json, ReleaseInfo* info) {
     }
   }
   if (assets == std::string::npos) return false;
-  // Walk the assets: each has "name" (before) and "browser_download_url".
-  size_t pos = assets;
-  while (true) {
+  // The first asset that is an msi.
+  size_t pos = json.find('[', assets);
+  std::string asset;
+  while (pos != std::string::npos && NextObject(json, &pos, &asset)) {
     std::string url;
-    size_t after = 0;
-    if (!FindString(json, "browser_download_url", pos, &url, &after)) break;
-    pos = after;
-    if (!EndsWith(url, ".msi")) continue;
+    if (!FindString(asset, "browser_download_url", 0, &url, nullptr) ||
+        !EndsWith(url, ".msi")) {
+      continue;
+    }
     r.msi_url = url;
-    // The digest of this asset sits in the same object, before or after the
-    // url. Search the object's text: from the previous '{' to the next '}'.
-    const size_t open = json.rfind('{', after);
-    size_t close = json.find('}', after);
-    if (close == std::string::npos) close = json.size();
-    if (open != std::string::npos) {
-      const std::string object = json.substr(open, close - open);
-      uint64_t size = 0;
-      if (FindNumber(object, "size", &size)) r.msi_size = size;
-      std::string digest;
-      if (FindString(object, "digest", 0, &digest, nullptr)) {
-        const std::string pre = "sha256:";
-        if (digest.compare(0, pre.size(), pre) == 0) {
-          r.msi_sha256 = digest.substr(pre.size());
-          for (char& c : r.msi_sha256) {
-            if (c >= 'A' && c <= 'F') c = static_cast<char>(c - 'A' + 'a');
-          }
+    uint64_t size = 0;
+    if (FindNumber(asset, "size", &size)) r.msi_size = size;
+    std::string digest;
+    if (FindString(asset, "digest", 0, &digest, nullptr)) {
+      const std::string pre = "sha256:";
+      if (digest.compare(0, pre.size(), pre) == 0) {
+        r.msi_sha256 = digest.substr(pre.size());
+        for (char& c : r.msi_sha256) {
+          if (c >= 'A' && c <= 'F') c = static_cast<char>(c - 'A' + 'a');
         }
       }
     }
