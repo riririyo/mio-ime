@@ -9063,7 +9063,14 @@ bool Session::MaybeHandleSpaceDidYouMean(commands::Command* command) {
   const std::vector<prediction::TypoSuggestion> learned =
       prediction::SuggestTypos(typo, prediction::TypoLearned::Global());
   std::string fix;
-  if (!learned.empty()) {
+  // A typing that is a reading of its own (かいご) may well be meant: once
+  // corrected it is only in the list, from the second time on it is shown.
+  constexpr int kTimesForReading = 2;
+  if (!learned.empty() &&
+      (romaji_table_ == nullptr ||
+       prediction::RomajiReading(*romaji_table_, typo.raw).empty() ||
+       prediction::TypoLearned::Global().Count(
+           typo.raw, learned.front().value) >= kTimesForReading)) {
     fix = learned.front().value;
   } else {
     std::vector<prediction::TypoAnswer> answers =

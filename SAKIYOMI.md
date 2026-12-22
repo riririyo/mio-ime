@@ -2490,6 +2490,14 @@ Until 1.2.14 「もしかして」 knew 244 words and English 1,108 words, both 
   were right, with the new one 85.0%, the same as without any topic; 簿記, 試験 -> 資格的 still works.
 - Learning: letters on the way to a word are no slips (`utiyasu`); learned slips stay after a restart; going back to the
   converter's own first choice ends an earlier habit.
+- **What was committed is no slip.** 1.2.14 took nearly every word typed for a slip: 資料を送って taught `siryou` ->
+  資料を, and the next しりょう + Space gave 資料を (233 wrong pairs in 490 commits, now 1). Whatever the committed text
+  went through on its way, and what was committed itself, is forgotten (`LearnTypos`). The file of 1.2.14 is read
+  once more without such pairs (`# slips-only`). A slip that is a reading of its own (かいご) comes with Space only from
+  the second time.
+- **A reading committed as typed is learned from the second time in a row.** One Space + Enter (Space goes back to the
+  reading) used to make かいぎ stay hiragana from then on. Picked in the list, or instead of a learned word (まだ after
+  未だ), it still counts at once. Rows of older files with one such commit need one more (`# kana-twice`).
 - Real keys: branch `wip/kana-real-keys` installs a build on a test Windows and types into Notepad (`tools/real_keys`).
 - Measure: `sakiyomi_eval --pass=script --script=FILE` plays keys (`<sp>`, `<ent>`, `<reset>`...), `--data_file` takes
   the data set of a released build; `typo_lab` prints what the search finds.

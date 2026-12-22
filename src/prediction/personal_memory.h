@@ -293,7 +293,11 @@ class TypoLearned {
   // True the first time a pair is seen (the moment to tell the user).
   bool Record(absl::string_view typed, absl::string_view value);
   std::vector<std::string> Lookup(absl::string_view typed) const;
+  // How often `typed` was corrected to `value`.
+  int Count(absl::string_view typed, absl::string_view value) const;
   size_t size() const;
+  // Files of 1.2.14 and before took ordinary typing for slips ("siryou" for
+  // 資料を): from them only typings that are no kana are kept.
   size_t Load(absl::string_view tsv);
   std::string Serialize() const;
   void Clear();
@@ -321,6 +325,10 @@ std::vector<TypoSuggestion> SuggestTypos(const TypoRequest& request,
 
 // Normalizes lower-case romaji so that sha/sya, chi/ti, tsu/tu... compare equal.
 std::string NormalizeRomaji(absl::string_view romaji);
+
+// Where `romaji` (lower-case letters) stops being kana: its size when all of
+// it is ("siryou"), also with a syllable only begun at the end ("kaigin").
+size_t KanaLetters(absl::string_view romaji);
 
 // Hiragana / katakana reading -> a romaji typing of it (si, tu, hu style; a
 // reading with anything else gives ""). Used to compare a mistyped romaji with

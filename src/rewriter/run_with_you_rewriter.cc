@@ -968,19 +968,27 @@ bool RunWithYouRewriter::Rewrite(const ConversionRequest& request,
 }
 
 namespace {
-// True when `typed` is only the beginning of `typing` or of something else
-// that was typed after it.
-bool OnTheWay(absl::string_view typed, absl::string_view typing,
-              const std::vector<RecentRaw>& recent, absl::string_view raw) {
-  if (absl::StartsWith(typing, typed)) return true;
-  for (const RecentRaw& r : recent) {
-    if (r.raw.size() > raw.size() && absl::StartsWith(r.raw, raw)) return true;
+// "nn" and "n" before a consonant are the same ん.
+std::string OneN(absl::string_view romaji) {
+  std::string out;
+  for (size_t i = 0; i < romaji.size(); ++i) {
+    if (romaji[i] == 'n' && i + 1 < romaji.size() && romaji[i + 1] == 'n') {
+      if (i + 2 == romaji.size() ||
+          absl::string_view("aiueoyn").find(romaji[i + 2]) ==
+              absl::string_view::npos) {
+        ++i;
+      }
+    }
+    out += romaji[i];
   }
-  return false;
+  return out;
 }
 
 // The user retyped a slip: pair the recent mistyped romaji with the word that
-// was committed (only a near miss of it).
+// was committed (only a near miss of it). A slip is something that was typed
+// and then taken back: what the committed text went through on its way
+// ("siryou" of 資料を送って) and what was committed itself are no slips, and
+// are forgotten here so that no later word is paired with them either.
 void LearnTypos(const ConversionRequest& request, const Segments& segments) {
   const std::string app =
       AppTone::NormalizeExeName(request.context().application_exe_name());
@@ -993,53 +1001,89 @@ void LearnTypos(const ConversionRequest& request, const Segments& segments) {
     recent = it->second;
   }
   constexpr int64_t kWindowSeconds = 180;
-  std::vector<std::string> typed_correctly;
+  constexpr size_t kMinReadingBytes = 9;  // three kana
+  const auto romaji_of = [](absl::string_view reading) {
+    return OneN(
+        prediction::NormalizeRomaji(prediction::KanaToRomaji(reading)));
+  };
+  struct Committed {
+    std::string typing;
+    std::string value;
+  };
+  std::string whole_reading, whole_value;
+  std::vector<Committed> committed;
+  size_t words = 0;
   for (const Segment& segment : segments.conversion_segments()) {
     if (segment.candidates_size() == 0) continue;
-    const std::string& value = segment.candidate(0).value;
-    std::vector<std::string> typings;
-    // Any committed word: its reading as romaji is what the slip is compared
-    // with (スペック <- つぺっく). Only readings of 3+ kana, nothing else.
-    if (segment.candidate(0).key.empty() ? segment.key().size() >= 9
-                                         : segment.candidate(0).key.size() >= 9) {
-      const std::string reading_romaji = prediction::NormalizeRomaji(
-          prediction::KanaToRomaji(segment.candidate(0).key.empty()
-                                       ? segment.key()
-                                       : segment.candidate(0).key));
-      if (!reading_romaji.empty()) typings.push_back(reading_romaji);
-    }
-    if (typings.empty()) continue;
-    for (const RecentRaw& r : recent) {
-      if (now - r.at > kWindowSeconds) continue;
-      const std::string typed = prediction::NormalizeRomaji(r.raw);
-      const int limit = typed.size() >= 5 ? 4 : 2;
-      for (const std::string& typing : typings) {
-        const int cost = prediction::TypoDistance(typed, typing, limit);
-        if (cost == 0) {
-          typed_correctly.push_back(r.raw);  // this typing was committed itself
-          break;
-        }
-        if (cost > limit) continue;
-        // On the way to the word, not a slip: utiyasu of utiyasui, and the
-        // same letters of a mistyped word that went on.
-        if (OnTheWay(typed, typing, recent, r.raw)) break;
-        if (TypoLearned::Global().Record(r.raw, value) &&
-            request.config().run_with_you_learn_notice()) {
-          SetNotice("「" + r.raw + "」は「" + value + "」の打ち間違いだと覚えました");
-        }
-        break;
-      }
+    const converter::Candidate& candidate = segment.candidate(0);
+    const std::string reading =
+        candidate.key.empty() ? std::string(segment.key()) : candidate.key;
+    whole_reading += reading;
+    whole_value += candidate.value;
+    ++words;
+    if (reading.size() < kMinReadingBytes) continue;
+    std::string typing = romaji_of(reading);
+    if (!typing.empty()) {
+      committed.push_back({std::move(typing), candidate.value});
     }
   }
-  if (!typed_correctly.empty()) {
+  if (words > 1 && whole_reading.size() >= kMinReadingBytes) {
+    std::string typing = romaji_of(whole_reading);
+    if (!typing.empty()) {
+      committed.insert(committed.begin(),
+                       {std::move(typing), std::move(whole_value)});
+    }
+  }
+  // What was really typed; the reading when the text was put in otherwise.
+  std::string whole = absl::AsciiStrToLower(request.composer().GetRawString());
+  if (whole.empty() ||
+      !std::all_of(whole.begin(), whole.end(), [](char c) {
+        return (c >= 'a' && c <= 'z') || c == '-' || c == ',' || c == '.';
+      })) {
+    whole = prediction::KanaToRomaji(whole_reading);
+  }
+  whole = OneN(prediction::NormalizeRomaji(whole));
+
+  std::vector<std::string> done;
+  for (const RecentRaw& r : recent) {
+    const std::string typed = OneN(prediction::NormalizeRomaji(r.raw));
+    if (absl::StartsWith(whole, typed)) {
+      done.push_back(r.raw);
+      continue;
+    }
+    if (now - r.at > kWindowSeconds) continue;
+    // Taken back to a shorter text, with nothing typed instead.
+    if (!whole.empty() && absl::StartsWith(typed, whole)) continue;
+    const int limit = typed.size() >= 5 ? 4 : 2;
+    for (const Committed& c : committed) {
+      const int cost = prediction::TypoDistance(typed, c.typing, limit);
+      if (cost > limit) continue;
+      if (cost == 0 || absl::StartsWith(c.typing, typed) ||
+          absl::StartsWith(typed, c.typing)) {
+        break;
+      }
+      // The same slip that went on: only the whole of it counts.
+      if (std::any_of(recent.begin(), recent.end(), [&](const RecentRaw& o) {
+            return o.raw.size() > r.raw.size() &&
+                   absl::StartsWith(o.raw, r.raw);
+          })) {
+        break;
+      }
+      if (TypoLearned::Global().Record(r.raw, c.value) &&
+          request.config().run_with_you_learn_notice()) {
+        SetNotice("「" + r.raw + "」は「" + c.value +
+                  "」の打ち間違いだと覚えました");
+      }
+      break;
+    }
+  }
+  if (!done.empty()) {
     std::lock_guard<std::mutex> lock(RecentMutex());
     auto& list = RecentRaws()[app];
     list.erase(std::remove_if(list.begin(), list.end(),
                               [&](const RecentRaw& r) {
-                                return std::find(typed_correctly.begin(),
-                                                 typed_correctly.end(),
-                                                 r.raw) !=
-                                       typed_correctly.end();
+                                return std::find(done.begin(), done.end(),
+                                                 r.raw) != done.end();
                               }),
                list.end());
   }
@@ -1134,8 +1178,16 @@ void RunWithYouRewriter::Finish(const ConversionRequest& request,
       memory.Forget(app, key, chosen.value);
       continue;
     }
+    // The reading committed as it was typed (Space goes back to it, Enter
+    // comes before the conversion shows): it may be only a quick hand, so it
+    // counts from the second time in a row. Picked in the list, or instead of
+    // a learned choice (まだ, not 未だ): at once.
+    const std::string learned = memory.Preferred(app, key);
+    const bool as_typed = chosen.value == key &&
+                          segment.candidates_size() == 1 &&
+                          (learned.empty() || learned == key);
     const bool strong = (chosen.attributes & converter::Attribute::RERANKED) ||
-                        chosen.value == key;
+                        (chosen.value == key && !as_typed);
     if (memory.Record(app, key, chosen.value, strong, now) &&
         config.run_with_you_learn_notice()) {
       SetNotice(AppNameForNotice(app) + " では、「" + key + "」を「" +

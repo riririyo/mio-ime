@@ -458,6 +458,46 @@ TEST(TypoTest, SerializeRoundTrip) {
   EXPECT_EQ(copy.Load("saiyop\t\t1\nx\ty\nab1\tあ\t1\n"), 0);
 }
 
+TEST(TypoTest, KanaLetters) {
+  for (const char* kana : {"siryou", "kaigin", "zyunnbannwo", "tyotto", "n",
+                           "konnnitiha", "kyouhaa", "saiyop"}) {
+    EXPECT_EQ(KanaLetters(kana), absl::string_view(kana).size()) << kana;
+  }
+  EXPECT_EQ(KanaLetters("otukarsamadesu"), 5);
+  EXPECT_LT(KanaLetters("kakunnnnin"), 11);
+  EXPECT_LT(KanaLetters("mdake"), 5);
+}
+
+TEST(TypoTest, OrdinaryTypingOfAnOldFileIsDropped) {
+  TypoLearned learned;
+  EXPECT_EQ(learned.Load("# sakiyomi: typing slips you corrected\n"
+                         "siryou\t資料を\t3\nkaigin\t会議の\t1\n"
+                         "otukarsamadesu\tお疲れ様です\t1\n"),
+            1);
+  EXPECT_TRUE(learned.Lookup("siryou").empty());
+  EXPECT_EQ(learned.Lookup("otukarsamadesu"),
+            std::vector<std::string>{"お疲れ様です"});
+  learned.Record("kaigo", "会議");
+  TypoLearned copy;
+  EXPECT_EQ(copy.Load(learned.Serialize()), 2);
+  EXPECT_EQ(copy.Count("kaigo", "会議"), 1);
+}
+
+TEST(AppConversionMemoryTest, ReadingOfAnOldFileNeedsOneMore) {
+  AppConversionMemory memory;
+  const std::string rows =
+      "a.exe\tかいぎ\tかいぎ\t2\t1\na.exe\tまだ\t未だ\t2\t1\n"
+      "a.exe\tください\tください\t5\t1\n";
+  EXPECT_EQ(memory.Load(rows), 3);
+  EXPECT_EQ(memory.Preferred("a.exe", "かいぎ"), "");
+  EXPECT_EQ(memory.Preferred("a.exe", "まだ"), "未だ");
+  EXPECT_EQ(memory.Preferred("a.exe", "ください"), "ください");
+  EXPECT_TRUE(memory.Record("a.exe", "かいぎ", "かいぎ", false, 2));
+  AppConversionMemory copy;
+  EXPECT_EQ(copy.Load(memory.Serialize()), 3);
+  EXPECT_EQ(copy.Preferred("a.exe", "かいぎ"), "かいぎ");
+}
+
 TEST(AppConversionMemoryTest, ForgetDropsOtherChoices) {
   AppConversionMemory memory;
   EXPECT_TRUE(memory.Record("a.exe", "まだ", "未だ", true, 1));

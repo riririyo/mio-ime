@@ -350,7 +350,8 @@ std::string AppConversionMemory::Serialize() const {
   std::string out =
       "# sakiyomi: which candidate you chose in which application.\n"
       "# app<TAB>reading<TAB>chosen text<TAB>count<TAB>last time (unix s)\n"
-      "# Delete this file (or a line) to forget. Used only on this PC.\n";
+      "# Delete this file (or a line) to forget. Used only on this PC.\n"
+      "# kana-twice\n";
   for (const auto& [k, values] : rows_) {
     for (const auto& [value, row] : values) {
       absl::StrAppend(&out, k.first, "\t", k.second, "\t", value, "\t",
@@ -365,6 +366,10 @@ size_t AppConversionMemory::Load(absl::string_view tsv) {
   rows_.clear();
   total_ = 0;
   size_t n = 0;
+  // 1.2.14 and before learned a reading from one Space and Enter: such a row
+  // needs one more.
+  const bool kana_twice =
+      tsv.find("# kana-twice") != absl::string_view::npos;
   ForEachLine(tsv, [&](absl::string_view line) {
     const auto f = SplitTabs(line);
     if (f.size() != 5) return;
@@ -376,6 +381,9 @@ size_t AppConversionMemory::Load(absl::string_view tsv) {
     if (total_ >= kMaxRows) return;
     Row row;
     row.count = static_cast<int>(std::min<int64_t>(count, kMaxCount));
+    if (!kana_twice && f[1] == f[2] && row.count == kApplyThreshold) {
+      row.count = kApplyThreshold - 1;
+    }
     row.time = time;
     auto& values = rows_[Key(std::string(f[0]), std::string(f[1]))];
     if (values.emplace(std::string(f[2]), row).second) {
@@ -1018,6 +1026,41 @@ std::string NormalizeRomaji(absl::string_view romaji) {
   return out;
 }
 
+size_t KanaLetters(absl::string_view romaji) {
+  constexpr absl::string_view kVowels = "aiueo";
+  constexpr absl::string_view kConsonants = "kgsztdnhbpmyrwfvjcxlq";
+  const auto in = [](absl::string_view set, char c) {
+    return set.find(c) != absl::string_view::npos;
+  };
+  size_t i = 0;
+  while (i < romaji.size()) {
+    if (in(kVowels, romaji[i])) {
+      ++i;
+      continue;
+    }
+    if (!in(kConsonants, romaji[i])) return i;
+    size_t j = i + 1;
+    if (romaji[i] == 'n' && j < romaji.size() && romaji[j] != 'y' &&
+        !in(kVowels, romaji[j])) {
+      i = romaji[j] == 'n' ? j + 1 : j;  // ん
+      continue;
+    }
+    if (j < romaji.size() && romaji[j] == romaji[i]) ++j;  // っ
+    // The second letter of きゃ, しゃ, つぁ, てぃ...
+    if (j < romaji.size() &&
+        (romaji[j] == 'y'   ? romaji[i] != 'y' && romaji[i] != 'w'
+         : romaji[j] == 'h' ? in("sctdw", romaji[i])
+         : romaji[j] == 's' ? romaji[i] == 't'
+                            : romaji[j] == 'w' && in("kgtdsq", romaji[i]))) {
+      ++j;
+    }
+    if (j >= romaji.size()) return romaji.size();
+    if (!in(kVowels, romaji[j])) return i;
+    i = j + 1;
+  }
+  return i;
+}
+
 std::string KanaToRomaji(absl::string_view reading) {
   static const std::map<std::string, std::string>* kMap = [] {
     auto* m = new std::map<std::string, std::string>();
@@ -1178,6 +1221,15 @@ std::vector<std::string> TypoLearned::Lookup(absl::string_view typed) const {
   return out;
 }
 
+int TypoLearned::Count(absl::string_view typed,
+                       absl::string_view value) const {
+  std::lock_guard<std::mutex> lock(mutex_);
+  const auto it = pairs_.find(NormalizeRomaji(typed));
+  if (it == pairs_.end()) return 0;
+  const auto v = it->second.find(std::string(value));
+  return v == it->second.end() ? 0 : v->second;
+}
+
 size_t TypoLearned::size() const {
   std::lock_guard<std::mutex> lock(mutex_);
   size_t n = 0;
@@ -1189,6 +1241,7 @@ std::string TypoLearned::Serialize() const {
   std::lock_guard<std::mutex> lock(mutex_);
   std::string out =
       "# sakiyomi: typing slips you corrected (typed romaji, word, times).\n"
+      "# slips-only\n"
       "# Delete this file to forget.\n";
   for (const auto& [key, values] : pairs_) {
     for (const auto& [value, count] : values) {
@@ -1202,9 +1255,17 @@ size_t TypoLearned::Load(absl::string_view tsv) {
   std::lock_guard<std::mutex> lock(mutex_);
   pairs_.clear();
   size_t n = 0;
+  const bool slips_only =
+      tsv.find("# slips-only") != absl::string_view::npos;
+  bool dropped = false;
   ForEachLine(tsv, [&](absl::string_view line) {
     const auto f = SplitTabs(line);
     int64_t count = 0;
+    if (f.size() == 3 && !slips_only && IsLowerAlpha(f[0]) &&
+        KanaLetters(f[0]) == f[0].size()) {
+      dropped = true;
+      return;
+    }
     if (f.size() != 3 || !IsLowerAlpha(f[0]) || f[1].empty() ||
         f[1].size() > 96 || !ParseInt(f[2], &count) || count < 1 || count > 99 || pairs_.size() >= kMaxPairs) {
       return;
@@ -1212,7 +1273,7 @@ size_t TypoLearned::Load(absl::string_view tsv) {
     pairs_[std::string(f[0])][std::string(f[1])] = static_cast<int>(count);
     ++n;
   });
-  dirty_ = false;
+  dirty_ = dropped;
   return n;
 }
 
