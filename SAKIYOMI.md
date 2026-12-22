@@ -2399,10 +2399,12 @@ and the ways to use them changed: setting keys, file names and what is recorded 
 - `gui/config_dialog/mio_widgets.*`: switch, select, stepper, rows and cards that open, the list of pages (`Nav`), delete
   questions with named buttons (`Confirm`). `DressPage` gives the pages from `config_dialog.ui` the same look without
   touching their controls; `KeepInSight` keeps the example of the candidate window at the top while its colors scroll.
-- はじめに: four pages; the drawings move (key presses ease in and out, the text fades at the end of each loop).
+- はじめに: four pages, the picture up to the edges of the window; a page fades over to the next; the drawings move (key presses ease in and out, the text fades at the end of each loop).
 - 月末まとめ: the picture that will be saved is shown and is the same one that is saved (1080x1350). Up to 5 words and
   2 phrases stand in it; a press on a word, in the picture or in the list, takes it out or puts it in. Words that were
-  taken out stay out when another month is chosen. The save window starts in the Pictures folder.
+  taken out stay out when another month is chosen. The save window starts in the Pictures
+  folder. Nothing in the picture is smaller than 36 px, so that it can be read on a phone. The window gets lower on a
+  low screen.
 - モジレコ: headings by day, newest first; one block per application and time, its lines in typed order; long text
   wraps; 400 entries at a time. Click = copy, Delete = delete.
 - Settings: a list of pages at the left, one page at the right (it was a row of eight tabs in a window of 580x575

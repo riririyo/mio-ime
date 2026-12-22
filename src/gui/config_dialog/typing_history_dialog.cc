@@ -54,6 +54,7 @@
 #include <QPainterPath>
 #include <QPushButton>
 #include <QScrollArea>
+#include <QScreen>
 #include <QScrollBar>
 #include <QSignalBlocker>
 #include <QStackedWidget>
@@ -413,7 +414,7 @@ TypingHistoryDialog::TypingHistoryDialog(QWidget* parent)
   setWindowTitle(QStringLiteral("モジレコ"));
   mio::FollowTheme(this, [this]() { setStyleSheet(mio::WindowStyle()); });
   setMinimumSize(480, 420);
-  resize(680, 680);
+  resize(680, std::min(680, screen()->availableGeometry().height() - 60));
   shown_most_ = kPage;
 
   client_->CheckVersionOrRestartServer();
@@ -612,7 +613,20 @@ void TypingHistoryDialog::Rebuild() {
     it = present.count(*it) ? std::next(it) : deleted_starts_.erase(it);
   }
 
+  const bool was_off = pages_->currentIndex() == 1;
   pages_->setCurrentIndex(enabled_ ? 0 : 1);
+  // Only as high as its few words while it is off; room for the list, around
+  // the same middle, once it is turned on.
+  if (!enabled_ && !isVisible()) {
+    resize(640, 450);
+  } else if (enabled_ && was_off) {
+    const QRect room = screen()->availableGeometry();
+    const QSize size(680, std::min(680, room.height() - 60));
+    move(pos().x() - (size.width() - width()) / 2,
+         std::max(room.top() + 8,
+                  pos().y() - (size.height() - height()) / 2));
+    resize(size);
+  }
   clear_button_->setVisible(enabled_);
   status_->setText(QStringLiteral("直近%1に打った文字")
                        .arg(RetentionText(log.retention_minutes())));

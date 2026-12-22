@@ -39,6 +39,7 @@
 #include <QFileInfo>
 #include <QFont>
 #include <QFontMetricsF>
+#include <QFrame>
 #include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -49,6 +50,7 @@
 #include <QPainterPath>
 #include <QPushButton>
 #include <QScreen>
+#include <QScrollArea>
 #include <QStackedWidget>
 #include <QStandardPaths>
 #include <QString>
@@ -424,7 +426,12 @@ bool MonthlyRecapDialog::ClearData(QWidget* parent,
 class MonthlyRecapDialog::Picture : public QWidget {
  public:
   explicit Picture(QWidget* parent) : QWidget(parent) {
-    setFixedSize(416, 520);
+    // The window needs 150 more than the picture: smaller on a low screen.
+    const QScreen* screen = QGuiApplication::primaryScreen();
+    const int room =
+        screen == nullptr ? 670 : screen->availableGeometry().height();
+    const int height = std::clamp(room - 150, 400, 520);
+    setFixedSize(height * kImageW / kImageH, height);
     setMouseTracking(true);
     setAccessibleName(QStringLiteral("保存する画像"));
   }
@@ -545,11 +552,12 @@ MonthlyRecapDialog::MonthlyRecapDialog(QWidget* parent, bool prefer_previous)
       this_month_(CalendarMonth()) {
   setWindowTitle(QStringLiteral("月末まとめ"));
   mio::FollowTheme(this, [this]() { setStyleSheet(mio::WindowStyle()); });
+  months_ = MonthlyRecap::StoredMonths();
   auto* layout = new QVBoxLayout(this);
-  layout->setContentsMargins(24, 24, 24, 20);
+  // At the right, a scroll bar's width is part of the column.
+  layout->setContentsMargins(24, 24, months_.empty() ? 24 : 12, 20);
   layout->setSpacing(20);
   layout->setSizeConstraint(QLayout::SetFixedSize);
-  months_ = MonthlyRecap::StoredMonths();
 
   if (months_.empty()) {
     layout->addWidget(BuildEmpty());
@@ -579,6 +587,7 @@ MonthlyRecapDialog::MonthlyRecapDialog(QWidget* parent, bool prefer_previous)
   buttons->addStretch(1);
   buttons->addWidget(close);
   buttons->addWidget(save_);
+  buttons->setContentsMargins(0, 0, 12, 0);
   layout->addLayout(buttons);
 
   // The months: the one in progress, the finished ones, newest first.
@@ -617,10 +626,18 @@ QWidget* MonthlyRecapDialog::BuildRecap() {
   picture_ = new Picture(page);
   both->addWidget(picture_, 0, Qt::AlignTop);
 
-  auto* side = new QWidget(page);
-  side->setFixedSize(368, 520);
+  // It scrolls only when long words or a low screen leave too little room.
+  auto* area = new QScrollArea(page);
+  area->setFrameShape(QFrame::NoFrame);
+  area->setFocusPolicy(Qt::NoFocus);
+  area->setWidgetResizable(true);
+  area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+  area->setFixedSize(380, picture_->height());
+  auto* side = new QWidget(area);
+  side->setObjectName(QStringLiteral("page"));
+  area->setWidget(side);
   auto* column = new QVBoxLayout(side);
-  column->setContentsMargins(0, 0, 0, 0);
+  column->setContentsMargins(0, 0, 12, 0);
   column->setSpacing(8);
   month_ = new mio::Select(side);
   month_->setAccessibleName(QStringLiteral("見る月"));
@@ -651,7 +668,7 @@ QWidget* MonthlyRecapDialog::BuildRecap() {
       MakeLabel(QStringLiteral("数えた回数だけを、暗号化して端末内に"
                                "保存しています。文章そのものは残しません。"),
                 "sub", side));
-  both->addWidget(side);
+  both->addWidget(area);
   return page;
 }
 
