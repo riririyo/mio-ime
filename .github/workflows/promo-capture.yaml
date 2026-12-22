@@ -35,4 +35,5 @@ jobs:
         env:
           PYTHONUTF8: '1'
           PROMO_IME: ${{ matrix.ime }}
+          PROMO_ONLY: sentences
         run: python -u tools/promo_capture/capture.py w

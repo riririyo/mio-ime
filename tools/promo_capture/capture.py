@@ -204,6 +204,25 @@ def scene_context():
     close(hw)
 
 
+SENTENCES = {'s1': 'mitumoriwoasitaokurimasu.', 's2': 'kaiginojikanwohenkousimasita.',
+             's3': 'siryouwokyouyuusimasu.', 's4': 'konsyuunoyoteiwokakuninsimasu.'}
+
+
+def scene_sentences():
+    for key, text in SENTENCES.items():
+        hw, edit, wr, er = notepad()
+        tap('enter')
+        c = Clip(f'{IME}-{key}')
+        time.sleep(0.8)
+        c.keys(text, 0.25)
+        time.sleep(1.6)
+        if IME != 'mio':
+            c.key('space', 1.4)
+        c.key('enter', 1.0)
+        c.done(window=wr, edit=er, text=text)
+        close(hw)
+
+
 def scene_warm():
     """First use of the IME after install is slow; not filmed."""
     hw, edit, wr, er = notepad()
@@ -348,7 +367,12 @@ def main():
     clean_desktop()
     time.sleep(2)
     shot('desktop')
-    steps = [scene_warm, scene_auto, scene_long] if IME != 'mio' else \
+    if os.environ.get('PROMO_ONLY') == 'sentences':
+        steps = [scene_warm, scene_sentences]
+    elif IME != 'mio':
+        steps = [scene_warm, scene_auto, scene_long]
+    else:
+        steps = \
         [scene_warm, scene_auto, scene_long, scene_typo, scene_memo, scene_history,
          scene_shelf, scene_windows]
     for s in steps:
