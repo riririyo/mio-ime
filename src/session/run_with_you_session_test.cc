@@ -36,6 +36,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <iostream>
 #include <memory>
 #include <set>
 #include <string>
@@ -1172,6 +1173,55 @@ TEST_F(RunWithYouSessionTest, HenkanAsksTheClientBeforeChangingTheMode) {
       commands::SessionCommand::CYCLE_SAKIYOMI_MODE);
   ASSERT_TRUE(session_->SendCommand(&command));
   EXPECT_EQ(command.output().mode(), commands::HALF_ASCII);
+}
+
+// Round 17b: English words typed as romaji in hiragana mode, key by key, then
+// Space until the conversion shows: the English word is on the candidate list.
+// Prints "RWY_ENGLISH ..." lines (the Linux workflow shows them as notices).
+TEST_F(SpaceDidYouMeanTest, EnglishWordsTypedKeyByKey) {
+  for (const bool live : {false, true}) {
+    Use(live);
+    for (const char* word : {"meeting", "readme", "json"}) {
+      SCOPED_TRACE(std::string(word) + (live ? " live" : ""));
+      commands::Command command;
+      SendChars(word, &command);
+      if (live) RunCallbacks(&command);
+      const std::string typed = Preedit(command.output(), true);
+      int spaces = 0;
+      std::vector<std::string> firsts;
+      while (spaces < 4 && !IsConversionPreedit(command.output())) {
+        ASSERT_TRUE(SendSpecial(commands::KeyEvent::SPACE, &command));
+        ++spaces;
+        firsts.push_back(Preedit(command.output(), true));
+      }
+      ASSERT_FALSE(command.output().has_result()) << Dump(command.output());
+      int position = -1;
+      const auto& words = command.output().all_candidate_words();
+      for (int i = 0; i < words.candidates_size(); ++i) {
+        if (words.candidates(i).value() == word) {
+          position = i;
+          break;
+        }
+      }
+      int segments = 0;
+      for (const auto& segment : command.output().preedit().segment()) {
+        if (!segment.is_inline_completion()) ++segments;
+      }
+      std::string shown;
+      for (const std::string& f : firsts) shown += "[" + f + "]";
+      std::cout << "RWY_ENGLISH word=" << word << " live=" << live
+                << " typed=" << typed << " spaces=" << spaces
+                << " preedit_after_each_space=" << shown
+                << " segments=" << segments << " position=" << position
+                << " of " << words.candidates_size() << std::endl;
+      EXPECT_TRUE(IsConversionPreedit(command.output()))
+          << Dump(command.output());
+      EXPECT_GE(position, 0) << Dump(command.output());
+      for (int i = 0; i < 4; ++i) {
+        ASSERT_TRUE(SendSpecial(commands::KeyEvent::ESCAPE, &command));
+      }
+    }
+  }
 }
 
 }  // namespace
