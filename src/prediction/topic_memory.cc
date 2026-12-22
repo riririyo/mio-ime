@@ -34,6 +34,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <mutex>  // NOLINT
 #include <string>
 #include <utility>
@@ -296,46 +297,33 @@ std::unordered_map<std::string, double> TopicMemory::KanjiEvidence(
       "同", "新", "高", "長", "不", "無", "一", "二", "三", "何", "場", "所"};
   std::unordered_map<std::string, double> evidence;
   for (const auto& [word, weight] : topics) {
-    // Distinct kanji of this word (one word counts once per kanji).
-    std::vector<std::string> seen;
-    for (size_t i = 0; i + 2 < word.size();) {
-      const unsigned char c = static_cast<unsigned char>(word[i]);
-      const size_t len = c < 0x80 ? 1 : c < 0xE0 ? 2 : c < 0xF0 ? 3 : 4;
-      if (len == 3 && i + 3 <= word.size() && c >= 0xE4 && c <= 0xE9) {
-        const std::string ch = word.substr(i, 3);
-        bool common = false;
-        for (const char* k : kCommon) {
-          if (ch == k) common = true;
-        }
-        if (!common &&
-            std::find(seen.begin(), seen.end(), ch) == seen.end()) {
-          seen.push_back(ch);
-          evidence[ch] += weight;
-        }
-      }
-      i += len;
+    if (KanjiCount(word) < 2) continue;
+    const std::string first = word.substr(0, 3);
+    if (std::find(std::begin(kCommon), std::end(kCommon), first) ==
+        std::end(kCommon)) {
+      evidence[first] += weight;
     }
   }
   return evidence;
 }
 
+size_t TopicMemory::KanjiCount(absl::string_view text) {
+  if (text.size() % 3 != 0) return 0;
+  for (size_t i = 0; i < text.size(); i += 3) {
+    const unsigned char c = static_cast<unsigned char>(text[i]);
+    if (c < 0xE4 || c > 0xE9) return 0;
+  }
+  return text.size() / 3;
+}
+
 int TopicMemory::KanjiBonus(
     absl::string_view value,
     const std::unordered_map<std::string, double>& evidence) {
-  if (evidence.empty()) return 0;
-  double best = 0.0;
-  for (size_t i = 0; i + 2 < value.size();) {
-    const unsigned char c = static_cast<unsigned char>(value[i]);
-    const size_t len = c < 0x80 ? 1 : c < 0xE0 ? 2 : c < 0xF0 ? 3 : 4;
-    if (len == 3 && i + 3 <= value.size() && c >= 0xE4 && c <= 0xE9) {
-      const auto it = evidence.find(std::string(value.substr(i, 3)));
-      if (it != evidence.end()) best = std::max(best, it->second);
-    }
-    i += len;
-  }
-  if (best < kMinKanjiEvidence) return 0;
+  if (evidence.empty() || KanjiCount(value) < 2) return 0;
+  const auto it = evidence.find(std::string(value.substr(0, 3)));
+  if (it == evidence.end() || it->second < kMinKanjiEvidence) return 0;
   return std::min(kMaxKanjiBonus,
-                  static_cast<int>(best * kKanjiBonusPerEvidence));
+                  static_cast<int>(it->second * kKanjiBonusPerEvidence));
 }
 
 void TopicMemory::Clear() {

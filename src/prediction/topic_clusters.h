@@ -49,6 +49,7 @@ struct TopicEvidence {
   std::unordered_map<std::string, double> kanji;
   std::unordered_map<int, double> fine;
   std::unordered_map<int, double> coarse;
+  double total = 0.0;  // the summed weight of all topic words
   bool empty() const { return kanji.empty() && fine.empty() && coarse.empty(); }
 };
 
@@ -73,9 +74,19 @@ class TopicClusters {
   // A word of the same coarse topic counts this much of a same-fine-cluster
   // word.
   static constexpr double kCoarseFactor = 0.9;
+  // Clusters count only when they are a good part of what was typed: among
+  // thirty words some word of the same cluster is there by chance.
+  static constexpr double kMinFineShare = 0.2;
+  static constexpr double kMinCoarseShare = 0.4;
   // Cost bonus (>= 0, 0 = none) of a homophone candidate: the best of the
-  // kanji it shares with the topic and its cluster evidence.
-  static int Bonus(absl::string_view value, const TopicEvidence& evidence);
+  // kanji it shares with the topic and its cluster evidence. `top` is the
+  // candidate shown first now ("" when unknown): the kanji only choose between
+  // compounds of the same length (分量, 文量), never against 今 or 近く, and
+  // never against a very common word (返事, not 変事 after 変更): `top_cost`
+  // is its word cost, 0 when unknown.
+  static constexpr int kCommonWordCost = 4700;
+  static int Bonus(absl::string_view value, const TopicEvidence& evidence,
+                   absl::string_view top = "", int top_cost = 0);
 };
 
 }  // namespace mozc::prediction

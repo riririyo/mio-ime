@@ -2479,6 +2479,11 @@ Until 1.2.14 「もしかして」 knew 244 words and English 1,108 words, both 
 - Space on a live conversion that is the reading itself (まだ, これ) opens the list on it. It used to jump to the second
   candidate (未だ, コレ).
 - Space in the alphanumeric mode on Japanese letters (`utiyasui`) gives 打ちやすい first.
+- **The topic no longer changes ordinary words.** One earlier word that shared a kanji or a loose cluster was enough to
+  turn 近く into 知覚, 今 into 居間 and 雪 into 行き when many sentences were typed one after the other (found with real
+  keys on Windows; the evaluation had always started with an empty topic). Now a shared kanji counts only between
+  compounds of the same length that start with it (分量 / 文量 after 文章), never against a very common word, and a
+  cluster only when it is a good part of what was typed. まだ and other hiragana are left alone.
 - Learning: letters on the way to a word are no slips (`utiyasu`); learned slips stay after a restart; going back to the
   converter's own first choice ends an earlier habit.
 - Real keys: branch `wip/kana-real-keys` installs a build on a test Windows and types into Notepad (`tools/real_keys`).

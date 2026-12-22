@@ -507,6 +507,11 @@ bool PreferTopicHomophones(const ConversionRequest& request,
     const absl::string_view shown = ContentOf(top);
     const int top_score =
         top.cost - prediction::TopicContext::Bonus(shown, evidence);
+    // The cost of the word alone: a particle after it (返事が) costs about
+    // this much.
+    constexpr int kParticleCost = 1300;
+    const int shown_cost =
+        top.value == shown ? top.wcost : top.wcost - kParticleCost;
     int best = 0;
     int best_score = top_score;
     for (size_t i = 1; i < n; ++i) {
@@ -517,7 +522,8 @@ bool PreferTopicHomophones(const ConversionRequest& request,
         continue;
       }
       const int bonus =
-          prediction::TopicContext::BonusOver(ContentOf(c), shown, evidence);
+          prediction::TopicContext::BonusOver(ContentOf(c), shown, evidence,
+                                              shown_cost);
       if (bonus == 0) continue;
       const int score = c.cost - bonus;
       if (score < best_score) {

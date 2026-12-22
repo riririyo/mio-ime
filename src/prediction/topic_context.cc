@@ -300,11 +300,13 @@ double TopicContext::Strength(absl::string_view value,
 }
 
 // static
-int TopicContext::Bonus(absl::string_view value, const Evidence& evidence) {
+int TopicContext::Bonus(absl::string_view value, const Evidence& evidence,
+                        absl::string_view top, int top_cost) {
   if (evidence.empty()) return 0;
   const int legacy = evidence.legacy.empty()
                          ? 0
-                         : TopicClusters::Bonus(value, evidence.legacy);
+                         : TopicClusters::Bonus(value, evidence.legacy, top,
+                                                top_cost);
   const double strength = Strength(value, evidence);
   int bonus = 0;
   if (strength >= kMinStrength) {
@@ -331,13 +333,9 @@ bool TopicContext::IsHiraganaOnly(absl::string_view text) {
 
 // static
 int TopicContext::BonusOver(absl::string_view value, absl::string_view top,
-                            const Evidence& evidence) {
-  if (IsHiraganaOnly(top)) {
-    return evidence.legacy.empty()
-               ? 0
-               : TopicClusters::Bonus(value, evidence.legacy);
-  }
-  return Bonus(value, evidence);
+                            const Evidence& evidence, int top_cost) {
+  if (IsHiraganaOnly(top)) return 0;
+  return Bonus(value, evidence, top, top_cost);
 }
 
 // static

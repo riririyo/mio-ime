@@ -111,6 +111,9 @@ ABSL_FLAG(std::string, data_file, "",
 ABSL_FLAG(bool, conv_space_only, false,
           "conv pass: no live conversion and no suggestions while typing "
           "(faster; the Space conversion is the same)");
+ABSL_FLAG(bool, script_fast, false,
+          "Script pass: the delayed callbacks run only where typing pauses "
+          "(before a <key> and at the end), as with a person who types fast");
 ABSL_FLAG(std::string, script, "",
           "Key script for --pass=script (one case per line, see RunScript)");
 ABSL_FLAG(std::string, eval_set, "", "eval_set.tsv");
@@ -703,7 +706,8 @@ class Evaluator {
         if (end == std::string::npos) {
           // Zenz answers when the typing pauses, not after every key.
           const bool pause = i + 1 == line.size() || line[i + 1] == '<';
-          out = SendChar(line[i], zenz_ && pause);
+          out = SendChar(line[i], zenz_ && pause,
+                         pause || !absl::GetFlag(FLAGS_script_fast));
           typed += line[i];
           if (pause) {
             PrintOutput(typed, out);
@@ -921,7 +925,8 @@ class Evaluator {
     }
   }
 
-  commands::Output SendChar(char c, bool settle_zenz = false) {
+  commands::Output SendChar(char c, bool settle_zenz = false,
+                            bool pause = true) {
     commands::Command cmd;
     cmd.mutable_input()->set_type(commands::Input::SEND_KEY);
     cmd.mutable_input()->mutable_key()->set_key_code(
@@ -932,6 +937,7 @@ class Evaluator {
     Latencies("key").push_back(
         std::chrono::duration<double, std::micro>(SteadyClock::now() - t0).count());
     ObserveResult(cmd);
+    if (!pause) return cmd.output();
     std::optional<commands::SessionCommand> inline_refresh;
     if (cmd.output().has_inline_completion_callback()) {
       inline_refresh = cmd.output().inline_completion_callback().session_command();
