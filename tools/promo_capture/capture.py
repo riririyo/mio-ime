@@ -1,113 +1,281 @@
-"""Probe: can the real mio be typed into and recorded on a test machine?"""
-import os, pathlib, subprocess, sys, time
+"""Records the released mio (or Microsoft IME, for the comparison) on a test
+machine: Notepad, the copy shelf, モジレコ, 月末まとめ, settings.
+
+  capture.py WORKDIR            IME from the PROMO_IME variable: mio | msime
+Every clip is the whole 1920x1080 screen; key times go into a json beside it.
+"""
+import ctypes, json, os, pathlib, subprocess, sys, time, winreg
+from ctypes import wintypes
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from winput import *  # noqa
-import ctypes
-from ctypes import wintypes
 
 W = pathlib.Path(sys.argv[1]).resolve()
+IME = os.environ.get('PROMO_IME', 'mio')
 DIR = pathlib.Path(r'C:\Program Files (x86)\sakiyomi')
+PROFILE = pathlib.Path(os.environ['USERPROFILE']) / 'AppData/LocalLow/Mozc'
+MIO_TIP = '0411:{10A67BC8-22FA-4A59-90DC-2546652C56BF}{186F700C-71CF-43FE-A00E-AACB1D9E6D3D}'
+MS_TIP = '0411:{03B5835F-F03C-411B-9CE2-AA23E1171E36}{A76C93D9-5523-4E90-AAFA-4DB112F9AC76}'
+meta = {'ime': IME, 'clips': {}}
 
 
 def run(*a, timeout=600):
     return subprocess.run(a, capture_output=True, timeout=timeout)
 
 
-def main():
-    say('screen before', screen_size())
-    set_resolution(1920, 1080)
-    time.sleep(2)
-    say('screen after', screen_size())
-    fonts = sorted(p.name for p in pathlib.Path(r'C:\Windows\Fonts').iterdir()
-                   if any(k in p.name.lower() for k in ('yu', 'meiryo', 'msgothic', 'noto', 'bizud', 'msmincho')))
-    say('fonts', fonts)
+def ps(cmd):
+    r = run('powershell', '-NoProfile', '-Command', cmd)
+    return (r.stdout + r.stderr).decode('mbcs', 'replace').strip()
+
+
+def clean_desktop():
+    user32.SystemParametersInfoW(20, 0, '', 3)
+    colors = (ctypes.c_int * 1)(1)
+    rgb = (wintypes.DWORD * 1)(0xEF | (0xF4 << 8) | (0xF6 << 16))
+    user32.SetSysColors(1, colors, rgb)
+    for h, title, cls, _ in windows():
+        if cls not in ('Shell_TrayWnd', 'Progman', 'WorkerW') and title:
+            user32.ShowWindow(h, 6)
+
+
+def notepad_style():
+    k = winreg.CreateKey(winreg.HKEY_CURRENT_USER, r'Software\Microsoft\Notepad')
+    winreg.SetValueEx(k, 'lfFaceName', 0, winreg.REG_SZ, 'Yu Gothic UI')
+    winreg.SetValueEx(k, 'iPointSize', 0, winreg.REG_DWORD, 260)
+    winreg.SetValueEx(k, 'StatusBar', 0, winreg.REG_DWORD, 0)
+    winreg.SetValueEx(k, 'fWrap', 0, winreg.REG_DWORD, 1)
+    winreg.SetValueEx(k, 'lfWeight', 0, winreg.REG_DWORD, 400)
+
+
+def languages():
+    first, second = (MIO_TIP, MS_TIP) if IME == 'mio' else (MS_TIP, MIO_TIP)
+    say('languages', ps(
+        "$l = New-WinUserLanguageList ja-JP; $l[0].InputMethodTips.Clear(); "
+        f"$l[0].InputMethodTips.Add('{first}'); $l[0].InputMethodTips.Add('{second}'); "
+        "$l.Add('en-US'); Set-WinUserLanguageList $l -Force; "
+        f"Set-WinDefaultInputMethodOverride -InputTip '{first}'")[-300:])
+
+
+def install():
     r = run('msiexec', '/i', str(W / 'mio.msi'), '/qn', '/norestart')
     say('install exit', r.returncode)
-    if not DIR.exists():
-        for p in pathlib.Path(r'C:\Program Files (x86)').iterdir():
-            say('pf86', p.name)
-    t = tips()
-    say('tips', t)
-    mine = [x for x in t if 'mio' in x[2].lower() or 'sakiyomi' in x[2].lower() or 'mozc' in x[2].lower()]
-    if mine:
-        install_tip(mine[0][0], mine[0][1])
-    tip = '0411:{10A67BC8-22FA-4A59-90DC-2546652C56BF}{186F700C-71CF-43FE-A00E-AACB1D9E6D3D}'
-    out = run('powershell', '-NoProfile', '-Command',
-              "$l = New-WinUserLanguageList ja-JP; $l[0].InputMethodTips.Clear(); "
-              f"$l[0].InputMethodTips.Add('{tip}'); "
-              "$l[0].InputMethodTips.Add('0411:{03B5835F-F03C-411B-9CE2-AA23E1171E36}{A76C93D9-5523-4E90-AAFA-4DB112F9AC76}'); "
-              "$l.Add('en-US'); Set-WinUserLanguageList $l -Force; "
-              f"Set-WinDefaultInputMethodOverride -InputTip '{tip}'; "
-              "Get-WinUserLanguageList | Format-List | Out-String")
-    say('languages', out.returncode, out.stdout.decode('mbcs', 'replace')[-1500:], out.stderr.decode('mbcs', 'replace')[-500:])
-    shot('after-install')
+    t = [x for x in tips() if x[2] == 'mio']
+    if t:
+        install_tip(t[0][0], t[0][1])
+    PROFILE.mkdir(parents=True, exist_ok=True)
+    for exe in ('mozc_server.exe', 'mozc_renderer.exe'):
+        subprocess.Popen([str(DIR / exe)])
+    time.sleep(12)
+    run('taskkill', '/f', '/im', 'mozc_server.exe')
+    run('taskkill', '/f', '/im', 'mozc_renderer.exe')
+    # モジレコ on (field 1094), as a user would switch it on in the settings.
+    cfg = PROFILE / 'config1.db'
+    old = cfg.read_bytes() if cfg.exists() else b''
+    cfg.write_bytes(old + bytes([0xB0, 0x44, 0x01]))
+    # はじめに would open on the first use; it is filmed on its own.
+    (PROFILE / 'welcome_shown.txt').write_text('1')
+    subprocess.Popen([str(DIR / 'mozc_broker.exe'), '--mode=prelaunch_processes'])
+    time.sleep(6)
+
+
+def notepad(x=360, y=170, w=1200, h=620, text=None):
+    before = {x_[0] for x_ in windows()}
     subprocess.Popen(['notepad.exe'])
-    w = find(lambda w: w[2] == 'Notepad' or 'Notepad' in w[1], 20)
-    say('notepad', w)
-    if not w:
-        say('windows', [x[1:3] for x in windows()])
-        shot('no-notepad')
-        return
-    h = w[0]
-    place(h, 160, 120, 1600, 820)
-    focus(h)
-    edit = child_edit(h) or h
-    for _ in range(4):
-        combo('ctrl', 'plus')
-        time.sleep(0.1)
-    say('layout', keyboard_layout(h))
+    win = find(lambda w_: w_[2] == 'Notepad' and w_[0] not in before, 20)
+    hw = win[0]
+    place(hw, x, y, w, h)
+    focus(hw)
+    edit = child_edit(hw)
+    if text is not None:
+        user32.SendMessageW(edit, 0x000C, 0, ctypes.c_wchar_p(text))
     hkl = user32.LoadKeyboardLayoutW('00000411', 1)
-    say('hkl', hex(hkl & 0xFFFFFFFF))
-    user32.PostMessageW(h, 0x0050, 0, hkl)
-    time.sleep(1.0)
-    say('layout after request', keyboard_layout(h))
-    if keyboard_layout(h) == '0x4090409':
-        combo('win', 'space')
-        time.sleep(1.0)
-        say('layout after win+space', keyboard_layout(h))
+    user32.PostMessageW(hw, 0x0050, 0, hkl)
+    time.sleep(0.8)
     r = wintypes.RECT(); user32.GetWindowRect(edit, ctypes.byref(r))
-    click(r.left + 300, r.top + 200)
+    click(r.left + 600, r.bottom - 40)
+    time.sleep(0.4)
+    combo('ctrl', 'end')
+    ime_open(edit, True)
     time.sleep(0.5)
-    say('ime open before', ime_status(edit))
-    say('ime open set', ime_open(edit, True))
-    if not ime_status(edit):
-        tap('kanji')
+    say('notepad', hex(hw), 'layout', keyboard_layout(hw), 'ime', ime_status(edit))
+    wr = wintypes.RECT(); user32.GetWindowRect(hw, ctypes.byref(wr))
+    return hw, edit, (wr.left, wr.top, wr.right, wr.bottom), (r.left, r.top, r.right, r.bottom)
+
+
+def close(hw):
+    user32.PostMessageW(hw, 0x0010, 0, 0)
+    time.sleep(0.8)
+    dlg = find(lambda w_: w_[2] == '#32770' and 'Notepad' in w_[1], 3)
+    if dlg:
+        focus(dlg[0]); tap('n')
+    time.sleep(0.5)
+
+
+class Clip:
+    def __init__(self, name):
+        self.name, self.events = name, []
+        self.rec = Recorder(W / f'{name}.mp4')
+
+    def ev(self, what):
+        self.events.append((round(time.monotonic() - self.rec.t0, 3), what))
+
+    def keys(self, s, gap=0.25):
+        for ch in s:
+            k = {'.': 'period', ',': 'comma', ' ': 'space', '-': 'minus'}.get(ch, ch)
+            self.ev('key ' + k)
+            tap(k)
+            time.sleep(gap)
+
+    def key(self, k, wait=0.0):
+        self.ev('key ' + k); tap(k); time.sleep(wait)
+
+    def done(self, **extra):
+        self.rec.stop()
+        meta['clips'][self.name] = dict(events=self.events, **extra)
+        p = W / f'{self.name}.mp4'
+        say('clip', self.name, p.stat().st_size if p.exists() else 'missing')
+
+
+def scene_auto():
+    hw, edit, wr, er = notepad()
+    tap('enter')
+    c = Clip(f'{IME}-auto')
+    time.sleep(0.8)
+    c.keys('kyouhaame')
+    time.sleep(1.4)
+    if IME != 'mio':
+        c.key('space', 1.2)
+    c.key('enter', 1.2)
+    c.done(window=wr, edit=er)
+    close(hw)
+
+
+def scene_typo():
+    hw, edit, wr, er = notepad()
+    tap('enter')
+    c = Clip(f'{IME}-typo')
+    time.sleep(0.8)
+    c.keys('saiyop')
+    time.sleep(1.4)
+    c.key('space', 1.6)
+    c.key('enter', 1.2)
+    c.done(window=wr, edit=er)
+    close(hw)
+
+
+def scene_context():
+    hw, edit, wr, er = notepad()
+    tap('enter')
+    c = Clip(f'{IME}-context')
+    time.sleep(0.8)
+    c.keys('kinou')
+    time.sleep(2.5)
+    shot(f'{IME}-context-fresh')
+    c.key('space', 1.2)
+    c.key('space', 1.6)
+    shot(f'{IME}-context-fresh-space2')
+    c.key('esc', 0.3); c.key('esc', 0.3); c.key('esc', 0.6)
+    c.keys('opusyonnwominaosita.', 0.18)
+    c.key('enter', 0.4)
+    c.key('enter', 0.8)
+    c.keys('kinou')
+    time.sleep(2.5)
+    shot(f'{IME}-context-after')
+    c.key('space', 1.2)
+    c.key('space', 1.6)
+    shot(f'{IME}-context-after-space2')
+    c.key('enter', 1.0)
+    c.done(window=wr, edit=er)
+    close(hw)
+
+
+def scene_history():
+    hw, edit, wr, er = notepad()
+    tap('enter')
+    c = Clip(f'{IME}-history-typing')
+    time.sleep(0.8)
+    c.keys('asitanokaigiha2ji')
+    time.sleep(1.0)
+    c.key('enter', 0.6)
+    c.key('back', 0.25); c.key('back', 0.5)
+    c.keys('3jikaradesu.')
+    time.sleep(0.8)
+    c.key('enter', 1.0)
+    c.done(window=wr, edit=er)
+    close(hw)
+    time.sleep(3)
+    before = {x_[0] for x_ in windows()}
+    c = Clip(f'{IME}-history-window')
+    subprocess.Popen([str(DIR / 'mozc_tool.exe'), '--mode=typing_history'])
+    w = find(lambda w_: w_[0] not in before and w_[1], 20)
+    time.sleep(3)
+    if w:
+        shot(f'{IME}-history-window', w[3], full=True)
+    c.done(window=w[3] if w else None)
+    if w:
+        user32.PostMessageW(w[0], 0x0010, 0, 0)
+        time.sleep(1)
+
+
+def line_range(edit, line):
+    start = user32.SendMessageW(edit, 0x00BB, line, 0)
+    length = user32.SendMessageW(edit, 0x00C1, start, 0)
+    return start, start + length
+
+
+def scene_shelf():
+    text = '見積もりを送ります。\r\n会議は3時からです。\r\n資料は共有フォルダにあります。'
+    hw, edit, wr, er = notepad(80, 120, 900, 420, text)
+    hw2, edit2, wr2, er2 = notepad(80, 600, 900, 360, '')
+    focus(hw)
+    c = Clip(f'{IME}-shelf')
+    time.sleep(0.8)
+    for line in range(3):
+        a, b = line_range(edit, line)
+        user32.SendMessageW(edit, 0x00B1, a, b)
         time.sleep(0.5)
-        say('after kanji key', ime_status(edit))
-    shot('ready')
-    rec = Recorder(W / 'probe.mp4')
-    log = []
-    type_keys('kyouhaame', 0.25, log)
-    time.sleep(1.5)
-    shot('typed-kyouhaame')
-    tap('enter')
-    time.sleep(0.8)
-    type_keys('saiyop', 0.25, log)
-    time.sleep(1.2)
-    shot('typed-saiyop')
-    tap('space')
+        c.ev('copy'); combo('ctrl', 'c')
+        time.sleep(1.6)
     time.sleep(1.0)
-    shot('after-space')
-    tap('space')
-    time.sleep(1.0)
-    shot('after-space2')
-    tap('enter')
-    time.sleep(0.8)
-    type_keys('opusyonwominaosita.', 0.2, log)
-    tap('enter')
-    time.sleep(0.6)
-    type_keys('kinou', 0.25, log)
-    time.sleep(1.2)
-    shot('kinou')
-    tap('space')
-    time.sleep(1.0)
-    shot('kinou-space')
-    rec.stop()
-    data = (W / 'probe.mp4').read_bytes() if (W / 'probe.mp4').exists() else b''
-    say('video bytes', len(data))
-    if data:
-        dump('probe.mp4', data, 'VID')
-    say('processes', run('tasklist').stdout.decode('mbcs', 'replace').count('mozc'))
+    shot(f'{IME}-shelf-after-copy')
+    wins = windows()
+    say('windows', [(t, cl, r) for _, t, cl, r in wins][:40])
+    c.done(window=wr, window2=wr2, wins=[(t, cl, r) for _, t, cl, r in wins])
+    close(hw); close(hw2)
+
+
+def scene_windows():
+    for mode in ('monthly_recap', 'config_dialog', 'welcome'):
+        before = {x_[0] for x_ in windows()}
+        subprocess.Popen([str(DIR / 'mozc_tool.exe'), f'--mode={mode}'])
+        w = find(lambda w_: w_[0] not in before and w_[1] and w_[2] != 'Notepad', 20)
+        time.sleep(3)
+        say('window', mode, w)
+        if w:
+            shot(f'{IME}-{mode}', w[3], full=True)
+            user32.PostMessageW(w[0], 0x0010, 0, 0)
+            time.sleep(1)
+
+
+def main():
+    set_resolution(1920, 1080)
+    time.sleep(2)
+    notepad_style()
+    install()
+    languages()
+    clean_desktop()
+    time.sleep(2)
+    shot('desktop')
+    steps = [scene_auto, scene_context] if IME != 'mio' else \
+        [scene_auto, scene_typo, scene_context, scene_history, scene_shelf, scene_windows]
+    for s in steps:
+        try:
+            s()
+        except Exception as e:
+            say('FAILED', s.__name__, repr(e))
+            shot('failed-' + s.__name__)
+    dump(f'{IME}-meta.json', json.dumps(meta, ensure_ascii=False).encode())
+    for p in sorted(W.glob(f'{IME}-*.mp4')):
+        dump(p.name, p.read_bytes(), 'VID')
 
 
 if __name__ == '__main__':

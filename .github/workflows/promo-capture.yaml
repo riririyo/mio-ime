@@ -9,6 +9,10 @@ permissions:
   contents: read
 jobs:
   capture:
+    strategy:
+      fail-fast: false
+      matrix:
+        ime: [mio, msime]
     runs-on: windows-2025
     timeout-minutes: 45
     steps:
@@ -30,4 +34,5 @@ jobs:
       - name: Capture
         env:
           PYTHONUTF8: '1'
+          PROMO_IME: ${{ matrix.ime }}
         run: python -u tools/promo_capture/capture.py w
