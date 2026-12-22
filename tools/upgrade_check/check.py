@@ -334,6 +334,34 @@ def main():
     check(bytes([0xB0, 0x44, 0x01]) in cfg_now and bytes([0xF0, 0x44, 0x01]) in cfg_now,
           'モジレコ and the copy shelf setting are still on')
 
+    say('--- 3b. every page, Japanese Windows settings, light and dark')
+    ps('Set-Culture ja-JP; Set-WinUILanguageOverride ja-JP')
+    ps("(New-Object -ComObject Shell.Application).MinimizeAll()")
+    key = r'Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
+    for light in (1, 0):
+        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, key) as k:
+            winreg.SetValueEx(k, 'AppsUseLightTheme', 0, winreg.REG_DWORD, light)
+        theme = 'light' if light else 'dark'
+        subprocess.Popen([str(DIR / 'mozc_tool.exe'), '--mode=config_dialog'])
+        time.sleep(8)
+        w = next((x for x in Desktop(backend='uia').windows() if x.window_text().startswith('mio の設定')), None)
+        if w:
+            names = [c.window_text() for c in w.descendants(control_type='CheckBox')]
+            pages = names[names.index('入力'):] if '入力' in names else []
+            say('pages', pages)
+            for i, n in enumerate(pages):
+                for c in w.descendants(control_type='CheckBox'):
+                    if c.window_text() == n:
+                        c.click_input(); break
+                time.sleep(0.8)
+                shot(f'{theme}-{i}', window_box(w))
+        run('taskkill', '/f', '/im', 'mozc_tool.exe')
+        for mode in ('welcome', 'monthly_recap', 'typing_history', 'about_dialog'):
+            subprocess.Popen([str(DIR / 'mozc_tool.exe'), f'--mode={mode}'])
+            time.sleep(5)
+            shot(f'{theme}-{mode}')
+            run('taskkill', '/f', '/im', 'mozc_tool.exe')
+
     say('--- 4. the new version asks by number, also after a rename')
     exe = (DIR / 'mozc_tool.exe').read_bytes()
     by_number = b'/repositories/1506671497/releases/latest' in exe
