@@ -52,6 +52,7 @@
 #include "base/system_util.h"
 #include "client/client.h"
 #include "client/client_interface.h"
+#include "gui/config_dialog/mio_style.h"
 #include "prediction/personal_text_import.h"
 #include "protocol/config.pb.h"
 
@@ -100,44 +101,58 @@ bool MergeIntoPersonalTable(const std::vector<pti::PersonalRow>& rows,
 
 PasteLearnDialog::PasteLearnDialog(QWidget* parent)
     : QDialog(parent), client_(client::ClientFactory::NewClient()) {
-  setWindowTitle(QStringLiteral("過去の文章を貼って覚えさせる"));
+  setWindowTitle(QStringLiteral("前に書いた文章から覚える"));
+  mio::FollowTheme(this, [this]() { setStyleSheet(mio::WindowStyle()); });
   auto* layout = new QVBoxLayout(this);
-  auto* explanation = new QLabel(
-      QStringLiteral(
-          "自分で書いた文章（チャット、メール、メモなど）を貼り付けると、"
-          "言い回しと言葉のつながりを覚えます。覚えた内容は端末内で処理し、"
-          "貼った文章そのものは保存しません。"
-          "他の人が書いた文章は貼らないでください。"),
-      this);
-  explanation->setWordWrap(true);
-  layout->addWidget(explanation);
-  auto* note = new QLabel(
-      QStringLiteral(
-          "一度に覚えるのは %1 個までです。読み方は自動で付けるため、"
-          "珍しい名前は違う読みで覚えることがあります。覚えた内容は、"
-          "設定の mio タブの「貼って覚えさせた内容を消す…」で消せます。")
-          .arg(Number(pti::kMaxHistoryEntries)),
-      this);
-  note->setWordWrap(true);
-  note->setEnabled(false);  // drawn in the muted color
-  layout->addWidget(note);
+  layout->setContentsMargins(24, 22, 24, 20);
+  layout->setSpacing(0);
+  const auto add_text = [this, layout](const QString& text, const char* role) {
+    auto* label = new QLabel(text, this);
+    label->setProperty("role", role);
+    label->setWordWrap(true);
+    layout->addWidget(label);
+    return label;
+  };
+  add_text(QStringLiteral("前に書いた文章から覚える"), "title");
+  layout->addSpacing(6);
+  add_text(QStringLiteral(
+               "自分で書いたチャットやメール、メモを貼り付けると、言い回しと"
+               "言葉のつながりを覚えます。端末内で処理し、<b>貼った文章"
+               "そのものは保存しません。</b>"),
+           "");
+  layout->addSpacing(14);
   editor_ = new QPlainTextEdit(this);
   editor_->setPlaceholderText(QStringLiteral("ここに貼り付けてください"));
-  editor_->setMinimumSize(520, 300);
+  editor_->setAccessibleName(QStringLiteral("覚えさせる文章"));
+  editor_->setTabChangesFocus(true);
+  editor_->setMinimumSize(560, 240);
   layout->addWidget(editor_, 1);
+  layout->addSpacing(10);
+  add_text(QStringLiteral(
+               "ほかの人が書いた文章は貼らないでください。一度に覚えるのは "
+               "%1個までです。珍しい名前は、違う読みで覚えることがあります。"
+               "覚えた内容は、設定の「自分の情報」の下で消せます。")
+               .arg(Number(pti::kMaxHistoryEntries)),
+           "sub");
+  layout->addSpacing(16);
+  // What came of it stands beside the buttons, so that nothing moves.
+  auto* buttons = new QHBoxLayout();
+  buttons->setSpacing(8);
   result_ = new QLabel(this);
   result_->setWordWrap(true);
-  layout->addWidget(result_);
-  auto* buttons = new QHBoxLayout();
-  buttons->addStretch(1);
-  learn_button_ = new QPushButton(QStringLiteral("覚えさせる"), this);
+  buttons->addWidget(result_, 1);
+  buttons->addSpacing(16);
   close_button_ = new QPushButton(QStringLiteral("閉じる"), this);
-  learn_button_->setDefault(false);
-  learn_button_->setAutoDefault(false);
-  close_button_->setAutoDefault(false);
-  buttons->addWidget(learn_button_);
-  buttons->addWidget(close_button_);
+  learn_button_ = new QPushButton(QStringLiteral("覚えさせる"), this);
+  mio::SetKind(close_button_, mio::Kind::kPlain);
+  mio::SetKind(learn_button_, mio::Kind::kPrimary);
+  for (QPushButton* button : {close_button_, learn_button_}) {
+    button->setMinimumWidth(96);
+    mio::PressWithEnter(button);
+    buttons->addWidget(button, 0, Qt::AlignBottom);
+  }
   layout->addLayout(buttons);
+  resize(640, 480);
 
   QObject::connect(learn_button_, &QPushButton::clicked, this,
                    [this]() { Learn(); });
@@ -156,7 +171,7 @@ void PasteLearnDialog::Run(QWidget* parent) {
 void PasteLearnDialog::Learn() {
   const QString kLearningOff = QStringLiteral(
       "入力の学習がオフになっているため、覚えられませんでした。"
-      "（設定の「辞書」タブの学習の設定で変えられます）");
+      "（設定の「辞書」の学習の設定で変えられます）");
 
   std::vector<std::string> texts;
   {
@@ -240,15 +255,15 @@ void PasteLearnDialog::Learn() {
 
   QString message;
   if (canceled) {
-    message = QStringLiteral("途中で中止しました（%1 個の言い回しは覚えました）。")
+    message = QStringLiteral("途中で中止しました（%1個の言い回しは覚えました）。")
                   .arg(Number(accepted));
   } else {
     message =
-        QStringLiteral("%1 個の言い回しと %2 組の言葉のつながりを覚えました。")
+        QStringLiteral("%1個の言い回しと %2組の言葉のつながりを覚えました。")
             .arg(Number(accepted), Number(stats.added + stats.raised));
     if (truncated) {
       message += QStringLiteral(
-                     "一度に覚えるのは %1 個までのため、残りの言い回しは"
+                     "一度に覚えるのは %1個までのため、残りの言い回しは"
                      "覚えていません。")
                      .arg(Number(pti::kMaxHistoryEntries));
     }

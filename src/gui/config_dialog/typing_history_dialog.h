@@ -1,12 +1,14 @@
 // Copyright 2026 sakiyomi contributors (BSD-3-Clause, same terms as Mozc).
 //
-// sakiyomi: "モジレコ" (打った文字の記録). Shows what was typed and deleted,
-// newest first, grouped by application and time, read from the encrypted
-// history file that the IME server writes only while the setting is on. A
-// click on an entry copies it to the clipboard; one entry or everything can
-// be deleted. While recording is off, a button turns it on. The applications
-// that are never recorded are chosen here too (one check box per app). The data part is in session/typing_history.h (tested on Linux);
-// this file is only the window.
+// mio: "モジレコ" (打った文字の記録). Shows what was typed and deleted, read
+// from the encrypted history file that the IME server writes only while the
+// setting is on. The newest burst is on top, under the day it belongs to;
+// inside a burst (one application, no pause longer than a minute) the text
+// reads in the order it was typed, with what was deleted struck through. A
+// click copies an entry; an entry or everything can be deleted. While
+// recording is off, a button turns it on. The applications that are never
+// recorded are chosen in a small window of its own. The data part is in
+// session/typing_history.h (tested on Linux); this file is only the window.
 
 #ifndef MOZC_GUI_CONFIG_DIALOG_TYPING_HISTORY_DIALOG_H_
 #define MOZC_GUI_CONFIG_DIALOG_TYPING_HISTORY_DIALOG_H_
@@ -17,8 +19,11 @@
 #include <QLineEdit>
 #include <QListWidget>
 #include <QPushButton>
+#include <QStackedWidget>
+#include <QString>
 #include <QTimer>
 #include <QWidget>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <set>
@@ -39,37 +44,45 @@ class TypingHistoryDialog : public QDialog {
   // Opens the window and returns when it is closed.
   static void Run(QWidget* parent);
 
+ protected:
+  bool eventFilter(QObject* object, QEvent* event) override;
+
  private:
+  QWidget* BuildRecords();
+  QWidget* BuildOff();
   void Refresh(bool force);
   void Rebuild();
-  void CopySelected(QListWidgetItem* item);
-  void DeleteSelected();
+  void Copy(QListWidgetItem* item);
+  void Delete(QListWidgetItem* item);
+  void MarkScrollBar();
   void ClearHistory();
-  void ShowStatus(const QString& text, bool highlight);
+  void Tell(const QString& text);
   void TurnOn();
-  // The "記録しないアプリ" list: the apps of the setting (checked) and the
-  // apps seen in the record (not checked).
-  void RebuildApps();
-  void AddApp();
-  void SaveExcluded();
+  // 「記録しないアプリ」: the apps of the setting (on) and the apps seen in
+  // the record (off), one switch each.
+  void EditExcluded();
+  bool SaveExcluded();
+  void ShowExcludedCount();
 
+  QStackedWidget* pages_ = nullptr;
   QLabel* status_ = nullptr;
-  QLabel* flash_ = nullptr;
+  QLabel* tell_ = nullptr;
+  QTimer* tell_timer_ = nullptr;
   QLineEdit* search_ = nullptr;
   QComboBox* app_filter_ = nullptr;
   QListWidget* list_ = nullptr;
-  QPushButton* delete_button_ = nullptr;
+  QPushButton* exclude_button_ = nullptr;
   QPushButton* clear_button_ = nullptr;
-  QPushButton* close_button_ = nullptr;
-  QWidget* off_box_ = nullptr;
-  QListWidget* apps_ = nullptr;
-  QLineEdit* add_app_ = nullptr;
   QTimer* timer_ = nullptr;
   std::unique_ptr<client::ClientInterface> client_;
   std::string last_data_;
   bool has_data_ = false;
   bool enabled_ = false;
   uint32_t minutes_ = 1440;
+  // How many entries are in the list; more are added when it is scrolled to
+  // the end (a month can hold tens of thousands).
+  size_t shown_most_ = 0;
+  bool more_ = false;
   // Normalized names ("keepass.exe"), in the order of the setting.
   std::vector<std::string> excluded_;
   std::set<std::string> seen_apps_;

@@ -61,6 +61,10 @@ class QVBoxLayout;
 namespace mozc {
 namespace gui {
 
+namespace mio {
+class Nav;
+}  // namespace mio
+
 class ConfigDialog : public QDialog, private Ui::ConfigDialog {
   Q_OBJECT;
 
@@ -71,6 +75,8 @@ class ConfigDialog : public QDialog, private Ui::ConfigDialog {
   // puts the cursor there (language bar item "自分の情報"; also sent to a
   // dialog that is already open, see config_dialog_libmain.cc).
   void ShowMyInfoField();
+  void BuildShell();
+  void ShowPage(int page);
 
   // Methods defined in the 'slots' section (Qt's extension) will be processed
   // by Qt's moc tool (moc.exe on Windows). Unfortunately, preprocessor macros
@@ -122,6 +128,7 @@ class ConfigDialog : public QDialog, private Ui::ConfigDialog {
   // sakiyomi: when the dialog becomes active again, it takes over what the
   // copy shelf's menu or the モジレコ window changed meanwhile.
   void changeEvent(QEvent *event) override;
+  void showEvent(QShowEvent *event) override;
 
  private:
   bool GetConfig(config::Config *config);
@@ -142,7 +149,7 @@ class ConfigDialog : public QDialog, private Ui::ConfigDialog {
   // Run with you: my_info.tsv in the user profile folder.
   void LoadRunWithYouFiles();
   void SaveRunWithYouFiles() const;
-  // Grays out what "sakiyomi の機能をまとめてオフ" stops.
+  // Grays out what "入力を助ける機能" stops when it is off.
   void UpdateRunWithYouDependents();
   // Other sakiyomi windows change a few settings while this dialog is open
   // (the copy shelf's tray / handle menu: "コピー棚を使う"; the モジレコ
@@ -161,12 +168,28 @@ class ConfigDialog : public QDialog, private Ui::ConfigDialog {
   QCheckBox* external_dictionary_enabled_ = nullptr;
   QLabel* external_dictionary_summary_ = nullptr;
   // Run with you: continuation candidates on/off and the first category.
-  // "sakiyomi の機能をまとめてオフ" (= !run_with_you_continuation).
-  QCheckBox* rwy_master_off_ = nullptr;
-  // What the master switch grays out.
+  // "入力を助ける機能" (= run_with_you_continuation).
+  QCheckBox* rwy_master_ = nullptr;
+  // What the switch at the top grays out.
   std::vector<QWidget*> rwy_dependents_;
+  // Rows that also follow the setting they stand under.
+  QWidget* rwy_inline_key_row_ = nullptr;
+  std::vector<QWidget*> rwy_number_rows_;
+  std::vector<QWidget*> rwy_shelf_rows_;
+  QWidget* rwy_tab_ = nullptr;
   QScrollArea* rwy_scroll_ = nullptr;
-  QWidget* my_info_header_ = nullptr;
+  // The parts of the mio page: each is a page of the list at the left.
+  struct RwyPart {
+    QString name;
+    QString note;
+    int first = 0;  // place in rwy_page_layout_
+  };
+  std::vector<RwyPart> rwy_parts_;
+  int rwy_my_info_part_ = 0;
+  mio::Nav* nav_ = nullptr;
+  std::vector<QWidget*> old_tabs_;
+  QLabel* page_title_ = nullptr;
+  QLabel* page_note_ = nullptr;
   QCheckBox* rwy_app_learning_ = nullptr;
   QCheckBox* rwy_english_ = nullptr;
   QCheckBox* rwy_learn_notice_ = nullptr;
@@ -189,6 +212,7 @@ class ConfigDialog : public QDialog, private Ui::ConfigDialog {
   QCheckBox* rwy_rewrite_menu_ = nullptr;
   QCheckBox* rwy_kana_helpers_ = nullptr;
   QCheckBox* rwy_zenz_topic_ = nullptr;
+  bool width_fitted_ = false;
   QCheckBox* rwy_small_lm_ = nullptr;
   QLabel* rwy_small_lm_status_ = nullptr;
   QPushButton* rwy_small_lm_download_ = nullptr;
@@ -196,7 +220,6 @@ class ConfigDialog : public QDialog, private Ui::ConfigDialog {
   QComboBox* rwy_inline_accept_ = nullptr;
   QCheckBox* rwy_number_fullwidth_ = nullptr;
   QCheckBox* rwy_number_comma_ = nullptr;
-  QLabel* rwy_number_learned_ = nullptr;
   QSpinBox* rwy_copy_size_ = nullptr;
   QTableWidget* my_info_table_ = nullptr;
   QWidget* rwy_page_ = nullptr;
@@ -219,6 +242,8 @@ class ConfigDialog : public QDialog, private Ui::ConfigDialog {
   bool initial_ime_hot_key_disabled_;
   bool initial_startup_enabled_;
   bool suppress_apply_button_update_;
+  // 自分の情報 was edited and not saved yet.
+  bool my_info_changed_ = false;
   int initial_preedit_method_;
   bool initial_use_keyboard_to_change_preedit_method_;
   bool initial_use_mode_indicator_;

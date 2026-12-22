@@ -30,7 +30,9 @@
 #include "base/sakiyomi_update.h"
 #include "base/sakiyomi_urls.h"
 
+#include <algorithm>
 #include <cstdint>
+#include <iterator>
 #include <string>
 
 #include "testing/gunit.h"
@@ -105,7 +107,51 @@ TEST(SakiyomiUpdateTest, ParseLatestRelease) {
             "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789");
   EXPECT_EQ(info.msi_size, 123456789u);
   EXPECT_NE(info.page_url.find("/releases/tag/"), std::string::npos);
-  EXPECT_TRUE(IsTrustedDownloadUrl(info.msi_url));
+  EXPECT_TRUE(IsTrustedRelease(info));
+}
+
+// The page is the release's, wherever the author stands in the answer.
+TEST(SakiyomiUpdateTest, ParseLatestReleaseAuthorFirst) {
+  std::string json = kJson;
+  json.insert(1, "\"author\": {\"html_url\": \"https://github.com/someone\"},");
+  ReleaseInfo info;
+  ASSERT_TRUE(ParseLatestRelease(json, &info));
+  EXPECT_EQ(info.page_url,
+            "https://github.com/riririyo/mio-ime/releases/tag/"
+            "build-20261204-1530-abc1234");
+  EXPECT_TRUE(IsTrustedRelease(info));
+}
+
+// Size and checksum belong to the msi, in whatever order GitHub writes the
+// keys, and never to the uploader or to another file.
+TEST(SakiyomiUpdateTest, ParseLatestReleaseAnyOrder) {
+  const std::string head =
+      R"({"html_url": "https://github.com/a/b/releases/tag/build-20261204-1530-abc", "tag_name": "build-20261204-1530-abc", "assets": [{"name": "x \"{[ ]}.txt", "size": 1, "digest": "sha256:11", "browser_download_url": "https://github.com/a/b/releases/download/build-20261204-1530-abc/x.txt"}, )";
+  const std::string name = R"("name": "mio } ].msi")";
+  const std::string size = R"("size": 116105216)";
+  const std::string digest = "\"digest\": \"sha256:" + std::string(64, 'b') + "\"";
+  const std::string uploader =
+      R"("uploader": {"login": "u", "size": 7, "digest": "sha256:77", "x": {"size": 8}})";
+  const std::string url =
+      R"("browser_download_url": "https://github.com/a/b/releases/download/build-20261204-1530-abc/mio.msi")";
+  std::string parts[] = {name, size, digest, uploader, url};
+  std::sort(std::begin(parts), std::end(parts));
+  do {
+    std::string asset;
+    for (const std::string& part : parts) {
+      asset += (asset.empty() ? "" : ", ") + part;
+    }
+    ReleaseInfo info;
+    ASSERT_TRUE(ParseLatestRelease(
+        head + "{" + asset + R"(}, {"size": 9, "name": "z"}], "body": "[{"})",
+        &info));
+    EXPECT_EQ(info.msi_size, 116105216u) << asset;
+    EXPECT_EQ(info.msi_sha256, std::string(64, 'b')) << asset;
+    EXPECT_TRUE(IsTrustedRelease(info)) << asset;
+  } while (std::next_permutation(std::begin(parts), std::end(parts)));
+  // Cut off in the middle.
+  ReleaseInfo info;
+  EXPECT_FALSE(ParseLatestRelease(head + "{" + url, &info));
 }
 
 TEST(SakiyomiUpdateTest, ParseLatestReleaseWithoutSize) {
@@ -133,29 +179,80 @@ TEST(SakiyomiUpdateTest, ParseLatestReleaseFailures) {
       &info));
 }
 
-TEST(SakiyomiUpdateTest, TrustedDownloadUrl) {
-  const std::string base =
-      "https://github.com/riririyo/mio-ime/releases/download/";
-  EXPECT_TRUE(IsTrustedDownloadUrl(base + "build-1/sakiyomi.msi"));
-  EXPECT_FALSE(IsTrustedDownloadUrl("http://github.com/riririyo/mio-ime/releases/download/x/a.msi"));
-  EXPECT_FALSE(IsTrustedDownloadUrl("https://evil.example/riririyo/mio-ime/releases/download/x/a.msi"));
-  EXPECT_FALSE(IsTrustedDownloadUrl("https://github.com/someone/else/releases/download/x/a.msi"));
-  EXPECT_FALSE(IsTrustedDownloadUrl(base + "x/a.exe"));
-  EXPECT_FALSE(IsTrustedDownloadUrl(base + "x/a b.msi"));
-  EXPECT_FALSE(IsTrustedDownloadUrl(base + "x/a.msi\" & calc"));
-  EXPECT_FALSE(IsTrustedDownloadUrl(""));
-  // Redirect targets are followed by the HTTP layers, never named by the
-  // release; such a URL itself is not accepted (same as before round 9).
-  EXPECT_FALSE(IsTrustedDownloadUrl(
-      "https://objects.githubusercontent.com/github-production-release-asset/"
-      "1/2?name=sakiyomi.msi"));
-  EXPECT_FALSE(IsTrustedDownloadUrl(
-      "https://release-assets.githubusercontent.com/x/sakiyomi.msi"));
-  // The prefix itself, without a file, is not a download.
-  EXPECT_FALSE(IsTrustedDownloadUrl(base));
-  // A look-alike repository name that only starts the same.
-  EXPECT_FALSE(IsTrustedDownloadUrl(
-      "https://github.com/riririyo/mio-ime-x/releases/download/a/b.msi"));
+ReleaseInfo Release(const std::string& repository, const std::string& file) {
+  ReleaseInfo info;
+  info.tag = "build-20261204-1530-abc1234";
+  info.page_url =
+      "https://github.com/" + repository + "/releases/tag/" + info.tag;
+  info.msi_url = "https://github.com/" + repository + "/releases/download/" +
+                 info.tag + "/" + file;
+  info.msi_size = 123456789;
+  info.msi_sha256 = std::string(64, 'a');
+  return info;
+}
+
+TEST(SakiyomiUpdateTest, TrustedRelease) {
+  const std::string ours = SAKIYOMI_GITHUB_REPOSITORY;
+  EXPECT_TRUE(IsTrustedRelease(Release(ours, "mio.msi")));
+  EXPECT_TRUE(IsTrustedRelease(Release(ours, "sakiyomi.msi")));
+  EXPECT_FALSE(IsTrustedRelease(ReleaseInfo()));
+  // Only an msi, with a plain name.
+  for (const char* file :
+       {"", ".msi", "a.exe", "a b.msi", "a.msi\" & calc", "a%2Fb.msi",
+        "x/a.msi", "../a.msi", "a.exe?x=.msi", "a.exe#.msi", "a\\b.msi"}) {
+    EXPECT_FALSE(IsTrustedRelease(Release(ours, file))) << file;
+  }
+  // Other places.
+  const std::string rest =
+      "/releases/download/build-20261204-1530-abc1234/mio.msi";
+  for (const std::string& url : {
+           "http://github.com/" + ours + rest,
+           "https://evil.example/" + ours + rest,
+           "https://github.com.evil.example/" + ours + rest,
+           "https://github.com@evil.example/" + ours + rest,
+           "https://github.com/" + ours + "/raw/main/mio.msi",
+           // The file of another release.
+           "https://github.com/" + ours +
+               "/releases/download/build-20261204-1531-abc1234/mio.msi",
+           // Another repository than the release's own page.
+           "https://github.com/someone/else" + rest,
+           "https://github.com/" + ours + "-x" + rest,
+           // Redirect targets are followed by the HTTP layers, never named.
+           std::string("https://release-assets.githubusercontent.com/x/a.msi"),
+       }) {
+    ReleaseInfo info = Release(ours, "mio.msi");
+    info.msi_url = url;
+    EXPECT_FALSE(IsTrustedRelease(info)) << url;
+  }
+  ReleaseInfo no_page = Release(ours, "mio.msi");
+  no_page.page_url.clear();
+  EXPECT_FALSE(IsTrustedRelease(no_page));
+  // The name that this build knows: as before, a missing checksum is allowed.
+  ReleaseInfo no_digest = Release(ours, "mio.msi");
+  no_digest.msi_sha256.clear();
+  no_digest.msi_size = 0;
+  EXPECT_TRUE(IsTrustedRelease(no_digest));
+}
+
+// The GitHub user (or the repository) was renamed after this build: the
+// question by number is still answered, with the new name in every URL.
+TEST(SakiyomiUpdateTest, TrustedReleaseAfterRename) {
+  for (const char* name : {"new-name/mio-ime", "riririyo/mio", "a/b.c_d"}) {
+    EXPECT_TRUE(IsTrustedRelease(Release(name, "mio.msi"))) << name;
+    // Then the file must be checked: no size or no checksum, no download.
+    ReleaseInfo info = Release(name, "mio.msi");
+    info.msi_sha256.clear();
+    EXPECT_FALSE(IsTrustedRelease(info)) << name;
+    info.msi_sha256 = "abc";
+    EXPECT_FALSE(IsTrustedRelease(info)) << name;
+    info = Release(name, "mio.msi");
+    info.msi_size = 0;
+    EXPECT_FALSE(IsTrustedRelease(info)) << name;
+  }
+  for (const char* name : {"", "a", "a/", "/b", "a/..", "../b", "a b/c",
+                           "a/b/c", "a?/b", "a%2Fb/c"}) {
+    EXPECT_FALSE(IsTrustedRelease(Release(name, "mio.msi"))) << name;
+  }
 }
 
 // Round 9: every URL comes from the one repository name.
@@ -165,14 +262,9 @@ TEST(SakiyomiUpdateTest, UrlsComeFromOneRepositoryName) {
   EXPECT_EQ(std::string(sakiyomi_urls::kIssuesUrl), repo + "/issues");
   EXPECT_EQ(std::string(kLatestReleasePageUrl), repo + "/releases/latest");
   EXPECT_EQ(std::string(kDownloadUrlPrefix), repo + "/releases/download/");
+  // Asked by the number of the repository, which a rename does not change.
   EXPECT_EQ(std::string(kLatestReleaseApiUrl),
-            "https://api.github.com/repos/" SAKIYOMI_GITHUB_REPOSITORY
-            "/releases/latest");
-  EXPECT_EQ(std::string(kLatestReleaseApiUrl),
-            "https://api.github.com/repos/riririyo/mio-ime/releases/"
-            "latest");
-  EXPECT_TRUE(
-      IsTrustedDownloadUrl(repo + "/releases/download/build-1/sakiyomi.msi"));
+            "https://api.github.com/repositories/1506671497/releases/latest");
 }
 
 TEST(SakiyomiUpdateTest, BuildIdForPeople) {

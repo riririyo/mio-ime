@@ -41,6 +41,14 @@
 
 // "<owner>/<repository>" on github.com.
 #define SAKIYOMI_GITHUB_REPOSITORY "riririyo/mio-ime"
+// The number that GitHub gave this repository ("id" in the answer of
+// https://api.github.com/repos/<owner>/<repository>). It stays the same when
+// the user or the repository is renamed or the repository is transferred, and
+// no other repository ever gets it. The update check asks by this number, so
+// that it goes on after a rename, and so that somebody who takes the old user
+// name later cannot answer in our place. A repository that is deleted and
+// made again has another number: installed versions would not find it.
+#define SAKIYOMI_GITHUB_REPOSITORY_ID "1506671497"
 
 namespace mozc::sakiyomi_urls {
 
@@ -56,9 +64,10 @@ inline constexpr char kLatestReleasePageUrl[] =
 // Every release file is under this prefix ("<tag>/<file name>" follows).
 inline constexpr char kReleaseDownloadPrefix[] =
     "https://github.com/" SAKIYOMI_GITHUB_REPOSITORY "/releases/download/";
-// The unauthenticated GitHub REST question "which release is the newest".
+// The unauthenticated GitHub REST question "which release is the newest",
+// asked by the repository number (see SAKIYOMI_GITHUB_REPOSITORY_ID).
 inline constexpr char kLatestReleaseApiUrl[] =
-    "https://api.github.com/repos/" SAKIYOMI_GITHUB_REPOSITORY
+    "https://api.github.com/repositories/" SAKIYOMI_GITHUB_REPOSITORY_ID
     "/releases/latest";
 
 }  // namespace mozc::sakiyomi_urls

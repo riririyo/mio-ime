@@ -903,7 +903,8 @@ on the settings dialog's sakiyomi tab).** Pressing it runs
 `mozc_tool --mode=update_check` (`gui/tool/sakiyomi_update_win.cc`; since
 round 9 every step is shown in one small Qt window, see "Round 9: update
 guidance"). **It never checks by itself.** What happens:
-1. One unauthenticated `GET https://api.github.com/repos/riririyo/run-with-you-ime/releases/latest`
+1. One unauthenticated `GET https://api.github.com/repositories/<number>/releases/latest`
+   (since mio; see "Updates across the move and a later rename")
    (system proxy settings, 10 s timeouts). Only the version question is sent;
    no text, no settings, no window titles. If it fails (no network, proxy,
    rate limit, anything): "確認できませんでした" and it ends.
@@ -912,8 +913,7 @@ guidance"). **It never checks by itself.** What happens:
    every release). Not newer: "いま入っている版が最新です。"
 3. Newer: "新しい版があります。" with "今の版 → 新しい版". "ダウンロードして入れる":
    the msi is downloaded to `%TEMP%\sakiyomi-update\sakiyomi.msi` (only from
-   `https://github.com/riririyo/run-with-you-ime/releases/download/...msi`,
-   `IsTrustedDownloadUrl`; at most 400 MB), the size and the SHA-256 are
+   the release that this answer names, `IsTrustedRelease`; at most 400 MB), the size and the SHA-256 are
    checked when GitHub gave them, then (after "インストールを始める") sakiyomi's
    programs are stopped and msiexec runs without its own window, elevated.
    "閉じる": nothing is downloaded. (Before round 9: a yes/no message box and
@@ -2386,4 +2386,63 @@ Branch `sakiyomi-r17` (from `sakiyomi-r16-paco`).
 - Version: the run number starts again at 1 in the new repository, so `windows.yaml` builds 1.2.<run> there and
   1.1.<run> in the old one. Without that, Windows Installer refuses the new builds as older.
 - Installed sakiyomi builds ask the **old** repository for updates. They only move over when the old repository gets
-  one more release built from this code (its 「更新を確認」 then asks mio-ime). Not published yet.
+  one more release built from this code (its 「更新を確認」 then asks mio-ime). See the next section.
+
+## Updates across the move and a later rename (2026-12-22)
+
+How an installed sakiyomi becomes mio, and how updates go on when the GitHub user is renamed. The branch
+`wip/upgrade-check` (`tools/upgrade_check`, runs on push) does it on a Windows machine of GitHub Actions: installs the
+released a497f34, fills its folder, lets sakiyomi's own update window install a mio msi (GitHub's answers come from a
+server on that machine), compares every file, and takes pictures of the windows. Write the run number of a Windows
+build into `versions.sh` there and push. Not covered: a Japanese Windows, other applications open during the update.
+
+- **The bridge.** sakiyomi asks `releases/latest` of `riririyo/run-with-you-ime` and takes only an msi from there. So
+  the same msi that mio-ime released is put there **once**, as a release with the **same tag** (`build-<build id>`, the
+  build id inside the msi; then mio finds itself up to date), marked latest, with the file named `sakiyomi.msi` (the
+  download site links `releases/latest/download/sakiyomi.msi`). Do not push to main of the old repository afterwards:
+  its workflow would release 1.1.x as the latest again.
+- **Asked by number.** GitHub's answer always carries today's user name in its URLs. A build that trusts one name
+  refuses every update after a rename, and one that trusts the old name for good would take an msi from whoever
+  registers that name later. So mio asks `api.github.com/repositories/<number>/releases/latest`
+  (`SAKIYOMI_GITHUB_REPOSITORY_ID`). The number survives renames and transfers and is never given to another
+  repository. `IsTrustedRelease` checks the answer: file and page in one repository, the tag of that release, and under
+  a name this build does not know the size and SHA-256 are required. No future user name is written anywhere.
+- Never delete `mio-ime` and make it again, and do not make it private: installed versions would find no updates.
+- **After a rename, a sakiyomi that never got the bridge** sees the new version but refuses the file
+  (「いつもの場所ではありませんでした」, 「ブラウザで開く」 opens the release page); its owner installs `sakiyomi.msi` by hand over
+  it, without uninstalling. If a stranger registers the old user name and makes a repository `run-with-you-ime` there,
+  those old versions would trust it. So rename only after the update has gone round, and take the old name at once with
+  a free organization.
+- Data: the profile folder, every file name, the setting keys and the UpgradeCode are the same as in a497f34 (no change
+  under `protocol`, `config`, `storage`, `dictionary`, `prediction` or `system_util.cc`). Version 1.1.x -> 1.2.x, file
+  versions 101.1.x -> 101.2.x, so Windows Installer replaces the programs.
+
+## Windows redrawn (2026-12-22, branch wip/ui-redesign)
+
+One look for はじめに, 月末まとめ, モジレコ, 前に書いた文章から覚える and the whole settings window, light and dark. Only the look, the words
+and the ways to use them changed: setting keys, file names and what is recorded are the same.
+
+- `gui/config_dialog/mio_style.*`: colors (light / dark from the palette), the style sheet, water lines, key caps,
+  application names. `FollowTheme` restyles an open window when Windows changes its theme. Focus rings show only for
+  keyboard use; Enter presses the focused button (`PressWithEnter`).
+- `gui/config_dialog/mio_widgets.*`: switch, select, stepper, rows and cards that open, the list of pages (`Nav`), delete
+  questions with named buttons (`Confirm`). `DressPage` gives the pages from `config_dialog.ui` the same look without
+  touching their controls; `KeepInSight` keeps the example of the candidate window at the top while its colors scroll.
+- はじめに: four pages, the picture up to the edges of the window; a page fades over to the next; the drawings move (key presses ease in and out, the text fades at the end of each loop).
+- 月末まとめ: the picture that will be saved is shown and is the same one that is saved (1080x1350). Up to 5 words and
+  2 phrases stand in it; a press on a word, in the picture or in the list, takes it out or puts it in. Words that were
+  taken out stay out when another month is chosen. The save window starts in the Pictures
+  folder. Nothing in the picture is smaller than 36 px, so that it can be read on a phone. The window gets lower on a
+  low screen.
+- モジレコ: headings by day, newest first; one block per application and time, its lines in typed order; long text
+  wraps; 400 entries at a time. Click = copy, Delete = delete.
+- Settings: a list of pages at the left, one page at the right (it was a row of eight tabs in a window of 580x575
+  that did not grow with its text). It opens on 入力 at 920x680, or smaller where the screen is. `ConfigDialog::BuildShell` / `ShowPage`. The old
+  tab widget is still there, without its tabs. Writing in 自分の情報 now turns 適用 on; it did not before.
+- Settings: the switch for all input helpers now reads "on = working" (`run_with_you_continuation`, same meaning in the
+  file). Rarely used items are under 「そのほかの変換」「保存場所とファイル名」.
+- `tools/mio_preview`: pictures and a check that every switch is saved, without Windows.
+- The Qt that ships with mio lacks some parts (`-no-feature-animation` and others in `build_tools/build_qt.py`), so
+  switches run on a small timer (`Tween`). `tools/mio_preview/check_qt.sh` finds such uses in a minute.
+- Not verified on a real PC: Windows fonts, 125 / 150 % screens, screen reader.
+- A push to `main` runs `windows.yaml`: it builds **and publishes a release**. A dispatched run on a branch only builds.
