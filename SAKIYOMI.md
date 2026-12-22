@@ -2409,7 +2409,7 @@ and the ways to use them changed: setting keys, file names and what is recorded 
   window). It opens on 入力 at 920x680, or smaller where the screen is. `ConfigDialog::BuildShell` / `ShowPage`. The old
   tab widget is still there, without its tabs. Writing in 自分の情報 now turns 適用 on; it did not before.
 - Settings: the switch for all input helpers now reads "on = working" (`run_with_you_continuation`, same meaning in the
-  file). Rarely used items are under 「そのほかの変換」「棚の表示と機能」「保存場所とファイル名」.
+  file). Rarely used items are under 「そのほかの変換」「保存場所とファイル名」.
 - `tools/mio_preview`: pictures and a check that every switch is saved, without Windows.
 - The Qt that ships with mio lacks some parts (`-no-feature-animation` and others in `build_tools/build_qt.py`), so
   switches run on a small timer (`Tween`). `tools/mio_preview/check_qt.sh` finds such uses in a minute.

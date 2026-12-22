@@ -851,7 +851,7 @@ ConfigDialog::ConfigDialog()
     mio::Card* card = add_card();
     rwy_dependents_.push_back(add_switch(
         card, QStringLiteral("「めあど」「でんわ」などで、自分の情報を出す"),
-        QStringLiteral("内容は、下の「自分の情報」で登録します。"),
+        QStringLiteral("内容は、左の「自分の情報」で登録します。"),
         &rwy_my_info_));
     rwy_copy_size_ = new QSpinBox(card);
     rwy_copy_size_->setRange(0, 100);
@@ -943,9 +943,8 @@ ConfigDialog::ConfigDialog()
                        "並びます。ドラッグで貼り付け、クリックで再びコピー。"
                        "<b>画鋲で留めたもの以外は保存しません。</b>"),
         &rwy_copy_shelf_);
-    mio::Card* more = card->AddMore(
-        QStringLiteral("棚の表示と機能"),
-        QStringLiteral("開いている時間、検索欄、画面から取る、定型文など"));
+    add_heading(QStringLiteral("棚の開き方"), QString());
+    mio::Card* more = add_card();
     rwy_copy_shelf_seconds_ = new mio::Select(more);
     rwy_copy_shelf_seconds_->addItem(QStringLiteral("30秒"), 30);
     rwy_copy_shelf_seconds_->addItem(QStringLiteral("60秒"), 60);
@@ -967,6 +966,8 @@ ConfigDialog::ConfigDialog()
         more, QStringLiteral("ダウンロードしたファイルも棚に入れる"),
         QStringLiteral("棚は開かず、取っ手の数字が増えます。"),
         &rwy_copy_shelf_downloads_));
+    add_heading(QStringLiteral("棚の機能"), QString());
+    more = add_card();
     // Round 16: each part of the shelf can be turned off (all on by
     // default). Off hides that part of the shelf.
     rwy_shelf_rows_.push_back(add_switch(

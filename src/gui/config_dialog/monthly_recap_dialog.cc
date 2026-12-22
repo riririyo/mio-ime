@@ -251,23 +251,25 @@ QImage MonthlyRecapDialog::RenderImage(const RecapData& data,
   p.setRenderHint(QPainter::TextAntialiasing, true);
   const QColor white(255, 255, 255);
   const QColor soft(0xD5, 0xDF, 0xFF);
-  constexpr int kMargin = 80;
+  // Sizes for a phone, where the picture is a third as wide: nothing below
+  // 36 (12 there).
+  constexpr int kMargin = 72;
   constexpr int kWide = kImageW - 2 * kMargin;
   constexpr int kLeft = Qt::AlignLeft | Qt::AlignVCenter;
   constexpr int kRight = Qt::AlignRight | Qt::AlignVCenter;
 
   // Which month, whose picture.
   p.setPen(white);
-  p.setFont(mio::Font(40, QFont::DemiBold));
-  p.drawText(QRectF(kMargin, 70, kWide, 56), kLeft,
+  p.setFont(mio::Font(46, QFont::DemiBold));
+  p.drawText(QRectF(kMargin, 60, kWide, 60), kLeft,
              MonthText(data.month()));
   p.setPen(soft);
-  p.setFont(mio::Font(36, QFont::DemiBold));
-  p.drawText(QRectF(kMargin, 70, kWide, 56), kRight, QStringLiteral("mio"));
+  p.setFont(mio::Font(42, QFont::DemiBold));
+  p.drawText(QRectF(kMargin, 60, kWide, 60), kRight, QStringLiteral("mio"));
 
   // The number.
-  p.setFont(mio::Font(34));
-  p.drawText(QRectF(kMargin, 164, kWide, 48), kLeft,
+  p.setFont(mio::Font(40));
+  p.drawText(QRectF(kMargin, 138, kWide, 54), kLeft,
              QStringLiteral("打った文字"));
   {
     const QString number = Number(data.chars());
@@ -280,7 +282,7 @@ QImage MonthlyRecapDialog::RenderImage(const RecapData& data,
                               unit_w > kWide) {
       font.setPixelSize(px -= 4);
     }
-    const double base = 420;
+    const double base = 406;
     const QFontMetricsF m(font);
     p.setPen(white);
     p.setFont(font);
@@ -292,22 +294,22 @@ QImage MonthlyRecapDialog::RenderImage(const RecapData& data,
                QStringLiteral("字"));
   }
   p.setPen(white);
-  p.setFont(mio::Font(38, QFont::DemiBold));
-  p.drawText(QRectF(kMargin, 478, kWide, 56), kLeft, BooksText(data.chars()));
+  p.setFont(mio::Font(44, QFont::DemiBold));
+  p.drawText(QRectF(kMargin, 450, kWide, 60), kLeft, BooksText(data.chars()));
   // Only against the calendar month just before, and only for a month that
   // is over.
   if (before != nullptr && before->month() == MonthBefore(data.month()) &&
       before->chars() > 0 && data.month() != CalendarMonth()) {
     const RecapData::Comparison c = data.CompareWith(*before);
-    p.drawText(QRectF(kMargin, 478, kWide, 56), kRight,
+    p.drawText(QRectF(kMargin, 450, kWide, 60), kRight,
                QStringLiteral("前の月より %1%").arg(Signed(c.percent)));
   }
 
   // The river of applications and its legend.
   const std::vector<Stream> streams = Streams(data);
-  DrawRiver(&p, QRectF(0, 556, kImageW, 280), streams);
+  DrawRiver(&p, QRectF(0, 526, kImageW, 246), streams);
   {
-    const QFont name_font = mio::Font(30, QFont::DemiBold);
+    const QFont name_font = mio::Font(36, QFont::DemiBold);
     const QFontMetricsF m(name_font);
     double x = kMargin;
     for (const Stream& s : streams) {
@@ -315,37 +317,41 @@ QImage MonthlyRecapDialog::RenderImage(const RecapData& data,
       const QString text = QStringLiteral("%1 %2%")
                                .arg(s.name)
                                .arg(static_cast<int>(s.share * 100 + 0.5));
-      const double w = 34 + m.horizontalAdvance(text);
+      const double w = 38 + m.horizontalAdvance(text);
       if (x + w > kMargin + kWide) break;
       p.setPen(Qt::NoPen);
       p.setBrush(s.color);
-      p.drawRoundedRect(QRectF(x, 867, 22, 22), 5, 5);
+      p.drawRoundedRect(QRectF(x, 802, 26, 26), 6, 6);
       p.setPen(white);
       p.setFont(name_font);
-      p.drawText(QRectF(x + 34, 852, w, 52), kLeft, text);
-      x += w + 36;
+      p.drawText(QRectF(x + 38, 788, w, 54), kLeft, text);
+      x += w + 34;
     }
   }
 
   // Left: the words. Right: the phrases and the keys saved.
-  constexpr double kTop = 946;
-  constexpr double kRow = 60;
-  constexpr double kSplit = 610;
+  constexpr double kTop = 876;
+  constexpr double kRow = 74;
+  constexpr double kSplit = 632;
   const auto caption = [&](double x, double y, const QString& text) {
     p.setPen(soft);
-    p.setFont(mio::Font(30));
-    p.drawText(QRectF(x, y, 460, 44), kLeft, text);
+    p.setFont(mio::Font(36));
+    p.drawText(QRectF(x, y, 460, 50), kLeft, text);
   };
-  const auto counted = [&](const QRectF& r, const QString& text,
-                           int64_t count, const std::string& key, int px) {
-    p.setFont(mio::Font(28));
-    const QString times = QStringLiteral("%1回").arg(Number(count));
-    const double times_w = p.fontMetrics().horizontalAdvance(times) + 2;
-    p.setPen(soft);
-    p.drawText(r, kRight, times);
+  // A |count| of 0 is not written.
+  const auto entry = [&](const QRectF& r, const QString& text, int64_t count,
+                         const std::string& key, int px) {
+    double times_w = 0;
+    if (count > 0) {
+      p.setFont(mio::Font(36));
+      const QString times = QStringLiteral("%1回").arg(Number(count));
+      times_w = p.fontMetrics().horizontalAdvance(times) + 22;
+      p.setPen(soft);
+      p.drawText(r, kRight, times);
+    }
     p.setPen(white);
-    mio::DrawFitted(&p, r.adjusted(0, 0, -times_w - 20, 0), kLeft, text,
-                    mio::Font(px, QFont::DemiBold), 26);
+    mio::DrawFitted(&p, r.adjusted(0, 0, -times_w, 0), kLeft, text,
+                    mio::Font(px, QFont::DemiBold), 34);
     if (places != nullptr) places->push_back({r, key});
   };
   const auto all_words = data.TopWords(kListedWords);
@@ -354,15 +360,15 @@ QImage MonthlyRecapDialog::RenderImage(const RecapData& data,
   if (all_words.empty() || !words.empty()) {
     caption(kMargin, kTop, QStringLiteral("よく使った言葉"));
   }
-  double y = kTop + 52;
+  double y = kTop + 56;
   for (const auto& w : words) {
-    counted(QRectF(kMargin, y, kSplit - kMargin - 70, kRow),
-            QString::fromStdString(w.first), w.second, w.first, 40);
+    entry(QRectF(kMargin, y, kSplit - kMargin - 64, kRow),
+          QString::fromStdString(w.first), w.second, w.first, 54);
     y += kRow;
   }
   if (all_words.empty()) {
     p.setPen(white);
-    p.setFont(mio::Font(32));
+    p.setFont(mio::Font(44));
     p.drawText(QRectF(kMargin, y, 440, kRow), kLeft,
                QStringLiteral("まだありません"));
   }
@@ -373,19 +379,19 @@ QImage MonthlyRecapDialog::RenderImage(const RecapData& data,
   y = kTop;
   if (!phrases.empty()) {
     caption(kSplit, y, QStringLiteral("口ぐせ"));
-    y += 52;
+    y += 56;
     for (const auto& h : phrases) {
-      counted(QRectF(kSplit, y, kRightW, kRow), QString::fromStdString(h.first),
-              h.second, h.first, 36);
+      entry(QRectF(kSplit, y, kRightW, kRow), QString::fromStdString(h.first),
+            0, h.first, 46);
       y += kRow;
     }
-    y += 28;
+    y += 30;
   }
   caption(kSplit, y, QStringLiteral("減らせたキー入力"));
   p.setPen(white);
-  mio::DrawFitted(&p, QRectF(kSplit, y + 46, kRightW, 84), kLeft,
+  mio::DrawFitted(&p, QRectF(kSplit, y + 52, kRightW, 104), kLeft,
                   QStringLiteral("%1回").arg(Number(data.keys_saved())),
-                  mio::Font(64, QFont::Bold), 36);
+                  mio::Font(84, QFont::Bold), 40);
   p.end();
   return image;
 }
