@@ -347,6 +347,7 @@ def main():
         theme = 'light' if light else 'dark'
         subprocess.Popen([str(DIR / 'mozc_tool.exe'), '--mode=config_dialog'])
         time.sleep(8)
+        time.sleep(1)
         w = next((x for x in Desktop(backend='uia').windows() if x.window_text().startswith('mio の設定')), None)
         if w:
             names = [c.window_text() for c in w.descendants(control_type='CheckBox')]
@@ -358,6 +359,10 @@ def main():
                         c.click_input(); break
                 time.sleep(0.8)
                 shot(f'{theme}-{i}', window_box(w))
+                right = w.rectangle().right
+                out = [e.element_info.automation_id.split('.')[-1] for e in w.descendants(control_type='Group')
+                       if e.rectangle().right > right and e.is_visible()]
+                check(not out, f'{theme} {n}: nothing reaches out of the window {out[:4]}')
         run('taskkill', '/f', '/im', 'mozc_tool.exe')
         for mode in ('welcome', 'monthly_recap', 'typing_history', 'about_dialog'):
             subprocess.Popen([str(DIR / 'mozc_tool.exe'), f'--mode={mode}'])

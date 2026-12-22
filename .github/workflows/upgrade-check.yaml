@@ -37,4 +37,4 @@ jobs:
       - name: Update and compare
         env:
           PYTHONUTF8: '1'
-        run: python -u tools/upgrade_check/probe.py w
+        run: python -u tools/upgrade_check/check.py w
