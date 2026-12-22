@@ -1071,7 +1071,7 @@ ConfigDialog::ConfigDialog()
     my_info_table_->verticalHeader()->setVisible(false);
     my_info_table_->verticalHeader()->setDefaultSectionSize(36);
     my_info_table_->setShowGrid(true);
-    my_info_table_->setMinimumHeight(290);
+    my_info_table_->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     auto* frame = new QFrame(rwy_page);
     frame->setObjectName(QStringLiteral("card"));
     auto* frame_layout = new QVBoxLayout(frame);
@@ -1243,6 +1243,11 @@ ConfigDialog::ConfigDialog()
     // Now that the text sizes are known.
     my_info_table_->ensurePolished();
     my_info_table_->resizeColumnsToContents();
+    // Every row at once: a table that scrolls inside a page that scrolls
+    // stops the wheel.
+    my_info_table_->setFixedHeight(
+        my_info_table_->horizontalHeader()->sizeHint().height() +
+        my_info_table_->verticalHeader()->length() + 2);
     configDialogTabWidget->addTab(tab, QStringLiteral("mio"));
     rwy_tab_ = tab;
     rwy_scroll_ = rwy_scroll;
@@ -1300,13 +1305,11 @@ ConfigDialog::ConfigDialog()
     }
   }
   const auto reset_file = [this](const char* file_name, const QString& what) {
-    if (QMessageBox::Ok !=
-        QMessageBox::question(
+    if (!mio::Confirm(
             this, windowTitle(),
-            QStringLiteral("%1を消して、はじめの状態に戻しますか？"
-                           "（1分ほどで反映されます）")
-                .arg(what),
-            QMessageBox::Ok | QMessageBox::Cancel, QMessageBox::Cancel)) {
+            QStringLiteral("%1を消して、はじめの状態に戻しますか？").arg(what),
+            QStringLiteral("1分ほどで反映されます。元に戻せません。"),
+            QStringLiteral("消す"))) {
       return;
     }
     const std::string path = FileUtil::JoinPath(

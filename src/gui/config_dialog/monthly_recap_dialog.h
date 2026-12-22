@@ -62,6 +62,7 @@ class MonthlyRecapDialog : public QDialog {
   void Reload();
   void Redraw();
   void Toggle(const std::string& text);
+  std::set<std::string> LeftOut() const;
   void SaveImage();
 
   QStackedWidget* pages_ = nullptr;
@@ -73,10 +74,13 @@ class MonthlyRecapDialog : public QDialog {
   QWidget* numbers_ = nullptr;
   QPushButton* save_ = nullptr;
   QPushButton* clear_ = nullptr;
+  QPushButton* close_ = nullptr;
   std::unique_ptr<client::ClientInterface> client_;
   session::RecapData current_;
-  // What the person took out of the picture.
-  std::set<std::string> hidden_;
+  // The words and phrases in the picture, and the ones that the person took
+  // out of it (kept when another month is chosen).
+  std::set<std::string> picked_;
+  std::set<std::string> taken_out_;
   // Every stored month, newest first (the combo box holds the index).
   std::vector<session::RecapData> months_;
   // The month before |current_| in |months_|, if any.

@@ -87,14 +87,14 @@ int main(int c, char** v) {
   const std::string prof = Profile();
   QDir(QString::fromStdString(prof)).removeRecursively();
   QDir().mkpath(QString::fromStdString(prof));
-  if (mode == "long" || mode == "many") setenv("MIO_MINUTES", "43200", 1);
+  if (mode == "long" || mode == "many" || mode == "show-long") setenv("MIO_MINUTES", "43200", 1);
   if (mode == "off") setenv("MIO_OFF", "1", 1);
-  if (mode != "empty" && mode != "off") WriteFiles(mode == "long", mode == "many" ? 20000 : 0);
+  if (mode != "empty" && mode != "off") WriteFiles(mode == "long" || mode == "show-long", mode == "many" ? 20000 : 0);
   const auto hold = [](QDialog* d, int t) { for (auto* s : d->findChildren<QWidget*>("stage")) s->setProperty("t", t); };
   const auto next = [](QDialog* d) { for (auto* b : d->findChildren<QPushButton*>()) if (b->text() == "次へ") { b->click(); return; } };
   if (mode == "show-welcome") { gui::WelcomeDialog d(nullptr); return d.exec(); }
   if (mode == "show-recap") { gui::MonthlyRecapDialog d(nullptr, true); return d.exec(); }
-  if (mode == "show-history") { gui::TypingHistoryDialog d(nullptr); return d.exec(); }
+  if (mode == "show-history" || mode == "show-long") { gui::TypingHistoryDialog d(nullptr); return d.exec(); }
   if (mode == "welcome") {
     gui::WelcomeDialog d(nullptr); d.show();
     for (int i = 0; i < 4; ++i) { const int at[] = {3300, 2200, 2400, 0}; hold(&d, getenv("MIO_T") ? atoi(getenv("MIO_T")) : at[i]); Shot(&d, QString("welcome%1").arg(i + 1)); next(&d); }

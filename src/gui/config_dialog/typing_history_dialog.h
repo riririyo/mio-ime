@@ -54,6 +54,7 @@ class TypingHistoryDialog : public QDialog {
   void Rebuild();
   void Copy(QListWidgetItem* item);
   void Delete(QListWidgetItem* item);
+  void MarkScrollBar();
   void ClearHistory();
   void Tell(const QString& text);
   void TurnOn();

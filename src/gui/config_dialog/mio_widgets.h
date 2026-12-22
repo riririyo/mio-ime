@@ -140,11 +140,18 @@ class Contents : public QWidget {
   // to reach the top.
   int pressed_ = -1;
   QVariantAnimation* glide_ = nullptr;
+  bool gliding_ = false;
+  int to_ = 0;  // where the glide has just put the page
 };
 
 // A heading above a card, with an optional quiet line under it.
 QWidget* MakeHeading(const QString& name, const QString& note,
                      QWidget* parent);
+
+// Asks before something is deleted: the question, what is lost, and two
+// buttons that say what they do. 「やめる」 is the default. True for |act|.
+bool Confirm(QWidget* parent, const QString& title, const QString& question,
+             const QString& note, const QString& act);
 
 }  // namespace mio
 }  // namespace gui

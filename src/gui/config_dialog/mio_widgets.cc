@@ -8,6 +8,7 @@
 #include <QEnterEvent>
 #include <QFontMetrics>
 #include <QHBoxLayout>
+#include <QMessageBox>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
@@ -406,11 +407,20 @@ Contents::Contents(QScrollArea* area, QWidget* parent)
   glide_->setEasingCurve(QEasingCurve::OutCubic);
   QObject::connect(glide_, &QVariantAnimation::valueChanged, area_,
                    [this](const QVariant& v) {
-                     area_->verticalScrollBar()->setValue(v.toInt());
+                     // Setting the ends of a stopped animation reports a
+                     // value too, which would make the page jump.
+                     if (!gliding_) return;
+                     to_ = v.toInt();
+                     area_->verticalScrollBar()->setValue(to_);
                    });
+  QObject::connect(glide_, &QVariantAnimation::finished, this,
+                   [this]() { gliding_ = false; });
   QObject::connect(area_->verticalScrollBar(), &QScrollBar::valueChanged, this,
-                   [this](int) {
-                     if (glide_->state() != QAbstractAnimation::Running) {
+                   [this](int value) {
+                     // The person scrolls: that goes first.
+                     if (!gliding_ || value != to_) {
+                       gliding_ = false;
+                       glide_->stop();
                        pressed_ = -1;
                      }
                      Mark();
@@ -432,6 +442,7 @@ void Contents::Add(const QString& name, QWidget* heading) {
     const int y = parts_[index].second->mapTo(area_->widget(), QPoint()).y();
     // The first part starts at the very top.
     const int to = std::clamp(index == 0 ? 0 : y + 8, 0, bar->maximum());
+    gliding_ = false;
     glide_->stop();
     pressed_ = index;
     Mark();
@@ -443,6 +454,7 @@ void Contents::Add(const QString& name, QWidget* heading) {
     }
     glide_->setStartValue(bar->value());
     glide_->setEndValue(to);
+    gliding_ = true;
     glide_->start();
   });
   Mark();
@@ -457,6 +469,11 @@ void Contents::Mark() {
       if (parts_[i].second->mapTo(area_->widget(), QPoint()).y() <= top + 60) {
         now = static_cast<int>(i);
       }
+    }
+    // At the end of the page the last part counts, however short it is.
+    const QScrollBar* bar = area_->verticalScrollBar();
+    if (!parts_.empty() && bar->maximum() > 0 && top >= bar->maximum()) {
+      now = static_cast<int>(parts_.size()) - 1;
     }
   }
   for (size_t i = 0; i < parts_.size(); ++i) {
@@ -490,6 +507,24 @@ QWidget* MakeHeading(const QString& name, const QString& note,
     layout->addWidget(sub);
   }
   return holder;
+}
+
+// ---- Confirm ----
+
+bool Confirm(QWidget* parent, const QString& title, const QString& question,
+             const QString& note, const QString& act) {
+  QMessageBox box(parent);
+  box.setWindowTitle(title);
+  box.setTextFormat(Qt::RichText);
+  box.setText(QStringLiteral("<b>%1</b>").arg(question.toHtmlEscaped()));
+  box.setInformativeText(note);
+  QPushButton* yes = box.addButton(act, QMessageBox::AcceptRole);
+  QPushButton* no =
+      box.addButton(QStringLiteral("やめる"), QMessageBox::RejectRole);
+  box.setDefaultButton(no);
+  box.setEscapeButton(no);
+  box.exec();
+  return box.clickedButton() == yes;
 }
 
 }  // namespace mio

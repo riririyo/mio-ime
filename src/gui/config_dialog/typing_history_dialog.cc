@@ -58,6 +58,7 @@
 #include <QSignalBlocker>
 #include <QStackedWidget>
 #include <QString>
+#include <QStyle>
 #include <QStyledItemDelegate>
 #include <QTextLayout>
 #include <QTextOption>
@@ -514,6 +515,8 @@ QWidget* TypingHistoryDialog::BuildRecords() {
   list_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
   // Always there: the lines would break anew each time it comes and goes.
   list_->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOn);
+  QObject::connect(list_->verticalScrollBar(), &QScrollBar::rangeChanged, this,
+                   [this](int, int) { MarkScrollBar(); });
   list_->setResizeMode(QListView::Adjust);
   list_->verticalScrollBar()->setSingleStep(24);
   list_->setMouseTracking(true);
@@ -745,6 +748,17 @@ void TypingHistoryDialog::Rebuild() {
     }
   }
   clear_button_->setEnabled(!log.empty());
+  MarkScrollBar();
+}
+
+void TypingHistoryDialog::MarkScrollBar() {
+  // Its place stays, but nothing to pull is shown when all lines fit.
+  QScrollBar* bar = list_->verticalScrollBar();
+  const bool idle = bar->maximum() <= 0;
+  if (bar->property("idle").toBool() == idle) return;
+  bar->setProperty("idle", idle);
+  bar->style()->unpolish(bar);
+  bar->style()->polish(bar);
 }
 
 bool TypingHistoryDialog::eventFilter(QObject* object, QEvent* event) {
@@ -777,6 +791,18 @@ bool TypingHistoryDialog::eventFilter(QObject* object, QEvent* event) {
     QListWidgetItem* item = list_->currentItem();
     if (item != nullptr && item->data(kKindRole).toInt() == kEntry) {
       if (key->key() == Qt::Key_Delete) {
+        // The keyboard goes on from the next line, or the one before.
+        const int row = list_->row(item);
+        const auto entry_from = [this](int at, int step) -> QListWidgetItem* {
+          for (; at >= 0 && at < list_->count(); at += step) {
+            QListWidgetItem* other = list_->item(at);
+            if (other->data(kKindRole).toInt() == kEntry) return other;
+          }
+          return nullptr;
+        };
+        QListWidgetItem* neighbor = entry_from(row + 1, 1);
+        if (neighbor == nullptr) neighbor = entry_from(row - 1, -1);
+        if (neighbor != nullptr) list_->setCurrentItem(neighbor);
         Delete(item);
         return true;
       }
@@ -810,17 +836,18 @@ void TypingHistoryDialog::Delete(QListWidgetItem* item) {
     TypingHistory::DeleteEntryInFile(start_ms);
   }
   deleted_starts_.insert(start_ms);
+  static_cast<RecordDelegate*>(list_->itemDelegate())->SetCopied(0);
   Rebuild();
   Tell(QStringLiteral("1件消しました"));
 }
 
 void TypingHistoryDialog::ClearHistory() {
-  const QMessageBox::StandardButton answer = QMessageBox::question(
-      this, windowTitle(),
-      QStringLiteral("モジレコの記録をすべて消します。元に戻せません。"
-                     "よろしいですか？"),
-      QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
-  if (answer != QMessageBox::Yes) return;
+  if (!mio::Confirm(this, windowTitle(),
+                    QStringLiteral("モジレコの記録をすべて消しますか？"),
+                    QStringLiteral("元に戻せません。"),
+                    QStringLiteral("すべて消す"))) {
+    return;
+  }
   commands::SessionCommand command;
   command.set_type(commands::SessionCommand::RECORD_TYPING_HISTORY);
   command.set_typing_history_clear(true);

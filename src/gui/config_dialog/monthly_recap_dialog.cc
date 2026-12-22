@@ -32,8 +32,11 @@
 
 #include <QApplication>
 #include <QColor>
+#include <QDesktopServices>
 #include <QDialog>
+#include <QDir>
 #include <QFileDialog>
+#include <QFileInfo>
 #include <QFont>
 #include <QFontMetricsF>
 #include <QGuiApplication>
@@ -47,9 +50,11 @@
 #include <QPushButton>
 #include <QScreen>
 #include <QStackedWidget>
+#include <QStandardPaths>
 #include <QString>
 #include <QStringList>
 #include <QTimer>
+#include <QUrl>
 #include <QVBoxLayout>
 #include <QVariant>
 #include <QWidget>
@@ -350,13 +355,9 @@ QImage MonthlyRecapDialog::RenderImage(const RecapData& data,
     caption(kMargin, kTop, QStringLiteral("よく使った言葉"));
   }
   double y = kTop + 52;
-  for (size_t i = 0; i < words.size(); ++i) {
-    p.setPen(soft);
-    p.setFont(mio::Font(30));
-    p.drawText(QRectF(kMargin, y, 40, kRow), kLeft, QString::number(i + 1));
-    counted(QRectF(kMargin + 44, y, kSplit - kMargin - 44 - 70, kRow),
-            QString::fromStdString(words[i].first), words[i].second,
-            words[i].first, 40);
+  for (const auto& w : words) {
+    counted(QRectF(kMargin, y, kSplit - kMargin - 70, kRow),
+            QString::fromStdString(w.first), w.second, w.first, 40);
     y += kRow;
   }
   if (all_words.empty()) {
@@ -392,13 +393,12 @@ QImage MonthlyRecapDialog::RenderImage(const RecapData& data,
 // static
 bool MonthlyRecapDialog::ClearData(QWidget* parent,
                                    client::ClientInterface* client) {
-  if (QMessageBox::Yes !=
-      QMessageBox::question(
+  if (!mio::Confirm(
           parent, QStringLiteral("月末まとめ"),
-          QStringLiteral("まとめに使ったデータ（今月ここまでの集計と、"
-                         "比べるために残している過去の月のまとめ）"
-                         "をすべて消します。元に戻せません。よろしいですか？"),
-          QMessageBox::Yes | QMessageBox::No, QMessageBox::No)) {
+          QStringLiteral("まとめに使ったデータをすべて消しますか？"),
+          QStringLiteral("今月ここまでの集計と、過去の月のまとめが消えます。"
+                         "元に戻せません。"),
+          QStringLiteral("すべて消す"))) {
     return false;
   }
   commands::SessionCommand command;
@@ -554,6 +554,7 @@ MonthlyRecapDialog::MonthlyRecapDialog(QWidget* parent, bool prefer_previous)
   auto* buttons = new QHBoxLayout();
   buttons->setSpacing(8);
   auto* close = new QPushButton(QStringLiteral("閉じる"), this);
+  close_ = close;
   mio::SetKind(close, mio::Kind::kPlain);
   close->setMinimumWidth(88);
   QObject::connect(close, &QPushButton::clicked, this, [this]() { reject(); });
@@ -622,7 +623,7 @@ QWidget* MonthlyRecapDialog::BuildRecap() {
   column->addWidget(
       MakeLabel(QStringLiteral("画像に出す言葉"), "heading", side));
   column->addWidget(MakeLabel(
-      QStringLiteral("押した言葉は画像から外れます。もう一度押すと戻ります。"),
+      QStringLiteral("押すと切り替わります。言葉は5つ、口ぐせは2つまで。"),
       "sub", side));
   words_ = new QWidget(side);
   new mio::FlowLayout(words_, 6);
@@ -702,6 +703,14 @@ void MonthlyRecapDialog::Run(QWidget* parent, bool prefer_previous) {
 void MonthlyRecapDialog::Reload() {
   const size_t index = static_cast<size_t>(month_->currentData().toInt());
   current_ = months_[index];
+  // The most used ones to begin with, never one that was taken out.
+  picked_.clear();
+  const auto pick = [this](const std::vector<RecapData::Counted>& all,
+                           size_t most) {
+    for (const auto& w : Shown(all, taken_out_, most)) picked_.insert(w.first);
+  };
+  pick(current_.TopWords(kListedWords), kPictureWords);
+  pick(current_.TopPhrases(kListedPhrases), kPicturePhrases);
   before_ = index + 1 < months_.size() ? &months_[index + 1] : nullptr;
 
   // One line per number, with the difference to the month before.
@@ -764,13 +773,11 @@ void MonthlyRecapDialog::Reload() {
 
 void MonthlyRecapDialog::Redraw() {
   std::vector<Place> places;
-  QImage image = RenderImage(current_, hidden_, before_, &places);
+  QImage image = RenderImage(current_, LeftOut(), before_, &places);
   picture_->Set(std::move(image), std::move(places));
 
   const auto fill = [this](QWidget* holder,
-                           const std::vector<RecapData::Counted>& all,
-                           size_t most) {
-    const auto shown = Shown(all, hidden_, most);
+                           const std::vector<RecapData::Counted>& all) {
     QList<QPushButton*> pills = holder->findChildren<QPushButton*>(
         QString(), Qt::FindDirectChildrenOnly);
     // The same words as before: only their state changes, so nothing jumps
@@ -800,45 +807,103 @@ void MonthlyRecapDialog::Redraw() {
     }
     for (qsizetype i = 0; i < pills.size(); ++i) {
       const std::string& word = all[static_cast<size_t>(i)].first;
-      const bool out = hidden_.count(word) > 0;
-      const bool in = std::any_of(shown.begin(), shown.end(),
-                                  [&](const auto& s) { return s.first == word; });
-      const QString state = out ? QStringLiteral("out")
-                                : in ? QStringLiteral("in")
-                                     : QStringLiteral("next");
+      const bool in = picked_.count(word) > 0;
+      const QString state = in ? QStringLiteral("in") : QStringLiteral("out");
       if (pills[i]->property("state").toString() == state) continue;
       pills[i]->setProperty("state", state);
       pills[i]->setAccessibleDescription(
-          out ? QStringLiteral("画像から外しています")
-              : in ? QStringLiteral("画像に出ています")
-                   : QStringLiteral("空きができると画像に出ます"));
+          in ? QStringLiteral("画像に出ています")
+             : QStringLiteral("画像には出ていません"));
       pills[i]->style()->unpolish(pills[i]);
       pills[i]->style()->polish(pills[i]);
     }
     holder->setVisible(!all.empty());
   };
-  fill(words_, current_.TopWords(kListedWords), kPictureWords);
+  fill(words_, current_.TopWords(kListedWords));
   const auto phrases = current_.TopPhrases(kListedPhrases);
-  fill(phrases_, phrases, kPicturePhrases);
+  fill(phrases_, phrases);
   phrases_title_->setVisible(!phrases.empty());
+  // Tab goes down the window: the month, the words, then the buttons.
+  QWidget* last = month_;
+  const auto then = [&last](QWidget* next) {
+    QWidget::setTabOrder(last, next);
+    last = next;
+  };
+  for (QWidget* holder : {words_, phrases_}) {
+    for (QPushButton* pill : holder->findChildren<QPushButton*>(
+             QString(), Qt::FindDirectChildrenOnly)) {
+      then(pill);
+    }
+  }
+  then(clear_);
+  then(close_);
+  then(save_);
 }
 
 void MonthlyRecapDialog::Toggle(const std::string& text) {
-  if (!hidden_.insert(text).second) hidden_.erase(text);
+  if (picked_.erase(text) > 0) {
+    taken_out_.insert(text);
+    Redraw();
+    return;
+  }
+  // When the picture is full, the least used one makes room.
+  const auto put = [this, &text](const std::vector<RecapData::Counted>& all,
+                                 size_t most) {
+    const std::string* least = nullptr;
+    size_t count = 0;
+    bool listed = false;
+    for (const auto& w : all) {
+      if (w.first == text) listed = true;
+      if (picked_.count(w.first) == 0) continue;
+      ++count;
+      least = &w.first;
+    }
+    if (listed && least != nullptr && count >= most) picked_.erase(*least);
+  };
+  put(current_.TopWords(kListedWords), kPictureWords);
+  put(current_.TopPhrases(kListedPhrases), kPicturePhrases);
+  picked_.insert(text);
+  taken_out_.erase(text);
   Redraw();
+}
+
+std::set<std::string> MonthlyRecapDialog::LeftOut() const {
+  std::set<std::string> out;
+  for (const auto& all : {current_.TopWords(kListedWords),
+                          current_.TopPhrases(kListedPhrases)}) {
+    for (const auto& w : all) {
+      if (picked_.count(w.first) == 0) out.insert(w.first);
+    }
+  }
+  return out;
 }
 
 void MonthlyRecapDialog::SaveImage() {
   const QString default_name =
       QStringLiteral("mio-まとめ-%1.png")
           .arg(QString::fromStdString(current_.month()));
+  // Without a folder Windows may start in the folder of mio itself.
+  const QString folder =
+      QStandardPaths::writableLocation(QStandardPaths::PicturesLocation);
   const QString path = QFileDialog::getSaveFileName(
-      this, QStringLiteral("画像を保存"), default_name,
+      this, QStringLiteral("画像を保存"),
+      folder.isEmpty() ? default_name : QDir(folder).filePath(default_name),
       QStringLiteral("PNG (*.png)"));
   if (path.isEmpty()) return;
-  if (RenderImage(current_, hidden_, before_).save(path, "PNG")) {
-    QMessageBox::information(this, windowTitle(),
-                             QStringLiteral("画像を保存しました。\n%1").arg(path));
+  if (RenderImage(current_, LeftOut(), before_).save(path, "PNG")) {
+    QMessageBox box(QMessageBox::Information, windowTitle(),
+                    QStringLiteral("画像を保存しました。\n%1")
+                        .arg(QDir::toNativeSeparators(path)),
+                    QMessageBox::NoButton, this);
+    QPushButton* open = box.addButton(QStringLiteral("フォルダを開く"),
+                                      QMessageBox::ActionRole);
+    box.setDefaultButton(box.addButton(QStringLiteral("閉じる"),
+                                       QMessageBox::RejectRole));
+    box.exec();
+    if (box.clickedButton() == open) {
+      QDesktopServices::openUrl(
+          QUrl::fromLocalFile(QFileInfo(path).absolutePath()));
+    }
   } else {
     QMessageBox::warning(this, windowTitle(),
                          QStringLiteral("画像を保存できませんでした。"));

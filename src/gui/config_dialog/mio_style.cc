@@ -127,15 +127,12 @@ QString WindowStyle() {
       "QPushButton[kind=\"danger\"]:hover { text-decoration:underline; }"
       "QPushButton[kind=\"danger\"]:disabled { color:@faint; "
       "text-decoration:none; }"
-      // A word that can be taken out of the picture of 月末まとめ: in the
-      // picture, next in line, taken out.
+      // A word that can stand in the picture of 月末まとめ (state "in").
       "QPushButton[kind=\"pill\"] { border-radius:14px; min-height:26px; "
       "padding:0 11px; background:@card; color:@ink; "
       "border:1px solid @line; font-size:13px; }"
       "QPushButton[kind=\"pill\"][state=\"in\"] { background:@soft; "
-      "border-color:@soft; }"
-      "QPushButton[kind=\"pill\"][state=\"out\"] { background:transparent; "
-      "color:@sub; border-style:dashed; text-decoration:line-through; }"
+      "border-color:@accent; color:@accent; }"
       "QPushButton[kind=\"pill\"]:hover { border-color:@accent; }"
       "QPushButton[kind=\"tab\"] { background:transparent; border:0; "
       "border-radius:5px; padding:0 9px; min-height:28px; color:@sub; "
@@ -189,6 +186,8 @@ QString WindowStyle() {
       "QScrollBar::handle:vertical { background:@thumb; border-radius:4px; "
       "min-height:32px; }"
       "QScrollBar::handle:vertical:hover { background:@sub; }"
+      "QScrollBar[idle=\"true\"]::handle:vertical { "
+      "background:transparent; }"
       "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { "
       "height:0; }"
       "QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { "
@@ -356,7 +355,7 @@ void DrawKey(QPainter* painter, const QRectF& rect, const QString& text,
   painter->setPen(QPen(mix(t.line, t.accent_fill), 1));
   painter->setBrush(mix(t.card, t.accent_fill));
   painter->drawRoundedRect(face.adjusted(0.5, 0.5, -0.5, -0.5), 6, 6);
-  painter->setPen(mix(t.sub, Qt::white));
+  painter->setPen(pressed > 0.4 ? QColor(Qt::white) : t.sub);
   painter->setFont(Font(text.size() > 1 ? 12 : 14, QFont::DemiBold));
   painter->drawText(face, Qt::AlignCenter, text);
   painter->restore();

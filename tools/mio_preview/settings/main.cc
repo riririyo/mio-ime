@@ -2,16 +2,25 @@
 // with a stand-in for the converter, and saves pictures of the mio tab.
 //   settings_preview OUT_DIR [dark] [WxH]     pictures
 //   settings_preview --show [dark]            stays open (for xvfb / a person)
+//   settings_preview --save                   turns every switch of the mio tab
+//       once, presses 適用 and prints the setting that changed
 #include <QApplication>
 #include <QCheckBox>
+#include <QComboBox>
+#include <QDialogButtonBox>
+#include <QLineEdit>
 #include <QPalette>
+#include <QPushButton>
 #include <QScrollArea>
 #include <QScrollBar>
+#include <QSpinBox>
 #include <QStyleFactory>
 #include <QTabWidget>
 #include <QTimer>
 #include <QTranslator>
+#include <google/protobuf/text_format.h>
 #include <unistd.h>
+#include <functional>
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
@@ -62,12 +71,14 @@ std::unique_ptr<ClientInterface> ClientFactory::NewClient() { return std::make_u
 
 int main(int argc, char** argv) {
   bool dark = false, show = false;
+  bool save = false;
   QString out;
   QSize size;
   for (int i = 1; i < argc; ++i) {
     const QString a = QString::fromUtf8(argv[i]);
     if (a == "dark") dark = true;
     else if (a == "--show") show = true;
+    else if (a == "--save") save = true;
     else if (a.contains('x') && a.section('x', 0, 0).toInt() > 0) size = QSize(a.section('x', 0, 0).toInt(), a.section('x', 1, 1).toInt());
     else out = a;
   }
@@ -83,6 +94,32 @@ int main(int argc, char** argv) {
   if (size.isValid()) d.resize(size);
   d.show();
   if (show) return app.exec();
+  if (save) {
+    QPushButton* apply = d.findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Apply);
+    const auto lines = [] {
+      std::string t; google::protobuf::TextFormat::PrintToString(mozc::client::Stored(), &t);
+      return QString::fromStdString(t).split('\n', Qt::SkipEmptyParts);
+    };
+    const auto try_it = [&](const QString& name, const std::function<void()>& change) {
+      const QStringList before = lines();
+      change();
+      const bool could = apply->isEnabled();
+      apply->click();
+      QStringList now = lines();
+      for (const QString& l : before) now.removeOne(l);
+      std::printf("%s -> %s%s\n", qPrintable(name), qPrintable(now.join(", ")), could ? "" : "  (適用 is off)");
+    };
+    try_it("(first)", [] {});
+    for (auto* b : area->widget()->findChildren<QCheckBox*>()) {
+      try_it(b->accessibleName() + (b->isEnabled() ? "" : " [off]"), [b] { b->toggle(); });
+      try_it("   back", [b] { b->toggle(); });
+    }
+    for (auto* c : area->widget()->findChildren<QComboBox*>()) try_it("[" + c->accessibleName() + "] " + c->itemText(c->count() - 1), [c] { c->setCurrentIndex(c->count() - 1); });
+    for (auto* c : area->widget()->findChildren<QSpinBox*>()) try_it("[" + c->accessibleName() + "] 7", [c] { c->setValue(7); });
+    for (auto* c : area->widget()->findChildren<QLineEdit*>()) if (!qobject_cast<QSpinBox*>(c->parentWidget())) try_it("[" + c->accessibleName() + "] a.exe", [c] { c->setText("a.exe"); });
+    std::fflush(nullptr);
+    _exit(0);
+  }
   const QString sfx = dark ? "-dark" : "";
   QTimer::singleShot(200, [&] {
     d.grab().save(out + "/settings" + sfx + ".png");
