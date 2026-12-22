@@ -4,6 +4,12 @@ from ctypes import wintypes
 
 user32 = ctypes.WinDLL('user32', use_last_error=True)
 imm32 = ctypes.WinDLL('imm32')
+# Physical pixels everywhere: the screen may run at 200% so that the IME's own
+# windows are drawn large and sharp, and the video does not have to enlarge them.
+try:
+    user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
+except Exception:
+    pass
 ULONG_PTR = ctypes.c_size_t
 
 
@@ -328,3 +334,63 @@ def install_tip(clsid, prof):
     a = inp.InstallLayoutOrTip(ctypes.c_wchar_p(s), 0)
     b = inp.SetDefaultLayoutOrTip(ctypes.c_wchar_p(s), 0)
     say('InstallLayoutOrTip', s, a, 'SetDefault', b)
+
+
+# ---- display scale (per monitor, applies at once like the Settings slider) ----
+DPI_STEPS = [100, 125, 150, 175, 200, 225, 250, 300, 350, 400, 450, 500]
+
+
+class _Hdr(ctypes.Structure):
+    _fields_ = [('type', ctypes.c_int), ('size', ctypes.c_uint32),
+                ('lo', wintypes.DWORD), ('hi', wintypes.LONG), ('id', ctypes.c_uint32)]
+
+
+class _DpiGet(ctypes.Structure):
+    _fields_ = [('h', _Hdr), ('mn', ctypes.c_int32), ('cur', ctypes.c_int32), ('mx', ctypes.c_int32)]
+
+
+class _DpiSet(ctypes.Structure):
+    _fields_ = [('h', _Hdr), ('rel', ctypes.c_int32)]
+
+
+def _source():
+    np_, nm = ctypes.c_uint32(), ctypes.c_uint32()
+    user32.GetDisplayConfigBufferSizes(2, ctypes.byref(np_), ctypes.byref(nm))
+    paths = (ctypes.c_byte * (72 * max(1, np_.value)))()
+    modes = (ctypes.c_byte * (64 * max(1, nm.value)))()
+    r = user32.QueryDisplayConfig(2, ctypes.byref(np_), paths, ctypes.byref(nm), modes, None)
+    raw = bytes(paths[:12])
+    lo, hi, sid = (int.from_bytes(raw[0:4], 'little'), int.from_bytes(raw[4:8], 'little', signed=True),
+                   int.from_bytes(raw[8:12], 'little'))
+    return r, lo, hi, sid
+
+
+def get_scale():
+    r, lo, hi, sid = _source()
+    g = _DpiGet(); g.h = _Hdr(-3, ctypes.sizeof(_DpiGet), lo, hi, sid)
+    rr = user32.DisplayConfigGetDeviceInfo(ctypes.byref(g))
+    rec = abs(g.mn)
+    return dict(query=r, get=rr, min=g.mn, cur=g.cur, max=g.mx,
+                now=DPI_STEPS[rec + g.cur] if 0 <= rec + g.cur < len(DPI_STEPS) else None,
+                top=DPI_STEPS[rec + g.mx] if 0 <= rec + g.mx < len(DPI_STEPS) else None)
+
+
+def set_scale(percent):
+    info = get_scale()
+    rec = abs(info['min'])
+    want = DPI_STEPS.index(percent) - rec
+    want = max(info['min'], min(info['max'], want))
+    r, lo, hi, sid = _source()
+    st = _DpiSet(); st.h = _Hdr(-4, ctypes.sizeof(_DpiSet), lo, hi, sid); st.rel = want
+    rr = user32.DisplayConfigSetDeviceInfo(ctypes.byref(st))
+    time.sleep(2)
+    after = get_scale()
+    say('scale', percent, 'set ->', rr, after)
+    return after
+
+
+def dpi_aware_exe(path):
+    """Mark an exe (ffmpeg for gdigrab) as DPI aware, so it captures real pixels."""
+    k = winreg.CreateKey(winreg.HKEY_CURRENT_USER,
+                         r'Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers')
+    winreg.SetValueEx(k, str(path), 0, winreg.REG_SZ, '~ HIGHDPIAWARE')
