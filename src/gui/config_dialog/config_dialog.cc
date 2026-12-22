@@ -5699,6 +5699,11 @@ void ConfigDialog::InitializeRendererAppearanceControls() {
       status_font->addItem(family, family);
     }
   }
+  // As wide as the row gives it: the longest name among the installed fonts
+  // must not push the page out of the window (it did on Windows).
+  status_font->setSizeAdjustPolicy(
+      QComboBox::AdjustToMinimumContentsLengthWithIcon);
+  status_font->setMinimumContentsLength(12);
   status_font->setToolTip(StatusUiText("Default uses the system font.",
                                       "既定ではOSの標準フォントを使用します。"));
   basic->setColumnStretch(1, 1);

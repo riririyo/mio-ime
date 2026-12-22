@@ -97,7 +97,8 @@ int main(int argc, char** argv) {
   QApplication app(argc, argv);
   PreviewPalette(&app, dark);
   QTranslator ja;
-  if (ja.load(QStringLiteral(MIO_SRC "/gui/config_dialog/config_dialog_ja.qm"))) app.installTranslator(&ja);
+  // MIO_EN: the words of a Windows that is not Japanese.
+  if (!getenv("MIO_EN") && ja.load(QStringLiteral(MIO_SRC "/gui/config_dialog/config_dialog_ja.qm"))) app.installTranslator(&ja);
   mozc::gui::ConfigDialog d;
   // What only the Windows version shows and hides.
   for (const char* w : {"launchAdministrationDialogButton", "administrationLabel", "dictionaryPreloadingAndUACLabel", "IMEHotKeyDisabledCheckBox"}) d.findChild<QWidget*>(w)->show();
@@ -115,6 +116,24 @@ int main(int argc, char** argv) {
     p.show();
     for (int k = 0; k < 6; ++k) QApplication::processEvents();
     p.grab().save(QString("%1/paste%2.png").arg(out).arg(dark ? "-dark" : ""));
+    _exit(0);
+  }
+  // MIO_WIDTHS: how wide each page wants to be, and how wide it is.
+  // Every list of fonts gets a long name, as on a PC with many fonts.
+  if (getenv("MIO_WIDTHS")) {
+    for (QComboBox* c : d.findChildren<QComboBox*>()) {
+      if (c->count() > 20) c->addItem(QStringLiteral("Microsoft Sans Serif Extended Condensed Semibold Display Variable"));
+    }
+    for (int k = 0; k < 6; ++k) QApplication::processEvents();
+    for (QAbstractButton* b : nav->findChildren<QAbstractButton*>()) {
+      b->click();
+      for (int k = 0; k < 6; ++k) QApplication::processEvents();
+      for (QScrollArea* a : d.findChildren<QScrollArea*>()) {
+        if (!a->isVisible() || a->widget() == nullptr) continue;
+        std::printf("%-16s %-32s wants %d  shown %d  right edge %d of %d\n", qPrintable(b->text()), qPrintable(a->objectName()), a->widget()->minimumSizeHint().width(), a->viewport()->width(), a->mapTo(&d, QPoint(a->width(), 0)).x(), d.width());
+      }
+    }
+    std::fflush(stdout);
     _exit(0);
   }
   if (const char* page = getenv("MIO_PAGE")) nav->findChildren<QAbstractButton*>()[atoi(page) - 1]->click();
