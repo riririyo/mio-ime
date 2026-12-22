@@ -147,7 +147,13 @@ class Clip:
         say('clip', self.name, p.stat().st_size if p.exists() else 'missing')
 
 
+def big_font(points):
+    k = winreg.CreateKey(winreg.HKEY_CURRENT_USER, r'Software\Microsoft\Notepad')
+    winreg.SetValueEx(k, 'iPointSize', 0, winreg.REG_DWORD, points * 10)
+
+
 def scene_auto():
+    big_font(48)
     hw, edit, wr, er = notepad()
     tap('enter')
     c = Clip(f'{IME}-auto')
@@ -159,9 +165,11 @@ def scene_auto():
     c.key('enter', 1.2)
     c.done(window=wr, edit=er)
     close(hw)
+    big_font(32)
 
 
 def scene_typo():
+    big_font(48)
     hw, edit, wr, er = notepad()
     tap('enter')
     c = Clip(f'{IME}-typo')
@@ -172,6 +180,7 @@ def scene_typo():
     c.key('enter', 1.2)
     c.done(window=wr, edit=er)
     close(hw)
+    big_font(32)
 
 
 def scene_context():
