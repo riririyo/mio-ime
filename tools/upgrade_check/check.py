@@ -336,6 +336,9 @@ def main():
 
     say('--- 3b. every page, Japanese Windows settings, light and dark')
     ps('Set-Culture ja-JP; Set-WinUILanguageOverride ja-JP')
+    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, r'Control Panel\Desktop') as k:
+        winreg.SetValueEx(k, 'PreferredUILanguages', 0, winreg.REG_MULTI_SZ, ['ja-JP'])
+    os.environ['LANG'] = 'ja_JP'
     ps("(New-Object -ComObject Shell.Application).MinimizeAll()")
     key = r'Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
     for light in (1, 0):
