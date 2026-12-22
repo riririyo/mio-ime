@@ -1,0 +1,130 @@
+// Copyright 2026 mio contributors (BSD-3-Clause, same terms as Mozc).
+// All rights reserved.
+
+// mio: the parts the windows of mio are made of: a switch, a drop-down list,
+// a number with - and +, and cards with one setting per row (the layout of
+// the Windows 11 settings: name and one line on the left, control on the
+// right). Colors and text sizes come from mio_style.h.
+//
+// Plain widgets; no Q_OBJECT (only lambdas are connected). Switch and Select
+// are a QCheckBox and a QComboBox, so code that reads and writes settings
+// does not need to know about them.
+
+#ifndef MOZC_GUI_CONFIG_DIALOG_MIO_WIDGETS_H_
+#define MOZC_GUI_CONFIG_DIALOG_MIO_WIDGETS_H_
+
+#include <QAbstractButton>
+#include <QCheckBox>
+#include <QComboBox>
+#include <QFrame>
+#include <QLabel>
+#include <QSpinBox>
+#include <QString>
+#include <QVBoxLayout>
+#include <QWidget>
+#include <initializer_list>
+
+class QVariantAnimation;
+
+namespace mozc {
+namespace gui {
+namespace mio {
+
+// An on / off switch. |name| is read by screen readers, not drawn.
+class Switch : public QCheckBox {
+ public:
+  explicit Switch(const QString& name, QWidget* parent = nullptr);
+  QSize sizeHint() const override;
+  QSize minimumSizeHint() const override;
+
+ protected:
+  bool hitButton(const QPoint& pos) const override;
+  void paintEvent(QPaintEvent* event) override;
+
+ private:
+  QVariantAnimation* slide_ = nullptr;
+  double knob_ = 0.0;  // 0 off, 1 on
+};
+
+// A drop-down list with the same corners and height as the buttons.
+class Select : public QComboBox {
+ public:
+  explicit Select(QWidget* parent = nullptr);
+  QSize sizeHint() const override;
+  QSize minimumSizeHint() const override;
+
+ protected:
+  void paintEvent(QPaintEvent* event) override;
+  void showPopup() override;
+};
+
+// "-  20  +" around |box|.
+QWidget* MakeStepper(QSpinBox* box, QWidget* parent);
+
+// The arrow that opens and closes a part of a card.
+class Chevron : public QAbstractButton {
+ public:
+  explicit Chevron(const QString& name, QWidget* parent);
+  QSize sizeHint() const override;
+
+ protected:
+  void paintEvent(QPaintEvent* event) override;
+};
+
+// One setting: name, one line about it, control. A click anywhere on the row
+// flips the switch.
+class Row : public QWidget {
+ public:
+  // |control| may be null.
+  Row(const QString& name, const QString& note, QWidget* control,
+      QWidget* parent);
+  // Under another setting: moved to the right.
+  Row* Indent();
+  // Another control, left of the ones that are there.
+  Row* Add(QWidget* control);
+  // A wide control under the text (a line edit).
+  Row* AddBelow(QWidget* control);
+  QLabel* note() const { return note_; }
+
+ protected:
+  void mouseReleaseEvent(QMouseEvent* event) override;
+  void enterEvent(QEnterEvent* event) override;
+  void leaveEvent(QEvent* event) override;
+  void paintEvent(QPaintEvent* event) override;
+  void changeEvent(QEvent* event) override;
+
+ private:
+  QAbstractButton* press_ = nullptr;
+  QHBoxLayout* line_ = nullptr;
+  QVBoxLayout* text_ = nullptr;
+  QLabel* note_ = nullptr;
+  bool hover_ = false;
+};
+
+// A white card; rows are divided by thin lines.
+class Card : public QFrame {
+ public:
+  explicit Card(QWidget* parent);
+  // Returns |row|.
+  Row* Add(Row* row);
+  // A row that opens and closes; what is added to the returned card (it has
+  // no frame of its own) shows only while it is open.
+  Card* AddMore(const QString& name, const QString& note);
+  // Opens the part that |AddMore| returned.
+  void SetOpen(bool open);
+
+ private:
+  Card(QWidget* parent, bool framed);
+  QVBoxLayout* rows_ = nullptr;
+  Chevron* chevron_ = nullptr;
+};
+
+// A heading above a card, with an optional quiet line under it.
+QWidget* MakeHeading(const QString& name, const QString& note,
+                     QWidget* parent);
+
+}  // namespace mio
+}  // namespace gui
+}  // namespace mozc
+
+#endif  // MOZC_GUI_CONFIG_DIALOG_MIO_WIDGETS_H_

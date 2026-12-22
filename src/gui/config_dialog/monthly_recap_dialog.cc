@@ -35,33 +35,44 @@
 #include <QDialog>
 #include <QFileDialog>
 #include <QFont>
+#include <QFontMetricsF>
 #include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QLabel>
-#include <QLinearGradient>
 #include <QLocale>
-#include <QStringList>
-#include <QtGlobal>
-#include <QListWidget>
 #include <QMessageBox>
+#include <QMouseEvent>
 #include <QPainter>
+#include <QPainterPath>
 #include <QPushButton>
 #include <QScreen>
+#include <QStackedWidget>
 #include <QString>
+#include <QStringList>
 #include <QTimer>
 #include <QVBoxLayout>
+#include <QVariant>
 #include <QWidget>
 #include <algorithm>
-#include <cstdlib>
+#include <cmath>
 #include <cstdint>
+#include <cstdlib>
+#include <functional>
+#include <iterator>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
+#include "absl/time/time.h"
+#include "base/clock.h"
 #include "client/client.h"
-#include "gui/config_dialog/welcome_dialog.h"
 #include "client/client_interface.h"
+#include "gui/config_dialog/mio_style.h"
+#include "gui/config_dialog/mio_widgets.h"
+#include "gui/config_dialog/welcome_dialog.h"
 #include "protocol/commands.pb.h"
+#include "protocol/config.pb.h"
 #include "session/monthly_recap.h"
 
 namespace mozc {
@@ -73,7 +84,13 @@ using ::mozc::session::RecapData;
 
 constexpr int kImageW = 1080;
 constexpr int kImageH = 1350;
-constexpr int kBlue = 0x2F5BEA;
+constexpr double kPi = 3.14159265358979323846;
+// What the picture has room for.
+constexpr size_t kPictureWords = 5;
+constexpr size_t kPicturePhrases = 2;
+// What can be taken out of it.
+constexpr size_t kListedWords = 12;
+constexpr size_t kListedPhrases = 5;
 
 // "2026-11" -> "2026年11月"
 QString MonthText(const std::string& month) {
@@ -83,14 +100,18 @@ QString MonthText(const std::string& month) {
   return QStringLiteral("%1年%2月").arg(parts[0]).arg(parts[1].toInt());
 }
 
+std::string CalendarMonth() {
+  return absl::FormatTime("%Y-%m", Clock::GetAbslTime(), Clock::GetTimeZone());
+}
+
 QString Number(int64_t n) {
   return QLocale(QLocale::Japanese).toString(static_cast<qlonglong>(n));
 }
 
 QString BooksText(int64_t chars) {
   const double books = RecapData::Paperbacks(chars);
-  return books < 0.1 ? QStringLiteral("文庫本 0.1冊分より少し手前")
-                     : QStringLiteral("文庫本 %1冊分").arg(books, 0, 'f', 1);
+  return books < 0.1 ? QStringLiteral("文庫本 0.1冊分未満")
+                     : QStringLiteral("文庫本 約%1冊分").arg(books, 0, 'f', 1);
 }
 
 // "2026-11" -> "2026-10" (empty when |month| is not YYYY-MM).
@@ -109,25 +130,105 @@ std::string MonthBefore(const std::string& month) {
       .toStdString();
 }
 
-// "+1,234" / "-56" / "±0"
+// "+1,234" / "−56" / "±0"
 QString Signed(int64_t n) {
   if (n == 0) return QStringLiteral("±0");
-  return (n > 0 ? QStringLiteral("+") : QStringLiteral("-")) +
+  return (n > 0 ? QStringLiteral("+") : QString(QChar(0x2212))) +
          Number(n > 0 ? n : -n);
 }
 
-QString Bar(double share) {
-  const int n = std::max(1, static_cast<int>(share * 20 + 0.5));
-  return QString(n, QChar(0x2588));
+int Percent(int64_t part, int64_t total) {
+  return total <= 0 ? 0
+                    : static_cast<int>(100.0 * static_cast<double>(part) /
+                                           static_cast<double>(total) +
+                                       0.5);
 }
 
-QFont MakeFont(int px, bool bold) {
-  QFont f;
-  f.setFamilies({QStringLiteral("Noto Sans JP"), QStringLiteral("Meiryo UI"),
-                 QStringLiteral("Yu Gothic UI"), QStringLiteral("Segoe UI")});
-  f.setPixelSize(px);
-  f.setBold(bold);
-  return f;
+struct Stream {
+  QString name;
+  double share = 0;  // 0 to 1
+  QColor color;
+};
+
+// The applications of the month as one river: every stream is as wide as its
+// share. The course is the one of mio's "stream" pattern.
+void DrawRiver(QPainter* p, const QRectF& r, const std::vector<Stream>& all) {
+  constexpr int kSteps = 180;
+  const double gap = 5;
+  const auto edge = [&](double u, double x) {
+    const double course = 0.13 * std::sin(2 * kPi * x * 0.9 + 0.6) +
+                          0.05 * std::sin(2 * kPi * x * 2.1 + 1.9);
+    const double spread = 0.66 + 0.10 * std::sin(2 * kPi * x * 0.7 + 2.4);
+    return r.top() + r.height() * (0.5 + course + (u - 0.5) * spread);
+  };
+  p->save();
+  p->setPen(Qt::NoPen);
+  double from = 0;
+  for (const Stream& s : all) {
+    const double to = std::min(1.0, from + s.share);
+    QPainterPath path;
+    for (int k = 0; k <= kSteps; ++k) {
+      const double x = static_cast<double>(k) / kSteps;
+      const QPointF at(r.left() + x * r.width(), edge(from, x) + gap / 2);
+      k == 0 ? path.moveTo(at) : path.lineTo(at);
+    }
+    for (int k = kSteps; k >= 0; --k) {
+      const double x = static_cast<double>(k) / kSteps;
+      path.lineTo(r.left() + x * r.width(),
+                  std::max(edge(from, x) + gap / 2 + 2,
+                           edge(to, x) - gap / 2));
+    }
+    path.closeSubpath();
+    p->setBrush(s.color);
+    p->drawPath(path);
+    // Fine lines along the wide streams, as in the pattern of the windows.
+    const int lines = static_cast<int>((to - from) * 12);
+    for (int i = 1; i <= lines; ++i) {
+      const double u = from + (to - from) * i / (lines + 1);
+      QPainterPath fine;
+      for (int k = 0; k <= kSteps; ++k) {
+        const double x = static_cast<double>(k) / kSteps;
+        const QPointF at(r.left() + x * r.width(),
+                         edge(u, x) + 3 * std::sin(2 * kPi * (x * 1.6 + u * 5)));
+        k == 0 ? fine.moveTo(at) : fine.lineTo(at);
+      }
+      p->strokePath(fine, QPen(QColor(0x2F, 0x5B, 0xEA, 70), 2));
+    }
+    from = to;
+  }
+  p->restore();
+}
+
+std::vector<Stream> Streams(const RecapData& data) {
+  // On the blue ground, from the strongest to the faintest.
+  static const QColor kColors[] = {
+      QColor(0xFF, 0xFF, 0xFF), QColor(0xBC, 0xCC, 0xFF),
+      QColor(0x8E, 0xA8, 0xFF), QColor(0x6A, 0x8B, 0xF8)};
+  std::vector<Stream> out;
+  if (data.chars() <= 0) return out;
+  double rest = 1.0;
+  for (const auto& a : data.TopApps(std::size(kColors))) {
+    const double share =
+        std::min(rest, static_cast<double>(a.second) / data.chars());
+    if (share < 0.01) break;
+    out.push_back({mio::AppName(a.first), share, kColors[out.size()]});
+    rest -= share;
+  }
+  // The other applications: a stream without a name.
+  if (rest > 0.01) out.push_back({QString(), rest, QColor(0x4A, 0x70, 0xEF)});
+  return out;
+}
+
+// The words / phrases that go into the picture.
+std::vector<RecapData::Counted> Shown(
+    const std::vector<RecapData::Counted>& all,
+    const std::set<std::string>& hidden, size_t most) {
+  std::vector<RecapData::Counted> out;
+  for (const auto& w : all) {
+    if (out.size() >= most) break;
+    if (!hidden.count(w.first)) out.push_back(w);
+  }
+  return out;
 }
 
 }  // namespace
@@ -135,129 +236,155 @@ QFont MakeFont(int px, bool bold) {
 // static
 QImage MonthlyRecapDialog::RenderImage(const RecapData& data,
                                        const std::set<std::string>& hidden,
-                                       const RecapData* before) {
-  QImage image(kImageW, kImageH, QImage::Format_ARGB32);
+                                       const RecapData* before,
+                                       std::vector<Place>* places) {
+  if (places != nullptr) places->clear();
+  QImage image(kImageW, kImageH, QImage::Format_RGB32);
+  image.fill(QColor(0x2F, 0x5B, 0xEA));
   QPainter p(&image);
   p.setRenderHint(QPainter::Antialiasing, true);
   p.setRenderHint(QPainter::TextAntialiasing, true);
-  QLinearGradient g(0, 0, kImageW, kImageH);
-  g.setColorAt(0.0, QColor(0x2F, 0x5B, 0xEA));
-  g.setColorAt(1.0, QColor(0x1B, 0x37, 0xA8));
-  p.fillRect(0, 0, kImageW, kImageH, g);
-
   const QColor white(255, 255, 255);
-  const QColor soft(255, 255, 255, 190);
+  const QColor soft(0xD5, 0xDF, 0xFF);
+  constexpr int kMargin = 80;
+  constexpr int kWide = kImageW - 2 * kMargin;
+  constexpr int kLeft = Qt::AlignLeft | Qt::AlignVCenter;
+  constexpr int kRight = Qt::AlignRight | Qt::AlignVCenter;
+
+  // Which month, whose picture.
+  p.setPen(white);
+  p.setFont(mio::Font(40, QFont::DemiBold));
+  p.drawText(QRectF(kMargin, 70, kWide, 56), kLeft,
+             MonthText(data.month()));
   p.setPen(soft);
-  p.setFont(MakeFont(40, true));
-  p.drawText(QRect(80, 70, 920, 60), Qt::AlignLeft | Qt::AlignVCenter,
-             QStringLiteral("mio"));
-  p.setPen(white);
-  p.setFont(MakeFont(76, true));
-  p.drawText(QRect(80, 140, 920, 110), Qt::AlignLeft | Qt::AlignVCenter,
-             QStringLiteral("%1のまとめ").arg(MonthText(data.month())));
+  p.setFont(mio::Font(36, QFont::DemiBold));
+  p.drawText(QRectF(kMargin, 70, kWide, 56), kRight, QStringLiteral("mio"));
 
-  // Big number card.
-  p.setBrush(QColor(255, 255, 255, 235));
-  p.setPen(Qt::NoPen);
-  p.drawRoundedRect(QRect(80, 290, 920, 260), 36, 36);
-  p.setPen(QColor(0x6B, 0x72, 0x80));
-  p.setFont(MakeFont(34, false));
-  p.drawText(QRect(120, 310, 840, 50), Qt::AlignLeft | Qt::AlignVCenter,
-             QStringLiteral("この月に打った文字"));
-  p.setPen(QColor(kBlue));
-  p.setFont(MakeFont(110, true));
-  p.drawText(QRect(120, 360, 840, 120), Qt::AlignLeft | Qt::AlignVCenter,
-             QStringLiteral("%1字").arg(Number(data.chars())));
-  p.setPen(QColor(0x1C, 0x20, 0x2C));
-  p.setFont(MakeFont(38, true));
-  p.drawText(QRect(120, 480, 840, 56), Qt::AlignLeft | Qt::AlignVCenter,
-             BooksText(data.chars()));
-  // 先月比: only against the calendar month just before.
-  if (before != nullptr && before->month() == MonthBefore(data.month()) &&
-      before->chars() > 0) {
-    const RecapData::Comparison c = data.CompareWith(*before);
-    p.setPen(QColor(kBlue));
-    p.setFont(MakeFont(36, true));
-    p.drawText(QRect(120, 480, 840, 56), Qt::AlignRight | Qt::AlignVCenter,
-               QStringLiteral("先月より %1%").arg(
-                   c.percent > 0 ? QStringLiteral("+%1").arg(c.percent)
-                                 : QString::number(c.percent)));
-  }
-
-  // Words.
-  int y = 590;
-  p.setPen(white);
-  p.setFont(MakeFont(44, true));
-  p.drawText(QRect(80, y, 920, 60), Qt::AlignLeft | Qt::AlignVCenter,
-             QStringLiteral("よく使った言葉"));
-  y += 70;
-  p.setFont(MakeFont(46, true));
-  int shown = 0;
-  for (const auto& w : data.TopWords(30)) {
-    if (hidden.count(w.first) || shown >= 6) continue;
+  // The number.
+  p.setFont(mio::Font(34));
+  p.drawText(QRectF(kMargin, 164, kWide, 48), kLeft,
+             QStringLiteral("打った文字"));
+  {
+    const QString number = Number(data.chars());
+    QFont font = mio::Font(236, QFont::Bold);
+    const QFont unit = mio::Font(72, QFont::DemiBold);
+    const double unit_w =
+        QFontMetricsF(unit).horizontalAdvance(QStringLiteral("字"));
+    int px = 236;
+    while (px > 90 && QFontMetricsF(font).horizontalAdvance(number) + 16 +
+                              unit_w > kWide) {
+      font.setPixelSize(px -= 4);
+    }
+    const double base = 420;
+    const QFontMetricsF m(font);
     p.setPen(white);
-    p.drawText(QRect(100, y, 620, 66), Qt::AlignLeft | Qt::AlignVCenter,
-               QStringLiteral("%1. %2").arg(shown + 1).arg(
-                   QString::fromStdString(w.first)));
-    p.setPen(soft);
-    p.drawText(QRect(720, y, 280, 66), Qt::AlignRight | Qt::AlignVCenter,
-               QStringLiteral("%1回").arg(Number(w.second)));
-    y += 66;
-    ++shown;
-  }
-  if (shown == 0) {
-    p.setPen(soft);
-    p.setFont(MakeFont(36, false));
-    p.drawText(QRect(100, y, 880, 60), Qt::AlignLeft | Qt::AlignVCenter,
-               QStringLiteral("（まだ集計できる言葉がありません）"));
-    y += 66;
-  }
-
-  // 口ぐせ.
-  y = std::max(y + 20, 1010);
-  std::vector<RecapData::Counted> habits;
-  for (const auto& h : data.TopPhrases(10)) {
-    if (!hidden.count(h.first)) habits.push_back(h);
-    if (habits.size() >= 2) break;
+    p.setFont(font);
+    // The first digit starts at the margin, not its side bearing.
+    const double x = kMargin - m.leftBearing(number.at(0));
+    p.drawText(QPointF(x, base), number);
+    p.setFont(unit);
+    p.drawText(QPointF(x + m.horizontalAdvance(number) + 16, base),
+               QStringLiteral("字"));
   }
   p.setPen(white);
-  p.setFont(MakeFont(40, true));
-  p.drawText(QRect(80, 1000, 920, 54), Qt::AlignLeft | Qt::AlignVCenter,
-             QStringLiteral("口ぐせ"));
-  p.setFont(MakeFont(38, false));
-  int hy = 1058;
-  for (const auto& h : habits) {
-    p.drawText(QRect(100, hy, 880, 52), Qt::AlignLeft | Qt::AlignVCenter,
-               QStringLiteral("「%1」 %2回").arg(QString::fromStdString(h.first))
-                   .arg(Number(h.second)));
-    hy += 54;
-  }
-  if (habits.empty()) {
-    p.setPen(soft);
-    p.drawText(QRect(100, hy, 880, 52), Qt::AlignLeft | Qt::AlignVCenter,
-               QStringLiteral("（くり返し打った言い回しはまだありません）"));
+  p.setFont(mio::Font(38, QFont::DemiBold));
+  p.drawText(QRectF(kMargin, 478, kWide, 56), kLeft, BooksText(data.chars()));
+  // Only against the calendar month just before, and only for a month that
+  // is over.
+  if (before != nullptr && before->month() == MonthBefore(data.month()) &&
+      before->chars() > 0 && data.month() != CalendarMonth()) {
+    const RecapData::Comparison c = data.CompareWith(*before);
+    p.drawText(QRectF(kMargin, 478, kWide, 56), kRight,
+               QStringLiteral("前の月より %1%").arg(Signed(c.percent)));
   }
 
-  // Footer: apps and saved keys.
-  p.setPen(soft);
-  p.setFont(MakeFont(32, false));
-  QString apps;
-  int count = 0;
-  for (const auto& a : data.TopApps(3)) {
-    if (data.chars() <= 0) break;
-    if (count++) apps += QStringLiteral("　");
-    apps += QStringLiteral("%1 %2%")
-                .arg(QString::fromStdString(a.first))
-                .arg(a.second * 100 / data.chars());
+  // The river of applications and its legend.
+  const std::vector<Stream> streams = Streams(data);
+  DrawRiver(&p, QRectF(0, 556, kImageW, 280), streams);
+  {
+    const QFont name_font = mio::Font(30, QFont::DemiBold);
+    const QFontMetricsF m(name_font);
+    double x = kMargin;
+    for (const Stream& s : streams) {
+      if (s.name.isEmpty()) continue;
+      const QString text = QStringLiteral("%1 %2%")
+                               .arg(s.name)
+                               .arg(static_cast<int>(s.share * 100 + 0.5));
+      const double w = 34 + m.horizontalAdvance(text);
+      if (x + w > kMargin + kWide) break;
+      p.setPen(Qt::NoPen);
+      p.setBrush(s.color);
+      p.drawRoundedRect(QRectF(x, 867, 22, 22), 5, 5);
+      p.setPen(white);
+      p.setFont(name_font);
+      p.drawText(QRectF(x + 34, 852, w, 52), kLeft, text);
+      x += w + 36;
+    }
   }
-  p.drawText(QRect(80, 1190, 920, 44), Qt::AlignLeft | Qt::AlignVCenter,
-             apps.isEmpty() ? QString() : QStringLiteral("よく使ったアプリ　") + apps);
+
+  // Left: the words. Right: the phrases and the keys saved.
+  constexpr double kTop = 946;
+  constexpr double kRow = 60;
+  constexpr double kSplit = 610;
+  const auto caption = [&](double x, double y, const QString& text) {
+    p.setPen(soft);
+    p.setFont(mio::Font(30));
+    p.drawText(QRectF(x, y, 460, 44), kLeft, text);
+  };
+  const auto counted = [&](const QRectF& r, const QString& text,
+                           int64_t count, const std::string& key, int px) {
+    p.setFont(mio::Font(28));
+    const QString times = QStringLiteral("%1回").arg(Number(count));
+    const double times_w = p.fontMetrics().horizontalAdvance(times) + 2;
+    p.setPen(soft);
+    p.drawText(r, kRight, times);
+    p.setPen(white);
+    mio::DrawFitted(&p, r.adjusted(0, 0, -times_w - 20, 0), kLeft, text,
+                    mio::Font(px, QFont::DemiBold), 26);
+    if (places != nullptr) places->push_back({r, key});
+  };
+  const auto all_words = data.TopWords(kListedWords);
+  const auto words = Shown(all_words, hidden, kPictureWords);
+  // Nothing at all when the person took every word out.
+  if (all_words.empty() || !words.empty()) {
+    caption(kMargin, kTop, QStringLiteral("よく使った言葉"));
+  }
+  double y = kTop + 52;
+  for (size_t i = 0; i < words.size(); ++i) {
+    p.setPen(soft);
+    p.setFont(mio::Font(30));
+    p.drawText(QRectF(kMargin, y, 40, kRow), kLeft, QString::number(i + 1));
+    counted(QRectF(kMargin + 44, y, kSplit - kMargin - 44 - 70, kRow),
+            QString::fromStdString(words[i].first), words[i].second,
+            words[i].first, 40);
+    y += kRow;
+  }
+  if (all_words.empty()) {
+    p.setPen(white);
+    p.setFont(mio::Font(32));
+    p.drawText(QRectF(kMargin, y, 440, kRow), kLeft,
+               QStringLiteral("まだありません"));
+  }
+
+  constexpr double kRightW = kMargin + kWide - kSplit;
+  const auto phrases =
+      Shown(data.TopPhrases(kListedPhrases), hidden, kPicturePhrases);
+  y = kTop;
+  if (!phrases.empty()) {
+    caption(kSplit, y, QStringLiteral("口ぐせ"));
+    y += 52;
+    for (const auto& h : phrases) {
+      counted(QRectF(kSplit, y, kRightW, kRow), QString::fromStdString(h.first),
+              h.second, h.first, 36);
+      y += kRow;
+    }
+    y += 28;
+  }
+  caption(kSplit, y, QStringLiteral("減らせたキー入力"));
   p.setPen(white);
-  p.setFont(MakeFont(38, true));
-  p.drawText(QRect(80, 1240, 920, 56), Qt::AlignLeft | Qt::AlignVCenter,
-             QStringLiteral("mio で減らせたキー入力 %1回 ／ 次の言葉を選んだ %2回")
-                 .arg(Number(data.keys_saved()))
-                 .arg(Number(data.next_word_picks())));
+  mio::DrawFitted(&p, QRectF(kSplit, y + 46, kRightW, 84), kLeft,
+                  QStringLiteral("%1回").arg(Number(data.keys_saved())),
+                  mio::Font(64, QFont::Bold), 36);
   p.end();
   return image;
 }
@@ -285,92 +412,182 @@ bool MonthlyRecapDialog::ClearData(QWidget* parent,
   return true;
 }
 
+// ---- the window ----
+
+// The picture as it will be saved, scaled. A press on a word takes it out.
+class MonthlyRecapDialog::Picture : public QWidget {
+ public:
+  explicit Picture(QWidget* parent) : QWidget(parent) {
+    setFixedSize(416, 520);
+    setMouseTracking(true);
+    setAccessibleName(QStringLiteral("保存する画像"));
+  }
+
+  void Set(QImage image, std::vector<Place> places) {
+    image_ = std::move(image);
+    places_ = std::move(places);
+    scaled_ = QImage();
+    over_ = -1;
+    update();
+  }
+  std::function<void(const std::string&)> on_press;
+
+ protected:
+  void paintEvent(QPaintEvent*) override {
+    if (image_.isNull()) return;
+    const double ratio = devicePixelRatioF();
+    const QSize size(static_cast<int>(std::ceil(width() * ratio)),
+                     static_cast<int>(std::ceil(height() * ratio)));
+    if (scaled_.size() != size) {
+      scaled_ = image_.scaled(size, Qt::IgnoreAspectRatio,
+                              Qt::SmoothTransformation);
+      scaled_.setDevicePixelRatio(ratio);
+    }
+    QPainter p(this);
+    p.setRenderHint(QPainter::Antialiasing, true);
+    QPainterPath round;
+    round.addRoundedRect(QRectF(rect()), 8, 8);
+    p.setClipPath(round);
+    p.drawImage(QPointF(0, 0), scaled_);
+    if (over_ >= 0) {
+      p.setPen(QPen(Qt::white, 1.25));
+      p.setBrush(QColor(255, 255, 255, 38));
+      p.drawRoundedRect(OnScreen(places_[over_].rect).adjusted(-5, 0, 5, 0), 5,
+                        5);
+    }
+  }
+  void mouseMoveEvent(QMouseEvent* event) override {
+    const int now = At(event->position());
+    if (now == over_) return;
+    over_ = now;
+    if (now >= 0) {
+      setCursor(Qt::PointingHandCursor);
+      setToolTip(QStringLiteral("押すと、画像から外れます"));
+    } else {
+      unsetCursor();
+      setToolTip(QString());
+    }
+    update();
+  }
+  void leaveEvent(QEvent*) override {
+    if (over_ < 0) return;
+    over_ = -1;
+    update();
+  }
+  void mouseReleaseEvent(QMouseEvent* event) override {
+    const int at = At(event->position());
+    if (event->button() == Qt::LeftButton && at >= 0 && on_press) {
+      const std::string text = places_[at].text;  // Set() replaces places_
+      on_press(text);
+    }
+  }
+
+ private:
+  QRectF OnScreen(const QRectF& r) const {
+    const double k = static_cast<double>(width()) / kImageW;
+    return QRectF(r.left() * k, r.top() * k, r.width() * k, r.height() * k);
+  }
+  int At(const QPointF& pos) const {
+    for (size_t i = 0; i < places_.size(); ++i) {
+      if (OnScreen(places_[i].rect).contains(pos)) return static_cast<int>(i);
+    }
+    return -1;
+  }
+
+  QImage image_;
+  QImage scaled_;
+  std::vector<Place> places_;
+  int over_ = -1;
+};
+
+namespace {
+
+QLabel* MakeLabel(const QString& text, const char* role, QWidget* parent) {
+  auto* label = new QLabel(text, parent);
+  label->setProperty("role", role);
+  label->setTextFormat(Qt::RichText);
+  label->setWordWrap(true);
+  return label;
+}
+
+void Empty(QWidget* holder) {
+  if (QLayout* layout = holder->layout()) {
+    while (QLayoutItem* item = layout->takeAt(0)) {
+      if (QWidget* w = item->widget()) {
+        w->hide();
+        w->deleteLater();
+      }
+      if (QLayout* inner = item->layout()) {
+        while (QLayoutItem* sub = inner->takeAt(0)) {
+          if (QWidget* w = sub->widget()) {
+            w->hide();
+            w->deleteLater();
+          }
+          delete sub;
+        }
+      }
+      delete item;
+    }
+  }
+}
+
+}  // namespace
+
 MonthlyRecapDialog::MonthlyRecapDialog(QWidget* parent, bool prefer_previous)
-    : QDialog(parent), client_(client::ClientFactory::NewClient()) {
+    : QDialog(parent),
+      client_(client::ClientFactory::NewClient()),
+      this_month_(CalendarMonth()) {
   setWindowTitle(QStringLiteral("月末まとめ"));
+  mio::FollowTheme(this, [this]() { setStyleSheet(mio::WindowStyle()); });
   auto* layout = new QVBoxLayout(this);
+  layout->setContentsMargins(24, 24, 24, 20);
+  layout->setSpacing(20);
+  layout->setSizeConstraint(QLayout::SetFixedSize);
+  months_ = MonthlyRecap::StoredMonths();
 
-  month_ = new QComboBox(this);
-  layout->addWidget(month_);
-  empty_ = new QLabel(this);
-  empty_->setWordWrap(true);
-  layout->addWidget(empty_);
-  summary_ = new QLabel(this);
-  summary_->setTextFormat(Qt::RichText);
-  summary_->setWordWrap(true);
-  layout->addWidget(summary_);
-  apps_ = new QLabel(this);
-  apps_->setTextFormat(Qt::RichText);
-  apps_->setWordWrap(true);
-  layout->addWidget(apps_);
-  compare_ = new QLabel(this);
-  compare_->setTextFormat(Qt::RichText);
-  compare_->setWordWrap(true);
-  layout->addWidget(compare_);
-
-  layout->addWidget(new QLabel(
-      QStringLiteral("<b>よく使った言葉</b>（チェックを外した言葉は、保存する画像に出ません）"),
-      this));
-  words_ = new QListWidget(this);
-  words_->setMinimumHeight(150);
-  layout->addWidget(words_);
-  layout->addWidget(new QLabel(
-      QStringLiteral("<b>口ぐせ</b>（3回以上くり返した言い回し。こちらも外せます）"),
-      this));
-  phrases_ = new QListWidget(this);
-  phrases_->setMaximumHeight(90);
-  layout->addWidget(phrases_);
-  auto* privacy = new QLabel(
-      QStringLiteral("<b>集計は暗号化して端末内に保存します。</b>"
-                     "入力した文章そのものは保存せず、回数のみを記録しています。"),
-      this);
-  privacy->setWordWrap(true);
-  layout->addWidget(privacy);
+  if (months_.empty()) {
+    layout->addWidget(BuildEmpty());
+  } else {
+    layout->addWidget(BuildRecap());
+  }
 
   auto* buttons = new QHBoxLayout();
-  save_ = new QPushButton(QStringLiteral("画像を保存…"), this);
-  clear_ = new QPushButton(QStringLiteral("まとめに使ったデータを消す"), this);
-  close_ = new QPushButton(QStringLiteral("閉じる"), this);
-  for (QPushButton* b : {save_, clear_, close_}) {
-    b->setAutoDefault(false);
-    b->setMinimumHeight(34);
+  buttons->setSpacing(8);
+  auto* close = new QPushButton(QStringLiteral("閉じる"), this);
+  mio::SetKind(close, mio::Kind::kPlain);
+  close->setMinimumWidth(88);
+  QObject::connect(close, &QPushButton::clicked, this, [this]() { reject(); });
+  if (months_.empty()) {
+    buttons->addStretch(1);
+    buttons->addWidget(close);
+    layout->addLayout(buttons);
+    return;
   }
-  save_->setStyleSheet(QStringLiteral(
-      "QPushButton { background:#2F5BEA; color:white; font-weight:bold; "
-      "padding:4px 16px; border-radius:6px; }"));
-  buttons->addWidget(save_);
+  clear_ = new QPushButton(QStringLiteral("データを消す…"), this);
+  mio::SetKind(clear_, mio::Kind::kDanger);
+  save_ = new QPushButton(QStringLiteral("画像を保存…"), this);
+  mio::SetKind(save_, mio::Kind::kPrimary);
+  save_->setDefault(true);
   buttons->addWidget(clear_);
   buttons->addStretch(1);
-  buttons->addWidget(close_);
+  buttons->addWidget(close);
+  buttons->addWidget(save_);
   layout->addLayout(buttons);
 
-  // Which months exist: this month so far, the previous month and the months
-  // kept for the comparison, newest first.
-  months_ = MonthlyRecap::StoredMonths();
-  std::string text;
-  if (MonthlyRecap::ReadStored(false, &text)) {
-    this_month_ = RecapData::Parse(text).month();
-  }
-  std::string prev_month;
-  if (MonthlyRecap::ReadStored(true, &text)) {
-    prev_month = RecapData::Parse(text).month();
-  }
-  int prefer_index = 0;
+  // The months: the one in progress, the finished ones, newest first.
+  int prefer = 0;
   for (size_t i = 0; i < months_.size(); ++i) {
     const std::string& m = months_[i].month();
-    QString label;
-    if (m == this_month_) {
-      label = QStringLiteral("今月ここまで（%1）").arg(MonthText(m));
-    } else if (m == prev_month) {
-      label = QStringLiteral("先月のまとめ（%1）").arg(MonthText(m));
-    } else {
-      label = QStringLiteral("%1のまとめ").arg(MonthText(m));
-    }
-    month_->addItem(label, static_cast<int>(i));
-    if (prefer_previous && m == prev_month) prefer_index = static_cast<int>(i);
+    month_->addItem(m == this_month_
+                        ? QStringLiteral("%1（途中）").arg(MonthText(m))
+                        : MonthText(m),
+                    static_cast<int>(i));
   }
-  if (!months_.empty()) month_->setCurrentIndex(prefer_index);
-
+  if (prefer_previous && months_.size() > 1 &&
+      months_[0].month() == this_month_) {
+    prefer = 1;
+  }
+  month_->setCurrentIndex(prefer);
   QObject::connect(month_, QOverload<int>::of(&QComboBox::currentIndexChanged),
                    this, [this](int) { Reload(); });
   QObject::connect(save_, &QPushButton::clicked, this,
@@ -378,11 +595,103 @@ MonthlyRecapDialog::MonthlyRecapDialog(QWidget* parent, bool prefer_previous)
   QObject::connect(clear_, &QPushButton::clicked, this, [this]() {
     if (ClearData(this, client_.get())) reject();
   });
-  QObject::connect(close_, &QPushButton::clicked, this, [this]() { reject(); });
+  picture_->on_press = [this](const std::string& text) { Toggle(text); };
   Reload();
+  save_->setFocus();
 }
 
 MonthlyRecapDialog::~MonthlyRecapDialog() = default;
+
+QWidget* MonthlyRecapDialog::BuildRecap() {
+  auto* page = new QWidget(this);
+  auto* both = new QHBoxLayout(page);
+  both->setContentsMargins(0, 0, 0, 0);
+  both->setSpacing(24);
+  picture_ = new Picture(page);
+  both->addWidget(picture_, 0, Qt::AlignTop);
+
+  auto* side = new QWidget(page);
+  side->setFixedSize(368, 520);
+  auto* column = new QVBoxLayout(side);
+  column->setContentsMargins(0, 0, 0, 0);
+  column->setSpacing(8);
+  month_ = new mio::Select(side);
+  month_->setAccessibleName(QStringLiteral("見る月"));
+  column->addWidget(month_);
+  column->addSpacing(8);
+  column->addWidget(
+      MakeLabel(QStringLiteral("画像に出す言葉"), "heading", side));
+  column->addWidget(MakeLabel(
+      QStringLiteral("押した言葉は画像から外れます。もう一度押すと戻ります。"),
+      "sub", side));
+  words_ = new QWidget(side);
+  new mio::FlowLayout(words_, 6);
+  column->addWidget(words_);
+  column->addSpacing(4);
+  phrases_title_ = MakeLabel(QStringLiteral("口ぐせ"), "heading", side);
+  column->addWidget(phrases_title_);
+  phrases_ = new QWidget(side);
+  new mio::FlowLayout(phrases_, 6);
+  column->addWidget(phrases_);
+  column->addStretch(1);
+  numbers_ = new QWidget(side);
+  auto* rows = new QVBoxLayout(numbers_);
+  rows->setContentsMargins(0, 0, 0, 0);
+  rows->setSpacing(6);
+  column->addWidget(numbers_);
+  column->addSpacing(4);
+  column->addWidget(
+      MakeLabel(QStringLiteral("数えた回数だけを、暗号化して端末内に"
+                               "保存しています。文章そのものは残しません。"),
+                "sub", side));
+  both->addWidget(side);
+  return page;
+}
+
+QWidget* MonthlyRecapDialog::BuildEmpty() {
+  // Water without words.
+  class Still : public QWidget {
+   public:
+    explicit Still(QWidget* parent) : QWidget(parent) {
+      setFixedSize(432, 150);
+    }
+
+   protected:
+    void paintEvent(QPaintEvent*) override {
+      const mio::Theme& t = mio::CurrentTheme();
+      QPainter p(this);
+      p.setRenderHint(QPainter::Antialiasing, true);
+      QPainterPath round;
+      round.addRoundedRect(QRectF(rect()), 8, 8);
+      p.setClipPath(round);
+      p.fillRect(rect(), t.accent_soft);
+      QColor water = t.accent;
+      water.setAlphaF(t.dark ? 0.5 : 0.4);
+      mio::DrawStreams(&p, QRectF(rect()), water, 9);
+    }
+  };
+  config::Config config;
+  const bool off = client_->GetConfig(&config) &&
+                   !config.run_with_you_monthly_recap();
+  auto* page = new QWidget(this);
+  auto* column = new QVBoxLayout(page);
+  column->setContentsMargins(0, 0, 0, 0);
+  column->setSpacing(6);
+  column->addWidget(new Still(page));
+  column->addSpacing(12);
+  column->addWidget(MakeLabel(off ? QStringLiteral("月末まとめはオフです")
+                                  : QStringLiteral("まとめは、まだありません"),
+                              "title", page));
+  column->addWidget(MakeLabel(
+      off ? QStringLiteral("設定の「mio」タブで「月末まとめを作る」をオンに"
+                           "すると、打った文字の数や、よく使った言葉を"
+                           "まとめます。")
+          : QStringLiteral("文字を入力すると、打った数や、よく使った言葉が"
+                           "ここにまとまります。月が変わると、その月の"
+                           "まとめができます。"),
+      "", page));
+  return page;
+}
 
 // static
 void MonthlyRecapDialog::Run(QWidget* parent, bool prefer_previous) {
@@ -391,135 +700,145 @@ void MonthlyRecapDialog::Run(QWidget* parent, bool prefer_previous) {
 }
 
 void MonthlyRecapDialog::Reload() {
-  words_->clear();
-  phrases_->clear();
-  has_current_ = month_->count() > 0;
-  save_->setEnabled(has_current_);
-  month_->setVisible(has_current_);
-  if (!has_current_) {
-    empty_->setText(QStringLiteral(
-        "まだまとめを作れるだけの入力がありません。しばらく使うと、"
-        "月が変わるときに「先月のまとめ」ができます。"
-        "（設定の mio タブで、まとめを作る設定がオンか確認できます）"));
-    summary_->clear();
-    apps_->clear();
-    compare_->clear();
-    return;
-  }
-  empty_->clear();
-  const int index = month_->currentData().toInt();
-  current_ = months_[static_cast<size_t>(index)];
-  before_ = static_cast<size_t>(index) + 1 < months_.size()
-                ? &months_[static_cast<size_t>(index) + 1]
-                : nullptr;
-  summary_->setText(
-      QStringLiteral(
-          "<p style=\"font-size:11pt;\">この月に打った文字<br>"
-          "<span style=\"font-size:22pt; font-weight:bold; color:#2F5BEA;\">"
-          "%1字</span>　%2</p>"
-          "<p>mio の予測・グレーの文字で減らせたキー入力："
-          "<b>%3回</b>　次の言葉を選んだ回数：<b>%4回</b></p>")
-          .arg(Number(current_.chars()), BooksText(current_.chars()),
-               Number(current_.keys_saved()),
-               Number(current_.next_word_picks())));
-  QString apps = QStringLiteral("<b>よく使ったアプリ</b><br>");
-  int shown = 0;
-  for (const auto& a : current_.TopApps(5)) {
-    if (current_.chars() <= 0) break;
-    const double share = static_cast<double>(a.second) / current_.chars();
-    apps += QStringLiteral("<span style=\"color:#2F5BEA;\">%1</span> %2 %3%<br>")
-                .arg(Bar(share), QString::fromStdString(a.first).toHtmlEscaped())
-                .arg(static_cast<int>(share * 100 + 0.5));
-    ++shown;
-  }
-  apps_->setText(shown ? apps : QString());
-  // 月ごとの比較: against the next older stored month.
+  const size_t index = static_cast<size_t>(month_->currentData().toInt());
+  current_ = months_[index];
+  before_ = index + 1 < months_.size() ? &months_[index + 1] : nullptr;
+
+  // One line per number, with the difference to the month before.
+  Empty(numbers_);
+  auto* rows = static_cast<QVBoxLayout*>(numbers_->layout());
+  const auto add = [this, rows](const QString& name, const QString& value) {
+    auto* line = new QHBoxLayout();
+    line->setSpacing(12);
+    auto* left = new QLabel(name, numbers_);
+    left->setProperty("role", "sub");
+    auto* right = new QLabel(value, numbers_);
+    right->setTextFormat(Qt::RichText);
+    right->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    right->setWordWrap(true);
+    line->addWidget(left, 0, Qt::AlignTop);
+    line->addWidget(right, 1);
+    rows->addLayout(line);
+  };
   if (before_ != nullptr && before_->chars() > 0) {
     const RecapData::Comparison c = current_.CompareWith(*before_);
-    QString html = QStringLiteral("<b>%1と比べて</b>").arg(
-        MonthText(before_->month()));
-    if (current_.month() == this_month_) {
-      html += QStringLiteral("（今月はまだ途中です）");
-    }
-    html += QStringLiteral("<br>打った文字：<b>%1字</b>").arg(
-        Signed(c.chars_diff));
-    if (c.has_percent) {
-      html += QStringLiteral("（%1%）").arg(
-          c.percent > 0 ? QStringLiteral("+%1").arg(c.percent)
-                        : QString::number(c.percent));
-    }
-    QStringList app_lines;
+    rows->addWidget(MakeLabel(
+        current_.month() == this_month_
+            ? QStringLiteral("%1と比べて（今月はまだ途中です）")
+                  .arg(MonthText(before_->month()))
+            : QStringLiteral("%1と比べて").arg(MonthText(before_->month())),
+        "heading", numbers_));
+    add(QStringLiteral("打った文字"),
+        QStringLiteral("<b>%1字</b> (%2%)")
+            .arg(Signed(c.chars_diff), Signed(c.percent)));
+    // The application whose share moved most.
+    const RecapData::AppShare* moved = nullptr;
     for (const auto& a : c.apps) {
-      app_lines << QStringLiteral("%1 %2%（%3）")
-                       .arg(QString::fromStdString(a.app).toHtmlEscaped())
-                       .arg(a.now_percent)
-                       .arg(a.now_percent == a.before_percent
-                                ? QStringLiteral("変わらず")
-                                : QStringLiteral("%1%2").arg(
-                                      a.now_percent > a.before_percent
-                                          ? QStringLiteral("+")
-                                          : QStringLiteral("-"))
-                                      .arg(std::abs(a.now_percent -
-                                                    a.before_percent)));
+      if (moved == nullptr ||
+          std::abs(a.now_percent - a.before_percent) >
+              std::abs(moved->now_percent - moved->before_percent)) {
+        moved = &a;
+      }
     }
-    if (!app_lines.isEmpty()) {
-      html += QStringLiteral("<br>アプリの割合：") +
-              app_lines.join(QStringLiteral("、"));
+    if (moved != nullptr && moved->now_percent != moved->before_percent) {
+      add(QStringLiteral("変化が大きいアプリ"),
+          QStringLiteral("<b>%1</b> %2% → %3%")
+              .arg(mio::AppName(moved->app).toHtmlEscaped())
+              .arg(moved->before_percent)
+              .arg(moved->now_percent));
     }
-    QStringList words;
+    QStringList fresh;
     for (const std::string& w : c.new_words) {
-      words << QString::fromStdString(w).toHtmlEscaped();
+      if (fresh.size() >= 3) break;
+      fresh << QString::fromStdString(w).toHtmlEscaped();
     }
-    html += QStringLiteral("<br>新しく上位に入った言葉：") +
-            (words.isEmpty() ? QStringLiteral("なし")
-                             : words.join(QStringLiteral("、")));
-    compare_->setText(html);
-  } else {
-    compare_->setText(QStringLiteral(
-        "前の月のまとめがたまると、ここで前の月と比べられます。"));
+    if (!fresh.isEmpty()) {
+      add(QStringLiteral("新しく増えた言葉"),
+          QStringLiteral("<b>%1</b>").arg(fresh.join(QStringLiteral("、"))));
+    }
   }
-  for (const auto& w : current_.TopWords(12)) {
-    auto* item = new QListWidgetItem(
-        QStringLiteral("%1　%2回").arg(QString::fromStdString(w.first),
-                                       Number(w.second)),
-        words_);
-    item->setData(Qt::UserRole, QString::fromStdString(w.first));
-    item->setFlags(item->flags() | Qt::ItemIsUserCheckable);
-    item->setCheckState(Qt::Checked);
-  }
-  for (const auto& h : current_.TopPhrases(5)) {
-    auto* item = new QListWidgetItem(
-        QStringLiteral("「%1」　%2回").arg(QString::fromStdString(h.first),
-                                          Number(h.second)),
-        phrases_);
-    item->setData(Qt::UserRole, QString::fromStdString(h.first));
-    item->setFlags(item->flags() | Qt::ItemIsUserCheckable);
-    item->setCheckState(Qt::Checked);
-  }
+  add(QStringLiteral("続きの言葉を選んだ回数"),
+      QStringLiteral("<b>%1回</b>").arg(Number(current_.next_word_picks())));
+  Redraw();
+}
+
+void MonthlyRecapDialog::Redraw() {
+  std::vector<Place> places;
+  QImage image = RenderImage(current_, hidden_, before_, &places);
+  picture_->Set(std::move(image), std::move(places));
+
+  const auto fill = [this](QWidget* holder,
+                           const std::vector<RecapData::Counted>& all,
+                           size_t most) {
+    const auto shown = Shown(all, hidden_, most);
+    QList<QPushButton*> pills = holder->findChildren<QPushButton*>(
+        QString(), Qt::FindDirectChildrenOnly);
+    // The same words as before: only their state changes, so nothing jumps
+    // and the keyboard stays where it is.
+    bool same = pills.size() == static_cast<qsizetype>(all.size());
+    for (qsizetype i = 0; same && i < pills.size(); ++i) {
+      same = pills[i]->property("word").toString().toStdString() ==
+             all[static_cast<size_t>(i)].first;
+    }
+    if (!same) {
+      for (QPushButton* old : pills) delete old;
+      pills.clear();
+      for (const auto& w : all) {
+        auto* pill = new QPushButton(QString::fromStdString(w.first), holder);
+        pill->setProperty("word", QString::fromStdString(w.first));
+        pill->setProperty("kind", "pill");
+        pill->setAutoDefault(false);
+        pill->setCursor(Qt::PointingHandCursor);
+        pill->setToolTip(QStringLiteral("%1回").arg(Number(w.second)));
+        const std::string text = w.first;
+        QObject::connect(pill, &QPushButton::clicked, this,
+                         [this, text]() { Toggle(text); });
+        holder->layout()->addWidget(pill);
+        pill->show();
+        pills.append(pill);
+      }
+    }
+    for (qsizetype i = 0; i < pills.size(); ++i) {
+      const std::string& word = all[static_cast<size_t>(i)].first;
+      const bool out = hidden_.count(word) > 0;
+      const bool in = std::any_of(shown.begin(), shown.end(),
+                                  [&](const auto& s) { return s.first == word; });
+      const QString state = out ? QStringLiteral("out")
+                                : in ? QStringLiteral("in")
+                                     : QStringLiteral("next");
+      if (pills[i]->property("state").toString() == state) continue;
+      pills[i]->setProperty("state", state);
+      pills[i]->setAccessibleDescription(
+          out ? QStringLiteral("画像から外しています")
+              : in ? QStringLiteral("画像に出ています")
+                   : QStringLiteral("空きができると画像に出ます"));
+      pills[i]->style()->unpolish(pills[i]);
+      pills[i]->style()->polish(pills[i]);
+    }
+    holder->setVisible(!all.empty());
+  };
+  fill(words_, current_.TopWords(kListedWords), kPictureWords);
+  const auto phrases = current_.TopPhrases(kListedPhrases);
+  fill(phrases_, phrases, kPicturePhrases);
+  phrases_title_->setVisible(!phrases.empty());
+}
+
+void MonthlyRecapDialog::Toggle(const std::string& text) {
+  if (!hidden_.insert(text).second) hidden_.erase(text);
+  Redraw();
 }
 
 void MonthlyRecapDialog::SaveImage() {
-  if (!has_current_) return;
-  std::set<std::string> hidden;
-  for (QListWidget* list : {words_, phrases_}) {
-    for (int i = 0; i < list->count(); ++i) {
-      QListWidgetItem* item = list->item(i);
-      if (item->checkState() != Qt::Checked) {
-        hidden.insert(item->data(Qt::UserRole).toString().toStdString());
-      }
-    }
-  }
-  const QString default_name = QStringLiteral("mio-まとめ-%1.png")
-                                   .arg(QString::fromStdString(current_.month()));
+  const QString default_name =
+      QStringLiteral("mio-まとめ-%1.png")
+          .arg(QString::fromStdString(current_.month()));
   const QString path = QFileDialog::getSaveFileName(
       this, QStringLiteral("画像を保存"), default_name,
       QStringLiteral("PNG (*.png)"));
   if (path.isEmpty()) return;
-  const QImage image = RenderImage(current_, hidden, before_);
-  if (image.save(path, "PNG")) {
-    QMessageBox::information(
-        this, windowTitle(),
-        QStringLiteral("画像を保存しました。\n%1").arg(path));
+  if (RenderImage(current_, hidden_, before_).save(path, "PNG")) {
+    QMessageBox::information(this, windowTitle(),
+                             QStringLiteral("画像を保存しました。\n%1").arg(path));
   } else {
     QMessageBox::warning(this, windowTitle(),
                          QStringLiteral("画像を保存できませんでした。"));
@@ -535,31 +854,40 @@ int RunMonthlyRecapToast(QWidget* parent) {
       parent, Qt::Tool | Qt::WindowStaysOnTopHint | Qt::FramelessWindowHint);
   toast->setAttribute(Qt::WA_ShowWithoutActivating, true);
   toast->setAttribute(Qt::WA_DeleteOnClose, false);
-  toast->setStyleSheet(QStringLiteral(
-      "QWidget#toast { background:white; border:2px solid #2F5BEA; "
-      "border-radius:12px; }"
-      "QLabel { color:#1C202C; }"
-      "QPushButton { padding:8px 18px; border-radius:6px; font-size:13px; }"));
   toast->setObjectName(QStringLiteral("toast"));
+  // The border is painted by the frame inside; the window itself has no
+  // rounded corners of its own to leave black.
+  toast->setAttribute(Qt::WA_StyledBackground, true);
+  mio::FollowTheme(toast, [toast]() {
+    const mio::Theme& t = mio::CurrentTheme();
+    toast->setStyleSheet(mio::WindowStyle() +
+                         QStringLiteral("QWidget#toast { background:%1; "
+                                        "border:1px solid %2; }")
+                             .arg(t.card.name(), t.line.name()));
+  });
   auto* layout = new QVBoxLayout(toast);
-  layout->setContentsMargins(18, 14, 18, 14);
-  auto* title = new QLabel(
-      QStringLiteral("<span style=\"font-size:15px; font-weight:bold; "
-                     "color:#2F5BEA;\">先月のまとめができました</span>"),
-      toast);
+  layout->setContentsMargins(20, 18, 20, 18);
+  layout->setSpacing(4);
+  auto* title =
+      new QLabel(QStringLiteral("先月のまとめができました"), toast);
+  title->setProperty("role", "heading");
   auto* sub = new QLabel(
-      QStringLiteral("先月、打った文字や使った言葉をふり返れます。"), toast);
+      QStringLiteral("打った文字の数と、よく使った言葉を見られます。"), toast);
+  sub->setProperty("role", "sub");
   sub->setWordWrap(true);
   layout->addWidget(title);
   layout->addWidget(sub);
+  layout->addSpacing(10);
   auto* row = new QHBoxLayout();
+  row->setSpacing(8);
   auto* open = new QPushButton(QStringLiteral("見る"), toast);
-  open->setStyleSheet(QStringLiteral(
-      "background:#2F5BEA; color:white; font-weight:bold;"));
+  mio::SetKind(open, mio::Kind::kPrimary);
   auto* later = new QPushButton(QStringLiteral("あとで"), toast);
-  row->addWidget(open);
-  row->addWidget(later);
-  row->addStretch(1);
+  mio::SetKind(later, mio::Kind::kPlain);
+  for (QPushButton* b : {open, later}) {
+    b->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    row->addWidget(b);
+  }
   layout->addLayout(row);
   toast->setFixedWidth(340);
   toast->adjustSize();

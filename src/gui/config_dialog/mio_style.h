@@ -17,6 +17,7 @@
 #include <QList>
 #include <QRectF>
 #include <QString>
+#include <functional>
 #include <string>
 
 class QPainter;
@@ -34,6 +35,9 @@ struct Theme {
   QColor line;         // hairlines and quiet borders
   QColor ink;          // text
   QColor sub;          // secondary text
+  QColor faint;        // text of what cannot be used now
+  QColor control;      // outline of a switch that is off (3:1 or more)
+  QColor hover;        // under the pointer
   QColor accent;       // blue text and marks
   QColor accent_fill;  // blue ground under white text
   QColor accent_soft;  // pale blue ground
@@ -49,6 +53,9 @@ QFont Font(int px, int weight = QFont::Normal);
 
 // The style sheet of a window. Buttons are chosen with SetKind.
 QString WindowStyle();
+// Runs |restyle| now and again whenever Windows switches between the light and
+// the dark theme while |window| is open.
+void FollowTheme(QWidget* window, std::function<void()> restyle);
 enum class Kind { kPrimary, kPlain, kQuiet, kDanger };
 void SetKind(QPushButton* button, Kind kind);
 

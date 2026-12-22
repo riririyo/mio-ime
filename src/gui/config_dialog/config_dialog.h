@@ -142,7 +142,7 @@ class ConfigDialog : public QDialog, private Ui::ConfigDialog {
   // Run with you: my_info.tsv in the user profile folder.
   void LoadRunWithYouFiles();
   void SaveRunWithYouFiles() const;
-  // Grays out what "sakiyomi の機能をまとめてオフ" stops.
+  // Grays out what "入力を助ける機能" stops when it is off.
   void UpdateRunWithYouDependents();
   // Other sakiyomi windows change a few settings while this dialog is open
   // (the copy shelf's tray / handle menu: "コピー棚を使う"; the モジレコ
@@ -161,10 +161,14 @@ class ConfigDialog : public QDialog, private Ui::ConfigDialog {
   QCheckBox* external_dictionary_enabled_ = nullptr;
   QLabel* external_dictionary_summary_ = nullptr;
   // Run with you: continuation candidates on/off and the first category.
-  // "sakiyomi の機能をまとめてオフ" (= !run_with_you_continuation).
-  QCheckBox* rwy_master_off_ = nullptr;
-  // What the master switch grays out.
+  // "入力を助ける機能" (= run_with_you_continuation).
+  QCheckBox* rwy_master_ = nullptr;
+  // What the switch at the top grays out.
   std::vector<QWidget*> rwy_dependents_;
+  // Rows that also follow the setting they stand under.
+  QWidget* rwy_inline_key_row_ = nullptr;
+  std::vector<QWidget*> rwy_number_rows_;
+  std::vector<QWidget*> rwy_shelf_rows_;
   QScrollArea* rwy_scroll_ = nullptr;
   QWidget* my_info_header_ = nullptr;
   QCheckBox* rwy_app_learning_ = nullptr;
@@ -196,7 +200,6 @@ class ConfigDialog : public QDialog, private Ui::ConfigDialog {
   QComboBox* rwy_inline_accept_ = nullptr;
   QCheckBox* rwy_number_fullwidth_ = nullptr;
   QCheckBox* rwy_number_comma_ = nullptr;
-  QLabel* rwy_number_learned_ = nullptr;
   QSpinBox* rwy_copy_size_ = nullptr;
   QTableWidget* my_info_table_ = nullptr;
   QWidget* rwy_page_ = nullptr;

@@ -1,4 +1,5 @@
 gen/
 *.d/
 shots*/
-preview
+/preview
+/settings_preview

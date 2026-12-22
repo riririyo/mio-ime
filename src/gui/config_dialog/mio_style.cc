@@ -4,6 +4,7 @@
 #include "gui/config_dialog/mio_style.h"
 
 #include <QApplication>
+#include <QEvent>
 #include <QFontMetricsF>
 #include <QPainter>
 #include <QPainterPath>
@@ -15,8 +16,10 @@
 #include <QWidget>
 #include <algorithm>
 #include <cmath>
+#include <functional>
 #include <iterator>
 #include <string>
+#include <utility>
 
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -36,25 +39,32 @@ Theme MakeTheme(bool dark) {
   Theme t;
   t.dark = dark;
   if (dark) {
-    t.paper = QColor(0x1B, 0x1D, 0x21);
-    t.card = QColor(0x26, 0x29, 0x2F);
-    t.line = QColor(0x3A, 0x3F, 0x48);
-    t.ink = QColor(0xF2, 0xF0, 0xEB);
-    t.sub = QColor(0xAE, 0xB3, 0xBD);
+    t.paper = QColor(0x1A, 0x1D, 0x22);
+    t.card = QColor(0x24, 0x28, 0x2F);
+    t.line = QColor(0x3A, 0x40, 0x4B);
+    t.ink = QColor(0xF0, 0xF2, 0xF5);
+    t.sub = QColor(0xAC, 0xB4, 0xC0);
+    t.faint = QColor(0x70, 0x78, 0x85);
+    t.control = QColor(0x9A, 0xA3, 0xB1);
+    t.hover = QColor(0x2C, 0x31, 0x3A);
     t.accent = QColor(0x9A, 0xB0, 0xFF);
     t.accent_fill = QColor(0x3F, 0x66, 0xE8);
-    t.accent_soft = QColor(0x2B, 0x35, 0x55);
+    t.accent_soft = QColor(0x29, 0x34, 0x55);
     t.danger = QColor(0xFF, 0xA3, 0x99);
     t.danger_soft = QColor(0x46, 0x2B, 0x2B);
   } else {
-    t.paper = QColor(0xF6, 0xF4, 0xEF);
+    // A cool gray, as of water; the blue is the only strong color.
+    t.paper = QColor(0xF3, 0xF5, 0xF8);
     t.card = QColor(0xFF, 0xFF, 0xFF);
-    t.line = QColor(0xDF, 0xDB, 0xD1);
-    t.ink = QColor(0x1D, 0x21, 0x25);
-    t.sub = QColor(0x5C, 0x62, 0x6C);
+    t.line = QColor(0xD9, 0xDF, 0xE7);
+    t.ink = QColor(0x1A, 0x1F, 0x27);
+    t.sub = QColor(0x57, 0x61, 0x70);
+    t.faint = QColor(0x9A, 0xA3, 0xB0);
+    t.control = QColor(0x76, 0x80, 0x90);
+    t.hover = QColor(0xF3, 0xF5, 0xF9);
     t.accent = QColor(0x2F, 0x5B, 0xEA);
     t.accent_fill = QColor(0x2F, 0x5B, 0xEA);
-    t.accent_soft = QColor(0xE8, 0xED, 0xFD);
+    t.accent_soft = QColor(0xE6, 0xEC, 0xFD);
     t.danger = QColor(0xB3, 0x26, 0x1E);
     t.danger_soft = QColor(0xFB, 0xE9, 0xE7);
   }
@@ -93,6 +103,8 @@ QString WindowStyle() {
       "QLabel[role=\"title\"] { font-size:20px; font-weight:600; }"
       "QLabel[role=\"heading\"] { font-weight:600; }"
       "QLabel[role=\"sub\"] { color:@sub; font-size:12px; }"
+      "QLabel:disabled, QLabel[role=\"sub\"]:disabled { color:@faint; }"
+      "QFrame#hair { background:@line; border:0; }"
       "QFrame#card { background:@card; border:1px solid @line; "
       "border-radius:8px; }"
       "QPushButton { background:@card; color:@ink; border:1px solid @line; "
@@ -116,13 +128,39 @@ QString WindowStyle() {
       "border-color:transparent; color:@danger; padding:0 8px; }"
       "QPushButton[kind=\"danger\"]:hover { background:@dsoft; }"
       "QPushButton[kind=\"danger\"]:disabled { color:@sub; }"
-      "QPushButton[kind=\"pill\"] { border-radius:15px; min-height:28px; "
-      "padding:0 12px; background:transparent; color:@sub; }"
-      "QPushButton[kind=\"pill\"]:checked { background:@soft; color:@ink; "
+      // A word that can be taken out of the picture of 月末まとめ: in the
+      // picture, next in line, taken out.
+      "QPushButton[kind=\"pill\"] { border-radius:14px; min-height:26px; "
+      "padding:0 11px; background:@card; color:@ink; "
+      "border:1px solid @line; font-size:13px; }"
+      "QPushButton[kind=\"pill\"][state=\"in\"] { background:@soft; "
       "border-color:@soft; }"
-      "QPushButton[kind=\"pill\"]:hover { border-color:@accent; }"
+      "QPushButton[kind=\"pill\"][state=\"out\"] { background:transparent; "
+      "color:@sub; border-style:dashed; text-decoration:line-through; }"
+      "QPushButton[kind=\"pill\"]:hover, "
       "QPushButton[kind=\"pill\"]:focus { border:1px solid @accent; "
-      "padding:0 12px; min-height:28px; }"
+      "padding:0 11px; min-height:26px; }"
+      "QPushButton[kind=\"step\"] { padding:0; min-height:30px; "
+      "font-size:16px; color:@sub; }"
+      "QPushButton[kind=\"step\"]:disabled { color:@faint; }"
+      "QSpinBox { background:@card; border:1px solid @line; "
+      "border-radius:6px; padding:0; selection-background-color:@fill; "
+      "selection-color:white; }"
+      "QSpinBox:focus { border-color:@accent; }"
+      "QSpinBox:disabled, QLineEdit:disabled { color:@faint; }"
+      "QComboBox QAbstractItemView { background:@card; color:@ink; "
+      "border:1px solid @line; outline:0; padding:4px; "
+      "selection-background-color:@soft; selection-color:@ink; }"
+      "QComboBox QAbstractItemView::item { min-height:30px; "
+      "padding:0 8px; }"
+      "QTableWidget { background:@card; border:1px solid @line; "
+      "border-radius:8px; gridline-color:@line; "
+      "selection-background-color:@soft; selection-color:@ink; }"
+      "QHeaderView { background:transparent; }"
+      "QHeaderView::section { background:@paper; color:@sub; "
+      "font-size:12px; border:0; border-bottom:1px solid @line; "
+      "padding:6px 8px; }"
+      "QTableCornerButton::section { background:@paper; border:0; }"
       "QLineEdit { background:@card; border:1px solid @line; "
       "border-radius:6px; padding:0 10px; min-height:32px; "
       "selection-background-color:@fill; selection-color:white; }"
@@ -153,9 +191,43 @@ QString WindowStyle() {
   put("@line", t.line);
   put("@ink", t.ink);
   put("@sub", t.sub);
-  put("@hover", t.dark ? QColor(0x2C, 0x30, 0x37) : QColor(0xEB, 0xE8, 0xE0));
-  put("@thumb", t.dark ? QColor(0x55, 0x5B, 0x66) : QColor(0xC9, 0xC4, 0xB8));
+  put("@hover", t.dark ? t.hover : QColor(0xE7, 0xEB, 0xF1));
+  put("@faint", t.faint);
+  put("@thumb", t.dark ? QColor(0x55, 0x5D, 0x6A) : QColor(0xC2, 0xC9, 0xD4));
   return s;
+}
+
+namespace {
+// Qt sends ApplicationPaletteChange to every widget when the theme of Windows
+// changes.
+class ThemeWatch : public QObject {
+ public:
+  ThemeWatch(QWidget* window, std::function<void()> restyle)
+      : QObject(window),
+        dark_(CurrentTheme().dark),
+        restyle_(std::move(restyle)) {
+    window->installEventFilter(this);
+  }
+
+ protected:
+  bool eventFilter(QObject* object, QEvent* event) override {
+    if (event->type() == QEvent::ApplicationPaletteChange &&
+        CurrentTheme().dark != dark_) {
+      dark_ = CurrentTheme().dark;
+      restyle_();
+    }
+    return QObject::eventFilter(object, event);
+  }
+
+ private:
+  bool dark_;
+  std::function<void()> restyle_;
+};
+}  // namespace
+
+void FollowTheme(QWidget* window, std::function<void()> restyle) {
+  restyle();
+  new ThemeWatch(window, std::move(restyle));
 }
 
 void SetKind(QPushButton* button, Kind kind) {
