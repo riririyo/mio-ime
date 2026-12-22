@@ -1,9 +1,12 @@
 name: sakiyomi icon preview
 # sakiyomi: renders the taskbar input-mode marks (new blue badge and the old
 # text marks) at 16/20/24/32 px on dark and light backgrounds and uploads the
-# PNGs. Also runs the TextIcon unit test. Run by hand only.
+# PNGs. Also runs the TextIcon unit test. Run by hand only: dispatch this
+# workflow (once it is on main), or dispatch windows.yaml, which calls it
+# (a workflow that is not on the default branch cannot be dispatched itself).
 on:
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read

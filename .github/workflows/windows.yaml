@@ -204,6 +204,12 @@ jobs:
           path: src/bazel-bin/win32/installer/Mozc64.msi
           if-no-files-found: warn
 
+  # sakiyomi: on a hand-started run, also render the taskbar input-mode marks
+  # (artifact sakiyomi-icon-preview). Not on pushes to main.
+  icon_preview:
+    if: github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/sakiyomi-icon-preview.yaml
+
   # sakiyomi: put the msi on GitHub Releases so that the latest version can be
   # downloaded without logging in (https://github.com/riririyo/run-with-you-ime/releases/latest,
   # or .../releases/latest/download/sakiyomi.msi) and found by "更新を確認".
