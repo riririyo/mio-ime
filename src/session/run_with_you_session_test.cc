@@ -1189,7 +1189,11 @@ TEST_F(SpaceDidYouMeanTest, EnglishWordsTypedKeyByKey) {
       const std::string typed = Preedit(command.output(), true);
       int spaces = 0;
       std::vector<std::string> firsts;
-      while (spaces < 4 && !IsConversionPreedit(command.output())) {
+      // With live conversion the preedit is already highlighted; Space goes
+      // back to the reading first (round 11), so press until it is a real
+      // conversion (not live).
+      while (spaces < 4 && (!IsConversionPreedit(command.output()) ||
+                            command.output().live_conversion())) {
         ASSERT_TRUE(SendSpecial(commands::KeyEvent::SPACE, &command));
         ++spaces;
         firsts.push_back(Preedit(command.output(), true));
@@ -1209,11 +1213,22 @@ TEST_F(SpaceDidYouMeanTest, EnglishWordsTypedKeyByKey) {
       }
       std::string shown;
       for (const std::string& f : firsts) shown += "[" + f + "]";
+      std::string list;
+      if (command.output().has_candidate_window()) {
+        for (const auto& c : command.output().candidate_window().candidate()) {
+          list += c.value();
+          if (c.has_annotation() && !c.annotation().description().empty()) {
+            list += "(" + c.annotation().description() + ")";
+          }
+          list += "|";
+        }
+      }
       std::cout << "RWY_ENGLISH word=" << word << " live=" << live
                 << " typed=" << typed << " spaces=" << spaces
                 << " preedit_after_each_space=" << shown
                 << " segments=" << segments << " position=" << position
-                << " of " << words.candidates_size() << std::endl;
+                << " of " << words.candidates_size() << " window=" << list
+                << std::endl;
       EXPECT_TRUE(IsConversionPreedit(command.output()))
           << Dump(command.output());
       EXPECT_GE(position, 0) << Dump(command.output());
