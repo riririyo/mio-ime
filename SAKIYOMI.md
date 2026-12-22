@@ -2390,8 +2390,11 @@ Branch `sakiyomi-r17` (from `sakiyomi-r16-paco`).
 
 ## Updates across the move and a later rename (2026-12-22)
 
-How an installed sakiyomi becomes mio, and how updates go on when the GitHub user is renamed. Read in the code and
-covered by `sakiyomi_update_test`; not tried on a real PC.
+How an installed sakiyomi becomes mio, and how updates go on when the GitHub user is renamed. The branch
+`wip/upgrade-check` (`tools/upgrade_check`, runs on push) does it on a Windows machine of GitHub Actions: installs the
+released a497f34, fills its folder, lets sakiyomi's own update window install a mio msi (GitHub's answers come from a
+server on that machine), compares every file, and takes pictures of the windows. Write the run number of a Windows
+build into `versions.sh` there and push. Not covered: a Japanese Windows, other applications open during the update.
 
 - **The bridge.** sakiyomi asks `releases/latest` of `riririyo/run-with-you-ime` and takes only an msi from there. So
   the same msi that mio-ime released is put there **once**, as a release with the **same tag** (`build-<build id>`, the
