@@ -322,8 +322,8 @@ def scene_history():
         mouse_move(x1 - 62, y0 + (y1 - y0) * 0.65)
         c = Clip(f'{IME}-history-window')
         time.sleep(1.0)
-        for _ in range(8):
-            c.ev('wheel'); wheel(1); time.sleep(0.4)
+        for _ in range(80):
+            c.ev('wheel'); wheel(0.1); time.sleep(0.04)
         time.sleep(1.0)
         c.done(window=w[3])
         shot(f'{IME}-history-window-bottom', w[3], full=True)
@@ -414,8 +414,9 @@ def scene_windows():
                 mouse_move(x0 + (x1 - x0) * 0.6, y0 + (y1 - y0) * 0.5)
                 c = Clip(f'{IME}-settings-scroll')
                 time.sleep(1.0)
-                for _ in range(10):
-                    c.ev('wheel'); wheel(1); time.sleep(0.5)
+                # small steps, like a touchpad, so the list glides
+                for _ in range(100):
+                    c.ev('wheel'); wheel(0.1); time.sleep(0.045)
                 time.sleep(1.0)
                 c.done(window=w[3])
                 shot(f'{IME}-{mode}-scrolled', w[3], full=True)
