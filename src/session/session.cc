@@ -9213,7 +9213,9 @@ bool Session::MaybeHandleShiftEnterCommitReading(commands::Command* command) {
 // reading itself) or a Zenz result picked by hand on an ordinary conversion
 // keeps the earlier behavior.
 void Session::KeepZenzForSpace() {
-  constexpr absl::Duration kMaxWait = absl::Milliseconds(120);
+  // About 130 msec with a long text before the cursor (measured on a test
+  // Windows with four slow cores), 60 without.
+  constexpr absl::Duration kMaxWait = absl::Milliseconds(180);
   if (context_->state() != ImeContext::CONVERSION ||
       !live_conversion_active_ || !live_conversion_from_composition_) {
     return;
