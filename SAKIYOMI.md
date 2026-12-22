@@ -2352,3 +2352,24 @@ Branch `sakiyomi-r17` (from `sakiyomi-r16-paco`).
 
 ### Not verified on a real PC yet
 - Both parts; only the Linux session tests ran them.
+
+### Round 17b: taskbar mark in sakiyomi's blue square, English words typed key by key
+- The Windows 8+ taskbar input-mode item (GUID_LBI_INPUTMODE, the non-menu toggle button) draws its mode text
+  (あ, A, ア, Ａ, _A, _ｱ) in white on a rounded square of RGB(47, 91, 234), the blue of product_icon_langbar.ico,
+  the same on light and dark taskbars: `TextIcon::CreateBadgeIcon` / `CreateBadgeIconWithPrivacyShield`
+  (win32/base/text_icon.cc). Inset max(1, (size+8)/16) px, corner radius 22% of the size, square edges
+  antialiased (4x4 samples). Text: ＭＳ ゴシック, grayscale antialiased, the font size shrinks from the inner size
+  until the ink box fits 80% of the inner square; the ink box (not the font cell) is centered on whole pixels;
+  coverage is stretched so the strongest stroke pixel is pure white. Straight (non-premultiplied) alpha: a probe
+  in the preview tool shows DrawIconEx draws a 50% white icon pixel as 128 on black. The privacy shield is the old
+  polygon, 1 px in from the right and bottom, white with a 1 px blue outline. 標準変換 shows the same mark (no
+  separate look). Menu icons and the disabled X are unchanged (old adaptive text).
+- `win32/base:text_icon_preview` + `.github/workflows/sakiyomi-icon-preview.yaml` (dispatch, and a reusable
+  workflow that a dispatched windows.yaml run calls; pushes to main do not run it): PNGs of new and old marks at
+  16/20/24/32 px on (32,32,32) and (238,238,238), artifact sakiyomi-icon-preview; the log has a STAT line per mark
+  (badge box, text box, margin, white pixels). Also runs text_icon_test (CreateBadgeIcon).
+- English words in hiragana mode (session test SpaceDidYouMeanTest.EnglishWordsTypedKeyByKey, RWY_ENGLISH notices
+  in the Linux workflow): json -> JSON first on Space (English input exceptions preset); meeting (めえちんｇ) and
+  readme (れあｄめ) get NO English word: the converter splits the reading into 4 segments and
+  RunWithYouRewriter adds the English word only to a single whole-reading segment. Not fixed (needs a decision on
+  merging segments).

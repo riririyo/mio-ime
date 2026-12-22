@@ -517,8 +517,10 @@ bool RenderTextCoverage(int size, int inner, absl::string_view text,
   }
   wil::unique_select_object old_bitmap(wil::SelectObject(dc.get(), dib.get()));
 
-  const int max_ink = std::max(inner - 2, 4);
-  int em = std::max(inner * 4 / 5, 6);
+  // The ink may take about 80% of the square: あ and the narrow A both come
+  // out as large as fits (the font size shrinks until the ink fits).
+  const int max_ink = std::max((inner * 4 + 2) / 5, 4);
+  int em = std::max(inner, 6);
   for (; em >= 6; --em) {
     LOGFONT logfont = {};
     logfont.lfHeight = -em;
