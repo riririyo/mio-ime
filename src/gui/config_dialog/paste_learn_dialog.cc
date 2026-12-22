@@ -115,7 +115,7 @@ PasteLearnDialog::PasteLearnDialog(QWidget* parent)
       QStringLiteral(
           "一度に覚えるのは %1 個までです。読み方は自動で付けるため、"
           "珍しい名前は違う読みで覚えることがあります。覚えた内容は、"
-          "設定の mio タブの「貼って覚えさせた内容を消す…」で消せます。")
+          "設定の「自分の情報」の「覚えた内容を消す」で消せます。")
           .arg(Number(pti::kMaxHistoryEntries)),
       this);
   note->setWordWrap(true);
@@ -156,7 +156,7 @@ void PasteLearnDialog::Run(QWidget* parent) {
 void PasteLearnDialog::Learn() {
   const QString kLearningOff = QStringLiteral(
       "入力の学習がオフになっているため、覚えられませんでした。"
-      "（設定の「辞書」タブの学習の設定で変えられます）");
+      "（設定の「辞書」の学習の設定で変えられます）");
 
   std::vector<std::string> texts;
   {

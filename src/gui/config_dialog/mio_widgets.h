@@ -141,27 +141,45 @@ class Card : public QFrame {
   Chevron* chevron_ = nullptr;
 };
 
-// The headings of a long page as a row of words above it. The word of the part
-// that is in view is marked; a press scrolls there.
-class Contents : public QWidget {
+// The list of pages at the left of a window (as in the Windows 11 settings).
+// Up and Down move through it.
+class Nav : public QWidget {
  public:
-  Contents(QScrollArea* area, QWidget* parent);
-  void Add(const QString& name, QWidget* heading);
+  explicit Nav(QWidget* parent);
+  // Pages are counted from 0 in the order they are added.
+  void Add(const QString& name);
+  // A quiet name above the pages that follow.
+  void AddGroup(const QString& name);
+  void Select(int page);
+  void FocusPage();
+  int page() const { return page_; }
+  std::function<void(int)> on_select;
 
  protected:
-  void paintEvent(QPaintEvent* event) override;
+  void keyPressEvent(QKeyEvent* event) override;
 
  private:
-  void Mark();
+  class Item;
 
-  QScrollArea* const area_;
-  std::vector<std::pair<QAbstractButton*, QWidget*>> parts_;
-  // Set by a press until the person scrolls: the last parts may be too short
-  // to reach the top.
-  int pressed_ = -1;
-  Tween* glide_ = nullptr;
-  int to_ = 0;  // where the glide has just put the page
+  std::vector<Item*> items_;
+  int page_ = -1;
 };
+
+// Gives a page of the old settings (made in Qt Designer: a word with a line
+// beside it, then a frame) the look of the cards above: the line goes, the
+// word becomes a heading, the frame a card. Only the look changes.
+void DressPage(QWidget* page);
+
+// Keeps the place of the scroll bar, so that nothing moves sideways when it
+// comes and goes, and shows no bar while there is nothing to pull.
+void SteadyScrollBar(QScrollArea* area);
+
+// Makes |area| as high as what is in it: the page around it scrolls instead.
+void ShowWhole(QScrollArea* area);
+
+// Keeps |w|, the first widget in its parent, in sight at the top of |area|
+// while the rest of the parent scrolls by below it.
+void KeepInSight(QWidget* w, QScrollArea* area);
 
 // Water without words, for a page that has nothing to show yet.
 class Water : public QWidget {

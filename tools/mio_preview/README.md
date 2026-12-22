@@ -13,7 +13,7 @@ The real settings window (real `config_dialog.cc` and `config.proto`, only the c
 
     apt-get install protobuf-compiler libprotobuf-dev qt6-tools-dev-tools
     settings/build.sh ./settings_preview
-    ./settings_preview OUT [dark] [WxH]  # settings, settings-page, settings-open, settings-stopped
+    ./settings_preview OUT [dark] [WxH]  # settings-NN: every page; full-NN: long pages whole
     ./settings_preview --show [dark]
     ./settings_preview --save            # turns every switch once and prints the setting that was saved
 

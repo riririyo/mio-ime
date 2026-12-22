@@ -2390,24 +2390,28 @@ Branch `sakiyomi-r17` (from `sakiyomi-r16-paco`).
 
 ## Windows redrawn (2026-12-22, branch wip/ui-redesign)
 
-One look for はじめに, 月末まとめ, モジレコ and the mio tab of the settings, light and dark. Only the look, the words
+One look for はじめに, 月末まとめ, モジレコ and the whole settings window, light and dark. Only the look, the words
 and the ways to use them changed: setting keys, file names and what is recorded are the same.
 
 - `gui/config_dialog/mio_style.*`: colors (light / dark from the palette), the style sheet, water lines, key caps,
   application names. `FollowTheme` restyles an open window when Windows changes its theme. Focus rings show only for
   keyboard use; Enter presses the focused button (`PressWithEnter`).
-- `gui/config_dialog/mio_widgets.*`: switch, select, stepper, rows and cards that open, section names with a glide
-  (off when Windows animations are off), delete questions with named buttons (`Confirm`).
+- `gui/config_dialog/mio_widgets.*`: switch, select, stepper, rows and cards that open, the list of pages (`Nav`), delete
+  questions with named buttons (`Confirm`). `DressPage` gives the pages from `config_dialog.ui` the same look without
+  touching their controls; `KeepInSight` keeps the example of the candidate window at the top while its colors scroll.
 - はじめに: four pages; the drawings move (key presses ease in and out, the text fades at the end of each loop).
 - 月末まとめ: the picture that will be saved is shown and is the same one that is saved (1080x1350). Up to 5 words and
   2 phrases stand in it; a press on a word, in the picture or in the list, takes it out or puts it in. Words that were
   taken out stay out when another month is chosen. The save window starts in the Pictures folder.
 - モジレコ: headings by day, newest first; one block per application and time, its lines in typed order; long text
   wraps; 400 entries at a time. Click = copy, Delete = delete.
+- Settings: a list of pages at the left, one page at the right (it was two rows of tabs, cut off in a 525 px wide
+  window). It opens on 入力 at 920x680, or smaller where the screen is. `ConfigDialog::BuildShell` / `ShowPage`. The old
+  tab widget is still there, without its tabs. Writing in 自分の情報 now turns 適用 on; it did not before.
 - Settings: the switch for all input helpers now reads "on = working" (`run_with_you_continuation`, same meaning in the
   file). Rarely used items are under 「そのほかの変換」「棚の表示と機能」「保存場所とファイル名」.
 - `tools/mio_preview`: pictures and a check that every switch is saved, without Windows.
 - The Qt that ships with mio lacks some parts (`-no-feature-animation` and others in `build_tools/build_qt.py`), so
-  switches and the glide run on a small timer (`Tween`). `tools/mio_preview/check_qt.sh` finds such uses in a minute.
+  switches run on a small timer (`Tween`). `tools/mio_preview/check_qt.sh` finds such uses in a minute.
 - Not verified on a real PC: Windows fonts, 125 / 150 % screens, screen reader.
 - A push to `main` runs `windows.yaml`: it builds **and publishes a release**. A dispatched run on a branch only builds.

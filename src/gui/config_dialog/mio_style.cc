@@ -3,16 +3,23 @@
 
 #include "gui/config_dialog/mio_style.h"
 
+#include <QAbstractSpinBox>
 #include <QApplication>
+#include <QCheckBox>
+#include <QComboBox>
 #include <QEvent>
 #include <QFontMetricsF>
 #include <QKeyEvent>
+#include <QLineEdit>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPalette>
 #include <QPen>
+#include <QProxyStyle>
 #include <QPushButton>
+#include <QRadioButton>
 #include <QStyle>
+#include <QStyleOption>
 #include <QVariant>
 #include <QWidget>
 #include <algorithm>
@@ -48,6 +55,8 @@ Theme MakeTheme(bool dark) {
     t.faint = QColor(0x70, 0x78, 0x85);
     t.control = QColor(0x9A, 0xA3, 0xB1);
     t.hover = QColor(0x2C, 0x31, 0x3A);
+    t.nav = QColor(0x2B, 0x30, 0x39);
+    t.nav_hover = QColor(0x24, 0x28, 0x30);
     t.accent = QColor(0x9A, 0xB0, 0xFF);
     t.accent_fill = QColor(0x3F, 0x66, 0xE8);
     t.accent_soft = QColor(0x29, 0x34, 0x55);
@@ -63,6 +72,8 @@ Theme MakeTheme(bool dark) {
     t.faint = QColor(0x9A, 0xA3, 0xB0);
     t.control = QColor(0x76, 0x80, 0x90);
     t.hover = QColor(0xF3, 0xF5, 0xF9);
+    t.nav = QColor(0xE2, 0xE7, 0xEF);
+    t.nav_hover = QColor(0xEA, 0xEE, 0xF4);
     t.accent = QColor(0x2F, 0x5B, 0xEA);
     t.accent_fill = QColor(0x2F, 0x5B, 0xEA);
     t.accent_soft = QColor(0xE6, 0xEC, 0xFD);
@@ -106,7 +117,7 @@ QString WindowStyle() {
       "QLabel[role=\"sub\"] { color:@sub; font-size:12px; }"
       "QLabel:disabled, QLabel[role=\"sub\"]:disabled { color:@faint; }"
       "QFrame#hair { background:@line; border:0; }"
-      "QFrame#card { background:@card; border:1px solid @line; "
+      "*[card=\"true\"], QFrame#card { background:@card; border:1px solid @line; "
       "border-radius:8px; }"
       "QPushButton { background:@card; color:@ink; border:1px solid @line; "
       "border-radius:6px; padding:0 16px; min-height:32px; outline:0; }"
@@ -135,12 +146,29 @@ QString WindowStyle() {
       "QPushButton[kind=\"pill\"][state=\"in\"] { background:@soft; "
       "border-color:@accent; color:@accent; }"
       "QPushButton[kind=\"pill\"]:hover { border-color:@accent; }"
-      "QPushButton[kind=\"tab\"] { background:transparent; border:0; "
-      "border-radius:5px; padding:0 9px; min-height:28px; color:@sub; "
-      "font-size:13px; }"
-      "QPushButton[kind=\"tab\"]:hover { background:@hover; color:@ink; }"
-      "QPushButton[kind=\"tab\"]:checked { background:@soft; "
-      "color:@accent; font-weight:600; }"
+      // The buttons of the older pages, some of them narrow.
+      "QPushButton[kind=\"small\"] { padding:0 10px; min-height:28px; }"
+      "QPushButton[kind=\"tiny\"], QToolButton { padding:0; min-height:0; "
+      "background:@card; border:1px solid @line; border-radius:6px; }"
+      "QToolButton:hover { border-color:@accent; }"
+      "QToolButton:checked { background:@soft; border-color:@accent; }"
+      "QGroupBox { background:@card; border:1px solid @line; "
+      "border-radius:8px; margin-top:30px; padding:6px; }"
+      "QGroupBox::title { subcontrol-origin:margin; "
+      "subcontrol-position:top left; left:2px; top:8px; color:@ink; "
+      "font-weight:600; }"
+      // Pages inside a page.
+      "QScrollArea > QWidget > QWidget, QStackedWidget, "
+      "QStackedWidget > QWidget { background:transparent; }"
+      "QTabWidget::pane { border:0; background:transparent; }"
+      "QTabWidget::tab-bar { left:0; }"
+      "QTabBar { background:transparent; }"
+      "QTabBar::tab { background:transparent; color:@sub; border:0; "
+      "border-bottom:2px solid transparent; padding:6px 2px; "
+      "margin-right:20px; }"
+      "QTabBar::tab:hover { color:@ink; }"
+      "QTabBar::tab:selected { color:@ink; font-weight:600; "
+      "border-bottom-color:@accent; }"
       // Rings only for people who move with the keyboard (see ThemeWatch).
       "*[keys=\"true\"] QPushButton:focus { border:2px solid @accent; "
       "padding:0 15px; min-height:30px; }"
@@ -149,29 +177,33 @@ QString WindowStyle() {
       "*[keys=\"true\"] QPushButton[kind=\"quiet\"]:focus, "
       "*[keys=\"true\"] QPushButton[kind=\"danger\"]:focus { border:0; "
       "padding:0; min-height:32px; text-decoration:underline; }"
-      "*[keys=\"true\"] QPushButton[kind=\"tab\"]:focus { "
-      "border:2px solid @accent; padding:0 7px; min-height:24px; }"
       "*[keys=\"true\"] QPushButton[kind=\"pill\"]:focus { "
       "border:2px solid @accent; padding:0 10px; min-height:24px; }"
       "QPushButton[kind=\"step\"] { padding:0; min-height:30px; "
       "font-size:16px; color:@sub; }"
       "QPushButton[kind=\"step\"]:disabled { color:@faint; }"
-      "QSpinBox { background:@card; border:1px solid @line; "
+      "QSpinBox[step=\"true\"] { background:@card; border:1px solid @line; "
       "border-radius:6px; padding:0; selection-background-color:@fill; "
       "selection-color:white; }"
-      "QSpinBox:focus { border-color:@accent; }"
+      "QSpinBox[step=\"true\"]:focus { border-color:@accent; }"
+      "*[card=\"true\"] QScrollArea { background:transparent; }"
+      "QSpinBox { selection-background-color:@fill; selection-color:white; }"
       "QSpinBox:disabled, QLineEdit:disabled { color:@faint; }"
       "QComboBox QAbstractItemView { background:@card; color:@ink; "
       "border:1px solid @line; outline:0; padding:4px; "
       "selection-background-color:@soft; selection-color:@ink; }"
       "QComboBox QAbstractItemView::item { min-height:30px; "
       "padding:0 8px; }"
-      "QTableWidget { background:transparent; border:0; "
+      "QTableWidget { background:transparent; border:0; outline:0; "
       "gridline-color:@line; "
       "selection-background-color:@soft; selection-color:@ink; }"
       "QTableWidget::item { padding:0 8px; border:0; }"
+      "QTableWidget::item:selected { background:@soft; color:@ink; }"
+      // A table to write in shows its cell only while it is being used.
+      "QTableWidget[form=\"true\"]::item:selected { background:transparent; }"
+      "QTableWidget[form=\"true\"]::item:focus { background:@soft; }"
       "QTableWidget QLineEdit { border:2px solid @accent; border-radius:0; "
-      "padding:0 6px; min-height:0; }"
+      "padding:0 1px; min-height:0; }"
       "QHeaderView { background:transparent; }"
       "QHeaderView::section { background:@card; color:@sub; "
       "font-size:12px; border:0; border-bottom:1px solid @line; "
@@ -257,6 +289,164 @@ class ThemeWatch : public QObject {
   std::function<void()> restyle_;
 };
 
+// Fusion, with the outlines, corners and blue of mio.
+class ControlStyle : public QProxyStyle {
+ public:
+  ControlStyle() : QProxyStyle(QStringLiteral("fusion")) {}
+
+  int pixelMetric(PixelMetric metric, const QStyleOption* option,
+                  const QWidget* widget) const override {
+    switch (metric) {
+      case PM_IndicatorWidth:
+      case PM_IndicatorHeight:
+      case PM_ExclusiveIndicatorWidth:
+      case PM_ExclusiveIndicatorHeight:
+        return 18;
+      case PM_CheckBoxLabelSpacing:
+      case PM_RadioButtonLabelSpacing:
+        return 8;
+      default:
+        return QProxyStyle::pixelMetric(metric, option, widget);
+    }
+  }
+
+  void drawPrimitive(PrimitiveElement element, const QStyleOption* option,
+                     QPainter* p, const QWidget* widget) const override {
+    const Theme& t = CurrentTheme();
+    const bool enabled = option->state & State_Enabled;
+    const bool on = option->state & State_On;
+    const bool over = enabled && (option->state & State_MouseOver);
+    if (element == PE_IndicatorCheckBox ||
+        element == PE_IndicatorRadioButton) {
+      const bool round = element == PE_IndicatorRadioButton;
+      const QRectF box = QRectF(option->rect).adjusted(0.5, 0.5, -0.5, -0.5);
+      const double r = round ? box.height() / 2 : 4;
+      p->save();
+      p->setRenderHint(QPainter::Antialiasing, true);
+      const QColor fill = !enabled ? t.line : t.accent_fill;
+      p->setPen(QPen(on ? fill : !enabled ? t.line : over ? t.accent
+                                                          : t.control,
+                     1));
+      p->setBrush(on ? fill : t.card);
+      p->drawRoundedRect(box, r, r);
+      if (on) {
+        const QColor mark = enabled ? QColor(Qt::white) : t.faint;
+        if (round) {
+          p->setPen(Qt::NoPen);
+          p->setBrush(mark);
+          p->drawEllipse(box.center(), 3.5, 3.5);
+        } else {
+          p->setPen(QPen(mark, 1.8, Qt::SolidLine, Qt::RoundCap,
+                         Qt::RoundJoin));
+          p->setBrush(Qt::NoBrush);
+          QPainterPath tick;
+          tick.moveTo(box.center() + QPointF(-4, 0.2));
+          tick.lineTo(box.center() + QPointF(-1.2, 3));
+          tick.lineTo(box.center() + QPointF(4.2, -3));
+          p->drawPath(tick);
+        }
+      }
+      p->restore();
+      return;
+    }
+    QProxyStyle::drawPrimitive(element, option, p, widget);
+  }
+
+  QRect subControlRect(ComplexControl control, const QStyleOptionComplex* option,
+                       SubControl part, const QWidget* widget) const override {
+    QRect r = QProxyStyle::subControlRect(control, option, part, widget);
+    if (control == CC_ComboBox && part == SC_ComboBoxEditField) {
+      r = option->rect.adjusted(9, 1, -28, -1);
+    } else if (control == CC_SpinBox) {
+      const QRect all = option->rect;
+      const int half = all.height() / 2;
+      if (part == SC_SpinBoxUp) {
+        r = QRect(all.right() - 24, all.top() + 1, 24, half - 1);
+      } else if (part == SC_SpinBoxDown) {
+        r = QRect(all.right() - 24, all.top() + half, 24, half - 1);
+      } else if (part == SC_SpinBoxEditField) {
+        r = all.adjusted(9, 2, -26, -2);
+      }
+    }
+    return r;
+  }
+
+  QSize sizeFromContents(ContentsType type, const QStyleOption* option,
+                         const QSize& contents,
+                         const QWidget* widget) const override {
+    QSize size = QProxyStyle::sizeFromContents(type, option, contents, widget);
+    if (type == CT_ComboBox || type == CT_SpinBox) {
+      size += QSize(14, 0);
+      size.setHeight(std::max(size.height(), 30));
+    }
+    return size;
+  }
+
+  void drawComplexControl(ComplexControl control,
+                          const QStyleOptionComplex* option, QPainter* p,
+                          const QWidget* widget) const override {
+    const auto* spin = qstyleoption_cast<const QStyleOptionSpinBox*>(option);
+    if (control == CC_SpinBox && spin != nullptr) {
+      const Theme& t = CurrentTheme();
+      const bool enabled = option->state & State_Enabled;
+      p->save();
+      p->setRenderHint(QPainter::Antialiasing, true);
+      p->setPen(QPen(enabled && (option->state & (State_MouseOver | State_HasFocus))
+                         ? t.accent
+                         : t.line,
+                     1));
+      p->setBrush(t.card);
+      p->drawRoundedRect(QRectF(option->rect).adjusted(0.5, 0.5, -0.5, -0.5),
+                         6, 6);
+      p->restore();
+      if (spin->buttonSymbols == QAbstractSpinBox::NoButtons) return;
+      for (const bool up : {true, false}) {
+        const QRectF r = subControlRect(
+            CC_SpinBox, option, up ? SC_SpinBoxUp : SC_SpinBoxDown, widget);
+        const bool can =
+            enabled && (spin->stepEnabled & (up ? QAbstractSpinBox::StepUpEnabled
+                                                : QAbstractSpinBox::StepDownEnabled));
+        Arrow(p, r.center() + QPointF(-1, up ? 1.5 : -1.5), 3.5, up,
+              can ? t.sub : t.faint);
+      }
+      return;
+    }
+    const auto* combo = qstyleoption_cast<const QStyleOptionComboBox*>(option);
+    if (control != CC_ComboBox || combo == nullptr || combo->editable) {
+      QProxyStyle::drawComplexControl(control, option, p, widget);
+      return;
+    }
+    const Theme& t = CurrentTheme();
+    const bool enabled = option->state & State_Enabled;
+    const bool ring = enabled && (option->state & (State_MouseOver | State_HasFocus));
+    p->save();
+    p->setRenderHint(QPainter::Antialiasing, true);
+    p->setPen(QPen(ring ? t.accent : t.line, 1));
+    p->setBrush(t.card);
+    p->drawRoundedRect(QRectF(option->rect).adjusted(0.5, 0.5, -0.5, -0.5), 6,
+                       6);
+    p->restore();
+    Arrow(p, QPointF(option->rect.right() - 15.5, option->rect.center().y() + 1),
+          4.5, false, enabled ? t.sub : t.faint);
+  }
+
+ private:
+  static void Arrow(QPainter* p, const QPointF& center, double half, bool up,
+                    const QColor& color) {
+    p->save();
+    p->setRenderHint(QPainter::Antialiasing, true);
+    p->setPen(QPen(color, 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    p->setBrush(Qt::NoBrush);
+    const double d = (up ? -1 : 1) * half / 2;
+    QPainterPath path;
+    path.moveTo(center + QPointF(-half, -d));
+    path.lineTo(center + QPointF(0, d));
+    path.lineTo(center + QPointF(half, -d));
+    p->drawPath(path);
+    p->restore();
+  }
+};
+
 class EnterFilter : public QObject {
  protected:
   bool eventFilter(QObject* object, QEvent* event) override {
@@ -272,6 +462,28 @@ class EnterFilter : public QObject {
   }
 };
 }  // namespace
+
+void UseControlStyle(QWidget* parent) {
+  static auto* style = new ControlStyle;
+  for (QWidget* w : parent->findChildren<QWidget*>()) {
+    auto* combo = qobject_cast<QComboBox*>(w);
+    const bool check = qobject_cast<QCheckBox*>(w) != nullptr;
+    const bool radio = qobject_cast<QRadioButton*>(w) != nullptr;
+    const bool spin = qobject_cast<QAbstractSpinBox*>(w) != nullptr;
+    if (combo == nullptr && !check && !radio && !spin) continue;
+    w->setStyle(style);
+    if (combo != nullptr || spin) w->setMinimumHeight(30);
+    if (spin) {
+      w->setMinimumWidth(std::max(w->minimumWidth(), 72));
+      w->setMaximumWidth(std::max(w->maximumWidth(), w->minimumWidth()));
+      // The field is drawn by the style; the text in it has no ground.
+      if (auto* text = w->findChild<QLineEdit*>()) {
+        text->setStyleSheet(QStringLiteral(
+            "background:transparent; border:0; padding:0; min-height:0;"));
+      }
+    }
+  }
+}
 
 void SetColorText(QLabel* label, const QString& html) {
   const Theme& t = CurrentTheme();

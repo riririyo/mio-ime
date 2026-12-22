@@ -61,6 +61,10 @@ class QVBoxLayout;
 namespace mozc {
 namespace gui {
 
+namespace mio {
+class Nav;
+}  // namespace mio
+
 class ConfigDialog : public QDialog, private Ui::ConfigDialog {
   Q_OBJECT;
 
@@ -71,6 +75,8 @@ class ConfigDialog : public QDialog, private Ui::ConfigDialog {
   // puts the cursor there (language bar item "自分の情報"; also sent to a
   // dialog that is already open, see config_dialog_libmain.cc).
   void ShowMyInfoField();
+  void BuildShell();
+  void ShowPage(int page);
 
   // Methods defined in the 'slots' section (Qt's extension) will be processed
   // by Qt's moc tool (moc.exe on Windows). Unfortunately, preprocessor macros
@@ -171,7 +177,18 @@ class ConfigDialog : public QDialog, private Ui::ConfigDialog {
   std::vector<QWidget*> rwy_shelf_rows_;
   QWidget* rwy_tab_ = nullptr;
   QScrollArea* rwy_scroll_ = nullptr;
-  QWidget* my_info_header_ = nullptr;
+  // The parts of the mio page: each is a page of the list at the left.
+  struct RwyPart {
+    QString name;
+    QString note;
+    int first = 0;  // place in rwy_page_layout_
+  };
+  std::vector<RwyPart> rwy_parts_;
+  int rwy_my_info_part_ = 0;
+  mio::Nav* nav_ = nullptr;
+  std::vector<QWidget*> old_tabs_;
+  QLabel* page_title_ = nullptr;
+  QLabel* page_note_ = nullptr;
   QCheckBox* rwy_app_learning_ = nullptr;
   QCheckBox* rwy_english_ = nullptr;
   QCheckBox* rwy_learn_notice_ = nullptr;
@@ -223,6 +240,8 @@ class ConfigDialog : public QDialog, private Ui::ConfigDialog {
   bool initial_ime_hot_key_disabled_;
   bool initial_startup_enabled_;
   bool suppress_apply_button_update_;
+  // 自分の情報 was edited and not saved yet.
+  bool my_info_changed_ = false;
   int initial_preedit_method_;
   bool initial_use_keyboard_to_change_preedit_method_;
   bool initial_use_mode_indicator_;

@@ -665,7 +665,7 @@ QWidget* MonthlyRecapDialog::BuildEmpty() {
                                   : QStringLiteral("まとめは、まだありません"),
                               "title", page));
   column->addWidget(MakeLabel(
-      off ? QStringLiteral("設定の「mio」タブで「月末まとめを作る」をオンに"
+      off ? QStringLiteral("設定の「月末まとめ」で「月末まとめを作る」をオンに"
                            "すると、打った文字の数や、よく使った言葉を"
                            "まとめます。")
           : QStringLiteral("文字を入力すると、打った数や、よく使った言葉が"

@@ -39,6 +39,8 @@ struct Theme {
   QColor faint;        // text of what cannot be used now
   QColor control;      // outline of a switch that is off (3:1 or more)
   QColor hover;        // under the pointer
+  QColor nav;          // the chosen page in the list at the left
+  QColor nav_hover;
   QColor accent;       // blue text and marks
   QColor accent_fill;  // blue ground under white text
   QColor accent_soft;  // pale blue ground
@@ -57,6 +59,10 @@ QString WindowStyle();
 // Runs |restyle| now and again whenever Windows switches between the light and
 // the dark theme while |window| is open.
 void FollowTheme(QWidget* window, std::function<void()> restyle);
+// Check boxes, radio buttons, drop-down lists and the arrows of number fields
+// that were not made with mio_widgets.h, drawn to match them. For every one
+// inside |parent|.
+void UseControlStyle(QWidget* parent);
 enum class Kind { kPrimary, kPlain, kQuiet, kDanger };
 void SetKind(QPushButton* button, Kind kind);
 // Rich text with colors of the theme in it, written @sub and @danger. It

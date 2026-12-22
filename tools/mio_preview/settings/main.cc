@@ -15,7 +15,6 @@
 #include <QScrollBar>
 #include <QSpinBox>
 #include <QStyleFactory>
-#include <QTabWidget>
 #include <QTimer>
 #include <QTranslator>
 #include <google/protobuf/text_format.h>
@@ -88,12 +87,22 @@ int main(int argc, char** argv) {
   QTranslator ja;
   if (ja.load(QStringLiteral(MIO_SRC "/gui/config_dialog/config_dialog_ja.qm"))) app.installTranslator(&ja);
   mozc::gui::ConfigDialog d;
-  auto* tabs = d.findChild<QTabWidget*>("configDialogTabWidget");
+  // What only the Windows version shows and hides.
+  for (const char* w : {"launchAdministrationDialogButton", "administrationLabel", "dictionaryPreloadingAndUACLabel", "IMEHotKeyDisabledCheckBox"}) d.findChild<QWidget*>(w)->show();
+  d.findChild<QWidget*>("launchAdministrationDialogButton")->setEnabled(true);
+  for (const char* w : {"miscStartupWidget", "miscLoggingWidget"}) d.findChild<QWidget*>(w)->hide();
   auto* area = d.findChild<QScrollArea*>("sakiyomiScrollArea");
-  tabs->setCurrentWidget(area->parentWidget());
-  if (size.isValid()) d.resize(size);
+  auto* nav = d.findChild<QWidget*>("nav");
+  d.resize(size.isValid() ? size : QSize(920, 680));  // the size on a usual screen
   d.show();
-  if (show) return app.exec();
+  if (const char* page = getenv("MIO_PAGE")) nav->findChildren<QAbstractButton*>()[atoi(page) - 1]->click();
+  // Prints what gets the focus, for walking through with Tab.
+  if (getenv("MIO_FOCUS")) QObject::connect(&app, &QApplication::focusChanged, [](QWidget*, QWidget* w) {
+    if (w == nullptr) return;
+    std::fprintf(stderr, "focus: %s %s [%s]\n", w->metaObject()->className(), qPrintable(w->objectName()), qPrintable(w->accessibleName()));
+  });
+  // The stand-ins leave some of the clean-up at the end out: go without it.
+  if (show) _exit(app.exec());
   if (save) {
     QPushButton* apply = d.findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Apply);
     const auto lines = [] {
@@ -122,17 +131,28 @@ int main(int argc, char** argv) {
   }
   const QString sfx = dark ? "-dark" : "";
   QTimer::singleShot(200, [&] {
-    d.grab().save(out + "/settings" + sfx + ".png");
-    // The whole page in one picture, closed and with every part open.
-    const auto page = [&](const QString& name) {
-      for (int k = 0; k < 6; ++k) QApplication::processEvents();
-      area->widget()->grab().save(out + "/" + name + sfx + ".png");
-    };
-    page("settings-page");
+    const auto settle = [] { for (int k = 0; k < 6; ++k) QApplication::processEvents(); };
+    // Every page as the window shows it, then the pages of mio in full length
+    // with everything open.
+    int n = 0;
+    const auto items = nav->findChildren<QAbstractButton*>();
+    for (auto* item : items) {
+      item->click();
+      settle();
+      d.grab().save(QString("%1/settings-%2%3.png").arg(out).arg(++n, 2, 10, QChar('0')).arg(sfx));
+    }
     for (auto* b : area->widget()->findChildren<QAbstractButton*>()) if (dynamic_cast<mozc::gui::mio::Chevron*>(b)) b->click();
-    page("settings-open");
-    for (auto* b : area->widget()->findChildren<QCheckBox*>()) if (b->accessibleName() == QStringLiteral("入力を助ける機能") || b->accessibleName() == QStringLiteral("コピー棚を使う")) b->click();
-    page("settings-stopped");
+    n = 0;
+    for (auto* item : items) {
+      item->click();
+      settle();
+      ++n;
+      for (auto* a : d.findChildren<QScrollArea*>()) {
+        if (!a->isVisible() || a->widget() == nullptr || a->widget()->height() <= a->viewport()->height()) continue;
+        a->widget()->grab().save(QString("%1/full-%2%3.png").arg(out).arg(n, 2, 10, QChar('0')).arg(sfx));
+        break;
+      }
+    }
     app.quit();
   });
   app.exec();

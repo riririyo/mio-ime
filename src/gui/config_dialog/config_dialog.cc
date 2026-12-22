@@ -189,6 +189,9 @@ QAbstractScrollArea *FindAncestorScrollArea(QWidget *widget) {
        parent = parent->parentWidget()) {
     if (QAbstractScrollArea *scroll_area =
             qobject_cast<QAbstractScrollArea *>(parent)) {
+      // One that shows everything has nothing to scroll: on to the page.
+      const QScrollBar *bar = scroll_area->verticalScrollBar();
+      if (bar->maximum() <= bar->minimum()) continue;
       return scroll_area;
     }
   }
@@ -435,11 +438,11 @@ ConfigDialog::ConfigDialog()
   setWindowTitle(tr("%1 Preferences").arg(GuiUtil::ProductName()));
 #endif  // __APPLE__
 
-#if defined(__linux__)
+#if !defined(_WIN32) && !defined(__APPLE__)
   miscDefaultIMEWidget->setVisible(false);
   miscAdministrationWidget->setVisible(false);
   miscStartupWidget->setVisible(false);
-#endif  // __linux__
+#endif  // !defined(_WIN32) && !defined(__APPLE__)
 
 #ifdef NDEBUG
   // disable logging options
@@ -648,6 +651,13 @@ ConfigDialog::ConfigDialog()
   {
     auto* word_register_button =
         new QPushButton(QStringLiteral("単語登録…"), userDictionaryGroup);
+    gridLayout_6->addWidget(
+        new QLabel(QStringLiteral("登録した単語の一覧と編集"),
+                   userDictionaryGroup),
+        0, 0);
+    gridLayout_6->addWidget(new QLabel(QStringLiteral("新しい単語の登録"),
+                                       userDictionaryGroup),
+                            1, 0);
     word_register_button->setMinimumWidth(150);
     word_register_button->setSizePolicy(QSizePolicy::Maximum,
                                         QSizePolicy::Fixed);
@@ -703,13 +713,18 @@ ConfigDialog::ConfigDialog()
   auto* rwy_page = new QWidget(configDialogTabWidget);
   rwy_page->setObjectName(QStringLiteral("page"));
   auto* rwy_page_layout = new QVBoxLayout(rwy_page);
-  rwy_page_layout->setContentsMargins(16, 16, 16, 20);
+  rwy_page_layout->setContentsMargins(0, 0, 12, 24);
   rwy_page_layout->setSpacing(6);
   const auto add_heading = [rwy_page, rwy_page_layout](const QString& name,
                                                        const QString& note) {
     QWidget* heading = mio::MakeHeading(name, note, rwy_page);
     rwy_page_layout->addWidget(heading);
     return heading;
+  };
+  // Everything added from here on is one page of the list at the left.
+  const auto start_page = [this, rwy_page_layout](const QString& name,
+                                                  const QString& note) {
+    rwy_parts_.push_back({name, note, rwy_page_layout->count()});
   };
   const auto add_card = [rwy_page, rwy_page_layout]() {
     auto* card = new mio::Card(rwy_page);
@@ -733,15 +748,13 @@ ConfigDialog::ConfigDialog()
   // run_with_you_continuation: the server gates every listed feature with it;
   // each item keeps its own setting, so switching this on again brings back
   // what was on. The rows it stops are grayed out (UpdateRunWithYouDependents).
-  QWidget* input_heading = nullptr;
+  start_page(QStringLiteral("入力"), QString());
   {
     mio::Card* card = add_card();
-    input_heading = card;
     add_switch(
         card, QStringLiteral("<b>入力を助ける機能</b>"),
-        QStringLiteral("オフにすると「続きの言葉」から「数字」までが止まり、"
-                       "<b>通常の変換だけ</b>になります。"
-                       "1つずつの設定は残ります。"),
+        QStringLiteral("オフの間は「続きの言葉」から「数字」までが止まり、"
+                       "<b>通常の変換だけ</b>になります。設定は残ります。"),
         &rwy_master_);
     rwy_master_->setAccessibleName(QStringLiteral("入力を助ける機能"));
   }
@@ -767,8 +780,7 @@ ConfigDialog::ConfigDialog()
     rwy_dependents_.push_back(add_switch(
         card, QStringLiteral("続きをグレーの文字で出す"),
         QStringLiteral("スペースで変換したあと、続きそうな言葉をグレーで"
-                       "表示します。不要なときは、そのまま次を入力すると"
-                       "消えます。"),
+                       "表示します。そのまま次を入力すると消えます。"),
         &rwy_inline_));
     rwy_inline_accept_ = new mio::Select(card);
     rwy_inline_accept_->addItem(QStringLiteral("Enter"));
@@ -922,8 +934,7 @@ ConfigDialog::ConfigDialog()
   // what was just copied (text, files, pictures). Cards are in RAM only. The
   // shelf process (mozc_broker.exe --mode=copy_shelf) is told when this
   // changes. Not stopped by the switch at the top.
-  QWidget* shelf_heading =
-      add_heading(QStringLiteral("コピー棚"), QString());
+  start_page(QStringLiteral("コピー棚"), QString());
   {
     mio::Card* card = add_card();
     add_switch(
@@ -979,8 +990,7 @@ ConfigDialog::ConfigDialog()
   }
 
   // Monthly recap (月末まとめ): only counts are kept, on this PC.
-  QWidget* recap_heading =
-      add_heading(QStringLiteral("月末まとめ"), QString());
+  start_page(QStringLiteral("月末まとめ"), QString());
   {
     mio::Card* card = add_card();
     add_switch(
@@ -1010,8 +1020,7 @@ ConfigDialog::ConfigDialog()
   // モジレコ: what was typed and deleted (typing_history_dialog.h). Off by
   // default; the server writes its file only while this is on and deletes
   // it when it is turned off.
-  QWidget* history_heading =
-      add_heading(QStringLiteral("モジレコ"), QString());
+  start_page(QStringLiteral("モジレコ"), QString());
   {
     mio::Card* card = add_card();
     add_switch(
@@ -1056,7 +1065,8 @@ ConfigDialog::ConfigDialog()
   }
 
   // My information (the language bar item "自分の情報" scrolls here).
-  my_info_header_ = add_heading(
+  rwy_my_info_part_ = static_cast<int>(rwy_parts_.size());
+  start_page(
       QStringLiteral("自分の情報"),
       QStringLiteral("読みを入力すると、内容が候補に出ます。<b>内容を入れた行"
                      "だけ</b>を使います。端末内に保存します。空の行には、"
@@ -1075,6 +1085,18 @@ ConfigDialog::ConfigDialog()
     my_info_table_->verticalHeader()->setDefaultSectionSize(36);
     my_info_table_->setShowGrid(true);
     my_info_table_->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    // One click on a cell is enough to write in it. Tab goes on to the next
+    // control; Enter goes down to the next row (see eventFilter).
+    my_info_table_->setProperty("form", true);
+    my_info_table_->setSelectionMode(QAbstractItemView::SingleSelection);
+    my_info_table_->setTabKeyNavigation(false);
+    my_info_table_->setAccessibleName(QStringLiteral("自分の情報"));
+    my_info_table_->installEventFilter(this);
+    QObject::connect(my_info_table_, &QTableWidget::cellClicked, this,
+                     [this](int row, int column) {
+                       my_info_table_->editItem(
+                           my_info_table_->item(row, column));
+                     });
     auto* frame = new QFrame(rwy_page);
     frame->setObjectName(QStringLiteral("card"));
     auto* frame_layout = new QVBoxLayout(frame);
@@ -1108,8 +1130,7 @@ ConfigDialog::ConfigDialog()
   // window (mozc_tool --mode=update_check); this button only shows whether
   // that window is still working, from the mutexes it holds
   // (base/sakiyomi_process_names.h). The timer runs only while it works.
-  QWidget* about_heading =
-      add_heading(QStringLiteral("mio について"), QString());
+  start_page(QStringLiteral("mio について"), QString());
   {
     mio::Card* card = add_card();
     auto* update_button = make_button(QStringLiteral("更新を確認"));
@@ -1183,7 +1204,7 @@ ConfigDialog::ConfigDialog()
                   QStringLiteral("使い方"),
                   QStringLiteral("コピー棚・月末まとめ・モジレコは、右下の"
                                  "「あ」の右クリックからも開けます。辞書ツールと"
-                                 "単語登録は「辞書」タブにあります。"),
+                                 "単語登録は「辞書」のページにあります。"),
                   help_button, card))
         ->Add(welcome_button);
     QObject::connect(welcome_button, &QPushButton::clicked, this, []() {
@@ -1219,30 +1240,20 @@ ConfigDialog::ConfigDialog()
   rwy_page_layout->addStretch(1);
 
   {
+    rwy_page_ = rwy_page;
+    rwy_page_layout_ = rwy_page_layout;
     auto* rwy_scroll = new QScrollArea(configDialogTabWidget);
     rwy_scroll->setObjectName(QStringLiteral("sakiyomiScrollArea"));
     rwy_scroll->setWidgetResizable(true);
     rwy_scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     rwy_scroll->setWidget(rwy_page);
     rwy_scroll->setFrameShape(QFrame::NoFrame);
-    // The page is long: its parts are listed above it.
-    auto* tab = new QWidget(configDialogTabWidget);
-    auto* tab_layout = new QVBoxLayout(tab);
-    tab_layout->setContentsMargins(0, 0, 0, 0);
-    tab_layout->setSpacing(0);
-    auto* contents = new mio::Contents(rwy_scroll, tab);
-    contents->Add(QStringLiteral("入力"), input_heading);
-    contents->Add(QStringLiteral("コピー棚"), shelf_heading);
-    contents->Add(QStringLiteral("月末まとめ"), recap_heading);
-    contents->Add(QStringLiteral("モジレコ"), history_heading);
-    contents->Add(QStringLiteral("自分の情報"), my_info_header_);
-    contents->Add(QStringLiteral("mio について"), about_heading);
-    tab_layout->addWidget(contents);
-    tab_layout->addWidget(rwy_scroll, 1);
-    // The look of this page only; the other tabs keep the look of Windows.
-    mio::FollowTheme(tab, [tab]() {
-      tab->setStyleSheet(mio::WindowStyle());
-    });
+    configDialogTabWidget->addTab(rwy_scroll, QStringLiteral("mio"));
+    rwy_tab_ = rwy_scroll;
+    rwy_scroll_ = rwy_scroll;
+  }
+  BuildShell();
+  {
     // Now that the text sizes are known.
     my_info_table_->ensurePolished();
     my_info_table_->resizeColumnsToContents();
@@ -1251,12 +1262,7 @@ ConfigDialog::ConfigDialog()
     my_info_table_->setFixedHeight(
         my_info_table_->horizontalHeader()->sizeHint().height() +
         my_info_table_->verticalHeader()->length() + 2);
-    configDialogTabWidget->addTab(tab, QStringLiteral("mio"));
-    rwy_tab_ = tab;
-    rwy_scroll_ = rwy_scroll;
   }
-  rwy_page_ = rwy_page;
-  rwy_page_layout_ = rwy_page_layout;
 
   const auto rwy_changed = [this]() { EnableApplyButton(); };
   for (QCheckBox* box :
@@ -1293,7 +1299,10 @@ ConfigDialog::ConfigDialog()
   QObject::connect(rwy_copy_size_, QOverload<int>::of(&QSpinBox::valueChanged),
                    this, [rwy_changed](int) { rwy_changed(); });
   QObject::connect(my_info_table_, &QTableWidget::itemChanged, this,
-                   [rwy_changed](QTableWidgetItem*) { rwy_changed(); });
+                   [this, rwy_changed](QTableWidgetItem*) {
+                     my_info_changed_ = true;  // Kept in a file of its own.
+                     rwy_changed();
+                   });
   // "mozc_tool --mode=config_dialog --config_tab=run_with_you" opens this
   // tab; "--config_tab=my_info" (language bar item "自分の情報") also scrolls
   // to the table.
@@ -1303,7 +1312,7 @@ ConfigDialog::ConfigDialog()
       QTimer::singleShot(0, this, [this]() { ShowMyInfoField(); });
     } else if (!wanted_tab.isEmpty()) {
       QTimer::singleShot(0, this, [this]() {
-        configDialogTabWidget->setCurrentWidget(rwy_tab_);
+        nav_->Select(0);
       });
     }
   }
@@ -1576,18 +1585,17 @@ ConfigDialog::ConfigDialog()
                             inputAppearanceScrollAreaWidgetContents,
                             inputAppearanceContentLayout);
 #endif  // _WIN32 || __APPLE__
-#if defined(__linux__)
-  // The .ui file uses a compact cross-platform default. Linux has a larger
-  // interactive appearance editor: give it a useful initial viewport while
-  // retaining native fonts, DPI scaling, resizability and the visible footer.
+  // Wide enough for the list and the cards, but never larger than the screen.
+  setMinimumSize(860, 420);
+  QSize size(920, 680);
   if (const QScreen* screen = QGuiApplication::primaryScreen()) {
     const QRect available = screen->availableGeometry();
-    resize(std::min(690, std::max(480, available.width() - 48)),
-           std::min(670, std::max(420, available.height() - 72)));
-  } else {
-    resize(690, 670);
+    size = QSize(std::min(size.width(), available.width() - 48),
+                 std::min(size.height(), available.height() - 72));
   }
-#endif  // __linux__
+  resize(size.expandedTo(minimumSize()));
+  setWindowTitle(QStringLiteral("%1 の設定").arg(GuiUtil::ProductName()));
+  nav_->FocusPage();
   RecordCurrentStateAsApplied();
   suppress_apply_button_update_ = false;
   EnableApplyButton();
@@ -1705,6 +1713,7 @@ bool ConfigDialog::Update() {
 
   if (!CheckMyInfoReadings()) return false;
   SaveRunWithYouFiles();
+  my_info_changed_ = false;
   config::Config config;
   ConvertToProto(&config);
   if (config.enable_external_dictionary() &&
@@ -2962,7 +2971,7 @@ void ShowZenzFeedbackManagementDialog(QWidget* parent,
                              "強い選択履歴として扱います。\n\n"
                              "そのため、この画面でフィードバック学習データを削除しても、"
                              "通常の変換履歴にすでに反映された内容は削除されません。"
-                             "通常の変換履歴を消したい場合は、設定画面の辞書タブ内にある"
+                             "通常の変換履歴を消したい場合は、設定画面の「辞書」のページにある"
                              "学習履歴のクリアを使用してください。"));
                    });
 
@@ -3879,7 +3888,7 @@ void ConfigDialog::InitializeWindowsImeIconStyleControls() {
   body->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
 
   QGridLayout* body_layout = new QGridLayout(body);
-  body_layout->setContentsMargins(24, 9, 24, 9);
+  body_layout->setContentsMargins(0, 0, 0, 0);
 
   QLabel* label = new QLabel(TrConfigDialog("IME icon style"), body);
   label->setObjectName(QStringLiteral("windowsImeIconStyleLabel"));
@@ -3919,7 +3928,7 @@ void ConfigDialog::InitializeWindowsImeIconStyleControls() {
       group);
   note->setObjectName(QStringLiteral("windowsImeIconStyleNote"));
   note->setWordWrap(true);
-  note->setContentsMargins(24, 0, 24, 9);
+  note->setProperty("role", "sub");
   group_layout->addWidget(note);
 
   const int insert_index = verticalLayout->indexOf(miscAdministrationWidget);
@@ -10280,15 +10289,166 @@ void ConfigDialog::UpdateRunWithYouDependents() {
   }
 }
 
+// The window: pages listed at the left, the chosen one at the right under its
+// name, the buttons below. The pages are the tabs of the old settings (kept
+// in the same tab widget, without its row of tabs) and the parts of the mio
+// page, which come first.
+void ConfigDialog::BuildShell() {
+  auto* shell = new QWidget;
+  shell->setObjectName(QStringLiteral("page"));
+  shell->setAttribute(Qt::WA_StyledBackground, true);
+  shell->setLayout(layout());
+  auto* whole = new QVBoxLayout(this);
+  whole->setContentsMargins(0, 0, 0, 0);
+  whole->addWidget(shell);
+
+  configDialogTabLayout->removeWidget(configDialogTabWidget);
+  configDialogTabLayout->setContentsMargins(0, 0, 0, 0);
+  auto* body = new QHBoxLayout();
+  body->setContentsMargins(0, 0, 0, 0);
+  body->setSpacing(0);
+  configDialogTabLayout->addLayout(body);
+  auto* side = new QWidget(shell);
+  side->setFixedWidth(176);
+  auto* side_layout = new QVBoxLayout(side);
+  side_layout->setContentsMargins(8, 14, 0, 0);
+  // It scrolls only where the window is lower than the list.
+  auto* list = new QScrollArea(side);
+  list->setFrameShape(QFrame::NoFrame);
+  list->setFocusPolicy(Qt::NoFocus);
+  list->setWidgetResizable(true);
+  list->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+  nav_ = new mio::Nav(list);
+  nav_->setObjectName(QStringLiteral("nav"));
+  nav_->setContentsMargins(0, 0, 8, 8);
+  list->setWidget(nav_);
+  side_layout->addWidget(list);
+  body->addWidget(side);
+  auto* content = new QVBoxLayout();
+  content->setContentsMargins(16, 18, 0, 0);
+  content->setSpacing(0);
+  body->addLayout(content, 1);
+  page_title_ = new QLabel(shell);
+  page_title_->setProperty("role", "title");
+  content->addWidget(page_title_);
+  page_note_ = new QLabel(shell);
+  page_note_->setProperty("role", "sub");
+  page_note_->setTextFormat(Qt::RichText);
+  page_note_->setWordWrap(true);
+  page_note_->setContentsMargins(0, 4, 24, 0);
+  content->addWidget(page_note_);
+  content->addSpacing(12);
+  content->addWidget(configDialogTabWidget, 1);
+  configDialogTabWidget->tabBar()->hide();
+  // It would pass the focus on to its hidden bar, and Tab would stop there.
+  configDialogTabWidget->setFocusProxy(nullptr);
+  configDialogTabWidget->setFocusPolicy(Qt::NoFocus);
+  configDialogTabWidget->setDocumentMode(true);
+
+  auto* line = new QFrame(shell);
+  line->setObjectName(QStringLiteral("hair"));
+  line->setFixedHeight(1);
+  configDialogTabLayout->addWidget(line);
+  centralLayout->setContentsMargins(0, 0, 0, 0);
+  centralLayout->setSpacing(0);
+  footerLayout->setContentsMargins(24, 12, 24, 12);
+  mio::SetKind(resetToDefaultsButton, mio::Kind::kQuiet);
+  for (QAbstractButton* button : configDialogButtonBox->buttons()) {
+    button->setIcon(QIcon());
+    button->setMinimumWidth(96);
+    const bool ok = button == configDialogButtonBox->button(QDialogButtonBox::Ok);
+    mio::SetKind(static_cast<QPushButton*>(button),
+                 ok ? mio::Kind::kPrimary : mio::Kind::kPlain);
+  }
+
+  for (const RwyPart& part : rwy_parts_) nav_->Add(part.name);
+  nav_->AddGroup(QStringLiteral("基本の設定"));
+  for (int i = 0; i < configDialogTabWidget->count(); ++i) {
+    QWidget* tab = configDialogTabWidget->widget(i);
+    if (tab == rwy_tab_) continue;
+    old_tabs_.push_back(tab);
+    nav_->Add(configDialogTabWidget->tabText(i));
+    mio::DressPage(tab);
+    // The name of the page is above it already.
+    for (QLabel* word : tab->findChildren<QLabel*>()) {
+      if (word->property("role").toString() == QStringLiteral("heading") &&
+          word->text() == configDialogTabWidget->tabText(i)) {
+        word->hide();
+      }
+    }
+    for (QScrollArea* area : tab->findChildren<QScrollArea*>(
+             QString(), Qt::FindDirectChildrenOnly)) {
+      if (area->widget() == nullptr) continue;
+      mio::SteadyScrollBar(area);
+      // From the top down, not spread over the height of the window.
+      if (auto* rows = qobject_cast<QVBoxLayout*>(area->widget()->layout())) {
+        rows->setContentsMargins(0, 0, 12, 24);
+        rows->setSpacing(0);
+        rows->addStretch(1);
+      }
+      // One scroll bar for the page: the colors of the candidate window had
+      // one of their own, and the wheel stopped there. What they look like
+      // stays in sight instead.
+      for (QScrollArea* inner : area->widget()->findChildren<QScrollArea*>()) {
+        if (inner->widget() == nullptr ||
+            !inner->objectName().endsWith(QStringLiteral("Scroll"))) {
+          continue;
+        }
+        mio::ShowWhole(inner);
+        QWidget* example = inner->parentWidget()->findChild<QWidget*>(
+            QString(inner->objectName()).replace(QStringLiteral("Scroll"),
+                                                 QStringLiteral("Preview")),
+            Qt::FindDirectChildrenOnly);
+        if (example != nullptr) mio::KeepInSight(example, area);
+        // The three pages share the height of the tallest.
+        if (auto* rows = qobject_cast<QVBoxLayout*>(
+                inner->parentWidget()->layout())) {
+          rows->addStretch(1);
+        }
+      }
+    }
+  }
+  mio::SteadyScrollBar(rwy_scroll_);
+  nav_->on_select = [this](int page) { ShowPage(page); };
+  mio::FollowTheme(shell, [shell]() {
+    shell->setStyleSheet(mio::WindowStyle());
+  });
+  nav_->Select(0);
+}
+
+void ConfigDialog::ShowPage(int page) {
+  const int parts = static_cast<int>(rwy_parts_.size());
+  if (page >= parts) {
+    QWidget* tab = old_tabs_[page - parts];
+    page_title_->setText(
+        configDialogTabWidget->tabText(configDialogTabWidget->indexOf(tab)));
+    page_note_->hide();
+    configDialogTabWidget->setCurrentWidget(tab);
+    return;
+  }
+  const RwyPart& part = rwy_parts_[page];
+  page_title_->setText(part.name);
+  page_note_->setText(part.note);
+  page_note_->setVisible(!part.note.isEmpty());
+  const int end = page + 1 < parts ? rwy_parts_[page + 1].first
+                                   : rwy_page_layout_->count();
+  rwy_page_->setUpdatesEnabled(false);
+  for (int i = 0; i < rwy_page_layout_->count(); ++i) {
+    if (QWidget* w = rwy_page_layout_->itemAt(i)->widget()) {
+      w->setVisible(i >= part.first && i < end);
+    }
+  }
+  rwy_page_->setUpdatesEnabled(true);
+  configDialogTabWidget->setCurrentWidget(rwy_tab_);
+  rwy_scroll_->verticalScrollBar()->setValue(0);
+}
+
 void ConfigDialog::ShowMyInfoField() {
   if (rwy_scroll_ == nullptr || my_info_table_ == nullptr) return;
   if (isMinimized()) showNormal();
-  configDialogTabWidget->setCurrentWidget(rwy_tab_);
+  nav_->Select(rwy_my_info_part_);
   // After the tab is laid out: the heading of the table at the top.
   QTimer::singleShot(30, this, [this]() {
-    if (rwy_page_ == nullptr || my_info_header_ == nullptr) return;
-    const int y = my_info_header_->mapTo(rwy_page_, QPoint(0, 0)).y();
-    rwy_scroll_->verticalScrollBar()->setValue(std::max(0, y - 4));
     my_info_table_->setFocus(Qt::OtherFocusReason);
     // The first empty value (氏名 when nothing is filled in yet).
     int row = 0;
@@ -10635,6 +10795,8 @@ void ConfigDialog::SaveRunWithYouFiles() const {
 }
 
 bool ConfigDialog::IsModified() const {
+  if (my_info_changed_) return true;
+
   config::Config current_config;
   ConvertToProto(&current_config);
 
@@ -10674,6 +10836,24 @@ void ConfigDialog::EnableApplyButton() {
 
 // Catch MouseButtonRelease event to toggle the CheckBoxes
 bool ConfigDialog::eventFilter(QObject *obj, QEvent *event) {
+  if (my_info_table_ != nullptr && obj == my_info_table_) {
+    if (event->type() == QEvent::FocusIn &&
+        my_info_table_->currentItem() == nullptr) {
+      my_info_table_->setCurrentCell(0, 2);
+    }
+    if (event->type() == QEvent::KeyPress) {
+      const int key = static_cast<QKeyEvent*>(event)->key();
+      if (key == Qt::Key_Return || key == Qt::Key_Enter) {
+        // Not OK, which would close the window in the middle of the table.
+        const int row = my_info_table_->currentRow() + 1;
+        if (row < my_info_table_->rowCount()) {
+          my_info_table_->setCurrentCell(row,
+                                         my_info_table_->currentColumn());
+        }
+        return true;
+      }
+    }
+  }
   if (event->type() == QEvent::Wheel) {
     QWidget *widget = qobject_cast<QWidget *>(obj);
     if (widget != nullptr && isAncestorOf(widget) &&

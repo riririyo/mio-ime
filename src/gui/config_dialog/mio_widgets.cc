@@ -7,6 +7,7 @@
 #include <QEnterEvent>
 #include <QFontMetrics>
 #include <QHBoxLayout>
+#include <QKeyEvent>
 #include <QMessageBox>
 #include <QMouseEvent>
 #include <QPainter>
@@ -17,6 +18,8 @@
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QStyle>
+#include <QTabBar>
+#include <QTabWidget>
 #include <QTimer>
 #include <algorithm>
 #include <cmath>
@@ -214,6 +217,7 @@ QWidget* MakeStepper(QSpinBox* box, QWidget* parent) {
   auto* row = new QHBoxLayout(holder);
   row->setContentsMargins(0, 0, 0, 0);
   row->setSpacing(4);
+  box->setProperty("step", true);
   box->setButtonSymbols(QAbstractSpinBox::NoButtons);
   box->setAlignment(Qt::AlignCenter);
   box->setFixedSize(52, kControlHeight);
@@ -416,84 +420,266 @@ void Card::SetOpen(bool open) {
   if (chevron_ != nullptr) chevron_->setChecked(open);
 }
 
-// ---- Contents ----
+// ---- Nav ----
 
-Contents::Contents(QScrollArea* area, QWidget* parent)
-    : QWidget(parent), area_(area) {
-  auto* row = new QHBoxLayout(this);
-  row->setContentsMargins(12, 6, 12, 6);
-  row->setSpacing(2);
-  row->addStretch(1);
-  glide_ = new Tween(this, 220, [this](double value) {
-    to_ = static_cast<int>(std::lround(value));
-    area_->verticalScrollBar()->setValue(to_);
-  });
-  QObject::connect(area_->verticalScrollBar(), &QScrollBar::valueChanged, this,
-                   [this](int value) {
-                     // The person scrolls: that goes first.
-                     if (!glide_->running() || value != to_) {
-                       glide_->Stop();
-                       pressed_ = -1;
-                     }
-                     Mark();
-                   });
-}
+class Nav::Item : public QAbstractButton {
+ public:
+  Item(const QString& name, QWidget* parent) : QAbstractButton(parent) {
+    setText(name);
+    setAccessibleName(name);
+    setCheckable(true);
+    setCursor(Qt::PointingHandCursor);
+    setFixedHeight(34);
+    setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+  }
+  QSize sizeHint() const override {
+    return QSize(QFontMetrics(font()).horizontalAdvance(text()) + 28, 34);
+  }
 
-void Contents::Add(const QString& name, QWidget* heading) {
-  auto* word = new QPushButton(name, this);
-  word->setProperty("kind", "tab");
-  word->setCheckable(true);
-  PressWithEnter(word);
-  word->setCursor(Qt::PointingHandCursor);
-  auto* row = static_cast<QHBoxLayout*>(layout());
-  row->insertWidget(row->count() - 1, word);
-  const int index = static_cast<int>(parts_.size());
-  parts_.push_back({word, heading});
-  QObject::connect(word, &QPushButton::clicked, this, [this, index]() {
-    QScrollBar* bar = area_->verticalScrollBar();
-    const int y = parts_[index].second->mapTo(area_->widget(), QPoint()).y();
-    // The first part starts at the very top.
-    const int to = std::clamp(index == 0 ? 0 : y + 8, 0, bar->maximum());
-    glide_->Stop();
-    pressed_ = index;
-    Mark();
-    if (!AnimationsWanted() || to == bar->value()) {
-      bar->setValue(to);
-      pressed_ = index;
-      Mark();
+ protected:
+  void keyPressEvent(QKeyEvent* event) override {
+    // Up and Down are for the list (Nav::keyPressEvent).
+    if (event->key() == Qt::Key_Up || event->key() == Qt::Key_Down) {
+      event->ignore();
       return;
     }
-    glide_->Start(bar->value(), to);
-  });
-  Mark();
+    QAbstractButton::keyPressEvent(event);
+  }
+  void paintEvent(QPaintEvent*) override {
+    const Theme& t = CurrentTheme();
+    QPainter p(this);
+    p.setRenderHint(QPainter::Antialiasing, true);
+    const QRectF box = QRectF(rect()).adjusted(0, 1, 0, -1);
+    if (isChecked() || underMouse()) {
+      p.setPen(Qt::NoPen);
+      p.setBrush(isChecked() ? t.nav : t.nav_hover);
+      p.drawRoundedRect(box, 5, 5);
+    }
+    if (isChecked()) {
+      p.setPen(Qt::NoPen);
+      p.setBrush(t.accent);
+      p.drawRoundedRect(QRectF(0, height() / 2.0 - 8, 3, 16), 1.5, 1.5);
+    }
+    if (ShowFocus(this)) {
+      p.setPen(QPen(t.accent, 1.5));
+      p.setBrush(Qt::NoBrush);
+      p.drawRoundedRect(box.adjusted(1, 1, -1, -1), 5, 5);
+    }
+    QFont f = font();
+    if (isChecked()) f.setWeight(QFont::DemiBold);
+    p.setFont(f);
+    p.setPen(t.ink);
+    p.drawText(rect().adjusted(14, 0, -6, 0), Qt::AlignLeft | Qt::AlignVCenter,
+               text());
+  }
+};
+
+Nav::Nav(QWidget* parent) : QWidget(parent) {
+  auto* column = new QVBoxLayout(this);
+  column->setContentsMargins(0, 0, 0, 0);
+  column->setSpacing(1);
+  column->addStretch(1);
 }
 
-void Contents::Mark() {
-  int now = pressed_;
-  if (now < 0) {
-    now = 0;
-    const int top = area_->verticalScrollBar()->value();
-    for (size_t i = 0; i < parts_.size(); ++i) {
-      if (parts_[i].second->mapTo(area_->widget(), QPoint()).y() <= top + 60) {
-        now = static_cast<int>(i);
+void Nav::Add(const QString& name) {
+  auto* item = new Item(name, this);
+  const int page = static_cast<int>(items_.size());
+  items_.push_back(item);
+  auto* column = static_cast<QVBoxLayout*>(layout());
+  column->insertWidget(column->count() - 1, item);
+  QObject::connect(item, &QAbstractButton::clicked, this,
+                   [this, page]() { Select(page); });
+}
+
+void Nav::AddGroup(const QString& name) {
+  auto* label = new QLabel(name, this);
+  label->setProperty("role", "sub");
+  label->setContentsMargins(14, 16, 0, 5);
+  auto* column = static_cast<QVBoxLayout*>(layout());
+  column->insertWidget(column->count() - 1, label);
+}
+
+void Nav::Select(int page) {
+  if (page < 0 || page >= static_cast<int>(items_.size())) return;
+  for (size_t i = 0; i < items_.size(); ++i) {
+    items_[i]->setChecked(static_cast<int>(i) == page);
+    // Tab stops at the chosen page only, as in a list.
+    items_[i]->setFocusPolicy(static_cast<int>(i) == page ? Qt::StrongFocus
+                                                          : Qt::ClickFocus);
+  }
+  for (QWidget* w = parentWidget(); w != nullptr; w = w->parentWidget()) {
+    if (auto* area = qobject_cast<QScrollArea*>(w)) {
+      area->ensureWidgetVisible(items_[page], 0, 8);
+      break;
+    }
+  }
+  if (page == page_) return;
+  page_ = page;
+  if (on_select) on_select(page);
+}
+
+void Nav::FocusPage() {
+  if (page_ >= 0) items_[page_]->setFocus();
+}
+
+void Nav::keyPressEvent(QKeyEvent* event) {
+  const int step = event->key() == Qt::Key_Down  ? 1
+                   : event->key() == Qt::Key_Up ? -1
+                                                : 0;
+  const int to = page_ + step;
+  if (step == 0 || to < 0 || to >= static_cast<int>(items_.size())) {
+    QWidget::keyPressEvent(event);
+    return;
+  }
+  Select(to);
+  items_[to]->setFocus(Qt::TabFocusReason);
+}
+
+// ---- DressPage ----
+
+void DressPage(QWidget* page) {
+  std::vector<QWidget*> headers;
+  for (QFrame* line : page->findChildren<QFrame*>()) {
+    if (line->frameShape() != QFrame::HLine) continue;
+    line->hide();
+    QWidget* header = line->parentWidget();
+    for (QLabel* word : header->findChildren<QLabel*>(
+             QString(), Qt::FindDirectChildrenOnly)) {
+      word->setProperty("role", "heading");
+    }
+    // The line had pushed everything to the left.
+    if (auto* row = qobject_cast<QHBoxLayout*>(header->layout())) {
+      row->addStretch(1);
+    }
+    headers.push_back(header);
+  }
+  const auto is_header = [&headers](const QWidget* w) {
+    return w != nullptr &&
+           std::find(headers.begin(), headers.end(), w) != headers.end();
+  };
+  for (QWidget* header : headers) {
+    QWidget* around = header->parentWidget();
+    auto* rows = around != nullptr ? qobject_cast<QVBoxLayout*>(around->layout())
+                                   : nullptr;
+    const int at = rows != nullptr ? rows->indexOf(header) : -1;
+    if (header->layout() != nullptr) {
+      const int side = at >= 0 ? 2 : 0;
+      header->layout()->setContentsMargins(side, 16, side, 6);
+    }
+    // A heading inside a frame has no frame of its own.
+    if (at < 0) continue;
+    // Up to the next heading: one frame, or several things that get one.
+    std::vector<QLayoutItem*> parts;
+    for (int k = at + 1; k < rows->count(); ++k) {
+      QLayoutItem* item = rows->itemAt(k);
+      if (is_header(item->widget())) break;
+      if (item->spacerItem() == nullptr) parts.push_back(item);
+    }
+    QWidget* group = nullptr;
+    if (parts.size() == 1) {
+      group = parts[0]->widget();
+    } else if (parts.size() > 1) {
+      group = new QWidget(around);
+      auto* inner = new QVBoxLayout(group);
+      inner->setSpacing(8);
+      for (QLayoutItem* part : parts) {
+        if (QWidget* w = part->widget()) {
+          rows->removeWidget(w);
+          inner->addWidget(w);
+        } else if (QLayout* l = part->layout()) {
+          rows->removeItem(l);
+          l->setParent(nullptr);
+          inner->addLayout(l);
+        }
       }
+      rows->insertWidget(at + 1, group);
+      group->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
     }
-    // At the end of the page the last part counts, however short it is.
-    const QScrollBar* bar = area_->verticalScrollBar();
-    if (!parts_.empty() && bar->maximum() > 0 && top >= bar->maximum()) {
-      now = static_cast<int>(parts_.size()) - 1;
+    if (group == nullptr) continue;
+    group->setProperty("card", true);
+    group->setAttribute(Qt::WA_StyledBackground, true);
+    if (group->layout() != nullptr) {
+      group->layout()->setContentsMargins(16, 12, 16, 12);
     }
   }
-  for (size_t i = 0; i < parts_.size(); ++i) {
-    parts_[i].first->setChecked(static_cast<int>(i) == now);
+  for (QTabWidget* tabs : page->findChildren<QTabWidget*>()) {
+    tabs->setDocumentMode(true);
+    tabs->tabBar()->setDrawBase(false);
   }
+  for (QPushButton* button : page->findChildren<QPushButton*>()) {
+    const bool tiny = button->maximumWidth() < 60 || button->maximumHeight() < 28;
+    button->setProperty("kind", tiny ? "tiny" : "small");
+    button->setText(button->text().replace(QStringLiteral("..."),
+                                           QStringLiteral("…")));
+  }
+  UseControlStyle(page);
 }
 
-void Contents::paintEvent(QPaintEvent*) {
-  const Theme& t = CurrentTheme();
-  QPainter p(this);
-  p.fillRect(rect(), t.card);
-  p.fillRect(QRect(0, height() - 1, width(), 1), t.line);
+void SteadyScrollBar(QScrollArea* area) {
+  QScrollBar* bar = area->verticalScrollBar();
+  area->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOn);
+  // Tab goes to the controls inside, not to the area around them.
+  area->setFocusPolicy(Qt::NoFocus);
+  const auto mark = [bar]() {
+    const bool idle = bar->maximum() <= 0;
+    if (bar->property("idle").toBool() == idle) return;
+    bar->setProperty("idle", idle);
+    bar->style()->unpolish(bar);
+    bar->style()->polish(bar);
+  };
+  QObject::connect(bar, &QScrollBar::rangeChanged, bar,
+                   [mark](int, int) { mark(); });
+  mark();
+}
+
+namespace {
+// Repeats |change| when the widget it watches gets another size.
+class OnResize : public QObject {
+ public:
+  OnResize(QWidget* w, std::function<void()> change)
+      : QObject(w), change_(std::move(change)) {
+    w->installEventFilter(this);
+  }
+
+ protected:
+  bool eventFilter(QObject* o, QEvent* event) override {
+    if (event->type() == QEvent::Resize || event->type() == QEvent::Show ||
+        event->type() == QEvent::LayoutRequest) {
+      QTimer::singleShot(0, this, change_);
+    }
+    return QObject::eventFilter(o, event);
+  }
+
+ private:
+  std::function<void()> change_;
+};
+}  // namespace
+
+void ShowWhole(QScrollArea* area) {
+  area->setFocusPolicy(Qt::NoFocus);
+  area->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+  const auto fit = [area]() {
+    const int height = area->widget()->sizeHint().height();
+    if (area->height() != height) area->setFixedHeight(height);
+  };
+  fit();
+  new OnResize(area->widget(), fit);  // The style can change the sizes.
+}
+
+void KeepInSight(QWidget* w, QScrollArea* area) {
+  QWidget* around = w->parentWidget();
+  const auto place = [w, around, area]() {
+    if (!w->isVisible() || around->layout() == nullptr) return;
+    const int home = around->layout()->contentsMargins().top();
+    const int top =
+        around->mapFrom(area->viewport(), QPoint(0, 0)).y();
+    const int last = around->height() - w->height() - home;
+    w->move(w->x(), std::clamp(top, home, std::max(home, last)));
+    w->raise();
+  };
+  QObject::connect(area->verticalScrollBar(), &QScrollBar::valueChanged, w,
+                   [place](int) { place(); });
+  new OnResize(around, place);
 }
 
 // ---- Water ----
