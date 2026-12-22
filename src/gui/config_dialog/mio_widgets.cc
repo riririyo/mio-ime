@@ -12,11 +12,15 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QPen>
+#include <QPoint>
 #include <QPushButton>
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QStyle>
 #include <QVariant>
 #include <QVariantAnimation>
 #include <algorithm>
+#include <cstddef>
 
 #include "gui/config_dialog/mio_style.h"
 
@@ -277,6 +281,8 @@ Row::Row(const QString& name, const QString& note, QWidget* control,
   }
   if (auto* box = dynamic_cast<Switch*>(control)) {
     press_ = box;
+    // The switch itself, not its focus ring, ends where the buttons end.
+    all->setContentsMargins(kSide, 10, kSide - 3, 10);
   } else if (auto* chevron = dynamic_cast<Chevron*>(control)) {
     press_ = chevron;
   }
@@ -284,7 +290,8 @@ Row::Row(const QString& name, const QString& note, QWidget* control,
 }
 
 Row* Row::Indent() {
-  layout()->setContentsMargins(kSide + 20, 8, kSide, 8);
+  const int right = layout()->contentsMargins().right();
+  layout()->setContentsMargins(kSide + 20, 8, right, 8);
   setMinimumHeight(48);
   return this;
 }
@@ -361,6 +368,7 @@ Row* Card::Add(Row* row) {
     rows_->addWidget(line);
   }
   rows_->addWidget(row);
+  if (chevron_ != nullptr) row->Indent();
   return row;
 }
 
@@ -383,6 +391,84 @@ Card* Card::AddMore(const QString& name, const QString& note) {
 
 void Card::SetOpen(bool open) {
   if (chevron_ != nullptr) chevron_->setChecked(open);
+}
+
+// ---- Contents ----
+
+Contents::Contents(QScrollArea* area, QWidget* parent)
+    : QWidget(parent), area_(area) {
+  auto* row = new QHBoxLayout(this);
+  row->setContentsMargins(12, 6, 12, 6);
+  row->setSpacing(2);
+  row->addStretch(1);
+  glide_ = new QVariantAnimation(this);
+  glide_->setDuration(220);
+  glide_->setEasingCurve(QEasingCurve::OutCubic);
+  QObject::connect(glide_, &QVariantAnimation::valueChanged, area_,
+                   [this](const QVariant& v) {
+                     area_->verticalScrollBar()->setValue(v.toInt());
+                   });
+  QObject::connect(area_->verticalScrollBar(), &QScrollBar::valueChanged, this,
+                   [this](int) {
+                     if (glide_->state() != QAbstractAnimation::Running) {
+                       pressed_ = -1;
+                     }
+                     Mark();
+                   });
+}
+
+void Contents::Add(const QString& name, QWidget* heading) {
+  auto* word = new QPushButton(name, this);
+  word->setProperty("kind", "tab");
+  word->setCheckable(true);
+  word->setAutoDefault(false);
+  word->setCursor(Qt::PointingHandCursor);
+  auto* row = static_cast<QHBoxLayout*>(layout());
+  row->insertWidget(row->count() - 1, word);
+  const int index = static_cast<int>(parts_.size());
+  parts_.push_back({word, heading});
+  QObject::connect(word, &QPushButton::clicked, this, [this, index]() {
+    QScrollBar* bar = area_->verticalScrollBar();
+    const int y = parts_[index].second->mapTo(area_->widget(), QPoint()).y();
+    // The first part starts at the very top.
+    const int to = std::clamp(index == 0 ? 0 : y + 8, 0, bar->maximum());
+    glide_->stop();
+    pressed_ = index;
+    Mark();
+    if (!AnimationsWanted() || to == bar->value()) {
+      bar->setValue(to);
+      pressed_ = index;
+      Mark();
+      return;
+    }
+    glide_->setStartValue(bar->value());
+    glide_->setEndValue(to);
+    glide_->start();
+  });
+  Mark();
+}
+
+void Contents::Mark() {
+  int now = pressed_;
+  if (now < 0) {
+    now = 0;
+    const int top = area_->verticalScrollBar()->value();
+    for (size_t i = 0; i < parts_.size(); ++i) {
+      if (parts_[i].second->mapTo(area_->widget(), QPoint()).y() <= top + 60) {
+        now = static_cast<int>(i);
+      }
+    }
+  }
+  for (size_t i = 0; i < parts_.size(); ++i) {
+    parts_[i].first->setChecked(static_cast<int>(i) == now);
+  }
+}
+
+void Contents::paintEvent(QPaintEvent*) {
+  const Theme& t = CurrentTheme();
+  QPainter p(this);
+  p.fillRect(rect(), t.card);
+  p.fillRect(QRect(0, height() - 1, width(), 1), t.line);
 }
 
 // ---- Heading ----

@@ -87,6 +87,7 @@ int main(int c, char** v) {
   const std::string prof = Profile();
   QDir(QString::fromStdString(prof)).removeRecursively();
   QDir().mkpath(QString::fromStdString(prof));
+  if (mode == "long" || mode == "many") setenv("MIO_MINUTES", "43200", 1);
   if (mode == "off") setenv("MIO_OFF", "1", 1);
   if (mode != "empty" && mode != "off") WriteFiles(mode == "long", mode == "many" ? 20000 : 0);
   const auto hold = [](QDialog* d, int t) { for (auto* s : d->findChildren<QWidget*>("stage")) s->setProperty("t", t); };

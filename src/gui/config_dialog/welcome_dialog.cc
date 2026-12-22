@@ -34,10 +34,12 @@
 #include <QDialog>
 #include <QElapsedTimer>
 #include <QFontMetricsF>
+#include <QGridLayout>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPainter>
 #include <QPainterPath>
+#include <QPointF>
 #include <QPushButton>
 #include <QSizePolicy>
 #include <QStackedWidget>
@@ -144,8 +146,9 @@ class Stage : public QWidget {
 
   // The text field. |solid| is finished text, |open| still underlined, |gray|
   // the suggestion after the cursor. Returns the x where |open| starts.
+  // |shown| fades the text (not the field) at the end of the loop.
   double PaintField(QPainter* p, const QString& solid, const QString& open,
-                    const QString& gray, bool caret) const {
+                    const QString& gray, bool caret, double shown) const {
     const Theme& th = CurrentTheme();
     const QRectF f = Field();
     p->setPen(QPen(th.line, 1));
@@ -156,6 +159,7 @@ class Stage : public QWidget {
     const QFontMetricsF m(font);
     const double base = f.center().y() + (m.ascent() - m.descent()) / 2;
     double x = f.left() + 20;
+    p->setOpacity(shown);
     const auto put = [&](const QString& s, const QColor& c) {
       p->setPen(c);
       p->drawText(QPointF(x, base), s);
@@ -168,6 +172,7 @@ class Stage : public QWidget {
       p->setPen(QPen(th.accent, 2));
       p->drawLine(QPointF(start, base + 8), QPointF(x - 1, base + 8));
     }
+    p->setOpacity(1);
     if (caret) {
       p->setPen(QPen(th.ink, 1.5));
       p->drawLine(QPointF(x + 1.5, base - m.ascent() * 0.82),
@@ -177,12 +182,20 @@ class Stage : public QWidget {
       x += 4;
       QColor c = th.sub;
       c.setAlphaF(0.75);
+      p->setOpacity(shown);
       put(gray, c);
+      p->setOpacity(1);
     }
     return start;
   }
 
   static bool CaretOn(int t) { return (t / 530) % 2 == 0; }
+  // How far down a key is that was pressed at |at|: down quickly, up slowly.
+  static double Down(int t, int at, int hold) {
+    return Ease(t, at, 50) * (1 - Ease(t, at + hold, 170));
+  }
+  // 1, then down to 0 in the last moments before |end|.
+  static double Fade(int t, int end) { return 1 - Ease(t, end - 320, 280); }
 
   // Typing "kyouhaame"; Space is never pressed.
   void PaintAuto(QPainter* p, int t) const {
@@ -197,13 +210,15 @@ class Stage : public QWidget {
     constexpr int kStep = 230;
     constexpr int kCount = 9;
     constexpr int kEnter = kFirst + kStep * kCount + 700;
-    t %= kEnter + 3400;
+    constexpr int kEnd = kEnter + 3400;
+    t %= kEnd;
     const int typed =
         t < kFirst ? 0 : std::min(kCount, (t - kFirst) / kStep + 1);
     const bool done = t >= kEnter;
     const QString text = QString::fromUtf8(kShown[typed]);
     PaintField(p, done ? text : QString(), done ? QString() : text, QString(),
-               typed > 0 && typed < kCount ? true : CaretOn(t));
+               typed > 0 && typed < kCount ? true : CaretOn(t),
+               Fade(t, kEnd));
     // The letters, then the key that stays up.
     constexpr double kKeySize = 32;
     constexpr double kGap = 6;
@@ -211,10 +226,10 @@ class Stage : public QWidget {
     for (int i = 0; i < kCount; ++i) {
       const int at = kFirst + i * kStep;
       mio::DrawKey(p, QRectF(left + i * (kKeySize + kGap), 120, kKeySize, 32),
-                   QString::fromLatin1(kKeys[i]), t >= at && t < at + 170);
+                   QString::fromLatin1(kKeys[i]), Down(t, at, 110));
     }
     const QRectF space(left + 62, 162, 212, 32);
-    mio::DrawKey(p, space, QStringLiteral("Space"), false);
+    mio::DrawKey(p, space, QStringLiteral("Space"), 0);
     p->setPen(th.accent);
     p->setFont(mio::Font(20, QFont::DemiBold));
     p->drawText(QRectF(space.right() + 14, 161, 120, 34),
@@ -225,26 +240,27 @@ class Stage : public QWidget {
   void PaintGray(QPainter* p, int t) const {
     constexpr int kSpace = 1100;
     constexpr int kEnter = 3000;
-    t %= kEnter + 3200;
+    constexpr int kEnd = kEnter + 3200;
+    t %= kEnd;
     const bool converted = t >= kSpace;
     const bool done = t >= kEnter;
     const QString word =
         converted ? QStringLiteral("今日は") : QStringLiteral("きょうは");
     if (done) {
       PaintField(p, QStringLiteral("今日はいい天気"), QString(), QString(),
-                 CaretOn(t));
+                 CaretOn(t), Fade(t, kEnd));
     } else {
       PaintField(p, QString(), word,
                  t >= kSpace + 250 ? QStringLiteral("いい天気") : QString(),
-                 CaretOn(t));
+                 CaretOn(t), 1);
     }
-    PaintTwoKeys(p, QStringLiteral("変換"), t >= kSpace && t < kSpace + 260,
-                 QStringLiteral("いっしょに入れる"),
-                 t >= kEnter && t < kEnter + 260);
+    PaintTwoKeys(p, QStringLiteral("変換"), Down(t, kSpace, 190),
+                 QStringLiteral("続きも入力"),
+                 Down(t, kEnter, 190));
   }
 
-  void PaintTwoKeys(QPainter* p, const QString& first, bool first_down,
-                    const QString& second, bool second_down) const {
+  void PaintTwoKeys(QPainter* p, const QString& first, double first_down,
+                    const QString& second, double second_down) const {
     const Theme& th = CurrentTheme();
     const double mid = width() / 2.0;
     mio::DrawKey(p, QRectF(mid - 196, 130, 176, 36), QStringLiteral("Space"),
@@ -267,14 +283,16 @@ class Stage : public QWidget {
     constexpr int kCount = 6;
     constexpr int kList = kFirst + kStep * kCount + 200;
     constexpr int kSpace = kList + 1500;
-    t %= kSpace + 3200;
+    constexpr int kEnd = kSpace + 3200;
+    t %= kEnd;
     const int typed =
         t < kFirst ? 0 : std::min(kCount, (t - kFirst) / kStep + 1);
     const bool fixed = t >= kSpace;
     const double x = PaintField(
         p, QString(),
         fixed ? QStringLiteral("最初") : QString::fromUtf8(kShown[typed]),
-        QString(), CaretOn(t) || (typed > 0 && typed < kCount));
+        QString(), CaretOn(t) || (typed > 0 && typed < kCount),
+        Fade(t, kEnd));
     const double shown = Ease(t, kList, 160) * (1 - Ease(t, kSpace, 160));
     if (shown > 0) {
       p->save();
@@ -299,7 +317,7 @@ class Stage : public QWidget {
       p->restore();
     }
     mio::DrawKey(p, QRectF(width() / 2.0 - 106, 166, 212, 34),
-                 QStringLiteral("Space"), t >= kSpace && t < kSpace + 260);
+                 QStringLiteral("Space"), Down(t, kSpace, 190));
   }
 
   const Scene scene_;
@@ -369,19 +387,35 @@ class ToolCard : public QWidget {
 
   void PaintShelf(QPainter* p, const QRectF& a) const {
     const Theme& th = CurrentTheme();
-    const double w = std::min(112.0, a.width() - 24);
-    const double x = a.right() - w - 10;
-    Slip(p, QRectF(x, a.top() + 12, w, 22), QStringLiteral("見積もり.pdf"));
-    Slip(p, QRectF(x, a.top() + 38, w, 22), QStringLiteral("060-0000"));
+    // The shelf: its handle at the edge of the screen, two cards.
+    const double w = std::min(104.0, a.width() - 34);
+    const double x = a.right() - w - 14;
     p->setPen(Qt::NoPen);
     p->setBrush(th.accent_fill);
-    p->drawRoundedRect(QRectF(a.right() - 58, a.bottom() - 18, 48, 12), 6, 6);
-    // One card on its way out.
+    p->drawRoundedRect(QRectF(a.right() - 7, a.top() + 16, 4, 34), 2, 2);
+    Slip(p, QRectF(x, a.top() + 10, w, 22), QStringLiteral("見積もり.pdf"));
+    Slip(p, QRectF(x, a.top() + 36, w, 22), QStringLiteral("060-0000"));
+    // One card on its way to another application, clear of the shelf.
     p->save();
-    p->translate(a.left() + 14, a.top() + 58);
-    p->rotate(-5);
-    Slip(p, QRectF(0, 0, w * 0.86, 22), QStringLiteral("ありがとう！"));
+    p->translate(a.left() + 14, a.top() + 74);
+    p->rotate(-4);
+    Slip(p, QRectF(0, 0, 88, 22), QStringLiteral("ありがとう！"));
     p->restore();
+    const QPointF tip(a.left() + 94, a.top() + 80);
+    QPainterPath arrow;
+    arrow.moveTo(tip);
+    for (const QPointF& d :
+         {QPointF(0, 15), QPointF(3.6, 11.6), QPointF(6.2, 17.2),
+          QPointF(8.6, 16.1), QPointF(6.1, 10.7), QPointF(10.8, 10.5)}) {
+      arrow.lineTo(tip + d);
+    }
+    arrow.closeSubpath();
+    p->setPen(QPen(th.dark ? QColor(0x1A, 0x1D, 0x22) : QColor(Qt::white), 2.5,
+                   Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    p->drawPath(arrow);
+    p->setPen(Qt::NoPen);
+    p->setBrush(th.ink);
+    p->drawPath(arrow);
   }
 
   void PaintHistory(QPainter* p, const QRectF& a) const {
@@ -483,8 +517,10 @@ QWidget* MakePage(QWidget* picture, const QString& title, const QString& body,
 QString Paragraphs(const QStringList& lines) {
   QString html;
   for (const QString& line : lines) {
-    html += QStringLiteral("<p style=\"margin:0 0 6px 0; line-height:150%;\">"
-                           "%1</p>")
+    // A fixed height: a percentage follows the line height of the font, which
+    // is much larger in some Japanese fonts.
+    html += QStringLiteral("<p style=\"margin:0 0 6px 0; line-height:22px; "
+                           "-qt-line-height-type:fixed;\">%1</p>")
                 .arg(line);
   }
   return html;
@@ -510,8 +546,8 @@ bool SakiyomiFullScreenAppActive() {
 
 WelcomeDialog::WelcomeDialog(QWidget* parent) : QDialog(parent) {
   setWindowTitle(QStringLiteral("mio はじめに"));
-  setStyleSheet(mio::WindowStyle());
-  setFixedSize(616, 488);
+  mio::FollowTheme(this, [this]() { setStyleSheet(mio::WindowStyle()); });
+  setFixedSize(616, 464);
   auto* layout = new QVBoxLayout(this);
   layout->setContentsMargins(24, 24, 24, 20);
   layout->setSpacing(12);
@@ -519,28 +555,30 @@ WelcomeDialog::WelcomeDialog(QWidget* parent) : QDialog(parent) {
   pages_ = new QStackedWidget(this);
   pages_->addWidget(MakePage(
       new Stage(Stage::Scene::kAuto, this),
-      QStringLiteral("打つだけで、漢字になる"),
-      Paragraphs({QStringLiteral("Space を押さなくても、打ったそばから"
-                                 "変わります。よければ <b>Enter</b> で決まりです。"),
-                  Sub(QStringLiteral("前の文や、いま書いている話題も手がかりに"
-                                     "します。"))}),
+      QStringLiteral("打つだけで漢字に変わります"),
+      Paragraphs(
+          {QStringLiteral("Space を押さなくても、入力に合わせて自動で変換します。"
+                          "<b>Enter</b> で確定します。"),
+           Sub(QStringLiteral("前の文と、最近入力した話題も変換の手がかりに"
+                              "します。"))}),
       this));
   pages_->addWidget(MakePage(
       new Stage(Stage::Scene::kGray, this),
-      QStringLiteral("続きの言葉が、グレーで待っている"),
-      Paragraphs({QStringLiteral("<b>Space</b> で変換すると、続きそうな言葉が"
-                                 "グレーで出ることがあります。<b>Enter</b> で"
-                                 "いっしょに入ります。"),
-                  Sub(QStringLiteral("いらなければ、そのまま次を打てば消えます。"
-                                     "入れるキーは設定で変えられます。"))}),
+      QStringLiteral("続きの言葉をグレーで表示します"),
+      Paragraphs(
+          {QStringLiteral("変換したあと、続きを予測できたときに表示します。"
+                          "<b>Enter</b> でまとめて入力します。"),
+           Sub(QStringLiteral("不要なときは、そのまま次を入力すると消えます。"
+                              "入力するキーは設定で変えられます。"))}),
       this));
   pages_->addWidget(MakePage(
       new Stage(Stage::Scene::kTypo, this),
-      QStringLiteral("打ち間違えても、戻らなくていい"),
-      Paragraphs({QStringLiteral("「もしかして」が出たら、<b>Space</b> 1回で"
-                                 "直ります。"),
-                  QStringLiteral("違う漢字になったときは、<b>Space</b> でほかの"
-                                 "候補に。ひらがなに戻すなら <b>F6</b>。")}),
+      QStringLiteral("打ち間違いは「もしかして」で直せます"),
+      Paragraphs(
+          {QStringLiteral("候補に「もしかして」が出たら、<b>Space</b> を1回押すと"
+                          "直ります。"),
+           Sub(QStringLiteral("違う漢字になったときは <b>Space</b> でほかの候補、"
+                              "ひらがなに戻すときは <b>F6</b> を押します。"))}),
       this));
   {
     auto* tools = new QWidget(this);
@@ -549,8 +587,8 @@ WelcomeDialog::WelcomeDialog(QWidget* parent) : QDialog(parent) {
     row->setSpacing(12);
     row->addWidget(new ToolCard(
         ToolCard::Tool::kShelf, QStringLiteral("コピー棚"),
-        QStringLiteral("コピーした文字・ファイル・画像が画面の端に並ぶ。"
-                       "ドラッグで貼れます。"),
+        QStringLiteral("コピーしたものが画面の端に並びます。"
+                       "ドラッグで貼り付けます。"),
         tools));
     row->addWidget(new ToolCard(
         ToolCard::Tool::kHistory, QStringLiteral("モジレコ"),
@@ -559,22 +597,23 @@ WelcomeDialog::WelcomeDialog(QWidget* parent) : QDialog(parent) {
         tools));
     row->addWidget(new ToolCard(
         ToolCard::Tool::kRecap, QStringLiteral("月末まとめ"),
-        QStringLiteral("その月に打った量と、よく使った言葉。"
-                       "文章そのものは残しません。"),
+        QStringLiteral("その月に打った文字の数と、よく使った言葉をまとめます。"),
         tools));
     pages_->addWidget(MakePage(
-        tools, QStringLiteral("打ったものも、コピーしたものも残る"),
+        tools, QStringLiteral("コピーや入力の記録も、あとから使えます"),
         Paragraphs(
-            {QStringLiteral("<b>打った文字は端末内で処理し、外には送りません。</b>"
-                            "どの機能も、設定で1つずつオン／オフできます。"),
+            {QStringLiteral("入力した文字は<b>端末内で処理</b>し、外部には"
+                            "送信しません。どの機能もオフにできます。"),
              Sub(QStringLiteral("右下の「あ」を右クリックすると、いつでも"
-                                "開けます。更新の確認もそこから。"))}),
+                                "開けます。更新の確認もここからできます。"))}),
         this));
   }
   layout->addWidget(pages_, 1);
 
-  auto* row = new QHBoxLayout();
-  row->setSpacing(8);
+  // Three columns, the outer ones equally wide: the dots stay in the middle
+  // of the window.
+  auto* row = new QGridLayout();
+  row->setHorizontalSpacing(8);
   skip_ = new QPushButton(QStringLiteral("とばす"), this);
   mio::SetKind(skip_, mio::Kind::kQuiet);
   dots_ = new Dots(this);
@@ -583,13 +622,19 @@ WelcomeDialog::WelcomeDialog(QWidget* parent) : QDialog(parent) {
   mio::SetKind(back_, mio::Kind::kPlain);
   next_ = new QPushButton(QStringLiteral("次へ"), this);
   mio::SetKind(next_, mio::Kind::kPrimary);
-  for (QPushButton* b : {skip_, back_, next_}) b->setMinimumWidth(88);
-  row->addWidget(skip_);
-  row->addStretch(1);
-  row->addWidget(dots_);
-  row->addStretch(1);
-  row->addWidget(back_);
-  row->addWidget(next_);
+  for (QPushButton* b : {back_, next_}) b->setMinimumWidth(92);
+  auto* right = new QHBoxLayout();
+  right->setSpacing(8);
+  right->addStretch(1);
+  right->addWidget(back_);
+  right->addWidget(next_);
+  row->addWidget(skip_, 0, 0, Qt::AlignLeft | Qt::AlignVCenter);
+  row->addWidget(dots_, 0, 1, Qt::AlignCenter);
+  row->addLayout(right, 0, 2);
+  row->setColumnMinimumWidth(0, 200);
+  row->setColumnMinimumWidth(2, 200);
+  row->setColumnStretch(0, 1);
+  row->setColumnStretch(2, 1);
   layout->addLayout(row);
 
   QObject::connect(skip_, &QPushButton::clicked, this, [this]() { reject(); });
@@ -673,6 +718,10 @@ void WelcomeDialog::Go(int page) {
   back_->setVisible(page > 0);
   skip_->setVisible(!last);
   next_->setText(last ? QStringLiteral("はじめる") : QStringLiteral("次へ"));
+  // Enter and Space always go forward, also on the last page, where hiding
+  // とばす would otherwise hand the focus to 戻る.
+  next_->setDefault(true);
+  next_->setFocus();
 }
 
 }  // namespace gui

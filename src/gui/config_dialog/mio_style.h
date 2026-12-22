@@ -65,9 +65,9 @@ void DrawStreams(QPainter* painter, const QRectF& rect, const QColor& color,
                  int lines, double phase = 0.0, double width = 1.5);
 // The product mark: a bar and the text to come, on a blue square.
 void DrawMark(QPainter* painter, const QRectF& rect);
-// A key cap. |pressed| draws it down and blue.
+// A key cap. |pressed|: 0 up, 1 down and blue.
 void DrawKey(QPainter* painter, const QRectF& rect, const QString& text,
-             bool pressed);
+             double pressed);
 
 // |text| in |font| made smaller until it fits |width|, not below |min_px|;
 // then cut with "…".

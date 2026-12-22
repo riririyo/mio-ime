@@ -18,11 +18,13 @@
 #include <QComboBox>
 #include <QFrame>
 #include <QLabel>
+#include <QScrollArea>
 #include <QSpinBox>
 #include <QString>
 #include <QVBoxLayout>
 #include <QWidget>
-#include <initializer_list>
+#include <utility>
+#include <vector>
 
 class QVariantAnimation;
 
@@ -117,6 +119,27 @@ class Card : public QFrame {
   Card(QWidget* parent, bool framed);
   QVBoxLayout* rows_ = nullptr;
   Chevron* chevron_ = nullptr;
+};
+
+// The headings of a long page as a row of words above it. The word of the part
+// that is in view is marked; a press scrolls there.
+class Contents : public QWidget {
+ public:
+  Contents(QScrollArea* area, QWidget* parent);
+  void Add(const QString& name, QWidget* heading);
+
+ protected:
+  void paintEvent(QPaintEvent* event) override;
+
+ private:
+  void Mark();
+
+  QScrollArea* const area_;
+  std::vector<std::pair<QAbstractButton*, QWidget*>> parts_;
+  // Set by a press until the person scrolls: the last parts may be too short
+  // to reach the top.
+  int pressed_ = -1;
+  QVariantAnimation* glide_ = nullptr;
 };
 
 // A heading above a card, with an optional quiet line under it.

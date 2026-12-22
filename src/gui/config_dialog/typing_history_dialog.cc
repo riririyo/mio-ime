@@ -500,8 +500,9 @@ QWidget* TypingHistoryDialog::BuildRecords() {
   column->addLayout(row);
   column->addSpacing(8);
   column->addWidget(MakeLabel(
-      QStringLiteral("<b>クリックでコピー</b>　　<s style=\"color:%1;\">"
-                     "取り消し線</s> は消した文字　　＊ はパスワード")
+      QStringLiteral("<b>クリックでコピー</b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"
+                     "<s style=\"color:%1;\">取り消し線</s>&nbsp;は消した文字"
+                     "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;＊&nbsp;はパスワード")
           .arg(mio::CurrentTheme().danger.name()),
       "sub", page));
   column->addSpacing(8);

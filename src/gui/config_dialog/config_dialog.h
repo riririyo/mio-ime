@@ -169,6 +169,7 @@ class ConfigDialog : public QDialog, private Ui::ConfigDialog {
   QWidget* rwy_inline_key_row_ = nullptr;
   std::vector<QWidget*> rwy_number_rows_;
   std::vector<QWidget*> rwy_shelf_rows_;
+  QWidget* rwy_tab_ = nullptr;
   QScrollArea* rwy_scroll_ = nullptr;
   QWidget* my_info_header_ = nullptr;
   QCheckBox* rwy_app_learning_ = nullptr;

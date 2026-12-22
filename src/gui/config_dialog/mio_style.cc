@@ -108,26 +108,25 @@ QString WindowStyle() {
       "QFrame#card { background:@card; border:1px solid @line; "
       "border-radius:8px; }"
       "QPushButton { background:@card; color:@ink; border:1px solid @line; "
-      "border-radius:6px; padding:0 16px; min-height:32px; }"
+      "border-radius:6px; padding:0 16px; min-height:32px; outline:0; }"
       "QPushButton:hover { border-color:@accent; }"
       "QPushButton:pressed { background:@soft; }"
-      "QPushButton:focus { border:2px solid @accent; padding:0 15px; "
-      "min-height:30px; }"
       "QPushButton:disabled { color:@sub; background:transparent; }"
       "QPushButton[kind=\"primary\"] { background:@fill; color:white; "
       "border:1px solid @fill; font-weight:600; }"
       "QPushButton[kind=\"primary\"]:hover { background:@fillhover; }"
-      "QPushButton[kind=\"primary\"]:focus { border:2px solid @ink; }"
       "QPushButton[kind=\"primary\"]:disabled { background:@line; "
       "border-color:@line; color:@sub; }"
-      "QPushButton[kind=\"quiet\"] { background:transparent; "
-      "border-color:transparent; color:@sub; padding:0 8px; }"
+      // Only words, flush with the text above them.
+      "QPushButton[kind=\"quiet\"], QPushButton[kind=\"danger\"] { "
+      "background:transparent; border:0; padding:0; min-height:32px; "
+      "text-align:left; color:@sub; }"
       "QPushButton[kind=\"quiet\"]:hover { color:@ink; "
-      "background:@hover; }"
-      "QPushButton[kind=\"danger\"] { background:transparent; "
-      "border-color:transparent; color:@danger; padding:0 8px; }"
-      "QPushButton[kind=\"danger\"]:hover { background:@dsoft; }"
-      "QPushButton[kind=\"danger\"]:disabled { color:@sub; }"
+      "text-decoration:underline; }"
+      "QPushButton[kind=\"danger\"] { color:@danger; }"
+      "QPushButton[kind=\"danger\"]:hover { text-decoration:underline; }"
+      "QPushButton[kind=\"danger\"]:disabled { color:@faint; "
+      "text-decoration:none; }"
       // A word that can be taken out of the picture of 月末まとめ: in the
       // picture, next in line, taken out.
       "QPushButton[kind=\"pill\"] { border-radius:14px; min-height:26px; "
@@ -137,9 +136,25 @@ QString WindowStyle() {
       "border-color:@soft; }"
       "QPushButton[kind=\"pill\"][state=\"out\"] { background:transparent; "
       "color:@sub; border-style:dashed; text-decoration:line-through; }"
-      "QPushButton[kind=\"pill\"]:hover, "
-      "QPushButton[kind=\"pill\"]:focus { border:1px solid @accent; "
-      "padding:0 11px; min-height:26px; }"
+      "QPushButton[kind=\"pill\"]:hover { border-color:@accent; }"
+      "QPushButton[kind=\"tab\"] { background:transparent; border:0; "
+      "border-radius:5px; padding:0 9px; min-height:28px; color:@sub; "
+      "font-size:13px; }"
+      "QPushButton[kind=\"tab\"]:hover { background:@hover; color:@ink; }"
+      "QPushButton[kind=\"tab\"]:checked { background:@soft; "
+      "color:@accent; font-weight:600; }"
+      // Rings only for people who move with the keyboard (see ThemeWatch).
+      "*[keys=\"true\"] QPushButton:focus { border:2px solid @accent; "
+      "padding:0 15px; min-height:30px; }"
+      "*[keys=\"true\"] QPushButton[kind=\"primary\"]:focus { "
+      "border:2px solid @ink; }"
+      "*[keys=\"true\"] QPushButton[kind=\"quiet\"]:focus, "
+      "*[keys=\"true\"] QPushButton[kind=\"danger\"]:focus { border:0; "
+      "padding:0; min-height:32px; text-decoration:underline; }"
+      "*[keys=\"true\"] QPushButton[kind=\"tab\"]:focus { "
+      "border:2px solid @accent; padding:0 7px; min-height:24px; }"
+      "*[keys=\"true\"] QPushButton[kind=\"pill\"]:focus { "
+      "border:2px solid @accent; padding:0 10px; min-height:24px; }"
       "QPushButton[kind=\"step\"] { padding:0; min-height:30px; "
       "font-size:16px; color:@sub; }"
       "QPushButton[kind=\"step\"]:disabled { color:@faint; }"
@@ -153,14 +168,17 @@ QString WindowStyle() {
       "selection-background-color:@soft; selection-color:@ink; }"
       "QComboBox QAbstractItemView::item { min-height:30px; "
       "padding:0 8px; }"
-      "QTableWidget { background:@card; border:1px solid @line; "
-      "border-radius:8px; gridline-color:@line; "
+      "QTableWidget { background:transparent; border:0; "
+      "gridline-color:@line; "
       "selection-background-color:@soft; selection-color:@ink; }"
+      "QTableWidget::item { padding:0 8px; border:0; }"
+      "QTableWidget QLineEdit { border:2px solid @accent; border-radius:0; "
+      "padding:0 6px; min-height:0; }"
       "QHeaderView { background:transparent; }"
-      "QHeaderView::section { background:@paper; color:@sub; "
+      "QHeaderView::section { background:@card; color:@sub; "
       "font-size:12px; border:0; border-bottom:1px solid @line; "
       "padding:6px 8px; }"
-      "QTableCornerButton::section { background:@paper; border:0; }"
+      "QTableCornerButton::section { background:@card; border:0; }"
       "QLineEdit { background:@card; border:1px solid @line; "
       "border-radius:6px; padding:0 10px; min-height:32px; "
       "selection-background-color:@fill; selection-color:white; }"
@@ -199,7 +217,8 @@ QString WindowStyle() {
 
 namespace {
 // Qt sends ApplicationPaletteChange to every widget when the theme of Windows
-// changes.
+// changes. Also marks the window (property "keys") once the focus was moved
+// with the keyboard; the style sheet draws focus rings only then.
 class ThemeWatch : public QObject {
  public:
   ThemeWatch(QWidget* window, std::function<void()> restyle)
@@ -207,6 +226,16 @@ class ThemeWatch : public QObject {
         dark_(CurrentTheme().dark),
         restyle_(std::move(restyle)) {
     window->installEventFilter(this);
+    QObject::connect(qApp, &QApplication::focusChanged, this,
+                     [this, window](QWidget*, QWidget* now) {
+                       if (now == nullptr || !window->isAncestorOf(now)) return;
+                       const bool keys = now->window()->testAttribute(
+                           Qt::WA_KeyboardFocusChange);
+                       if (window->property("keys").toBool() == keys) return;
+                       window->setProperty("keys", keys);
+                       // The rules for "keys" are read again.
+                       window->setStyleSheet(window->styleSheet());
+                     });
   }
 
  protected:
@@ -308,21 +337,26 @@ void DrawMark(QPainter* painter, const QRectF& rect) {
 }
 
 void DrawKey(QPainter* painter, const QRectF& rect, const QString& text,
-             bool pressed) {
+             double pressed) {
   const Theme& t = CurrentTheme();
+  const auto mix = [pressed](const QColor& up, const QColor& down) {
+    const auto one = [pressed](double a, double b) {
+      return a + (b - a) * pressed;
+    };
+    return QColor::fromRgbF(one(up.redF(), down.redF()),
+                            one(up.greenF(), down.greenF()),
+                            one(up.blueF(), down.blueF()));
+  };
   painter->save();
   painter->setRenderHint(QPainter::Antialiasing, true);
-  const double drop = pressed ? 0.0 : 2.0;
-  const QRectF face = rect.translated(0, pressed ? 2 : 0);
-  if (!pressed) {
-    painter->setPen(Qt::NoPen);
-    painter->setBrush(t.line);
-    painter->drawRoundedRect(rect.translated(0, drop), 6, 6);
-  }
-  painter->setPen(QPen(pressed ? t.accent_fill : t.line, 1));
-  painter->setBrush(pressed ? t.accent_fill : t.card);
+  painter->setPen(Qt::NoPen);
+  painter->setBrush(t.line);
+  painter->drawRoundedRect(rect.translated(0, 2), 6, 6);
+  const QRectF face = rect.translated(0, 2 * pressed);
+  painter->setPen(QPen(mix(t.line, t.accent_fill), 1));
+  painter->setBrush(mix(t.card, t.accent_fill));
   painter->drawRoundedRect(face.adjusted(0.5, 0.5, -0.5, -0.5), 6, 6);
-  painter->setPen(pressed ? QColor(Qt::white) : t.sub);
+  painter->setPen(mix(t.sub, Qt::white));
   painter->setFont(Font(text.size() > 1 ? 12 : 14, QFont::DemiBold));
   painter->drawText(face, Qt::AlignCenter, text);
   painter->restore();

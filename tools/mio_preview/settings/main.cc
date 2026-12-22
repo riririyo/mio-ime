@@ -19,6 +19,7 @@
 #include "client/client.h"
 #include "client/client_interface.h"
 #include "gui/config_dialog/config_dialog.h"
+#include "gui/config_dialog/mio_widgets.h"
 #include "../preview_palette.h"
 
 namespace mozc::client {
@@ -78,20 +79,23 @@ int main(int argc, char** argv) {
   mozc::gui::ConfigDialog d;
   auto* tabs = d.findChild<QTabWidget*>("configDialogTabWidget");
   auto* area = d.findChild<QScrollArea*>("sakiyomiScrollArea");
-  tabs->setCurrentWidget(area);
+  tabs->setCurrentWidget(area->parentWidget());
   if (size.isValid()) d.resize(size);
   d.show();
   if (show) return app.exec();
   const QString sfx = dark ? "-dark" : "";
   QTimer::singleShot(200, [&] {
     d.grab().save(out + "/settings" + sfx + ".png");
-    // The whole page in one picture.
-    QWidget* page = area->widget();
-    QPixmap all(page->size() * d.devicePixelRatioF());
-    all.setDevicePixelRatio(d.devicePixelRatioF());
-    all.fill(app.palette().color(QPalette::Window));
-    page->render(&all);
-    all.save(out + "/settings-page" + sfx + ".png");
+    // The whole page in one picture, closed and with every part open.
+    const auto page = [&](const QString& name) {
+      for (int k = 0; k < 6; ++k) QApplication::processEvents();
+      area->widget()->grab().save(out + "/" + name + sfx + ".png");
+    };
+    page("settings-page");
+    for (auto* b : area->widget()->findChildren<QAbstractButton*>()) if (dynamic_cast<mozc::gui::mio::Chevron*>(b)) b->click();
+    page("settings-open");
+    for (auto* b : area->widget()->findChildren<QCheckBox*>()) if (b->accessibleName() == QStringLiteral("入力を助ける機能") || b->accessibleName() == QStringLiteral("コピー棚を使う")) b->click();
+    page("settings-stopped");
     app.quit();
   });
   app.exec();

@@ -733,8 +733,10 @@ ConfigDialog::ConfigDialog()
   // run_with_you_continuation: the server gates every listed feature with it;
   // each item keeps its own setting, so switching this on again brings back
   // what was on. The rows it stops are grayed out (UpdateRunWithYouDependents).
+  QWidget* input_heading = nullptr;
   {
     mio::Card* card = add_card();
+    input_heading = card;
     add_switch(
         card, QStringLiteral("<b>入力を助ける機能</b>"),
         QStringLiteral("オフにすると「続きの言葉」から「数字」までが止まり、"
@@ -756,10 +758,10 @@ ConfigDialog::ConfigDialog()
       QStringLiteral("貼って覚えさせた内容を消す"));
 
   // Next words after a commit, and the gray text inside the input field.
-  rwy_dependents_.push_back(add_heading(
+  add_heading(
       QStringLiteral("続きの言葉"),
       QStringLiteral("手がかりにするのは、直前の文と、ここ30分に入力した言葉"
-                     "だけです。30分の言葉は保存しません。")));
+                     "だけです。30分の言葉は保存しません。"));
   {
     mio::Card* card = add_card();
     rwy_dependents_.push_back(add_switch(
@@ -808,22 +810,25 @@ ConfigDialog::ConfigDialog()
         card, QStringLiteral("アプリごとに変換を覚える"),
         QStringLiteral("例：Slack では伊藤、Discord では伊東"),
         &rwy_app_learning_));
-    rwy_dependents_.push_back(
-        add_switch(card, QStringLiteral("覚えたときに、短く知らせる"),
-                   QString(), &rwy_learn_notice_));
-    rwy_dependents_.push_back(add_switch(
-        card, QStringLiteral("ひらがなで書く言葉は、ひらがなを先に出す"),
-        QStringLiteral("「〜てもいい」「〜てください」「こと」「とき」など"),
-        &rwy_kana_helpers_));
     rwy_dependents_.push_back(add_switch(
         card, QStringLiteral("英単語も候補に出す"),
         QStringLiteral("ローマ字のつづりが、英単語になっているとき"),
         &rwy_english_));
+    mio::Card* more = card->AddMore(
+        QStringLiteral("そのほかの変換"),
+        QStringLiteral("文の書き換え、ひらがなの優先、覚えたときのお知らせ"));
     rwy_dependents_.push_back(add_switch(
-        card, QStringLiteral("文の書き換え案を出す"),
+        more, QStringLiteral("文の書き換え案を出す"),
         QStringLiteral("文を選んで変換キーを押すと、ていねい・くだけた・短く・"
                        "上司へ などの案が出ます。"),
         &rwy_rewrite_menu_));
+    rwy_dependents_.push_back(add_switch(
+        more, QStringLiteral("ひらがなで書く言葉は、ひらがなを先に出す"),
+        QStringLiteral("「〜てもいい」「〜てください」「こと」「とき」など"),
+        &rwy_kana_helpers_));
+    rwy_dependents_.push_back(
+        add_switch(more, QStringLiteral("覚えたときに、短く知らせる"),
+                   QString(), &rwy_learn_notice_));
   }
 
   add_heading(QStringLiteral("登録とコピー"), QString());
@@ -914,7 +919,8 @@ ConfigDialog::ConfigDialog()
   // what was just copied (text, files, pictures). Cards are in RAM only. The
   // shelf process (mozc_broker.exe --mode=copy_shelf) is told when this
   // changes. Not stopped by the switch at the top.
-  add_heading(QStringLiteral("コピー棚"), QString());
+  QWidget* shelf_heading =
+      add_heading(QStringLiteral("コピー棚"), QString());
   {
     mio::Card* card = add_card();
     add_switch(
@@ -970,7 +976,8 @@ ConfigDialog::ConfigDialog()
   }
 
   // Monthly recap (月末まとめ): only counts are kept, on this PC.
-  add_heading(QStringLiteral("月末まとめ"), QString());
+  QWidget* recap_heading =
+      add_heading(QStringLiteral("月末まとめ"), QString());
   {
     mio::Card* card = add_card();
     add_switch(
@@ -1000,7 +1007,8 @@ ConfigDialog::ConfigDialog()
   // モジレコ: what was typed and deleted (typing_history_dialog.h). Off by
   // default; the server writes its file only while this is on and deletes
   // it when it is turned off.
-  add_heading(QStringLiteral("モジレコ"), QString());
+  QWidget* history_heading =
+      add_heading(QStringLiteral("モジレコ"), QString());
   {
     mio::Card* card = add_card();
     add_switch(
@@ -1064,7 +1072,12 @@ ConfigDialog::ConfigDialog()
     my_info_table_->verticalHeader()->setDefaultSectionSize(36);
     my_info_table_->setShowGrid(true);
     my_info_table_->setMinimumHeight(290);
-    rwy_page_layout->addWidget(my_info_table_);
+    auto* frame = new QFrame(rwy_page);
+    frame->setObjectName(QStringLiteral("card"));
+    auto* frame_layout = new QVBoxLayout(frame);
+    frame_layout->setContentsMargins(1, 4, 1, 4);
+    frame_layout->addWidget(my_info_table_);
+    rwy_page_layout->addWidget(frame);
   }
   LoadRunWithYouFiles();
 
@@ -1092,7 +1105,8 @@ ConfigDialog::ConfigDialog()
   // window (mozc_tool --mode=update_check); this button only shows whether
   // that window is still working, from the mutexes it holds
   // (base/sakiyomi_process_names.h). The timer runs only while it works.
-  add_heading(QStringLiteral("mio について"), QString());
+  QWidget* about_heading =
+      add_heading(QStringLiteral("mio について"), QString());
   {
     mio::Card* card = add_card();
     auto* update_button = make_button(QStringLiteral("更新を確認"));
@@ -1208,11 +1222,29 @@ ConfigDialog::ConfigDialog()
     rwy_scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     rwy_scroll->setWidget(rwy_page);
     rwy_scroll->setFrameShape(QFrame::NoFrame);
+    // The page is long: its parts are listed above it.
+    auto* tab = new QWidget(configDialogTabWidget);
+    auto* tab_layout = new QVBoxLayout(tab);
+    tab_layout->setContentsMargins(0, 0, 0, 0);
+    tab_layout->setSpacing(0);
+    auto* contents = new mio::Contents(rwy_scroll, tab);
+    contents->Add(QStringLiteral("入力"), input_heading);
+    contents->Add(QStringLiteral("コピー棚"), shelf_heading);
+    contents->Add(QStringLiteral("月末まとめ"), recap_heading);
+    contents->Add(QStringLiteral("モジレコ"), history_heading);
+    contents->Add(QStringLiteral("自分の情報"), my_info_header_);
+    contents->Add(QStringLiteral("mio について"), about_heading);
+    tab_layout->addWidget(contents);
+    tab_layout->addWidget(rwy_scroll, 1);
     // The look of this page only; the other tabs keep the look of Windows.
-    mio::FollowTheme(rwy_scroll, [rwy_scroll]() {
-      rwy_scroll->setStyleSheet(mio::WindowStyle());
+    mio::FollowTheme(tab, [tab]() {
+      tab->setStyleSheet(mio::WindowStyle());
     });
-    configDialogTabWidget->addTab(rwy_scroll, QStringLiteral("mio"));
+    // Now that the text sizes are known.
+    my_info_table_->ensurePolished();
+    my_info_table_->resizeColumnsToContents();
+    configDialogTabWidget->addTab(tab, QStringLiteral("mio"));
+    rwy_tab_ = tab;
     rwy_scroll_ = rwy_scroll;
   }
   rwy_page_ = rwy_page;
@@ -1263,7 +1295,7 @@ ConfigDialog::ConfigDialog()
       QTimer::singleShot(0, this, [this]() { ShowMyInfoField(); });
     } else if (!wanted_tab.isEmpty()) {
       QTimer::singleShot(0, this, [this]() {
-        configDialogTabWidget->setCurrentWidget(rwy_scroll_);
+        configDialogTabWidget->setCurrentWidget(rwy_tab_);
       });
     }
   }
@@ -10245,7 +10277,7 @@ void ConfigDialog::UpdateRunWithYouDependents() {
 void ConfigDialog::ShowMyInfoField() {
   if (rwy_scroll_ == nullptr || my_info_table_ == nullptr) return;
   if (isMinimized()) showNormal();
-  configDialogTabWidget->setCurrentWidget(rwy_scroll_);
+  configDialogTabWidget->setCurrentWidget(rwy_tab_);
   // After the tab is laid out: the heading of the table at the top.
   QTimer::singleShot(30, this, [this]() {
     if (rwy_page_ == nullptr || my_info_header_ == nullptr) return;
