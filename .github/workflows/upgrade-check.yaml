@@ -30,10 +30,14 @@ jobs:
           set -eu
           . tools/upgrade_check/versions.sh
           mkdir -p w
-          curl -fsSL -o w/old.msi "$OLD_MSI_URL"
-          curl -fsSL -o w/new.msi "$NEW_MSI_URL"
+          echo "this repository is now $GITHUB_REPOSITORY"
+          gh run download "$OLD_RUN" --repo "$GITHUB_REPOSITORY" -n Mozc64_x64.msi -D w/old
+          mv w/old/*.msi w/old.msi
+          for owner in riririyo suzu-works; do
+            curl -fsSL -o "w/$owner.msi" "https://github.com/$owner/mio-ime/releases/latest/download/mio.msi"
+          done
           ls -l w; sha256sum w/*.msi
       - name: Update and compare
         env:
           PYTHONUTF8: '1'
-        run: python -u tools/upgrade_check/real.py w
+        run: python -u tools/upgrade_check/renamed.py w
