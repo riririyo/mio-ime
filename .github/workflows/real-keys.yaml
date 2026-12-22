@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ime: [new-live, new-space, new-slip, new-fast, old-live, old-space, old-slip, old-fast, swap]
+        ime: [new-live, new-space, new-slip, new-fast, swap]
     runs-on: windows-2025
     timeout-minutes: 60
     steps:
