@@ -28,6 +28,9 @@ def ps(cmd):
 
 
 def clean_desktop():
+    # grayscale font smoothing: ClearType's colored edges show when the video zooms in
+    user32.SystemParametersInfoW(0x004B, 1, None, 3)        # SPI_SETFONTSMOOTHING on
+    user32.SystemParametersInfoW(0x200B, 0, ctypes.c_void_p(1), 3)  # SPI_SETFONTSMOOTHINGTYPE standard
     user32.SystemParametersInfoW(20, 0, '', 3)
     colors = (ctypes.c_int * 1)(1)
     rgb = (wintypes.DWORD * 1)(0xEF | (0xF4 << 8) | (0xF6 << 16))
@@ -204,8 +207,7 @@ def scene_context():
     close(hw)
 
 
-SENTENCES = {'s1': 'mitumoriwoasitaokurimasu.', 's2': 'kaiginojikanwohenkousimasita.',
-             's3': 'siryouwokyouyuusimasu.', 's4': 'konsyuunoyoteiwokakuninsimasu.'}
+SENTENCES = {'s1': 'mitumoriwoasitaokurimasu.'}
 
 
 def scene_sentences():
@@ -367,14 +369,11 @@ def main():
     clean_desktop()
     time.sleep(2)
     shot('desktop')
-    if os.environ.get('PROMO_ONLY') == 'sentences':
+    if IME != 'mio':
         steps = [scene_warm, scene_sentences]
-    elif IME != 'mio':
-        steps = [scene_warm, scene_auto, scene_long]
     else:
-        steps = \
-        [scene_warm, scene_auto, scene_long, scene_typo, scene_memo, scene_history,
-         scene_shelf, scene_windows]
+        steps = [scene_warm, scene_auto, scene_typo, scene_sentences, scene_memo,
+                 scene_history, scene_shelf, scene_windows]
     for s in steps:
         try:
             s()
