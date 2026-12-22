@@ -1,0 +1,40 @@
+name: Upgrade check (Windows)
+# Installs the released sakiyomi, puts data into its folder, updates it with its
+# own update window to a mio msi that is not released yet, and looks whether
+# everything is still there. GitHub's answers come from a server on the test
+# machine itself. Nothing is published.
+on:
+  push:
+    branches: [wip/upgrade-check]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  upgrade:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: tools/upgrade_check
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Packages
+        run: python -m pip install -q pywinauto pillow cryptography
+      - name: Get the two installers
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eu
+          . tools/upgrade_check/versions.sh
+          mkdir -p w
+          curl -fsSL -o w/old.msi "$OLD_MSI_URL"
+          gh run download "$NEW_RUN" --repo "$GITHUB_REPOSITORY" -n Mozc64_x64.msi -D w/new
+          mv w/new/*.msi w/new.msi
+          ls -l w; sha256sum w/*.msi
+      - name: Update and compare
+        env:
+          PYTHONUTF8: '1'
+        run: python -u tools/upgrade_check/check.py w
