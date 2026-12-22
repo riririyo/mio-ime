@@ -583,7 +583,7 @@ void DrawMark(QPainter* painter, const QRectF& rect) {
 }
 
 void DrawKey(QPainter* painter, const QRectF& rect, const QString& text,
-             double pressed) {
+             double pressed, const QString& note) {
   const Theme& t = CurrentTheme();
   const auto mix = [pressed](const QColor& up, const QColor& down) {
     const auto one = [pressed](double a, double b) {
@@ -596,15 +596,26 @@ void DrawKey(QPainter* painter, const QRectF& rect, const QString& text,
   painter->save();
   painter->setRenderHint(QPainter::Antialiasing, true);
   painter->setPen(Qt::NoPen);
-  painter->setBrush(t.line);
-  painter->drawRoundedRect(rect.translated(0, 2), 6, 6);
+  // The side of the key, darker than both the key and the ground.
+  painter->setBrush(t.dark ? QColor(0x12, 0x15, 0x1A) : QColor(0xA9, 0xB8, 0xE2));
+  painter->drawRoundedRect(rect.translated(0, 2.5), 6, 6);
   const QRectF face = rect.translated(0, 2 * pressed);
-  painter->setPen(QPen(mix(t.line, t.accent_fill), 1));
+  painter->setPen(QPen(
+      mix(t.dark ? t.line : QColor(0xC9, 0xD3, 0xEF), t.accent_fill), 1));
   painter->setBrush(mix(t.card, t.accent_fill));
   painter->drawRoundedRect(face.adjusted(0.5, 0.5, -0.5, -0.5), 6, 6);
   painter->setPen(pressed > 0.4 ? QColor(Qt::white) : t.sub);
-  painter->setFont(Font(text.size() > 1 ? 12 : 14, QFont::DemiBold));
-  painter->drawText(face, Qt::AlignCenter, text);
+  painter->setFont(Font(text.size() > 1 ? 13 : 15, QFont::DemiBold));
+  if (note.isEmpty()) {
+    painter->drawText(face, Qt::AlignCenter, text);
+  } else {
+    painter->drawText(face.adjusted(0, 7, 0, -face.height() / 2),
+                      Qt::AlignCenter, text);
+    painter->setPen(pressed > 0.4 ? QColor(Qt::white) : t.ink);
+    painter->setFont(Font(12));
+    painter->drawText(face.adjusted(0, face.height() / 2, 0, -5),
+                      Qt::AlignCenter, note);
+  }
   painter->restore();
 }
 

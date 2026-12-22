@@ -37,6 +37,7 @@ class WelcomeDialog : public QDialog {
 
   QStackedWidget* pages_ = nullptr;
   QWidget* dots_ = nullptr;
+  QWidget* turn_ = nullptr;
   QPushButton* back_ = nullptr;
   QPushButton* next_ = nullptr;
   QPushButton* skip_ = nullptr;

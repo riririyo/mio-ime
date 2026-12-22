@@ -95,16 +95,22 @@ int main(int c, char** v) {
   if (mode != "empty" && mode != "off") WriteFiles(mode == "long" || mode == "show-long", mode == "many" ? 20000 : 0);
   const auto hold = [](QDialog* d, int t) { for (auto* s : d->findChildren<QWidget*>("stage")) s->setProperty("t", t); };
   const auto next = [](QDialog* d) { for (auto* b : d->findChildren<QPushButton*>()) if (b->text() == "次へ") { b->click(); return; } };
+  const auto wait = [](int ms) { QElapsedTimer t; t.start(); while (t.elapsed() < ms) QApplication::processEvents(QEventLoop::AllEvents, 5); };
   if (mode == "show-welcome") { gui::WelcomeDialog d(nullptr); return d.exec(); }
   if (mode == "show-recap") { gui::MonthlyRecapDialog d(nullptr, true); return d.exec(); }
   if (mode == "show-history" || mode == "show-long") { gui::TypingHistoryDialog d(nullptr); return d.exec(); }
   if (mode == "welcome") {
     gui::WelcomeDialog d(nullptr); d.show();
-    for (int i = 0; i < 4; ++i) { const int at[] = {3300, 2200, 2400, 0}; hold(&d, getenv("MIO_T") ? atoi(getenv("MIO_T")) : at[i]); Shot(&d, QString("welcome%1").arg(i + 1)); next(&d); }
+    for (int i = 0; i < 4; ++i) { const int at[] = {3300, 2200, 2400, 0}; hold(&d, getenv("MIO_T") ? atoi(getenv("MIO_T")) : at[i]); Shot(&d, QString("welcome%1").arg(i + 1)); next(&d); wait(400); }
   }
   if (mode == "frames") {
     gui::WelcomeDialog d(nullptr); d.show();
-    for (int i = 0; i < 3; ++i) { for (int t = 0; t < 8000; t += 40) { hold(&d, t); Shot(&d, QString("p%1-%2").arg(i + 1).arg(t, 5, 10, QChar('0'))); } next(&d); }
+    for (int i = 0; i < 3; ++i) { for (int t = 0; t < 8000; t += 40) { hold(&d, t); Shot(&d, QString("p%1-%2").arg(i + 1).arg(t, 5, 10, QChar('0'))); } next(&d); wait(400); }
+  }
+  if (mode == "turn") {  // One page giving way to the next.
+    gui::WelcomeDialog d(nullptr); d.show(); wait(3300); next(&d);
+    QElapsedTimer t; t.start();
+    for (int i = 0; t.elapsed() < 420; ++i) { d.grab().save(QString("%1/turn-%2.png").arg(out).arg(t.elapsed(), 4, 10, QChar('0'))); wait(16); }
   }
   if (mode == "recap") { gui::MonthlyRecapDialog d(nullptr, true); d.show(); Shot(&d, "recap"); d.findChild<QComboBox*>()->setCurrentIndex(0); Shot(&d, "recap-now"); d.findChild<QComboBox*>()->setCurrentIndex(2); Shot(&d, "recap-first"); }
   if (mode == "empty" || mode == "off") { gui::MonthlyRecapDialog d(nullptr, false); d.show(); Shot(&d, "recap-" + mode); gui::TypingHistoryDialog h(nullptr); h.show(); Shot(&h, "history-" + mode); }

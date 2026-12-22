@@ -37,8 +37,10 @@
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QLinearGradient>
 #include <QPainter>
 #include <QPainterPath>
+#include <QPixmap>
 #include <QPointF>
 #include <QPushButton>
 #include <QSizePolicy>
@@ -50,6 +52,9 @@
 #include <QVariant>
 #include <QWidget>
 #include <algorithm>
+#include <cmath>
+#include <functional>
+#include <utility>
 
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -61,6 +66,7 @@
 #endif  // _WIN32
 
 #include "gui/config_dialog/mio_style.h"
+#include "gui/config_dialog/mio_widgets.h"
 #include "session/first_run_welcome.h"
 
 namespace mozc {
@@ -70,14 +76,54 @@ namespace {
 using mio::CurrentTheme;
 using mio::Theme;
 
-constexpr int kStageHeight = 228;
+constexpr int kWidth = 640;
+constexpr int kStageHeight = 272;  // The picture, up to the edges of the window
+constexpr int kSide = 32;          // The text and the buttons below it
 constexpr int kTickMs = 33;
+
+QColor Mix(const QColor& a, const QColor& b, double part) {
+  return QColor::fromRgbF(a.redF() + (b.redF() - a.redF()) * part,
+                          a.greenF() + (b.greenF() - a.greenF()) * part,
+                          a.blueF() + (b.blueF() - a.blueF()) * part);
+}
 
 // 0 before |from|, 1 after |from| + |length|, eased in between.
 double Ease(int t, int from, int length) {
   const double x =
       std::clamp(static_cast<double>(t - from) / length, 0.0, 1.0);
   return x * x * (3 - 2 * x);
+}
+
+// The ground of every picture: pale blue, the streams low in it so that they
+// do not run behind the small keys.
+void PaintGround(QPainter* p, const QRectF& rect, int t) {
+  const Theme& th = CurrentTheme();
+  QLinearGradient ground(rect.topLeft(), rect.bottomLeft());
+  ground.setColorAt(0, th.dark ? Mix(th.accent_soft, th.paper, 0.45)
+                               : Mix(th.accent_soft, th.card, 0.25));
+  ground.setColorAt(1, th.dark ? th.accent_soft
+                               : Mix(th.accent_soft, th.accent, 0.12));
+  p->fillRect(rect, ground);
+  QColor water = th.accent;
+  water.setAlphaF(th.dark ? 0.24 : 0.22);
+  mio::DrawStreams(p, rect.adjusted(0, rect.height() * 0.30, 0, 24), water, 8,
+                   (t % 24000) / 24000.0);
+}
+
+// A white sheet lying a little above the ground.
+void PaintSheet(QPainter* p, const QRectF& rect, double radius) {
+  const Theme& th = CurrentTheme();
+  p->setPen(Qt::NoPen);
+  for (int i = 6; i >= 1; --i) {
+    QColor shade = th.dark ? QColor(Qt::black) : QColor(0x1B, 0x2A, 0x5C);
+    shade.setAlphaF(th.dark ? 0.07 : 0.018);
+    p->setBrush(shade);
+    p->drawRoundedRect(rect.adjusted(-i, 3 - i, i, 3 + i), radius + i,
+                       radius + i);
+  }
+  p->setPen(QPen(th.dark ? th.line : Mix(th.line, th.accent, 0.08), 1));
+  p->setBrush(th.card);
+  p->drawRoundedRect(rect, radius, radius);
 }
 
 // The moving picture at the top of a page: what the keys do, shown in a small
@@ -108,23 +154,17 @@ class Stage : public QWidget {
     timer_->stop();
   }
 
+ public:
+  // From the first moment again.
+  void Restart() { clock_.restart(); }
+
+ protected:
   void paintEvent(QPaintEvent*) override {
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing, true);
-    const Theme& th = CurrentTheme();
-    const QRectF all = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
-    QPainterPath round;
-    round.addRoundedRect(all, 10, 10);
-    p.save();
-    p.setClipPath(round);
-    p.fillRect(rect(), th.accent_soft);
-    QColor water = th.accent;
-    water.setAlphaF(th.dark ? 0.22 : 0.20);
     int t = moving_ ? static_cast<int>(clock_.elapsed()) : kStill;
     if (property("t").isValid()) t = property("t").toInt();
-    mio::DrawStreams(&p, QRectF(0, 0, width(), height()), water, 9,
-                     (t % 24000) / 24000.0);
-    p.restore();
+    PaintGround(&p, rect(), t);
     switch (scene_) {
       case Scene::kAuto:
         PaintAuto(&p, t);
@@ -142,7 +182,11 @@ class Stage : public QWidget {
   // A moment late in the loop, when the result is on the screen.
   static constexpr int kStill = 4200;
 
-  QRectF Field() const { return QRectF((width() - 392) / 2.0, 30, 392, 72); }
+  // A small window of any application, with the line that is being written.
+  static constexpr double kBar = 26;
+  QRectF Field() const {
+    return QRectF((width() - 440) / 2.0 + 0.5, 28.5, 440, 104);
+  }
 
   // The text field. |solid| is finished text, |open| still underlined, |gray|
   // the suggestion after the cursor. Returns the x where |open| starts.
@@ -151,14 +195,29 @@ class Stage : public QWidget {
                     const QString& gray, bool caret, double shown) const {
     const Theme& th = CurrentTheme();
     const QRectF f = Field();
+    PaintSheet(p, f, 8);
+    p->setPen(th.sub);
+    p->setFont(mio::Font(12));
+    p->drawText(QRectF(f.left() + 14, f.top() + 1, 200, kBar),
+                Qt::AlignLeft | Qt::AlignVCenter, QStringLiteral("メモ"));
+    // Minimize, maximize, close.
+    p->setPen(QPen(th.sub, 1));
+    p->setBrush(Qt::NoBrush);
+    const double by = std::floor(f.top() + kBar / 2) + 0.5;
+    const double bx = f.right() - 20;
+    p->drawLine(QPointF(bx - 56, by), QPointF(bx - 48, by));
+    p->drawRect(QRectF(bx - 28, by - 4, 8, 8));
+    p->drawLine(QPointF(bx, by - 4), QPointF(bx + 8, by + 4));
+    p->drawLine(QPointF(bx + 8, by - 4), QPointF(bx, by + 4));
     p->setPen(QPen(th.line, 1));
-    p->setBrush(th.card);
-    p->drawRoundedRect(f, 8, 8);
-    const QFont font = mio::Font(28);
+    p->drawLine(QPointF(f.left() + 1, f.top() + kBar),
+                QPointF(f.right() - 1, f.top() + kBar));
+    const QFont font = mio::Font(30);
     p->setFont(font);
     const QFontMetricsF m(font);
-    const double base = f.center().y() + (m.ascent() - m.descent()) / 2;
-    double x = f.left() + 20;
+    const double base =
+        (f.top() + kBar + f.bottom()) / 2 + (m.ascent() - m.descent()) / 2;
+    double x = f.left() + 22;
     p->setOpacity(shown);
     const auto put = [&](const QString& s, const QColor& c) {
       p->setPen(c);
@@ -192,7 +251,7 @@ class Stage : public QWidget {
   static bool CaretOn(int t) { return (t / 530) % 2 == 0; }
   // How far down a key is that was pressed at |at|: down quickly, up slowly.
   static double Down(int t, int at, int hold) {
-    return Ease(t, at, 50) * (1 - Ease(t, at + hold, 170));
+    return Ease(t, at, 80) * (1 - Ease(t, at + hold, 200));
   }
   // 1, then down to 0 in the last moments before |end|.
   static double Fade(int t, int end) { return 1 - Ease(t, end - 320, 280); }
@@ -220,19 +279,20 @@ class Stage : public QWidget {
                typed > 0 && typed < kCount ? true : CaretOn(t),
                Fade(t, kEnd));
     // The letters, then the key that stays up.
-    constexpr double kKeySize = 32;
-    constexpr double kGap = 6;
+    constexpr double kKeySize = 36;
+    constexpr double kGap = 7;
     const double left = (width() - (kCount * (kKeySize + kGap) - kGap)) / 2.0;
     for (int i = 0; i < kCount; ++i) {
       const int at = kFirst + i * kStep;
-      mio::DrawKey(p, QRectF(left + i * (kKeySize + kGap), 120, kKeySize, 32),
+      mio::DrawKey(p, QRectF(left + i * (kKeySize + kGap), 158, kKeySize,
+                             kKeySize),
                    QString::fromLatin1(kKeys[i]), Down(t, at, 110));
     }
-    const QRectF space(left + 62, 162, 212, 32);
+    const QRectF space((width() - 240) / 2.0, 204, 240, 36);
     mio::DrawKey(p, space, QStringLiteral("Space"), 0);
     p->setPen(th.accent);
     p->setFont(mio::Font(20, QFont::DemiBold));
-    p->drawText(QRectF(space.right() + 14, 161, 120, 34),
+    p->drawText(QRectF(space.right() + 16, 204, 120, 36),
                 Qt::AlignLeft | Qt::AlignVCenter, QStringLiteral("0回"));
   }
 
@@ -261,16 +321,11 @@ class Stage : public QWidget {
 
   void PaintTwoKeys(QPainter* p, const QString& first, double first_down,
                     const QString& second, double second_down) const {
-    const Theme& th = CurrentTheme();
     const double mid = width() / 2.0;
-    mio::DrawKey(p, QRectF(mid - 196, 130, 176, 36), QStringLiteral("Space"),
-                 first_down);
-    mio::DrawKey(p, QRectF(mid + 20, 130, 176, 36), QStringLiteral("Enter"),
-                 second_down);
-    p->setFont(mio::Font(12));
-    p->setPen(th.sub);
-    p->drawText(QRectF(mid - 196, 174, 176, 20), Qt::AlignCenter, first);
-    p->drawText(QRectF(mid + 20, 174, 176, 20), Qt::AlignCenter, second);
+    mio::DrawKey(p, QRectF(mid - 212, 172, 200, 56), QStringLiteral("Space"),
+                 first_down, first);
+    mio::DrawKey(p, QRectF(mid + 12, 172, 200, 56), QStringLiteral("Enter"),
+                 second_down, second);
   }
 
   // saiyop: 「もしかして」 最初, taken with one Space.
@@ -297,13 +352,11 @@ class Stage : public QWidget {
     if (shown > 0) {
       p->save();
       p->setOpacity(shown);
-      const QRectF list(x - 12, Field().bottom() + 6, 232, 44);
-      p->setPen(QPen(th.line, 1));
-      p->setBrush(th.card);
-      p->drawRoundedRect(list, 6, 6);
+      const QRectF list(x - 12, Field().bottom() - 6, 248, 46);
+      PaintSheet(p, list, 6);
       p->setPen(Qt::NoPen);
       p->setBrush(th.accent);
-      p->drawRoundedRect(QRectF(list.left() + 6, list.top() + 11, 3, 22), 1.5,
+      p->drawRoundedRect(QRectF(list.left() + 6, list.top() + 12, 3, 22), 1.5,
                          1.5);
       p->setPen(th.ink);
       p->setFont(mio::Font(20));
@@ -316,7 +369,7 @@ class Stage : public QWidget {
                   QStringLiteral("もしかして"));
       p->restore();
     }
-    mio::DrawKey(p, QRectF(width() / 2.0 - 106, 166, 212, 34),
+    mio::DrawKey(p, QRectF((width() - 240) / 2.0, 200, 240, 40),
                  QStringLiteral("Space"), Down(t, kSpace, 190));
   }
 
@@ -333,8 +386,7 @@ class ToolCard : public QWidget {
   ToolCard(Tool tool, const QString& name, const QString& text,
            QWidget* parent)
       : QWidget(parent), tool_(tool), name_(name), text_(text) {
-    setFixedHeight(kStageHeight);
-    setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    setFixedSize(kToolWidth + 16, kToolHeight + 16);  // Room for the shadow
     setAccessibleName(name);
     setAccessibleDescription(text);
   }
@@ -344,14 +396,9 @@ class ToolCard : public QWidget {
     const Theme& th = CurrentTheme();
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing, true);
-    const QRectF all = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
-    p.setPen(QPen(th.line, 1));
-    p.setBrush(th.card);
-    p.drawRoundedRect(all, 8, 8);
-    const QRectF art(12, 12, width() - 24, 104);
-    p.setPen(Qt::NoPen);
-    p.setBrush(th.accent_soft);
-    p.drawRoundedRect(art, 6, 6);
+    const QRectF all = QRectF(rect()).adjusted(8.5, 6.5, -8.5, -10.5);
+    PaintSheet(&p, all, 8);
+    const QRectF art(all.left(), all.top() + 4, all.width(), 108);
     switch (tool_) {
       case Tool::kShelf:
         PaintShelf(&p, art);
@@ -364,20 +411,24 @@ class ToolCard : public QWidget {
         break;
     }
     p.setPen(th.ink);
-    p.setFont(mio::Font(14, QFont::DemiBold));
-    p.drawText(QRectF(14, 126, width() - 28, 22),
+    p.setFont(mio::Font(15, QFont::DemiBold));
+    p.drawText(QRectF(all.left() + 16, all.top() + 118, all.width() - 32, 24),
                Qt::AlignLeft | Qt::AlignVCenter, name_);
     p.setPen(th.sub);
     p.setFont(mio::Font(12));
-    p.drawText(QRectF(14, 150, width() - 28, height() - 156),
+    p.drawText(QRectF(all.left() + 16, all.top() + 146, all.width() - 30, 54),
                Qt::AlignLeft | Qt::AlignTop | Qt::TextWordWrap, text_);
   }
+
+ public:
+  static constexpr int kToolWidth = 180;
+  static constexpr int kToolHeight = 208;
 
  private:
   static void Slip(QPainter* p, const QRectF& r, const QString& text) {
     const Theme& th = CurrentTheme();
     p->setPen(QPen(th.line, 1));
-    p->setBrush(th.card);
+    p->setBrush(th.dark ? th.hover : th.paper);
     p->drawRoundedRect(r, 4, 4);
     p->setPen(th.ink);
     p->setFont(mio::Font(12));
@@ -397,11 +448,11 @@ class ToolCard : public QWidget {
     Slip(p, QRectF(x, a.top() + 36, w, 22), QStringLiteral("060-0000"));
     // One card on its way to another application, clear of the shelf.
     p->save();
-    p->translate(a.left() + 14, a.top() + 74);
+    p->translate(a.left() + 16, a.top() + 74);
     p->rotate(-4);
     Slip(p, QRectF(0, 0, 88, 22), QStringLiteral("ありがとう！"));
     p->restore();
-    const QPointF tip(a.left() + 94, a.top() + 80);
+    const QPointF tip(a.left() + 96, a.top() + 80);
     QPainterPath arrow;
     arrow.moveTo(tip);
     for (const QPointF& d :
@@ -420,7 +471,7 @@ class ToolCard : public QWidget {
 
   void PaintHistory(QPainter* p, const QRectF& a) const {
     const Theme& th = CurrentTheme();
-    const double x = a.left() + 14;
+    const double x = a.left() + 16;
     p->setFont(mio::Font(12));
     const QFontMetricsF m(p->font());
     const char* const times[] = {"14:02", "14:02", "14:03"};
@@ -447,17 +498,17 @@ class ToolCard : public QWidget {
     const Theme& th = CurrentTheme();
     p->setPen(th.accent);
     p->setFont(mio::Font(24, QFont::Bold));
-    p->drawText(QRectF(a.left() + 12, a.top() + 8, a.width() - 24, 34),
+    p->drawText(QRectF(a.left() + 16, a.top() + 8, a.width() - 32, 34),
                 Qt::AlignLeft | Qt::AlignVCenter, QStringLiteral("84,213"));
     p->setPen(Qt::NoPen);
-    const double full = a.width() - 24;
+    const double full = a.width() - 32;
     const double parts[] = {1.0, 0.62, 0.36};
     for (int i = 0; i < 3; ++i) {
       QColor c = th.accent;
       c.setAlphaF(1.0 - i * 0.3);
       p->setBrush(c);
       p->drawRoundedRect(
-          QRectF(a.left() + 12, a.top() + 50 + i * 15, full * parts[i], 8), 4,
+          QRectF(a.left() + 16, a.top() + 50 + i * 15, full * parts[i], 8), 4,
           4);
     }
   }
@@ -467,27 +518,131 @@ class ToolCard : public QWidget {
   const QString text_;
 };
 
-// Where you are in the tour.
+// The three tools side by side on the same ground.
+class Tools : public QWidget {
+ public:
+  explicit Tools(QWidget* parent) : QWidget(parent) {
+    setFixedHeight(kStageHeight);
+    auto* row = new QHBoxLayout(this);
+    row->setContentsMargins(0, 0, 0, 0);
+    row->setSpacing(0);
+    row->addStretch(1);
+    const auto add = [this, row](ToolCard::Tool tool, const QString& name,
+                                 const QString& text) {
+      row->addWidget(new ToolCard(tool, name, text, this));
+    };
+    add(ToolCard::Tool::kShelf, QStringLiteral("コピー棚"),
+        QStringLiteral("コピーしたものが画面の端に並びます。"
+                       "ドラッグで貼り付けます。"));
+    add(ToolCard::Tool::kHistory, QStringLiteral("モジレコ"),
+        QStringLiteral("打った文字と消した文字を、あとから見返せます。"
+                       "はじめはオフです。"));
+    add(ToolCard::Tool::kRecap, QStringLiteral("月末まとめ"),
+        QStringLiteral("その月に打った文字の数と、よく使った言葉を"
+                       "まとめます。"));
+    row->addStretch(1);
+  }
+
+ protected:
+  void paintEvent(QPaintEvent*) override {
+    QPainter p(this);
+    PaintGround(&p, rect(), 9000);
+  }
+};
+
+// Where you are in the tour. The long mark glides to the new place.
 class Dots : public QWidget {
  public:
-  explicit Dots(QWidget* parent) : QWidget(parent) { setFixedSize(84, 16); }
+  explicit Dots(int count, QWidget* parent) : QWidget(parent), count_(count) {
+    setFixedSize(84, 16);
+    glide_ = new mio::Tween(this, 240, [this](double at) {
+      at_ = at;
+      update();
+    });
+  }
+  void MoveTo(int page) {
+    if (isVisible() && mio::AnimationsWanted()) {
+      glide_->Start(at_, page);
+    } else {
+      glide_->Stop();
+      at_ = page;
+      update();
+    }
+  }
 
  protected:
   void paintEvent(QPaintEvent*) override {
     const Theme& th = CurrentTheme();
-    const int count = property("count").toInt();
-    const int now = property("now").toInt();
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing, true);
     p.setPen(Qt::NoPen);
-    double x = (width() - (count * 16 + 4)) / 2.0;
-    for (int i = 0; i < count; ++i) {
-      const double w = i == now ? 20 : 8;
-      p.setBrush(i == now ? th.accent : th.line);
-      p.drawRoundedRect(QRectF(x, 4, w, 8), 4, 4);
-      x += w + 8;
+    double x = (width() - (count_ * 16 + 4)) / 2.0;
+    for (int i = 0; i < count_; ++i) {
+      const double here = std::max(0.0, 1 - std::abs(at_ - i));
+      p.setBrush(Mix(th.dark ? Mix(th.line, th.control, 0.5) : th.line, th.accent, here));
+      p.drawRoundedRect(QRectF(x, 4, 8 + 12 * here, 8), 4, 4);
+      x += 16 + 12 * here;
     }
   }
+
+ private:
+  const int count_;
+  double at_ = 0;
+  mio::Tween* glide_ = nullptr;
+};
+
+// Lies over the pages for a moment while one gives way to the next: the
+// picture fades over, the words come in from the side one goes to.
+class Turn : public QWidget {
+ public:
+  explicit Turn(QWidget* parent) : QWidget(parent) {
+    setAttribute(Qt::WA_TransparentForMouseEvents, true);
+    hide();
+    tween_ = new mio::Tween(this, 260, [this](double x) {
+      x_ = x;
+      if (x >= 1) {
+        hide();
+        if (then_) then_();
+      } else {
+        update();
+      }
+    });
+  }
+  void Start(const QPixmap& from, const QPixmap& to, int direction,
+             std::function<void()> then) {
+    from_ = from;
+    to_ = to;
+    direction_ = direction;
+    then_ = std::move(then);
+    x_ = 0;
+    show();
+    raise();
+    tween_->Start(0, 1);
+  }
+
+ protected:
+  void paintEvent(QPaintEvent*) override {
+    QPainter p(this);
+    p.drawPixmap(0, 0, from_);
+    p.setClipRect(0, 0, width(), kStageHeight);
+    p.setOpacity(x_);
+    p.drawPixmap(0, 0, to_);
+    p.setClipRect(0, kStageHeight, width(), height() - kStageHeight);
+    p.setOpacity(1);
+    p.fillRect(rect(), CurrentTheme().card);
+    p.setOpacity(std::max(0.0, 1 - 2.5 * x_));
+    p.drawPixmap(QPointF(-12.0 * direction_ * x_, 0), from_);
+    p.setOpacity(x_);
+    p.drawPixmap(QPointF(20.0 * direction_ * (1 - x_), 0), to_);
+  }
+
+ private:
+  QPixmap from_;
+  QPixmap to_;
+  int direction_ = 1;
+  double x_ = 0;
+  std::function<void()> then_;
+  mio::Tween* tween_ = nullptr;
 };
 
 QWidget* MakePage(QWidget* picture, const QString& title, const QString& body,
@@ -499,10 +654,11 @@ QWidget* MakePage(QWidget* picture, const QString& title, const QString& body,
   layout->setSpacing(0);
   picture->setParent(page);
   layout->addWidget(picture);
-  layout->addSpacing(20);
+  layout->addSpacing(22);
   auto* head = new QLabel(title, page);
   head->setProperty("role", "title");
   head->setWordWrap(true);
+  head->setContentsMargins(kSide, 0, kSide, 0);
   layout->addWidget(head);
   layout->addSpacing(8);
   auto* text = new QLabel(page);
@@ -510,6 +666,7 @@ QWidget* MakePage(QWidget* picture, const QString& title, const QString& body,
   mio::SetColorText(text, body);
   text->setWordWrap(true);
   text->setAlignment(Qt::AlignLeft | Qt::AlignTop);
+  text->setContentsMargins(kSide, 0, kSide, 0);
   layout->addWidget(text);
   layout->addStretch(1);
   return page;
@@ -546,11 +703,16 @@ bool SakiyomiFullScreenAppActive() {
 
 WelcomeDialog::WelcomeDialog(QWidget* parent) : QDialog(parent) {
   setWindowTitle(QStringLiteral("mio はじめに"));
-  mio::FollowTheme(this, [this]() { setStyleSheet(mio::WindowStyle()); });
-  setFixedSize(616, 464);
+  // On white, not on the gray of the windows with cards.
+  mio::FollowTheme(this, [this]() {
+    setStyleSheet(mio::WindowStyle() +
+                  QStringLiteral("QDialog, #page { background:%1; }")
+                      .arg(CurrentTheme().card.name()));
+  });
+  setFixedSize(kWidth, 500);
   auto* layout = new QVBoxLayout(this);
-  layout->setContentsMargins(24, 24, 24, 20);
-  layout->setSpacing(12);
+  layout->setContentsMargins(0, 0, 0, 24);
+  layout->setSpacing(8);
 
   pages_ = new QStackedWidget(this);
   pages_->addWidget(MakePage(
@@ -580,44 +742,24 @@ WelcomeDialog::WelcomeDialog(QWidget* parent) : QDialog(parent) {
            Sub(QStringLiteral("違う漢字になったときは <b>Space</b> でほかの候補、"
                               "ひらがなに戻すときは <b>F6</b> を押します。"))}),
       this));
-  {
-    auto* tools = new QWidget(this);
-    auto* row = new QHBoxLayout(tools);
-    row->setContentsMargins(0, 0, 0, 0);
-    row->setSpacing(12);
-    row->addWidget(new ToolCard(
-        ToolCard::Tool::kShelf, QStringLiteral("コピー棚"),
-        QStringLiteral("コピーしたものが画面の端に並びます。"
-                       "ドラッグで貼り付けます。"),
-        tools));
-    row->addWidget(new ToolCard(
-        ToolCard::Tool::kHistory, QStringLiteral("モジレコ"),
-        QStringLiteral("打った文字と消した文字を、あとから見返せます。"
-                       "はじめはオフです。"),
-        tools));
-    row->addWidget(new ToolCard(
-        ToolCard::Tool::kRecap, QStringLiteral("月末まとめ"),
-        QStringLiteral("その月に打った文字の数と、よく使った言葉をまとめます。"),
-        tools));
-    pages_->addWidget(MakePage(
-        tools, QStringLiteral("コピーや入力の記録も、あとから使えます"),
-        Paragraphs(
-            {QStringLiteral("入力した文字は<b>端末内で処理</b>し、外部には"
-                            "送信しません。どの機能もオフにできます。"),
-             Sub(QStringLiteral("右下の「あ」を右クリックすると、いつでも"
-                                "開けます。更新の確認もここからできます。"))}),
-        this));
-  }
+  pages_->addWidget(MakePage(
+      new Tools(this), QStringLiteral("コピーや入力の記録も、あとから使えます"),
+      Paragraphs(
+          {QStringLiteral("入力した文字は<b>端末内で処理</b>し、外部には"
+                          "送信しません。どの機能もオフにできます。"),
+           Sub(QStringLiteral("右下の「あ」を右クリックすると、いつでも"
+                              "開けます。更新の確認もここからできます。"))}),
+      this));
   layout->addWidget(pages_, 1);
 
   // Three columns, the outer ones equally wide: the dots stay in the middle
   // of the window.
   auto* row = new QGridLayout();
+  row->setContentsMargins(kSide, 0, kSide, 0);
   row->setHorizontalSpacing(8);
   skip_ = new QPushButton(QStringLiteral("とばす"), this);
   mio::SetKind(skip_, mio::Kind::kQuiet);
-  dots_ = new Dots(this);
-  dots_->setProperty("count", pages_->count());
+  dots_ = new Dots(pages_->count(), this);
   back_ = new QPushButton(QStringLiteral("戻る"), this);
   mio::SetKind(back_, mio::Kind::kPlain);
   next_ = new QPushButton(QStringLiteral("次へ"), this);
@@ -648,6 +790,8 @@ WelcomeDialog::WelcomeDialog(QWidget* parent) : QDialog(parent) {
       Go(pages_->currentIndex() + 1);
     }
   });
+  turn_ = new Turn(this);
+  turn_->setGeometry(0, 0, kWidth, 500);
   Go(0);
 }
 
@@ -703,11 +847,24 @@ int WelcomeDialog::RunFirstTime() {
 void WelcomeDialog::Go(int page) {
   const int count = pages_->count();
   if (page < 0 || page >= count) return;
+  const int from = pages_->currentIndex();
+  const bool turn = isVisible() && page != from && mio::AnimationsWanted();
+  const QPixmap before = turn ? pages_->grab() : QPixmap();
   pages_->setCurrentIndex(page);
-  dots_->setProperty("now", page);
+  if (turn) {
+    turn_->setGeometry(pages_->geometry());
+    static_cast<Turn*>(turn_)->Start(
+        before, pages_->grab(), page > from ? 1 : -1, [this]() {
+          // The new picture stood still at its first moment until now.
+          if (auto* stage = pages_->currentWidget()->findChild<QWidget*>(
+                  QStringLiteral("stage"))) {
+            static_cast<Stage*>(stage)->Restart();
+          }
+        });
+  }
+  static_cast<Dots*>(dots_)->MoveTo(page);
   dots_->setAccessibleName(
       QStringLiteral("%1 / %2").arg(page + 1).arg(count));
-  dots_->update();
   const bool last = page + 1 == count;
   // Hidden but still taking its place, so that the buttons do not move.
   for (QPushButton* b : {back_, skip_}) {
