@@ -209,17 +209,18 @@ def scene_context():
     close(hw)
 
 
-SENTENCES = {'s1': 'mitumoriwoasitaokurimasu.', 's2': 'kaiginosiryouwokakuninnsimasu.',
-             's3': 'siryouhakyouyuuhuxorudaniarimasu.', 's4': 'raisyuunoyoteiwoosietekudasai.'}
+SENTENCES = {'s1': ('mitumoriwoasitaokurimasu.', 0.25), 's1f': ('mitumoriwoasitaokurimasu.', 0.125),
+             's2f': ('kaiginosiryouwokakuninnsimasu.', 0.125),
+             's4f': ('raisyuunoyoteiwoosietekudasai.', 0.125)}
 
 
 def scene_sentences():
-    for key, text in SENTENCES.items():
+    for key, (text, gap) in SENTENCES.items():
         hw, edit, wr, er = notepad()
         tap('enter')
         c = Clip(f'{IME}-{key}')
         time.sleep(0.8)
-        c.keys(text, 0.25)
+        c.keys(text, gap)
         time.sleep(1.6)
         if IME != 'mio':
             c.key('space', 1.4)
@@ -286,25 +287,33 @@ def scene_history():
     tap('enter')
     c = Clip(f'{IME}-history-typing')
     time.sleep(0.8)
-    c.keys('asitanokaigiha2ji')
+    c.keys('asitanokaigihagozenndesu.')
     time.sleep(1.0)
-    c.key('enter', 0.6)
-    c.key('back', 0.25); c.key('back', 0.5)
-    c.keys('3jikaradesu.')
+    c.key('enter', 0.8)
+    for _ in range(5):
+        c.key('back', 0.2)
+    time.sleep(0.4)
+    c.keys('gogokaradesu.')
     time.sleep(0.8)
     c.key('enter', 1.0)
     c.done(window=wr, edit=er)
     close(hw)
     time.sleep(3)
     before = {x_[0] for x_ in windows()}
-    c = Clip(f'{IME}-history-window')
     subprocess.Popen([str(DIR / 'mozc_tool.exe'), '--mode=typing_history'])
     w = find(lambda w_: w_[0] not in before and w_[1], 20)
     time.sleep(3)
     if w:
         shot(f'{IME}-history-window', w[3], full=True)
-    c.done(window=w[3] if w else None)
-    if w:
+        x0, y0, x1, y1 = w[3]
+        mouse_move(x0 + (x1 - x0) * 0.5, y0 + (y1 - y0) * 0.65)
+        c = Clip(f'{IME}-history-window')
+        time.sleep(1.0)
+        for _ in range(8):
+            c.ev('wheel'); wheel(1); time.sleep(0.4)
+        time.sleep(1.0)
+        c.done(window=w[3])
+        shot(f'{IME}-history-window-bottom', w[3], full=True)
         user32.PostMessageW(w[0], 0x0010, 0, 0)
         time.sleep(1)
 
