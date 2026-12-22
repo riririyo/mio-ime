@@ -62,9 +62,26 @@ def main(say, pipe):
                 say('ZENZ', name, i, round(ms or -1), what)
         got.sort()
         say('ZENZ', name, 'median', round(statistics.median(got)), 'max', round(got[-1]), 'over 220:', sum(g > 220 for g in got), 'of', len(got))
-    series('again', lambda i: time.sleep(0.3))
-    series('after-live', lambda i: (ask(LIVE[i % 3]), time.sleep(0.5)))
-    series('after-idle', lambda i: time.sleep(4))
-    for i, p in enumerate(LIVE * 3):
+    import threading
+    CTX = '明日の会議は何時からですか資料を送ってください電車が遅れています昨日の夜はよく眠れた新しい靴を買った部屋を掃除しないといけない'
+    TOPIC = '会議 資料 電車 天気 予定 写真 財布 授業 課題 音楽 運動 薬'
+    LONG = ['\uee00%s\uee02%s%s\uee01' % (s, t, CTX[-48:]) for s in
+            ('ミモチモネエネ', 'イランナバアイデ', 'ネダンガタカスギル') for t in ('', TOPIC + '。')]
+    for i, p in enumerate(LONG * 3):
         ms, what = ask(p)
-        say('ZENZ live', i, round(ms or -1), what)
+        say('ZENZ long', i, round(ms or -1), what)
+    for gap in (0.0, 0.05, 0.12):
+        for i in range(10):
+            t = threading.Thread(target=ask, args=(LONG[i % len(LONG)],))
+            t.start(); time.sleep(gap)
+            t0 = time.perf_counter()
+            h = k.CreateFileW(PIPE, 0xC0000000, 0, None, 3, 0, None)
+            busy = h in (None, wintypes.HANDLE(-1).value)
+            if not busy: k.CloseHandle(wintypes.HANDLE(h))
+            while busy:
+                h = k.CreateFileW(PIPE, 0xC0000000, 0, None, 3, 0, None)
+                if h not in (None, wintypes.HANDLE(-1).value):
+                    k.CloseHandle(wintypes.HANDLE(h)); break
+                time.sleep(0.005)
+            say('ZENZ busy', gap, i, 'busy' if busy else 'free', round((time.perf_counter() - t0) * 1000))
+            t.join(); time.sleep(0.2)
