@@ -199,7 +199,7 @@ QWidget* MakeStepper(QSpinBox* box, QWidget* parent) {
     auto* b = new QPushButton(sign, holder);
     b->setProperty("kind", "step");
     b->setAccessibleName(name);
-    b->setAutoDefault(false);
+    PressWithEnter(b);
     b->setAutoRepeat(true);
     b->setCursor(Qt::PointingHandCursor);
     b->setFocusPolicy(Qt::NoFocus);  // the arrow keys work in the box
@@ -431,7 +431,7 @@ void Contents::Add(const QString& name, QWidget* heading) {
   auto* word = new QPushButton(name, this);
   word->setProperty("kind", "tab");
   word->setCheckable(true);
-  word->setAutoDefault(false);
+  PressWithEnter(word);
   word->setCursor(Qt::PointingHandCursor);
   auto* row = static_cast<QHBoxLayout*>(layout());
   row->insertWidget(row->count() - 1, word);
@@ -486,6 +486,21 @@ void Contents::paintEvent(QPaintEvent*) {
   QPainter p(this);
   p.fillRect(rect(), t.card);
   p.fillRect(QRect(0, height() - 1, width(), 1), t.line);
+}
+
+// ---- Water ----
+
+void Water::paintEvent(QPaintEvent*) {
+  const Theme& t = CurrentTheme();
+  QPainter p(this);
+  p.setRenderHint(QPainter::Antialiasing, true);
+  QPainterPath round;
+  round.addRoundedRect(QRectF(rect()), 8, 8);
+  p.setClipPath(round);
+  p.fillRect(rect(), t.accent_soft);
+  QColor water = t.accent;
+  water.setAlphaF(t.dark ? 0.5 : 0.4);
+  DrawStreams(&p, QRectF(rect()), water, 9);
 }
 
 // ---- Heading ----

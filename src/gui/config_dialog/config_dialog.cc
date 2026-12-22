@@ -777,8 +777,11 @@ ConfigDialog::ConfigDialog()
     rwy_inline_accept_->setAccessibleName(
         QStringLiteral("グレーの文字を入れるキー"));
     rwy_inline_key_row_ =
-        card->Add(new mio::Row(QStringLiteral("グレーの文字を入れるキー"),
-                               QString(), rwy_inline_accept_, card))
+        card->Add(new mio::Row(
+                      QStringLiteral("グレーの文字を入れるキー"),
+                      QStringLiteral("続きの言葉が候補の一覧に並んだときは、"
+                                     "<b>Ctrl+1〜9</b> でも選べます。"),
+                      rwy_inline_accept_, card))
             ->Indent();
     // Teach it from text the user wrote before (paste_learn_dialog.h).
     auto* paste_learn = make_button(QStringLiteral("文章を貼る…"));

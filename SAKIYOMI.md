@@ -2387,3 +2387,25 @@ Branch `sakiyomi-r17` (from `sakiyomi-r16-paco`).
   1.1.<run> in the old one. Without that, Windows Installer refuses the new builds as older.
 - Installed sakiyomi builds ask the **old** repository for updates. They only move over when the old repository gets
   one more release built from this code (its 「更新を確認」 then asks mio-ime). Not published yet.
+
+## Windows redrawn (2026-12-22, branch wip/ui-redesign)
+
+One look for はじめに, 月末まとめ, モジレコ and the mio tab of the settings, light and dark. Only the look, the words
+and the ways to use them changed: setting keys, file names and what is recorded are the same.
+
+- `gui/config_dialog/mio_style.*`: colors (light / dark from the palette), the style sheet, water lines, key caps,
+  application names. `FollowTheme` restyles an open window when Windows changes its theme. Focus rings show only for
+  keyboard use; Enter presses the focused button (`PressWithEnter`).
+- `gui/config_dialog/mio_widgets.*`: switch, select, stepper, rows and cards that open, section names with a glide
+  (off when Windows animations are off), delete questions with named buttons (`Confirm`).
+- はじめに: four pages; the drawings move (key presses ease in and out, the text fades at the end of each loop).
+- 月末まとめ: the picture that will be saved is shown and is the same one that is saved (1080x1350). Up to 5 words and
+  2 phrases stand in it; a press on a word, in the picture or in the list, takes it out or puts it in. Words that were
+  taken out stay out when another month is chosen. The save window starts in the Pictures folder.
+- モジレコ: headings by day, newest first; one block per application and time, its lines in typed order; long text
+  wraps; 400 entries at a time. Click = copy, Delete = delete.
+- Settings: the switch for all input helpers now reads "on = working" (`run_with_you_continuation`, same meaning in the
+  file). Rarely used items are under 「そのほかの変換」「棚の表示と機能」「保存場所とファイル名」.
+- `tools/mio_preview`: pictures and a check that every switch is saved, without Windows.
+- Not verified on a real PC: Windows fonts, theme change while a window is open, 125 / 150 % screens, screen reader.
+- A push to `main` runs `windows.yaml`: it builds **and publishes a release**. A dispatched run on a branch only builds.

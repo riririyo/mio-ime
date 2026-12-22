@@ -6,6 +6,7 @@
 #include <QApplication>
 #include <QEvent>
 #include <QFontMetricsF>
+#include <QKeyEvent>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPalette>
@@ -174,7 +175,7 @@ QString WindowStyle() {
       "QHeaderView { background:transparent; }"
       "QHeaderView::section { background:@card; color:@sub; "
       "font-size:12px; border:0; border-bottom:1px solid @line; "
-      "padding:6px 8px; }"
+      "padding:6px 11px; }"
       "QTableCornerButton::section { background:@card; border:0; }"
       "QLineEdit { background:@card; border:1px solid @line; "
       "border-radius:6px; padding:0 10px; min-height:32px; "
@@ -251,7 +252,28 @@ class ThemeWatch : public QObject {
   bool dark_;
   std::function<void()> restyle_;
 };
+
+class EnterFilter : public QObject {
+ protected:
+  bool eventFilter(QObject* object, QEvent* event) override {
+    if (event->type() == QEvent::KeyPress) {
+      const auto* key = static_cast<QKeyEvent*>(event);
+      if (key->key() == Qt::Key_Return || key->key() == Qt::Key_Enter) {
+        // A held key presses once.
+        if (!key->isAutoRepeat()) static_cast<QPushButton*>(object)->click();
+        return true;
+      }
+    }
+    return QObject::eventFilter(object, event);
+  }
+};
 }  // namespace
+
+void PressWithEnter(QPushButton* button) {
+  static auto* filter = new EnterFilter;
+  button->setAutoDefault(false);
+  button->installEventFilter(filter);
+}
 
 void FollowTheme(QWidget* window, std::function<void()> restyle) {
   restyle();
@@ -274,7 +296,7 @@ void SetKind(QPushButton* button, Kind kind) {
       break;
   }
   button->setProperty("kind", QString::fromLatin1(name));
-  button->setAutoDefault(false);
+  PressWithEnter(button);
   button->setCursor(Qt::PointingHandCursor);
 }
 

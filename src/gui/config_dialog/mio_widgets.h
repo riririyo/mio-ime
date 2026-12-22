@@ -144,6 +144,15 @@ class Contents : public QWidget {
   int to_ = 0;  // where the glide has just put the page
 };
 
+// Water without words, for a page that has nothing to show yet.
+class Water : public QWidget {
+ public:
+  explicit Water(QWidget* parent) : QWidget(parent) {}
+
+ protected:
+  void paintEvent(QPaintEvent* event) override;
+};
+
 // A heading above a card, with an optional quiet line under it.
 QWidget* MakeHeading(const QString& name, const QString& note,
                      QWidget* parent);

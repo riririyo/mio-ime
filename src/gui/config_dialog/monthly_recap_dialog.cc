@@ -650,27 +650,6 @@ QWidget* MonthlyRecapDialog::BuildRecap() {
 }
 
 QWidget* MonthlyRecapDialog::BuildEmpty() {
-  // Water without words.
-  class Still : public QWidget {
-   public:
-    explicit Still(QWidget* parent) : QWidget(parent) {
-      setFixedSize(432, 150);
-    }
-
-   protected:
-    void paintEvent(QPaintEvent*) override {
-      const mio::Theme& t = mio::CurrentTheme();
-      QPainter p(this);
-      p.setRenderHint(QPainter::Antialiasing, true);
-      QPainterPath round;
-      round.addRoundedRect(QRectF(rect()), 8, 8);
-      p.setClipPath(round);
-      p.fillRect(rect(), t.accent_soft);
-      QColor water = t.accent;
-      water.setAlphaF(t.dark ? 0.5 : 0.4);
-      mio::DrawStreams(&p, QRectF(rect()), water, 9);
-    }
-  };
   config::Config config;
   const bool off = client_->GetConfig(&config) &&
                    !config.run_with_you_monthly_recap();
@@ -678,7 +657,9 @@ QWidget* MonthlyRecapDialog::BuildEmpty() {
   auto* column = new QVBoxLayout(page);
   column->setContentsMargins(0, 0, 0, 0);
   column->setSpacing(6);
-  column->addWidget(new Still(page));
+  auto* water = new mio::Water(page);
+  water->setFixedSize(432, 150);
+  column->addWidget(water);
   column->addSpacing(12);
   column->addWidget(MakeLabel(off ? QStringLiteral("月末まとめはオフです")
                                   : QStringLiteral("まとめは、まだありません"),
@@ -794,7 +775,7 @@ void MonthlyRecapDialog::Redraw() {
         auto* pill = new QPushButton(QString::fromStdString(w.first), holder);
         pill->setProperty("word", QString::fromStdString(w.first));
         pill->setProperty("kind", "pill");
-        pill->setAutoDefault(false);
+        mio::PressWithEnter(pill);
         pill->setCursor(Qt::PointingHandCursor);
         pill->setToolTip(QStringLiteral("%1回").arg(Number(w.second)));
         const std::string text = w.first;

@@ -58,6 +58,10 @@ QString WindowStyle();
 void FollowTheme(QWidget* window, std::function<void()> restyle);
 enum class Kind { kPrimary, kPlain, kQuiet, kDanger };
 void SetKind(QPushButton* button, Kind kind);
+// Enter presses the button that has the focus and nothing else. Qt would give
+// Enter to the default button of the window (or, with autoDefault, move the
+// default around).
+void PressWithEnter(QPushButton* button);
 
 // Lines that run side by side like water, clipped to |rect|. |phase| moves
 // them (0 to 1 is one full period, so a loop has no jump).

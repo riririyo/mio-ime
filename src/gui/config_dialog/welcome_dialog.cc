@@ -297,13 +297,13 @@ class Stage : public QWidget {
     if (shown > 0) {
       p->save();
       p->setOpacity(shown);
-      const QRectF list(x - 12, Field().bottom() - 4, 232, 48);
+      const QRectF list(x - 12, Field().bottom() + 6, 232, 44);
       p->setPen(QPen(th.line, 1));
       p->setBrush(th.card);
       p->drawRoundedRect(list, 6, 6);
       p->setPen(Qt::NoPen);
       p->setBrush(th.accent);
-      p->drawRoundedRect(QRectF(list.left() + 6, list.top() + 13, 3, 22), 1.5,
+      p->drawRoundedRect(QRectF(list.left() + 6, list.top() + 11, 3, 22), 1.5,
                          1.5);
       p->setPen(th.ink);
       p->setFont(mio::Font(20));
