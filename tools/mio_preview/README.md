@@ -17,6 +17,8 @@ The real settings window (real `config_dialog.cc` and `config.proto`, only the c
     ./settings_preview --show [dark]
     ./settings_preview --save            # turns every switch once and prints the setting that was saved
 
+    ./check_qt.sh                        # do the windows use a part of Qt that mio is shipped without? (needs clang)
+
 `QT_QPA_PLATFORM=offscreen` for pictures without a screen, `QT_SCALE_FACTOR=1.5` for a high-density one,
 `MIO_T=<ms>` holds the moving pictures of the tour at one moment. Fonts differ from Windows (Noto instead of
 Segoe UI / Yu Gothic UI), so check line breaks on a real PC too.

@@ -16,6 +16,7 @@
 #include <QAbstractButton>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QElapsedTimer>
 #include <QFrame>
 #include <QLabel>
 #include <QScrollArea>
@@ -23,14 +24,33 @@
 #include <QString>
 #include <QVBoxLayout>
 #include <QWidget>
+#include <functional>
 #include <utility>
 #include <vector>
 
-class QVariantAnimation;
+class QTimer;
 
 namespace mozc {
 namespace gui {
 namespace mio {
+
+// Runs a value from one number to another, fast at first and slow at the end.
+// The Qt that mio ships is built without QVariantAnimation (build_qt.py).
+class Tween : public QObject {
+ public:
+  Tween(QObject* parent, int msec, std::function<void(double)> on_value);
+  void Start(double from, double to);
+  void Stop();
+  bool running() const;
+
+ private:
+  const int msec_;
+  const std::function<void(double)> on_value_;
+  QTimer* timer_ = nullptr;
+  QElapsedTimer clock_;
+  double from_ = 0.0;
+  double to_ = 0.0;
+};
 
 // An on / off switch. |name| is read by screen readers, not drawn.
 class Switch : public QCheckBox {
@@ -44,7 +64,7 @@ class Switch : public QCheckBox {
   void paintEvent(QPaintEvent* event) override;
 
  private:
-  QVariantAnimation* slide_ = nullptr;
+  Tween* slide_ = nullptr;
   double knob_ = 0.0;  // 0 off, 1 on
 };
 
@@ -139,8 +159,7 @@ class Contents : public QWidget {
   // Set by a press until the person scrolls: the last parts may be too short
   // to reach the top.
   int pressed_ = -1;
-  QVariantAnimation* glide_ = nullptr;
-  bool gliding_ = false;
+  Tween* glide_ = nullptr;
   int to_ = 0;  // where the glide has just put the page
 };
 

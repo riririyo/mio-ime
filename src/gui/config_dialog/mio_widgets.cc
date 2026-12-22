@@ -4,7 +4,6 @@
 #include "gui/config_dialog/mio_widgets.h"
 
 #include <QAbstractItemView>
-#include <QEasingCurve>
 #include <QEnterEvent>
 #include <QFontMetrics>
 #include <QHBoxLayout>
@@ -18,10 +17,12 @@
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QStyle>
-#include <QVariant>
-#include <QVariantAnimation>
+#include <QTimer>
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
+#include <functional>
+#include <utility>
 
 #include "gui/config_dialog/mio_style.h"
 
@@ -54,22 +55,45 @@ bool ShowFocus(const QWidget* w) {
 
 }  // namespace
 
+// ---- Tween ----
+
+Tween::Tween(QObject* parent, int msec, std::function<void(double)> on_value)
+    : QObject(parent), msec_(msec), on_value_(std::move(on_value)) {
+  timer_ = new QTimer(this);
+  timer_->setTimerType(Qt::PreciseTimer);
+  timer_->setInterval(15);
+  QObject::connect(timer_, &QTimer::timeout, this, [this]() {
+    const double t = std::min(1.0, static_cast<double>(clock_.elapsed()) / msec_);
+    const double rest = 1 - t;
+    // The last value is reported while running() is still true.
+    on_value_(from_ + (to_ - from_) * (1 - rest * rest * rest));
+    if (t >= 1) timer_->stop();
+  });
+}
+
+void Tween::Start(double from, double to) {
+  from_ = from;
+  to_ = to;
+  clock_.start();
+  timer_->start();
+}
+
+void Tween::Stop() { timer_->stop(); }
+
+bool Tween::running() const { return timer_->isActive(); }
+
 // ---- Switch ----
 
 Switch::Switch(const QString& name, QWidget* parent) : QCheckBox(parent) {
   setAccessibleName(name);
   setCursor(Qt::PointingHandCursor);
   setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-  slide_ = new QVariantAnimation(this);
-  slide_->setDuration(140);
-  slide_->setEasingCurve(QEasingCurve::OutCubic);
-  QObject::connect(slide_, &QVariantAnimation::valueChanged, this,
-                   [this](const QVariant& v) {
-                     knob_ = v.toDouble();
-                     update();
-                   });
+  slide_ = new Tween(this, 140, [this](double value) {
+    knob_ = value;
+    update();
+  });
   QObject::connect(this, &QCheckBox::toggled, this, [this](bool on) {
-    slide_->stop();
+    slide_->Stop();
     const double to = on ? 1.0 : 0.0;
     // Settings that are read in while the window opens do not move.
     if (!isVisible() || !AnimationsWanted()) {
@@ -77,9 +101,7 @@ Switch::Switch(const QString& name, QWidget* parent) : QCheckBox(parent) {
       update();
       return;
     }
-    slide_->setStartValue(knob_);
-    slide_->setEndValue(to);
-    slide_->start();
+    slide_->Start(knob_, to);
   });
 }
 
@@ -402,25 +424,15 @@ Contents::Contents(QScrollArea* area, QWidget* parent)
   row->setContentsMargins(12, 6, 12, 6);
   row->setSpacing(2);
   row->addStretch(1);
-  glide_ = new QVariantAnimation(this);
-  glide_->setDuration(220);
-  glide_->setEasingCurve(QEasingCurve::OutCubic);
-  QObject::connect(glide_, &QVariantAnimation::valueChanged, area_,
-                   [this](const QVariant& v) {
-                     // Setting the ends of a stopped animation reports a
-                     // value too, which would make the page jump.
-                     if (!gliding_) return;
-                     to_ = v.toInt();
-                     area_->verticalScrollBar()->setValue(to_);
-                   });
-  QObject::connect(glide_, &QVariantAnimation::finished, this,
-                   [this]() { gliding_ = false; });
+  glide_ = new Tween(this, 220, [this](double value) {
+    to_ = static_cast<int>(std::lround(value));
+    area_->verticalScrollBar()->setValue(to_);
+  });
   QObject::connect(area_->verticalScrollBar(), &QScrollBar::valueChanged, this,
                    [this](int value) {
                      // The person scrolls: that goes first.
-                     if (!gliding_ || value != to_) {
-                       gliding_ = false;
-                       glide_->stop();
+                     if (!glide_->running() || value != to_) {
+                       glide_->Stop();
                        pressed_ = -1;
                      }
                      Mark();
@@ -442,8 +454,7 @@ void Contents::Add(const QString& name, QWidget* heading) {
     const int y = parts_[index].second->mapTo(area_->widget(), QPoint()).y();
     // The first part starts at the very top.
     const int to = std::clamp(index == 0 ? 0 : y + 8, 0, bar->maximum());
-    gliding_ = false;
-    glide_->stop();
+    glide_->Stop();
     pressed_ = index;
     Mark();
     if (!AnimationsWanted() || to == bar->value()) {
@@ -452,10 +463,7 @@ void Contents::Add(const QString& name, QWidget* heading) {
       Mark();
       return;
     }
-    glide_->setStartValue(bar->value());
-    glide_->setEndValue(to);
-    gliding_ = true;
-    glide_->start();
+    glide_->Start(bar->value(), to);
   });
   Mark();
 }

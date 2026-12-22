@@ -2407,5 +2407,7 @@ and the ways to use them changed: setting keys, file names and what is recorded 
 - Settings: the switch for all input helpers now reads "on = working" (`run_with_you_continuation`, same meaning in the
   file). Rarely used items are under 「そのほかの変換」「棚の表示と機能」「保存場所とファイル名」.
 - `tools/mio_preview`: pictures and a check that every switch is saved, without Windows.
+- The Qt that ships with mio lacks some parts (`-no-feature-animation` and others in `build_tools/build_qt.py`), so
+  switches and the glide run on a small timer (`Tween`). `tools/mio_preview/check_qt.sh` finds such uses in a minute.
 - Not verified on a real PC: Windows fonts, 125 / 150 % screens, screen reader.
 - A push to `main` runs `windows.yaml`: it builds **and publishes a release**. A dispatched run on a branch only builds.
