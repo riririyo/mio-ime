@@ -169,6 +169,46 @@ bool EndsWith(const std::string& s, const std::string& suffix) {
          s.compare(s.size() - suffix.size(), suffix.size(), suffix) == 0;
 }
 
+// One part of a GitHub path: letters, digits, "-", "_", "." and not only dots.
+bool IsPlainName(const std::string& s) {
+  bool other_than_dots = false;
+  for (char c : s) {
+    const bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+                    (c >= '0' && c <= '9') || c == '-' || c == '_' || c == '.';
+    if (!ok) return false;
+    if (c != '.') other_than_dots = true;
+  }
+  return other_than_dots;
+}
+
+// "https://github.com/<owner>/<repository>" + `middle` + rest
+// -> "<owner>/<repository>" and rest.
+bool SplitReleaseUrl(const std::string& url, const std::string& middle,
+                     std::string* repository, std::string* rest) {
+  const std::string host = "https://github.com/";
+  if (url.compare(0, host.size(), host) != 0) return false;
+  const size_t slash = url.find('/', host.size());
+  if (slash == std::string::npos) return false;
+  const size_t end = url.find('/', slash + 1);
+  if (end == std::string::npos) return false;
+  if (!IsPlainName(url.substr(host.size(), slash - host.size())) ||
+      !IsPlainName(url.substr(slash + 1, end - slash - 1)) ||
+      url.compare(end, middle.size(), middle) != 0) {
+    return false;
+  }
+  *repository = url.substr(host.size(), end - host.size());
+  *rest = url.substr(end + middle.size());
+  return true;
+}
+
+bool IsSha256(const std::string& s) {
+  if (s.size() != 64) return false;
+  for (char c : s) {
+    if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) return false;
+  }
+  return true;
+}
+
 }  // namespace
 
 const char* CurrentBuildId() { return kBuildId; }
@@ -193,9 +233,17 @@ bool ParseLatestRelease(const std::string& json, ReleaseInfo* info) {
   if (!FindString(json, "tag_name", 0, &r.tag, nullptr) || r.tag.empty()) {
     return false;
   }
-  // The release's own page url comes before the assets.
   const size_t assets = json.find("\"assets\"");
-  FindString(json, "html_url", 0, &r.page_url, nullptr);
+  // The release's own page. The people named in the answer (author, uploader)
+  // have an "html_url" too, before or after it.
+  std::string page;
+  size_t page_end = 0;
+  while (FindString(json, "html_url", page_end, &page, &page_end)) {
+    if (page.find("/releases/tag/") != std::string::npos) {
+      r.page_url = page;
+      break;
+    }
+  }
   if (assets == std::string::npos) return false;
   // Walk the assets: each has "name" (before) and "browser_download_url".
   size_t pos = assets;
@@ -233,17 +281,25 @@ bool ParseLatestRelease(const std::string& json, ReleaseInfo* info) {
   return true;
 }
 
-bool IsTrustedDownloadUrl(const std::string& url) {
-  const std::string prefix = kDownloadUrlPrefix;
-  if (url.size() <= prefix.size() || url.compare(0, prefix.size(), prefix) != 0) {
+bool IsTrustedRelease(const ReleaseInfo& info) {
+  if (!ParseBuildId(info.tag, nullptr)) return false;
+  std::string file_repository;
+  std::string file;
+  if (!SplitReleaseUrl(info.msi_url, "/releases/download/" + info.tag + "/",
+                       &file_repository, &file) ||
+      file.size() <= 4 || !EndsWith(file, ".msi") || !IsPlainName(file)) {
     return false;
   }
-  for (char c : url) {
-    if (static_cast<unsigned char>(c) <= 0x20 || c == '"' || c == '\\') {
-      return false;
-    }
+  std::string page_repository;
+  std::string rest;
+  if (!SplitReleaseUrl(info.page_url, "/releases/tag/" + info.tag,
+                       &page_repository, &rest) ||
+      !rest.empty() || page_repository != file_repository) {
+    return false;
   }
-  return EndsWith(url, ".msi");
+  if (file_repository == SAKIYOMI_GITHUB_REPOSITORY) return true;
+  // Renamed: the file must be the one that GitHub described.
+  return info.msi_size > 0 && IsSha256(info.msi_sha256);
 }
 
 // ---- texts of the update window ----

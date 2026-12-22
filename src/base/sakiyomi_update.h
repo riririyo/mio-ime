@@ -49,8 +49,9 @@
 
 namespace mozc::sakiyomi_update {
 
-// Where the latest release is looked up, and the only place a download may
-// come from. All made from the one repository name in base/sakiyomi_urls.h.
+// Where the latest release is looked up (by the repository number, which a
+// rename does not change), and where its files are under the name that this
+// build knows. See base/sakiyomi_urls.h.
 inline constexpr const char* kLatestReleaseApiUrl =
     sakiyomi_urls::kLatestReleaseApiUrl;
 inline constexpr const char* kDownloadUrlPrefix =
@@ -85,11 +86,19 @@ struct ReleaseInfo {
 // Returns false when there is no tag or no msi asset.
 bool ParseLatestRelease(const std::string& json, ReleaseInfo* info);
 
-// https only, under kDownloadUrlPrefix, no control characters, no spaces,
-// and a file name ending in ".msi". (The HTTP layers follow GitHub's
-// redirect to its download host by themselves, https only; this check is
-// about the URL that the release names.)
-bool IsTrustedDownloadUrl(const std::string& url);
+// Whether the msi that `info` names may be downloaded. `info` must come from
+// the answer to kLatestReleaseApiUrl, which GitHub gives for the repository
+// number; that is what makes the names in it ours. Checked here:
+// - msi_url is "https://github.com/<owner>/<repository>/releases/download/
+//   <tag>/<file>.msi" with the tag of this release, and nothing else in it
+//   (no spaces, quotes, "%", "?", ".." or further folders);
+// - page_url is the page of the same release in the same repository;
+// - when <owner>/<repository> is not the name that this build knows (the user
+//   or the repository was renamed), GitHub also gave the size and the
+//   SHA-256, so that the downloaded file is checked against them.
+// The HTTP layers follow GitHub's redirect to its download host by
+// themselves, https only.
+bool IsTrustedRelease(const ReleaseInfo& info);
 
 // ---- texts of the update window (round 9), UTF-8 ----
 

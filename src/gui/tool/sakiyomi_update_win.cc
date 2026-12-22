@@ -1257,8 +1257,12 @@ void UpdateWindow::ShowMessage(const upd::Message& m, const QString& detail,
 }
 
 void UpdateWindow::OpenDownloadPage() {
-  ::ShellExecuteW(nullptr, L"open", Widen(upd::kLatestReleasePageUrl).c_str(),
-                  nullptr, nullptr, SW_SHOWNORMAL);
+  // The page that GitHub named for the release found just now (it has today's
+  // user name in it), else the page under the name that this build knows.
+  const std::string page =
+      info_.page_url.empty() ? upd::kLatestReleasePageUrl : info_.page_url;
+  ::ShellExecuteW(nullptr, L"open", Widen(page).c_str(), nullptr, nullptr,
+                  SW_SHOWNORMAL);
 }
 
 void UpdateWindow::Start() {
@@ -1317,7 +1321,7 @@ void UpdateWindow::OnChecked(bool got, const std::string& json,
          QString());
     return;
   }
-  if (!upd::IsTrustedDownloadUrl(info.msi_url)) {
+  if (!upd::IsTrustedRelease(info)) {
     ShowMessage(upd::UntrustedDownloadMessage(),
                 Q("download url: " + info.msi_url), nullptr);
     return;

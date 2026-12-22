@@ -903,7 +903,8 @@ on the settings dialog's sakiyomi tab).** Pressing it runs
 `mozc_tool --mode=update_check` (`gui/tool/sakiyomi_update_win.cc`; since
 round 9 every step is shown in one small Qt window, see "Round 9: update
 guidance"). **It never checks by itself.** What happens:
-1. One unauthenticated `GET https://api.github.com/repos/riririyo/run-with-you-ime/releases/latest`
+1. One unauthenticated `GET https://api.github.com/repositories/<number>/releases/latest`
+   (since mio; see "Updates across the move and a later rename")
    (system proxy settings, 10 s timeouts). Only the version question is sent;
    no text, no settings, no window titles. If it fails (no network, proxy,
    rate limit, anything): "確認できませんでした" and it ends.
@@ -912,8 +913,7 @@ guidance"). **It never checks by itself.** What happens:
    every release). Not newer: "いま入っている版が最新です。"
 3. Newer: "新しい版があります。" with "今の版 → 新しい版". "ダウンロードして入れる":
    the msi is downloaded to `%TEMP%\sakiyomi-update\sakiyomi.msi` (only from
-   `https://github.com/riririyo/run-with-you-ime/releases/download/...msi`,
-   `IsTrustedDownloadUrl`; at most 400 MB), the size and the SHA-256 are
+   the release that this answer names, `IsTrustedRelease`; at most 400 MB), the size and the SHA-256 are
    checked when GitHub gave them, then (after "インストールを始める") sakiyomi's
    programs are stopped and msiexec runs without its own window, elevated.
    "閉じる": nothing is downloaded. (Before round 9: a yes/no message box and
@@ -2386,7 +2386,33 @@ Branch `sakiyomi-r17` (from `sakiyomi-r16-paco`).
 - Version: the run number starts again at 1 in the new repository, so `windows.yaml` builds 1.2.<run> there and
   1.1.<run> in the old one. Without that, Windows Installer refuses the new builds as older.
 - Installed sakiyomi builds ask the **old** repository for updates. They only move over when the old repository gets
-  one more release built from this code (its 「更新を確認」 then asks mio-ime). Not published yet.
+  one more release built from this code (its 「更新を確認」 then asks mio-ime). See the next section.
+
+## Updates across the move and a later rename (2026-12-22)
+
+How an installed sakiyomi becomes mio, and how updates go on when the GitHub user is renamed. Read in the code and
+covered by `sakiyomi_update_test`; not tried on a real PC.
+
+- **The bridge.** sakiyomi asks `releases/latest` of `riririyo/run-with-you-ime` and takes only an msi from there. So
+  the same msi that mio-ime released is put there **once**, as a release with the **same tag** (`build-<build id>`, the
+  build id inside the msi; then mio finds itself up to date), marked latest, with the file named `sakiyomi.msi` (the
+  download site links `releases/latest/download/sakiyomi.msi`). Do not push to main of the old repository afterwards:
+  its workflow would release 1.1.x as the latest again.
+- **Asked by number.** GitHub's answer always carries today's user name in its URLs. A build that trusts one name
+  refuses every update after a rename, and one that trusts the old name for good would take an msi from whoever
+  registers that name later. So mio asks `api.github.com/repositories/<number>/releases/latest`
+  (`SAKIYOMI_GITHUB_REPOSITORY_ID`). The number survives renames and transfers and is never given to another
+  repository. `IsTrustedRelease` checks the answer: file and page in one repository, the tag of that release, and under
+  a name this build does not know the size and SHA-256 are required. No future user name is written anywhere.
+- Never delete `mio-ime` and make it again, and do not make it private: installed versions would find no updates.
+- **After a rename, a sakiyomi that never got the bridge** sees the new version but refuses the file
+  (「いつもの場所ではありませんでした」, 「ブラウザで開く」 opens the release page); its owner installs `sakiyomi.msi` by hand over
+  it, without uninstalling. If a stranger registers the old user name and makes a repository `run-with-you-ime` there,
+  those old versions would trust it. So rename only after the update has gone round, and take the old name at once with
+  a free organization.
+- Data: the profile folder, every file name, the setting keys and the UpgradeCode are the same as in a497f34 (no change
+  under `protocol`, `config`, `storage`, `dictionary`, `prediction` or `system_util.cc`). Version 1.1.x -> 1.2.x, file
+  versions 101.1.x -> 101.2.x, so Windows Installer replaces the programs.
 
 ## Windows redrawn (2026-12-22, branch wip/ui-redesign)
 
