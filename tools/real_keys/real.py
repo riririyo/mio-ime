@@ -10,6 +10,7 @@ import ctypes, json, os, pathlib, random, subprocess, sys, time, winreg
 from ctypes import wintypes
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from winput import *  # noqa
+from winput import _send
 
 HERE = pathlib.Path(__file__).resolve().parent
 W = pathlib.Path(sys.argv[1]).resolve()
@@ -133,6 +134,10 @@ def notepad():
     time.sleep(0.5)
 
 
+def tap_vk(v):
+    _send(v); time.sleep(0.03); _send(v, True)
+
+
 def text():
     n = user32.SendMessageW(edit, 0x000E, 0, 0)
     b = ctypes.create_unicode_buffer(n + 2)
@@ -156,8 +161,12 @@ def play(keys, wait=0.7, after=0.35):
                 tap('enter'); letters = False; time.sleep(0.15)
             elif k == 'n':
                 mode_a = not mode_a
-                ime = imm32.ImmGetDefaultIMEWnd(edit)
-                user32.SendMessageW(ime, 0x0283, 0x0002, 0 if mode_a else 0x19)
+                if IME == 'msime':
+                    ime = imm32.ImmGetDefaultIMEWnd(edit)
+                    user32.SendMessageW(ime, 0x0283, 0x0002, 0 if mode_a else 0x19)
+                else:                    # 変換: あ -> A -> 標準変換 -> あ
+                    for _ in range(1 if mode_a else 2):
+                        tap_vk(0x1C); time.sleep(0.25)
                 time.sleep(0.3)
         else:
             tap({'-': 'minus', '.': 'period', ',': 'comma'}.get(keys[i], keys[i]), 0.01)
@@ -200,6 +209,17 @@ def sentences():
     rows = lines('sentences.tsv')
     for i, (want, kana) in enumerate(rows):
         case('live', f's{i}', romaji(kana) + '{e}', want)
+    if IME != 'msime':                   # with time for Zenz to answer
+        for i, (want, kana) in enumerate(rows[:40]):
+            case('live-wait', f's{i}', romaji(kana) + '{e}', want, wait=2.2)
+    # Fast: Space or Enter right after the last letter, before the live
+    # conversion had time to show.
+    for i, (want, kana) in enumerate(rows[:50]):
+        case('fast-space-enter', f's{i}', romaji(kana) + '{s}{e}', want,
+             wait=0.02, after=0.05)
+        case('fast-enter', f's{i}', romaji(kana) + '{e}', want, wait=0.02)
+        case('fast-space2-enter', f's{i}', romaji(kana) + '{s}{s}{e}', want,
+             wait=0.02, after=0.05)
     for i, (want, kana) in enumerate(rows):
         case('space1', f's{i}', romaji(kana) + '{s}{e}', want)
     # With live conversion the first Space goes back to the reading; the

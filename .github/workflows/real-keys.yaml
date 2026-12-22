@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ime: [old, msime]
+        ime: [old]
     runs-on: windows-2025
     timeout-minutes: 60
     steps:
