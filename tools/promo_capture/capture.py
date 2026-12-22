@@ -264,8 +264,8 @@ def scene_long():
 
 def scene_memo():
     """Ordinary typing, a long stretch, so that 月末まとめ has something real to count.
-    Each sentence: typed, Space, Enter. Then halves of sentences with Space, where
-    the gray text may finish them (Enter takes it)."""
+    Each sentence typed at a steady pace, a pause for the conversion, then Enter.
+    Every fourth: the first half, Space, Enter (the gray text may finish it)."""
     lines = (pathlib.Path(__file__).resolve().parent / 'corpus.txt').read_text().split()
     minutes = float(os.environ.get('PROMO_MEMO_MINUTES', '3'))
     end = time.monotonic() + minutes * 60
@@ -275,13 +275,16 @@ def scene_memo():
         for line in lines:
             if time.monotonic() > end:
                 break
-            if n % 3 == 2:
-                type_keys(line[:max(8, len(line) // 2)], 0.06)
+            if n % 4 == 3:
+                type_keys(line[:max(8, len(line) // 2)], 0.1)
+                time.sleep(1.2)
+                tap('space'); time.sleep(1.0)
+                if n % 40 == 39:
+                    shot(f'memo-gray-{n}')
             else:
-                type_keys(line, 0.06)
-            time.sleep(0.4)
-            tap('space'); time.sleep(0.6)
-            tap('enter'); time.sleep(0.3)
+                type_keys(line, 0.1)
+                time.sleep(1.3)
+            tap('enter'); time.sleep(0.4)
             tap('enter'); time.sleep(0.2)
             n += 1
             if n % 40 == 0:

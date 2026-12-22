@@ -12,9 +12,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ime: [mio]
+        ime: [recap]
     runs-on: windows-2025
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v6
         with:
@@ -35,5 +35,5 @@ jobs:
         env:
           PYTHONUTF8: '1'
           PROMO_IME: ${{ matrix.ime }}
-          PROMO_MEMO_MINUTES: '40'
+          PROMO_MEMO_MINUTES: '80'
         run: python -u tools/promo_capture/capture.py w
