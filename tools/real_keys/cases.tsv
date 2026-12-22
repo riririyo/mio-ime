@@ -1,0 +1,25 @@
+# id<TAB>keys ({s}=Space {e}=Enter {n}=to the A mode and back)<TAB>wanted<TAB>what the report was
+r1	irannnabaaide{s}{e}	いろんな場合で	いらんな場合で
+r1b	irannnabaai{s}{e}	いろんな場合	いらんなばあい
+r2	hennkannsarerubakijann{s}{e}	変換されるべきじゃん	ばき
+r3	hennnanoakana{s}{e}	変なのかな	変なノアかな
+r4	yes{s}{e}	yes	いぇｓ
+r5	utiyasui{s}{e}	打ちやすい	打ちやすい（ひらがな）
+r6	mada{e}	まだ	ライブのまま
+r6b	mada{s}{e}	まだ	Space 1回
+r6c	mada{s}{s}{e}	未だ|まだ	Space 2回
+r7	zh{e}kore{e}	←これ	矢印のあと
+r8	zhkore{e}	←これ	矢印に続けて
+r9	{n}utiyasui{s}{s}{e}{n}	打ちやすい	A のまま Space 2回
+r9b	{n}utiyasui{s}{e}{n}	utiyasui|打ちやすい	A のまま Space 1回
+r9c	{n}hello{s}{e}{n}	hello	A で英語
+r10	otukaresamdesu{s}{e}	お疲れ様です	文字ぬけ
+r11	arigatuo{s}{e}	ありがとう	入れ替え
+r12	kakuninnoneagisimasu{s}{e}	確認お願いします	入れ替え
+r13	kyouhameetinggaaru{s}{e}	今日はmeetingがある	英単語まじり
+r14	slackderennrakusite{s}{e}	slackで連絡して	英単語まじり
+r15	databasewokousinn{s}{e}	databaseを更新	英単語まじり
+r16	kaigino{s}{e}	会議の	ふつう
+r17	kinouwotuika{s}{e}	機能を追加	同音
+r18	2026{e}	2026	数字
+r19	saiyop{s}{e}	採用|最優先	文字2つ

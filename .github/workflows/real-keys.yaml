@@ -1,0 +1,50 @@
+name: Real keys (Windows)
+# Installs mio on a test machine and types into Notepad key by key: the version
+# of a build run that is not released, the released one, Microsoft IME, and the
+# new one over the old one without a restart. Nothing is published.
+on:
+  push:
+    branches: [wip/kana-real-keys]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  keys:
+    strategy:
+      fail-fast: false
+      matrix:
+        ime: [old, msime]
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: tools/real_keys
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -q pillow
+      - name: Get the installers
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eu
+          mkdir -p w/n
+          NEW_RUN=$(cat tools/real_keys/new_run.txt)
+          if [ "$NEW_RUN" != none ]; then
+            gh run download "$NEW_RUN" --repo "$GITHUB_REPOSITORY" -n Mozc64_x64.msi -D w/n
+            mv w/n/*.msi w/new.msi
+          fi
+          curl -fsSL -o w/old.msi "https://github.com/$GITHUB_REPOSITORY/releases/latest/download/mio.msi"
+          ls -l w; sha256sum w/*.msi
+      - name: Type
+        env:
+          PYTHONUTF8: '1'
+        run: python -u tools/real_keys/real.py w ${{ matrix.ime }}
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: keys-${{ matrix.ime }}
+          path: w/*.json
+          if-no-files-found: ignore
