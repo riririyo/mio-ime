@@ -506,6 +506,7 @@ mozc_cc_library(
     hdrs = ["immutable_converter.h"],
     visibility = [
         "//engine:__pkg__",
+        "//evaluation/sakiyomi:__pkg__",
     ],
     deps = [
         ":attribute",

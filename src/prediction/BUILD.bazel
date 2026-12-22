@@ -32,6 +32,7 @@
 
 load("@com_google_protobuf//bazel:cc_proto_library.bzl", "cc_proto_library")
 load("@com_google_protobuf//bazel:proto_library.bzl", "proto_library")
+load("//build_tools:embed_file.bzl", "mozc_embed_file")
 load(
     "//:build_defs.bzl",
     "mozc_cc_binary",
@@ -756,6 +757,56 @@ mozc_py_binary(
     deps = [
         ":gen_zero_query_util",
         "//build_tools:code_generator_util",
+    ],
+)
+
+mozc_embed_file(
+    name = "english_words_data",
+    srcs = ["//data/english:words.txt"],
+    out = "english_words_data.inc",
+    var_name = "kEnglishWords",
+)
+
+mozc_cc_library(
+    name = "english_words",
+    srcs = [
+        "english_words.cc",
+        ":english_words_data",
+    ],
+    hdrs = ["english_words.h"],
+    visibility = [
+        "//evaluation/sakiyomi:__pkg__",
+        "//rewriter:__pkg__",
+        "//session:__pkg__",
+    ],
+    deps = [
+        "//base:embedded_file",
+        "@com_google_absl//absl/strings",
+    ],
+)
+
+mozc_embed_file(
+    name = "kana_trigram_data",
+    srcs = ["//data/typo:kana_trigram.bin"],
+    out = "kana_trigram.inc",
+    var_name = "kKanaTrigram",
+)
+
+mozc_cc_library(
+    name = "typo_search",
+    srcs = [
+        "typo_search.cc",
+        ":kana_trigram_data",
+    ],
+    hdrs = ["typo_search.h"],
+    visibility = [
+        "//evaluation/sakiyomi:__pkg__",
+        "//session:__pkg__",
+    ],
+    deps = [
+        "//base:embedded_file",
+        "//composer:table",
+        "@com_google_absl//absl/strings",
     ],
 )
 
