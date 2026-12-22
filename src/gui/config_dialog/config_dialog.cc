@@ -4728,9 +4728,8 @@ class RendererWindowAppearancePreview final : public QWidget {
   void paintEvent(QPaintEvent*) override {
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing);
-    const QColor base = palette().color(QPalette::Base);
-    QColor outline = palette().color(QPalette::Mid);
-    outline.setAlpha(95);
+    const QColor base = mio::CurrentTheme().paper;
+    const QColor outline = mio::CurrentTheme().line;
     painter.setPen(Qt::NoPen);
     painter.setBrush(base);
     painter.drawRoundedRect(QRectF(rect()), 8, 8);

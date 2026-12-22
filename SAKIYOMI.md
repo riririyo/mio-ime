@@ -2405,8 +2405,8 @@ and the ways to use them changed: setting keys, file names and what is recorded 
   taken out stay out when another month is chosen. The save window starts in the Pictures folder.
 - モジレコ: headings by day, newest first; one block per application and time, its lines in typed order; long text
   wraps; 400 entries at a time. Click = copy, Delete = delete.
-- Settings: a list of pages at the left, one page at the right (it was two rows of tabs, cut off in a 525 px wide
-  window). It opens on 入力 at 920x680, or smaller where the screen is. `ConfigDialog::BuildShell` / `ShowPage`. The old
+- Settings: a list of pages at the left, one page at the right (it was a row of eight tabs in a window of 580x575
+  that did not grow with its text). It opens on 入力 at 920x680, or smaller where the screen is. `ConfigDialog::BuildShell` / `ShowPage`. The old
   tab widget is still there, without its tabs. Writing in 自分の情報 now turns 適用 on; it did not before.
 - Settings: the switch for all input helpers now reads "on = working" (`run_with_you_continuation`, same meaning in the
   file). Rarely used items are under 「そのほかの変換」「保存場所とファイル名」.

@@ -31,7 +31,18 @@
 #include "../preview_palette.h"
 
 namespace mozc::client {
-config::Config& Stored() { static auto* c = new config::Config; return *c; }
+// What a new installation starts with (ApplyMozkeyProductDefaults).
+config::Config& Stored() {
+  static auto* c = [] {
+    auto* n = new config::Config;
+    n->set_session_keymap(config::Config::MSIME);
+    n->set_use_live_conversion(true);
+    n->set_show_live_conversion_ruby_window(true);
+    n->set_show_candidate_window_on_initial_conversion(true);
+    return n;
+  }();
+  return *c;
+}
 class Fake : public ClientInterface {
  public:
   void SetIPCClientFactory(IPCClientFactoryInterface*) override {}
