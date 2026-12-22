@@ -320,9 +320,24 @@ std::vector<TypoAnswer> FindTypoAnswers(const composer::Table& table,
         result.typed_has_leftover
             ? AddScoresOfLeftover(text, score, &result.found)
             : AddScores(result.typed_kana, score, &result.found);
+    // An English word without any slip (file, notion) is likelier than a
+    // Japanese one with a slip (フェ, 後の).
+    const auto english_as_it_is = [&](const TypoFound& one) {
+      return !result.typed_has_leftover &&
+             one.slip.kind == SlipKind::kEnglish && one.slip.raw == text &&
+             one.gain >= kMaybe;
+    };
+    // ... so where a slip would be shown, the word is.
+    const bool slip_is_sure = std::any_of(
+        result.found.begin(), result.found.end(), [&](const TypoFound& one) {
+          return one.slip.kind != SlipKind::kEnglish &&
+                 one.gain >= (scored ? kScoredSure : kSure);
+        });
     std::stable_sort(result.found.begin(), result.found.end(),
-                     [](const TypoFound& x, const TypoFound& y) {
-                       return x.gain > y.gain;
+                     [&](const TypoFound& x, const TypoFound& y) {
+                       const bool ex = english_as_it_is(x);
+                       const bool ey = english_as_it_is(y);
+                       return ex != ey ? ex : x.gain > y.gain;
                      });
     std::vector<TypoAnswer> step;
     for (TypoFound& one : result.found) {
@@ -330,7 +345,9 @@ std::vector<TypoAnswer> FindTypoAnswers(const composer::Table& table,
       if (result.typed_has_leftover) {
         answer.sure = true;
       } else {
-        answer.sure = one.gain >= (scored ? kScoredSure : kSure);
+        answer.sure = one.gain >= (scored ? kScoredSure : kSure) ||
+                      (english_as_it_is(one) &&
+                       (one.gain >= kSure || slip_is_sure));
         if (one.gain < (scored ? kScoredMaybe : kMaybe)) continue;
       }
       answer.value = std::move(one.value);

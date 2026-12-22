@@ -2469,7 +2469,8 @@ Until 1.2.14 「もしかして」 knew 244 words and English 1,108 words, both 
   writes them (YouTube). Unknown letters are judged by how English they look.
 - **More than one slip**: when letters are left over in several places, the text is repaired from the left, one part at a
   time (`SearchSeveral`). A key far from the right one counts only when letters are left over (saiyop -> 採用). An English
-  word with one slip is found too (desgin -> design). OK and ID win over the two swapped letters (ok -> こ); other pairs
+  word with one slip is found too (desgin -> design). An English word typed as it is comes before a Japanese one with a
+  slip (notion, not 後の). OK and ID win over the two swapped letters (ok -> こ); other pairs
   stay kana (ak -> か).
 - **Order of Space**: unchanged (もしかして, the reading, the conversion). Enter on the word teaches it; Space past it
   means "not this": the next time it is only in the list. Nothing is changed without Space.

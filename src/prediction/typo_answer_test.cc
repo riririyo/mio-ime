@@ -148,6 +148,29 @@ TEST_F(TypoAnswerTest, EnglishWithASlip) {
   EXPECT_EQ(first("ok"), "OK");
 }
 
+TEST_F(TypoAnswerTest, EnglishAsTypedComesBeforeASlip) {
+  known_["のちおん"] = {10700, "後音", {2, 4}};
+  known_["のちの"] = {3500, "後の", {3}};
+  // The model likes the common Japanese word.
+  const ReadingScoreFn model = [](const std::vector<ReadingPart>& parts,
+                                  std::vector<std::vector<double>>* scores) {
+    scores->clear();
+    for (const ReadingPart& part : parts) {
+      const bool common = part.prefix + part.rest == "のちの";
+      scores->push_back(
+          std::vector<double>(part.rest.size() / 3, common ? -0.5 : -4.0));
+    }
+    return true;
+  };
+  for (const ReadingScoreFn& score : {ReadingScoreFn(), model}) {
+    const auto answers = FindTypoAnswers(table_, "notion", Cost(), score,
+                                         TypoAnswerOptions());
+    ASSERT_FALSE(answers.empty());
+    EXPECT_EQ(answers[0].value, "notion");
+    EXPECT_TRUE(answers[0].sure);
+  }
+}
+
 TEST_F(TypoAnswerTest, FarKeyOnlyForLeftoverLetters) {
   known_["さいよう"] = {3000, "採用", {4}};
   const auto answers =
