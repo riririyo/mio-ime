@@ -776,7 +776,7 @@ ConfigDialog::ConfigDialog()
   {
     QVBoxLayout* master = add_box();
     rwy_master_off_ =
-        new QCheckBox(QStringLiteral("sakiyomi の機能をまとめてオフ"), rwy_page);
+        new QCheckBox(QStringLiteral("mio の機能をまとめてオフ"), rwy_page);
     QFont bold = rwy_master_off_->font();
     bold.setBold(true);
     rwy_master_off_->setFont(bold);
@@ -1343,7 +1343,7 @@ ConfigDialog::ConfigDialog()
     add_note(
         details,
         QStringLiteral(
-            "覚えた内容は、Windows のユーザーフォルダーの中の sakiyomi の"
+            "覚えた内容は、Windows のユーザーフォルダーの中の mio の"
             "フォルダーにあります。学習した内容：continuation_learned.tsv、"
             "出さないと決めた言葉：continuation_suppress.tsv、貼って覚えさせた"
             "言葉のつながり：continuation_personal.tsv、アプリごとの数字の書き方："
@@ -1363,7 +1363,7 @@ ConfigDialog::ConfigDialog()
     rwy_scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
     rwy_scroll->setWidget(rwy_page);
     prepare_scroll_area(rwy_scroll, rwy_page);
-    configDialogTabWidget->addTab(rwy_scroll, QStringLiteral("sakiyomi"));
+    configDialogTabWidget->addTab(rwy_scroll, QStringLiteral("mio"));
     rwy_scroll_ = rwy_scroll;
   }
   rwy_page_ = rwy_page;
@@ -1475,7 +1475,7 @@ ConfigDialog::ConfigDialog()
       if (!client_->ClearUserPrediction()) {
         QMessageBox::warning(
             this, windowTitle(),
-            QStringLiteral("言葉のつながりは消しましたが、sakiyomi が動いていない"
+            QStringLiteral("言葉のつながりは消しましたが、mio が動いていない"
                            "ため、入力履歴は消せませんでした。少し待ってから、"
                            "もう一度押してください。"));
         return;
@@ -1848,7 +1848,7 @@ bool ConfigDialog::Update() {
   if (result == commands::Output::CONFIG_UPDATE_CONFLICT) {
     QMessageBox::warning(
         this, windowTitle(),
-        QStringLiteral("編集中に sakiyomi の設定が更新されました。"
+        QStringLiteral("編集中に mio の設定が更新されました。"
                        "\n変更内容の上書きを防ぐため、設定画面を開き直してください。"));
     return false;
   }
@@ -4516,10 +4516,10 @@ class ConversionStatusPreviewWidget final : public QWidget {
     const double cell_width = (width() - 20.0) / columns;
     const double cell_height = (height() - 12.0) / rows;
     const QString labels[4] = {
-        StatusUiText("Reading", "入力中"), QStringLiteral("sakiyomi"),
+        StatusUiText("Reading", "入力中"), QStringLiteral("mio"),
         StatusUiText("Zenz processing", "Zenz処理中"),
         StatusUiText("Zenz applied", "Zenz適用済み")};
-    const char* words[4] = {"入力中", "sakiyomi", "Zenz…", "Zenz"};
+    const char* words[4] = {"入力中", "mio", "Zenz…", "Zenz"};
     const char* symbols[4] = {"あ", "s", "…", "Z"};
     const uint32_t colors[4] = {
         style_.reading_color(), style_.mozc_color(),
@@ -9098,7 +9098,7 @@ void ShowEnglishExceptionsInfo(QWidget* parent) {
   info.resize(780, 610);
   auto* layout = new QVBoxLayout(&info);
   auto* guidance = new QLabel(QString::fromUtf8(
-      "sakiyomi の英字表記辞書は、ローマ字入力中の特定の打鍵列を、"
+      "mio の英字表記辞書は、ローマ字入力中の特定の打鍵列を、"
       "ユーザーが指定した英字表記に結びつける機能です。\n\n"
       "英語と日本語のローマ字入力を完全に自動判別する機能ではありません。"
       "人名、一般的な日本語、独自のローマ字テーブルとの衝突もあり得ます。\n\n"
@@ -9125,7 +9125,7 @@ void ShowEnglishExceptionsInfo(QWidget* parent) {
   auto* prompt = new QPlainTextEdit(&info);
   prompt->setReadOnly(true);
   prompt->setPlainText(QString::fromUtf8(R"MOZKEYAI(
-sakiyomi の英字表記辞書にインポートできる TSV ファイルを作成してください。
+mio の英字表記辞書にインポートできる TSV ファイルを作成してください。
 日本語のローマ字入力と英語表記の完全な自動判定はできません。
 短い略語・日本語入力の途中と衝突する語は必ず candidate としてください。
 UTF-8 TSV、先頭行は次の4列を実際のタブで区切ってください。

@@ -44,7 +44,7 @@ LANGUAGE LANG_JAPANESE, SUBLANG_DEFAULT
   #if defined(GOOGLE_JAPANESE_INPUT_BUILD)
     #define MOZC_RES_FILE_DESCRIPTION "Google 日本語入力 ブローカー"
   #elif defined(MOZC_BUILD)
-    #define MOZC_RES_FILE_DESCRIPTION "sakiyomi コピー棚・起動補助"
+    #define MOZC_RES_FILE_DESCRIPTION "mio コピー棚・起動補助"
   #endif
 #endif
 #ifndef MOZC_RES_FILETYPE

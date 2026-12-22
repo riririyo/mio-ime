@@ -57,7 +57,7 @@ constexpr wchar_t kHandleClass[] = L"SakiyomiCopyShelfHandle";
 constexpr wchar_t kPanelClass[] = L"SakiyomiCopyShelfPanel";
 // 「画面から取る」: the whole screen, dimmed, to drag the area over.
 constexpr wchar_t kOverlayClass[] = L"SakiyomiCopyShelfScreenText";
-constexpr wchar_t kShelfTitle[] = L"sakiyomi コピー棚";
+constexpr wchar_t kShelfTitle[] = L"mio コピー棚";
 constexpr char kPlaceFile[] = "copy_shelf_place.txt";
 // The pinned cards (round 15): the list, and the folder of their pictures.
 constexpr char kSavedPinsFile[] = "copy_shelf_pins.txt";

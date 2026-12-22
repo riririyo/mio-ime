@@ -10262,7 +10262,7 @@ bool Session::CycleSakiyomiMode(commands::Command* command) {
   if (next_plain.has_value()) {
     command->mutable_output()->set_sakiyomi_plain_mode(*next_plain);
     command->mutable_output()->set_notice(*next_plain ? "標準変換にしました"
-                                                      : "sakiyomi に戻しました");
+                                                      : "mio に戻しました");
   }
   return true;
 }

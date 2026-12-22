@@ -166,7 +166,7 @@ AboutDialog::AboutDialog(QWidget *parent)
 #ifndef GOOGLE_JAPANESE_INPUT_BUILD
   // sakiyomi: version, build id and where it comes from.
   const QString about_text =
-      QString::fromUtf8("sakiyomi ") + QLatin1String(version_info.c_str()) +
+      QString::fromUtf8("mio ") + QLatin1String(version_info.c_str()) +
       QString::fromUtf8("  (build ") +
       QLatin1String(sakiyomi_update::CurrentBuildId()) +
       QString::fromUtf8(")<br><small>本ソフトは Mozc / Mozkey（BSD-3）"

@@ -73,23 +73,23 @@ TEST(SakiyomiUpdateTest, EmbeddedBuildIdIsAString) {
 }
 
 constexpr char kJson[] = R"({
-  "url": "https://api.github.com/repos/riririyo/run-with-you-ime/releases/1",
-  "html_url": "https://github.com/riririyo/run-with-you-ime/releases/tag/build-20261204-1530-abc1234",
+  "url": "https://api.github.com/repos/riririyo/mio-ime/releases/1",
+  "html_url": "https://github.com/riririyo/mio-ime/releases/tag/build-20261204-1530-abc1234",
   "tag_name": "build-20261204-1530-abc1234",
   "name": "sakiyomi 2026-12-04 15:30",
   "assets": [
     {
       "name": "notes.txt",
-      "browser_download_url": "https://github.com/riririyo/run-with-you-ime/releases/download/build-20261204-1530-abc1234/notes.txt"
+      "browser_download_url": "https://github.com/riririyo/mio-ime/releases/download/build-20261204-1530-abc1234/notes.txt"
     },
     {
-      "url": "https://api.github.com/repos/riririyo/run-with-you-ime/releases/assets/9",
+      "url": "https://api.github.com/repos/riririyo/mio-ime/releases/assets/9",
       "name": "sakiyomi.msi",
       "uploader": {"login": "github-actions[bot]", "id": 41898282},
       "content_type": "application/x-msi",
       "size": 123456789,
       "digest": "sha256:ABCDEF0123456789abcdef0123456789abcdef0123456789abcdef0123456789",
-      "browser_download_url": "https://github.com/riririyo/run-with-you-ime/releases/download/build-20261204-1530-abc1234/sakiyomi.msi"
+      "browser_download_url": "https://github.com/riririyo/mio-ime/releases/download/build-20261204-1530-abc1234/sakiyomi.msi"
     }
   ]
 })";
@@ -99,7 +99,7 @@ TEST(SakiyomiUpdateTest, ParseLatestRelease) {
   ASSERT_TRUE(ParseLatestRelease(kJson, &info));
   EXPECT_EQ(info.tag, "build-20261204-1530-abc1234");
   EXPECT_EQ(info.msi_url,
-            "https://github.com/riririyo/run-with-you-ime/releases/download/"
+            "https://github.com/riririyo/mio-ime/releases/download/"
             "build-20261204-1530-abc1234/sakiyomi.msi");
   EXPECT_EQ(info.msi_sha256,
             "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789");
@@ -113,7 +113,7 @@ TEST(SakiyomiUpdateTest, ParseLatestReleaseWithoutSize) {
   ASSERT_TRUE(ParseLatestRelease(
       "{\"tag_name\": \"build-20261204-1530-abc\", \"assets\": [{\"name\": "
       "\"a.msi\", \"browser_download_url\": \"https://github.com/riririyo/"
-      "run-with-you-ime/releases/download/b/a.msi\"}]}",
+      "mio-ime/releases/download/b/a.msi\"}]}",
       &info));
   EXPECT_EQ(info.msi_size, 0u);
   EXPECT_TRUE(info.msi_sha256.empty());
@@ -135,10 +135,10 @@ TEST(SakiyomiUpdateTest, ParseLatestReleaseFailures) {
 
 TEST(SakiyomiUpdateTest, TrustedDownloadUrl) {
   const std::string base =
-      "https://github.com/riririyo/run-with-you-ime/releases/download/";
+      "https://github.com/riririyo/mio-ime/releases/download/";
   EXPECT_TRUE(IsTrustedDownloadUrl(base + "build-1/sakiyomi.msi"));
-  EXPECT_FALSE(IsTrustedDownloadUrl("http://github.com/riririyo/run-with-you-ime/releases/download/x/a.msi"));
-  EXPECT_FALSE(IsTrustedDownloadUrl("https://evil.example/riririyo/run-with-you-ime/releases/download/x/a.msi"));
+  EXPECT_FALSE(IsTrustedDownloadUrl("http://github.com/riririyo/mio-ime/releases/download/x/a.msi"));
+  EXPECT_FALSE(IsTrustedDownloadUrl("https://evil.example/riririyo/mio-ime/releases/download/x/a.msi"));
   EXPECT_FALSE(IsTrustedDownloadUrl("https://github.com/someone/else/releases/download/x/a.msi"));
   EXPECT_FALSE(IsTrustedDownloadUrl(base + "x/a.exe"));
   EXPECT_FALSE(IsTrustedDownloadUrl(base + "x/a b.msi"));
@@ -155,13 +155,13 @@ TEST(SakiyomiUpdateTest, TrustedDownloadUrl) {
   EXPECT_FALSE(IsTrustedDownloadUrl(base));
   // A look-alike repository name that only starts the same.
   EXPECT_FALSE(IsTrustedDownloadUrl(
-      "https://github.com/riririyo/run-with-you-ime-x/releases/download/a/b.msi"));
+      "https://github.com/riririyo/mio-ime-x/releases/download/a/b.msi"));
 }
 
 // Round 9: every URL comes from the one repository name.
 TEST(SakiyomiUpdateTest, UrlsComeFromOneRepositoryName) {
   const std::string repo = sakiyomi_urls::kRepositoryUrl;
-  EXPECT_EQ(repo, "https://github.com/riririyo/run-with-you-ime");
+  EXPECT_EQ(repo, "https://github.com/riririyo/mio-ime");
   EXPECT_EQ(std::string(sakiyomi_urls::kIssuesUrl), repo + "/issues");
   EXPECT_EQ(std::string(kLatestReleasePageUrl), repo + "/releases/latest");
   EXPECT_EQ(std::string(kDownloadUrlPrefix), repo + "/releases/download/");
@@ -169,7 +169,7 @@ TEST(SakiyomiUpdateTest, UrlsComeFromOneRepositoryName) {
             "https://api.github.com/repos/" SAKIYOMI_GITHUB_REPOSITORY
             "/releases/latest");
   EXPECT_EQ(std::string(kLatestReleaseApiUrl),
-            "https://api.github.com/repos/riririyo/run-with-you-ime/releases/"
+            "https://api.github.com/repos/riririyo/mio-ime/releases/"
             "latest");
   EXPECT_TRUE(
       IsTrustedDownloadUrl(repo + "/releases/download/build-1/sakiyomi.msi"));

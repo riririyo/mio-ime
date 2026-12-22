@@ -40,7 +40,7 @@
 #define MOZC_BASE_SAKIYOMI_URLS_H_
 
 // "<owner>/<repository>" on github.com.
-#define SAKIYOMI_GITHUB_REPOSITORY "riririyo/run-with-you-ime"
+#define SAKIYOMI_GITHUB_REPOSITORY "riririyo/mio-ime"
 
 namespace mozc::sakiyomi_urls {
 

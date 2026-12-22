@@ -150,7 +150,7 @@ QImage MonthlyRecapDialog::RenderImage(const RecapData& data,
   p.setPen(soft);
   p.setFont(MakeFont(40, true));
   p.drawText(QRect(80, 70, 920, 60), Qt::AlignLeft | Qt::AlignVCenter,
-             QStringLiteral("sakiyomi"));
+             QStringLiteral("mio"));
   p.setPen(white);
   p.setFont(MakeFont(76, true));
   p.drawText(QRect(80, 140, 920, 110), Qt::AlignLeft | Qt::AlignVCenter,
@@ -255,7 +255,7 @@ QImage MonthlyRecapDialog::RenderImage(const RecapData& data,
   p.setPen(white);
   p.setFont(MakeFont(38, true));
   p.drawText(QRect(80, 1240, 920, 56), Qt::AlignLeft | Qt::AlignVCenter,
-             QStringLiteral("sakiyomi で減らせたキー入力 %1回 ／ 次の言葉を選んだ %2回")
+             QStringLiteral("mio で減らせたキー入力 %1回 ／ 次の言葉を選んだ %2回")
                  .arg(Number(data.keys_saved()))
                  .arg(Number(data.next_word_picks())));
   p.end();
@@ -400,7 +400,7 @@ void MonthlyRecapDialog::Reload() {
     empty_->setText(QStringLiteral(
         "まだまとめを作れるだけの入力がありません。しばらく使うと、"
         "月が変わるときに「先月のまとめ」ができます。"
-        "（設定の sakiyomi タブで、まとめを作る設定がオンか確認できます）"));
+        "（設定の mio タブで、まとめを作る設定がオンか確認できます）"));
     summary_->clear();
     apps_->clear();
     compare_->clear();
@@ -417,7 +417,7 @@ void MonthlyRecapDialog::Reload() {
           "<p style=\"font-size:11pt;\">この月に打った文字<br>"
           "<span style=\"font-size:22pt; font-weight:bold; color:#2F5BEA;\">"
           "%1字</span>　%2</p>"
-          "<p>sakiyomi の予測・グレーの文字で減らせたキー入力："
+          "<p>mio の予測・グレーの文字で減らせたキー入力："
           "<b>%3回</b>　次の言葉を選んだ回数：<b>%4回</b></p>")
           .arg(Number(current_.chars()), BooksText(current_.chars()),
                Number(current_.keys_saved()),
@@ -509,7 +509,7 @@ void MonthlyRecapDialog::SaveImage() {
       }
     }
   }
-  const QString default_name = QStringLiteral("sakiyomi-まとめ-%1.png")
+  const QString default_name = QStringLiteral("mio-まとめ-%1.png")
                                    .arg(QString::fromStdString(current_.month()));
   const QString path = QFileDialog::getSaveFileName(
       this, QStringLiteral("画像を保存"), default_name,

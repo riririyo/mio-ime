@@ -112,8 +112,8 @@ std::wstring StatusText(ConversionDisplayStatus state,
   if (label == config::Config::CONVERSION_STATUS_COLOR_ONLY) return L"";
   if (label == config::Config::CONVERSION_STATUS_SYMBOL) {
     switch (state) {
-      // sakiyomi: "s" (sakiyomi) for the normal conversion (was "M", Mozc).
-      case ConversionDisplayStatus::kMozc: return L"s";
+      // sakiyomi: "m" (mio) for the normal conversion (was "M", Mozc).
+      case ConversionDisplayStatus::kMozc: return L"m";
       case ConversionDisplayStatus::kZenzPending: return L"…";
       case ConversionDisplayStatus::kZenz: return L"Z";
       case ConversionDisplayStatus::kReading: return L"あ";
@@ -121,7 +121,7 @@ std::wstring StatusText(ConversionDisplayStatus state,
     }
   }
   switch (state) {
-    case ConversionDisplayStatus::kMozc: return L"sakiyomi";
+    case ConversionDisplayStatus::kMozc: return L"mio";
     case ConversionDisplayStatus::kZenzPending: return L"Zenz…";
     case ConversionDisplayStatus::kZenz: return L"Zenz";
     case ConversionDisplayStatus::kReading: return L"入力中";

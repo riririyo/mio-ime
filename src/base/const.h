@@ -46,7 +46,7 @@ inline constexpr char kProductNameInEnglish[] = "Mozc";
 #ifdef GOOGLE_JAPANESE_INPUT_BUILD
 inline constexpr char kProductDisplayName[] = "Google Japanese Input";
 #else   // GOOGLE_JAPANESE_INPUT_BUILD
-inline constexpr char kProductDisplayName[] = "sakiyomi";
+inline constexpr char kProductDisplayName[] = "mio";
 #endif  // GOOGLE_JAPANESE_INPUT_BUILD
 
 inline constexpr char kVersionRewriterVersionPrefix[] = kProductPrefix "-";
@@ -152,7 +152,7 @@ inline constexpr wchar_t kInfolistWindowClassName[] = L"MozcInfolistWindow";
 inline constexpr wchar_t kIMEUIWndClassName[] = L"MozcUIWindow";
 inline constexpr char kIPCPrefix[] = "\\\\.\\pipe\\mozc.";
 inline constexpr wchar_t kCandidateUIDescription[] = L"MozcCandidateUI";
-inline constexpr wchar_t kConfigurationDisplayname[] = L"sakiyomi の設定";
+inline constexpr wchar_t kConfigurationDisplayname[] = L"mio の設定";
 inline constexpr wchar_t kMozcRegKey[] = L"Software\\Mozc Project\\Mozc";
 inline constexpr wchar_t kElevatedProcessDisabledKey[] =
     L"Software\\Policies\\Mozc Project\\Mozc\\Preferences";

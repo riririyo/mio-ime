@@ -2373,3 +2373,17 @@ Branch `sakiyomi-r17` (from `sakiyomi-r16-paco`).
   readme (れあｄめ) get NO English word: the converter splits the reading into 4 segments and
   RunWithYouRewriter adds the English word only to a single whole-reading segment. Not fixed (needs a decision on
   merging segments).
+
+## Renamed to mio (2026-12-22)
+
+- Owner's decision: the product is now **mio** (ミオ, 水脈) and lives in `riririyo/mio-ime`. The history came along;
+  `riririyo/run-with-you-ime` stays as the old home (branch `backup/2026-12-22-before-polish` is main before this).
+- Changed: only names a person sees (Windows names, dialogs, menus, installer, file descriptions, README) and the
+  repository in `base/sakiyomi_urls.h`.
+- Not changed on purpose: the install folder `sakiyomi`, the service, mutex, window class, startup value and firewall
+  rule names, file names of learned data, setting keys, source file names, this file's name. Moving them would put
+  settings, learned words and the update path at risk for something nobody sees.
+- Version: the run number starts again at 1 in the new repository, so `windows.yaml` builds 1.2.<run> there and
+  1.1.<run> in the old one. Without that, Windows Installer refuses the new builds as older.
+- Installed sakiyomi builds ask the **old** repository for updates. They only move over when the old repository gets
+  one more release built from this code (its 「更新を確認」 then asks mio-ime). Not published yet.

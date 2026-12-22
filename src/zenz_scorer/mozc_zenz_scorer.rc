@@ -11,7 +11,7 @@ LANGUAGE LANG_JAPANESE, SUBLANG_DEFAULT
   #define MOZC_RES_ORIGINAL_FILENAME "mozc_zenz_scorer.exe"
 #endif
 #ifndef MOZC_RES_FILE_DESCRIPTION
-  #define MOZC_RES_FILE_DESCRIPTION "sakiyomi 予測の部品 (Zenz)"
+  #define MOZC_RES_FILE_DESCRIPTION "mio 予測の部品 (Zenz)"
 #endif
 #ifndef MOZC_RES_FILETYPE
   #define MOZC_RES_FILETYPE VFT_APP

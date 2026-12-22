@@ -108,7 +108,7 @@ bool SakiyomiFullScreenAppActive() {
 }
 
 WelcomeDialog::WelcomeDialog(QWidget* parent) : QDialog(parent) {
-  setWindowTitle(QStringLiteral("sakiyomi はじめに"));
+  setWindowTitle(QStringLiteral("mio はじめに"));
   setMinimumSize(560, 400);
   setStyleSheet(QStringLiteral(
       "QDialog { background:white; }"
@@ -129,7 +129,7 @@ WelcomeDialog::WelcomeDialog(QWidget* parent) : QDialog(parent) {
           "<p>変換とグレーの文字をいっしょに入れる：%2</p>"
           "<p>いらないときは、そのまま次の文字を打てば消えます。</p>"
           "<p>次の言葉の候補から選ぶ：%3</p>"
-          "<p style=\"color:#5B6475;\">キーは設定の sakiyomi タブで"
+          "<p style=\"color:#5B6475;\">キーは設定の mio タブで"
           "変えられます。</p>")
           .arg(Key(QStringLiteral("Space")), Key(QStringLiteral("Enter")),
                Key(QStringLiteral("Ctrl")) + QStringLiteral("＋") +

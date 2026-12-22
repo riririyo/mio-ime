@@ -115,7 +115,7 @@ PasteLearnDialog::PasteLearnDialog(QWidget* parent)
       QStringLiteral(
           "一度に覚えるのは %1 個までです。読み方は自動で付けるため、"
           "珍しい名前は違う読みで覚えることがあります。覚えた内容は、"
-          "設定の sakiyomi タブの「貼って覚えさせた内容を消す…」で消せます。")
+          "設定の mio タブの「貼って覚えさせた内容を消す…」で消せます。")
           .arg(Number(pti::kMaxHistoryEntries)),
       this);
   note->setWordWrap(true);

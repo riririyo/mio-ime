@@ -1152,7 +1152,7 @@ TEST_F(RunWithYouSessionTest, EisuAndHenkanGoRoundThreeModes) {
   EXPECT_EQ(command.output().mode(), commands::HIRAGANA);
   ASSERT_TRUE(command.output().has_sakiyomi_plain_mode());
   EXPECT_FALSE(command.output().sakiyomi_plain_mode());
-  EXPECT_EQ(command.output().notice(), "sakiyomi に戻しました");
+  EXPECT_EQ(command.output().notice(), "mio に戻しました");
 }
 
 // 変換 key: the mode does not change until the client has found no selected

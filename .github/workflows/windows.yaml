@@ -97,9 +97,14 @@ jobs:
           $n = [int]"${{ github.run_number }}" % 65000 + 1
           $f = "$env:GITHUB_WORKSPACE\src\version.bzl"
           $t = [System.IO.File]::ReadAllText($f)
+          # mio: the run number starts again at 1 in the new repository, so the
+          # middle number is higher there; otherwise Windows Installer would
+          # take every new build for an older version and refuse it.
+          $m = if ("${{ github.repository }}" -eq "riririyo/run-with-you-ime") { 1 } else { 2 }
+          $t = $t -replace '(?m)^MOZKEY_RELEASE_VERSION_MINOR = \d+', "MOZKEY_RELEASE_VERSION_MINOR = $m"
           $t = $t -replace '(?m)^MOZKEY_RELEASE_VERSION_PATCH = \d+', "MOZKEY_RELEASE_VERSION_PATCH = $n"
           [System.IO.File]::WriteAllText($f, $t, (New-Object System.Text.UTF8Encoding($false)))
-          Select-String -Path $f -Pattern '^MOZKEY_RELEASE_VERSION_PATCH'
+          Select-String -Path $f -Pattern '^MOZKEY_RELEASE_VERSION_(MINOR|PATCH)'
 
       - name: Try to restore update_deps cache
         uses: actions/cache@v5
@@ -211,8 +216,8 @@ jobs:
     uses: ./.github/workflows/sakiyomi-icon-preview.yaml
 
   # sakiyomi: put the msi on GitHub Releases so that the latest version can be
-  # downloaded without logging in (https://github.com/riririyo/run-with-you-ime/releases/latest,
-  # or .../releases/latest/download/sakiyomi.msi) and found by "更新を確認".
+  # downloaded without logging in (https://github.com/riririyo/mio-ime/releases/latest,
+  # or .../releases/latest/download/mio.msi) and found by "更新を確認".
   release:
     needs: build_x64
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -236,15 +241,15 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$BUILD_ID"
-          cp msi/Mozc64.msi sakiyomi.msi
-          ls -l sakiyomi.msi
-          sha256sum sakiyomi.msi
+          cp msi/Mozc64.msi mio.msi
+          ls -l mio.msi
+          sha256sum mio.msi
           tag="build-${BUILD_ID}"
           notes="$(printf '%s\n' "$COMMIT_MESSAGE" | head -n 8)"
-          gh release create "$tag" sakiyomi.msi \
+          gh release create "$tag" mio.msi \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
-            --title "sakiyomi ${BUILD_ID}" \
+            --title "mio ${BUILD_ID}" \
             --notes "$notes" \
             --latest
 

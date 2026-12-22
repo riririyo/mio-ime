@@ -124,7 +124,7 @@ std::wstring Widen(const std::string& s) {
 }
 
 void Say(const wchar_t* text, UINT icon = MB_ICONINFORMATION) {
-  ::MessageBoxW(nullptr, text, L"sakiyomi",
+  ::MessageBoxW(nullptr, text, L"mio",
                 MB_OK | icon | MB_SETFOREGROUND | MB_TOPMOST);
 }
 
@@ -134,7 +134,7 @@ void SayFailure(const std::wstring& text, const char* page_url) {
   const std::wstring full =
       text + L"\n\nブラウザで次のページからもダウンロードできます：\n" +
       Widen(page_url);
-  ::MessageBoxW(nullptr, full.c_str(), L"sakiyomi",
+  ::MessageBoxW(nullptr, full.c_str(), L"mio",
                 MB_OK | MB_ICONWARNING | MB_SETFOREGROUND | MB_TOPMOST);
 }
 
@@ -1326,7 +1326,7 @@ void UpdateWindow::OnChecked(bool got, const std::string& json,
   phase_ = Phase::kAnswer;
   Show(QStringLiteral("新しい版があります。"),
        Q(upd::VersionChangeText(upd::CurrentBuildId(), info.tag, offset)) +
-           QStringLiteral("\n\n入れるときは、開いている sakiyomi の設定画面などを"
+           QStringLiteral("\n\n入れるときは、開いている mio の設定画面などを"
                           "いったん閉じます。ふつうは Windows の再起動は要りません。"),
        kBarHidden,
        {{QStringLiteral("ダウンロードして入れる"), [this]() { StartDownload(); },
@@ -1475,7 +1475,7 @@ void UpdateWindow::ShowReady() {
   SetInstalling(true);
   Show(QStringLiteral("ダウンロードできました。"),
        QStringLiteral("次に Windows の確認画面が出ます。『はい』を押してください。\n"
-                      "入れるあいだ、開いている sakiyomi の設定画面などはいったん閉じます。"),
+                      "入れるあいだ、開いている mio の設定画面などはいったん閉じます。"),
        kBarHidden,
        {{QStringLiteral("インストールを始める"), [this]() { StartInstall(); },
          true},
@@ -1540,7 +1540,7 @@ void UpdateWindow::LaunchInstaller(const StopReport& report) {
   phase_ = Phase::kInstalling;
   // The owner's wording: say that sakiyomi is being updated (msiexec runs
   // with /qn, so Windows Installer shows no window of its own).
-  Show(QStringLiteral("sakiyomi を更新しています…"),
+  Show(QStringLiteral("mio を更新しています…"),
        QStringLiteral("1分ほどで終わります。このまま待ってください。"), -1, {},
        QString());
   const HANDLE process = sei.hProcess;
@@ -1571,7 +1571,7 @@ void UpdateWindow::OnInstalled(DWORD code, const std::string& how) {
     std::vector<Action> actions;
     QString body = Q(m.body);
     if (closed_tools_) {
-      body += QStringLiteral("\n開いていた sakiyomi の画面は閉じました。");
+      body += QStringLiteral("\n開いていた mio の画面は閉じました。");
       actions.push_back({QStringLiteral("設定を開く"), [this]() {
                            Process::SpawnMozcProcess(kMozcTool,
                                                      "--mode=config_dialog");
@@ -1813,11 +1813,11 @@ int RunSmallLmDownload() {
       nullptr,
       L"小さなAI（次の言葉の予測を良くする）のモデルをダウンロードします。\n\n"
       L"・大きさ: 約103MB\n"
-      L"・入手先: GitHub（sakiyomi のページ）の small-lm-v1\n"
+      L"・入手先: GitHub（mio のページ）の small-lm-v1\n"
       L"  （llm-jp-3-150m, Apache-2.0）\n"
       L"・送るのは「ダウンロードしたい」という要求だけです。入力した文字は送りません。\n\n"
       L"ダウンロードしますか？",
-      L"sakiyomi", MB_YESNO | MB_ICONQUESTION | MB_SETFOREGROUND | MB_TOPMOST);
+      L"mio", MB_YESNO | MB_ICONQUESTION | MB_SETFOREGROUND | MB_TOPMOST);
   if (answer != IDYES) return 0;
 
   mozc::FileUtil::CreateDirectory(sm::Directory()).IgnoreError();
@@ -1923,13 +1923,13 @@ int RunPlainModeToggle() {
   }
   Say(turn_on
           ? L"標準変換にしました。\n"
-            L"変換は Space だけで、sakiyomi の予測、グレーの文字、Zenz、"
+            L"変換は Space だけで、mio の予測、グレーの文字、Zenz、"
             L"前に打った文の候補は出ません。\n"
             L"もう一度選ぶと元に戻ります。\n"
             L"英数キー（Caps Lock）や変換キーでも、"
             L"あ → A → 標準変換 の順に切り替えられます。"
           : L"標準変換を終わりにしました。\n"
-            L"sakiyomi の機能は前の設定のとおりに戻っています。");
+            L"mio の機能は前の設定のとおりに戻っています。");
   return 0;
 }
 

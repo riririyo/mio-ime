@@ -67,7 +67,7 @@ inline constexpr wchar_t kUpdateRunningMutexName[] =
 inline constexpr wchar_t kUpdateInstallingMutexName[] =
     L"Local\\SakiyomiUpdateInstalling";
 // Title of the update window (also used to find it).
-inline constexpr wchar_t kUpdateWindowTitle[] = L"sakiyomi の更新";
+inline constexpr wchar_t kUpdateWindowTitle[] = L"mio の更新";
 
 }  // namespace mozc::sakiyomi_process_names
 

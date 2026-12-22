@@ -1,16 +1,18 @@
-<h1 align="center">sakiyomi</h1>
+<h1 align="center">mio</h1>
+
+<p align="center">水脈（みお）</p>
 
 <p align="center"><strong>文脈を読む、Windows 用の日本語入力</strong></p>
 
 <p align="center">
-  <a href="https://github.com/riririyo/run-with-you-ime/releases/latest/download/sakiyomi.msi"><strong>sakiyomi.msi をダウンロード</strong></a>（無料・約 116 MB）
+  <a href="https://github.com/riririyo/mio-ime/releases/latest/download/mio.msi"><strong>mio.msi をダウンロード</strong></a>（無料・約 116 MB）
   &nbsp;|&nbsp;
   <a href="https://sakiyomi-ime.pages.dev">公式サイト</a>
   &nbsp;|&nbsp;
-  <a href="https://github.com/riririyo/run-with-you-ime/releases/latest">最新のリリース</a>
+  <a href="https://github.com/riririyo/mio-ime/releases/latest">最新のリリース</a>
 </p>
 
-sakiyomi は、直前に書いた内容や使っているアプリをもとに、同じ読みの言葉のうちどれを先に出すかを決める日本語入力です。たとえば「オプション」と書いたあとに「きのう」と打つと、**「昨日」より「機能」を先に表示します。**
+mio は、直前に書いた内容や使っているアプリをもとに、同じ読みの言葉のうちどれを先に出すかを決める日本語入力です。たとえば「オプション」と書いたあとに「きのう」と打つと、**「昨日」より「機能」を先に表示します。**
 
 > **端末内で処理**
 >
@@ -36,12 +38,12 @@ sakiyomi は、直前に書いた内容や使っているアプリをもとに�
 | メモリ | 8 GB 以上（目安） |
 | 空き容量 | 1 GB 以上（目安） |
 
-1. [sakiyomi.msi](https://github.com/riririyo/run-with-you-ime/releases/latest/download/sakiyomi.msi) をダウンロードし、ダブルクリックして開きます。
+1. [mio.msi](https://github.com/riririyo/mio-ime/releases/latest/download/mio.msi) をダウンロードし、ダブルクリックして開きます。
 2. 「Windows によって PC が保護されました」と表示された場合は、**「詳細情報」→「実行」** を選びます。署名のないインストーラーのため表示されます。
 3. 「このアプリがデバイスに変更を加えることを許可しますか？」と表示されたら、**「はい」** を選びます。
-4. インストール後、**Win + Space** で sakiyomi に切り替えます。
+4. インストール後、**Win + Space** で mio に切り替えます。
 
-**既定の入力方式にするには**、タスクバー右下の入力モード（あ）を右クリックし、「sakiyomi の設定」→「その他」タブ→「Windows の既定 IME に設定」を押します。
+**既定の入力方式にするには**、タスクバー右下の入力モード（あ）を右クリックし、「mio の設定」→「その他」タブ→「Windows の既定 IME に設定」を押します。
 
 **新しいバージョンへの更新**は、同じメニューの「更新を確認」から行えます。もう一度ダウンロードし直す必要はありません。
 
@@ -55,19 +57,19 @@ X（[@mm_suzu](https://x.com/mm_suzu)）までご連絡ください。
 
 ### 元にしたプロジェクト
 
-sakiyomi は、[Mozkey](https://github.com/koyasi777/mozkey) をもとに開発しています。Mozkey は [Mozc](https://github.com/google/mozc) の非公式フォークです。
+mio は、[Mozkey](https://github.com/koyasi777/mozkey) をもとに開発しています。Mozkey は [Mozc](https://github.com/google/mozc) の非公式フォークです。
 
 **本プロジェクトは Google 日本語入力ではありません。** Google または google/mozc の公式配布物ではなく、Google によるサポートや品質保証の対象でもありません。
 
 ### このリポジトリについて
 
-- リポジトリ名の `run-with-you-ime` は、旧名「Run with you」に由来します。設定キー（`run_with_you_*`）やフォルダ名（`tools/run_with_you/`）など、内部の名前も旧名のままです。これは、既存の設定と学習データを引き継ぐためです。
+- mio は、以前「Run with you」「sakiyomi」という名前で開発していました（旧リポジトリ：[run-with-you-ime](https://github.com/riririyo/run-with-you-ime)）。設定キー（`run_with_you_*`）、インストール先のフォルダ（`sakiyomi`）、`sakiyomi_*` というファイル名など、内部の名前は旧名のままです。これは、既存の設定と学習データを引き継ぐためです。
 - 土台の Mozc / Mozkey との互換性を保つため、一部のファイル名や識別子には `mozc` / `Mozkey` の名前が残っています。
-- sakiyomi で追加した部分の仕組みと開発の記録は [SAKIYOMI.md](SAKIYOMI.md)（英語）にまとめています。
+- mio で追加した部分の仕組みと開発の記録は [SAKIYOMI.md](SAKIYOMI.md)（英語）にまとめています。
 
 | 場所 | 内容 |
 | --- | --- |
-| `src/prediction/` | sakiyomi の候補選び（話題の記憶、次の言葉、アプリごとの学習など） |
+| `src/prediction/` | mio の候補選び（話題の記憶、次の言葉、アプリごとの学習など） |
 | `src/win32/` | Windows 版の本体とインストーラー |
 | `src/gui/` | 設定画面などの画面 |
 | `tools/run_with_you/` | 評価や学習データ作成の補助ツール |
@@ -77,7 +79,7 @@ sakiyomi は、[Mozkey](https://github.com/koyasi777/mozkey) をもとに開発�
 ### ビルドとリリース
 
 - `main` に push すると、GitHub Actions（`.github/workflows/windows.yaml`）が Windows 用の MSI をビルドし、`build-<日時>-<コミット>` という名前のリリースとして公開します。**「更新を確認」はこのリリースを参照します。** リリースは新しい順に 10 件まで残ります。
-- 手元でビルドする場合は、Mozc の [Windows ビルド手順](docs/build_mozc_in_windows.md) が参考になります。sakiyomi で実際に使っている手順は `windows.yaml` にあります。
+- 手元でビルドする場合は、Mozc の [Windows ビルド手順](docs/build_mozc_in_windows.md) が参考になります。mio で実際に使っている手順は `windows.yaml` にあります。
 
 ### ライセンス
 
