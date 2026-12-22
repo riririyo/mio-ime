@@ -2467,6 +2467,10 @@ Until 1.2.14 「もしかして」 knew 244 words and English 1,108 words, both 
 - **English** (`prediction/english_words`, `data/english/words.txt`, `tools/english/make_english_words.py`): 87,000
   words with how common they are; also inside a sentence (`kyouhameetinggaaru`). Names are written as the dictionary
   writes them (YouTube). Unknown letters are judged by how English they look.
+- **More than one slip**: when letters are left over in several places, the text is repaired from the left, one part at a
+  time (`SearchSeveral`). A key far from the right one counts only when letters are left over (saiyop -> 採用). An English
+  word with one slip is found too (desgin -> design). OK and ID win over the two swapped letters (ok -> こ); other pairs
+  stay kana (ak -> か).
 - **Order of Space**: unchanged (もしかして, the reading, the conversion). Enter on the word teaches it; Space past it
   means "not this": the next time it is only in the list. Nothing is changed without Space.
 - **The conversion that Space starts prefers what Zenz made of the text** (`rewriter/preferred_conversion`): the first
@@ -2477,5 +2481,6 @@ Until 1.2.14 「もしかして」 knew 244 words and English 1,108 words, both 
 - Space in the alphanumeric mode on Japanese letters (`utiyasui`) gives 打ちやすい first.
 - Learning: letters on the way to a word are no slips (`utiyasu`); learned slips stay after a restart; going back to the
   converter's own first choice ends an earlier habit.
+- Real keys: branch `wip/kana-real-keys` installs a build on a test Windows and types into Notepad (`tools/real_keys`).
 - Measure: `sakiyomi_eval --pass=script --script=FILE` plays keys (`<sp>`, `<ent>`, `<reset>`...), `--data_file` takes
   the data set of a released build; `typo_lab` prints what the search finds.
