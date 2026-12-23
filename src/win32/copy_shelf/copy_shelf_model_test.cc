@@ -331,26 +331,6 @@ TEST(ShelfModelTest, EditText) {
   EXPECT_TRUE(m.Find(apple)->long_text);
 }
 
-TEST(ShelfHelpersTest, CopiedAtLabel) {
-  LocalDateTime now;
-  now.year = 2026;
-  now.month = 12;
-  now.day = 17;
-  now.hour = 13;
-  now.minute = 2;
-  LocalDateTime at = now;
-  at.hour = 12;
-  at.minute = 55;
-  EXPECT_EQ(FormatCopiedAt(at, now), L"今日 12:55");
-  at.day = 16;
-  at.hour = 9;
-  at.minute = 5;
-  EXPECT_EQ(FormatCopiedAt(at, now), L"12/16 9:05");
-  at.year = 2025;
-  EXPECT_EQ(FormatCopiedAt(at, now), L"2025/12/16 9:05");
-  EXPECT_EQ(FormatCopiedAt(LocalDateTime(), now), L"");
-}
-
 TEST(ShelfHelpersTest, EditLineBreaks) {
   EXPECT_EQ(ToEditText(L"a\nb"), L"a\r\nb");
   EXPECT_EQ(ToEditText(L"a\r\nb\rc"), L"a\r\nb\r\nc");

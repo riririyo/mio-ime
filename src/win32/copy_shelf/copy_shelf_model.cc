@@ -694,27 +694,6 @@ std::wstring FormatSize(uint64_t bytes) {
   return std::to_wstring(bytes) + L" B";
 }
 
-namespace {
-std::wstring TwoDigits(int v) {
-  std::wstring s = std::to_wstring(v);
-  return v < 10 ? L"0" + s : s;
-}
-}  // namespace
-
-std::wstring FormatCopiedAt(const LocalDateTime& at,
-                            const LocalDateTime& now) {
-  if (at.year <= 0 || at.month <= 0 || at.day <= 0) return std::wstring();
-  const std::wstring clock =
-      std::to_wstring(at.hour) + L":" + TwoDigits(at.minute);
-  if (at.year == now.year && at.month == now.month && at.day == now.day) {
-    return L"今日 " + clock;
-  }
-  std::wstring date =
-      std::to_wstring(at.month) + L"/" + std::to_wstring(at.day);
-  if (at.year != now.year) date = std::to_wstring(at.year) + L"/" + date;
-  return date + L" " + clock;
-}
-
 std::wstring ToEditText(const std::wstring& text) {
   std::wstring out;
   out.reserve(text.size() + 8);

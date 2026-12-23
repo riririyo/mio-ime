@@ -84,6 +84,9 @@ constexpr UINT kFillDoneMessage = WM_APP + 6;
 // The search box got the keyboard focus from a click: the shelf takes the
 // keyboard (posted, so it is not done inside WM_SETFOCUS).
 constexpr UINT kTakeKeyboardMessage = WM_APP + 7;
+// The box of a 定型文 is gone: the shelf goes back to its own height (posted,
+// as the box can go away inside Layout()).
+constexpr UINT kRelayoutMessage = WM_APP + 8;
 constexpr UINT kTrayId = 1;
 
 constexpr UINT_PTR kTimerRetry = 1;      // clipboard busy: read again
@@ -130,7 +133,6 @@ constexpr int kCardW = 372;
 constexpr int kCardH = 52;
 constexpr int kHeaderH = 36;
 constexpr int kGap = 4;
-constexpr int kShadow = 1;
 constexpr int kButtonW = 36;  // the close button in the header
 constexpr int kGripW = 22;    // the six-dot grip at the left of a card
 constexpr int kPinW = 26;     // the push pin at the right of a card
@@ -152,7 +154,7 @@ constexpr int kThumbPixels = 96;  // stored thumbnail size
 constexpr int kSearchH = 28;      // the search box under the header
 constexpr int kSearchGap = 6;     // between the search box and the cards
 constexpr int kCaptureW = 108;    // 「画面から取る」 in the header
-constexpr int kCheckW = 20;       // the round check at the left of a card
+constexpr int kCheckW = 22;       // the round check left of the pin
 constexpr int kBarH = 44;         // the まとめて貼る bar at the bottom
 constexpr int kFillLabelW = 84;   // the names in the 定型文 fill box
 constexpr int kFillFieldH = 26;
@@ -167,21 +169,53 @@ constexpr wchar_t kNoTextFoundText[] = L"文字が見つかりませんでした
 constexpr wchar_t kTemplateHintText[] =
     L"{宛名} のように書くと、使うときに穴埋めできます";
 
-constexpr COLORREF kBlue = RGB(0x2F, 0x5B, 0xEA);
-constexpr COLORREF kTeal = RGB(0x15, 0x9A, 0x7A);
-constexpr COLORREF kText = RGB(0x4B, 0x52, 0x63);  // muted
-constexpr COLORREF kSubText = RGB(0x8A, 0x91, 0xA1);
-constexpr COLORREF kWarnText = RGB(0xB5, 0x5A, 0x4E);
-constexpr COLORREF kQuiet = RGB(0xB4, 0xBA, 0xC7);  // idle buttons
-constexpr COLORREF kBorder = RGB(0xE3, 0xE7, 0xF0);
-constexpr COLORREF kShadowColor = RGB(0xEE, 0xF0, 0xF6);
-constexpr COLORREF kWhite = RGB(0xFF, 0xFF, 0xFF);
-constexpr COLORREF kHoverBg = RGB(0xF2, 0xF5, 0xFF);
-constexpr COLORREF kHandleEmpty = RGB(0xC3, 0xC8, 0xD3);
-constexpr COLORREF kHandleRest = RGB(0x7F, 0x97, 0xE6);
+constexpr COLORREF kWhite = RGB(0xFF, 0xFF, 0xFF);  // on blue, on red
 constexpr COLORREF kGlow = RGB(0x4E, 0x82, 0xFF);
 constexpr COLORREF kCloseHot = RGB(0xE8, 0x11, 0x23);  // as a window's ×
-constexpr COLORREF kScrollBar = RGB(0xCF, 0xD4, 0xDE);
+
+// The colors of the shelf: the same as in the settings
+// (gui/config_dialog/mio_style.cc), light and dark.
+struct Look {
+  COLORREF paper;        // the shelf
+  COLORREF card;         // a card, a text box
+  COLORREF hover;        // a card or a button under the mouse
+  COLORREF line;         // the edge of the shelf and of a text box
+  COLORREF ink;          // text
+  COLORREF sub;          // second text, icons
+  COLORREF faint;        // pins, grips and circles at rest
+  COLORREF accent;       // mio's blue for text and lines
+  COLORREF accent_fill;  // mio's blue under white text
+  COLORREF accent_soft;  // chosen cards, messages
+  COLORREF danger;       // a file that is gone, a copy that failed
+  COLORREF handle_empty;
+  COLORREF handle_rest;
+};
+
+constexpr Look kLightLook = {
+    RGB(0xF3, 0xF5, 0xF8), RGB(0xFF, 0xFF, 0xFF), RGB(0xEB, 0xF0, 0xFE),
+    RGB(0xD9, 0xDF, 0xE7), RGB(0x1A, 0x1F, 0x27), RGB(0x57, 0x61, 0x70),
+    RGB(0x9A, 0xA3, 0xB0), RGB(0x2F, 0x5B, 0xEA), RGB(0x2F, 0x5B, 0xEA),
+    RGB(0xE6, 0xEC, 0xFD), RGB(0xB3, 0x26, 0x1E), RGB(0xC3, 0xC8, 0xD3),
+    RGB(0x7F, 0x97, 0xE6)};
+constexpr Look kDarkLook = {
+    RGB(0x1A, 0x1D, 0x22), RGB(0x24, 0x28, 0x2F), RGB(0x2F, 0x35, 0x40),
+    RGB(0x3A, 0x40, 0x4B), RGB(0xF0, 0xF2, 0xF5), RGB(0xAC, 0xB4, 0xC0),
+    RGB(0x70, 0x78, 0x85), RGB(0x9A, 0xB0, 0xFF), RGB(0x3F, 0x66, 0xE8),
+    RGB(0x29, 0x34, 0x55), RGB(0xFF, 0xA3, 0x99), RGB(0x5A, 0x62, 0x70),
+    RGB(0x4A, 0x65, 0xC4)};
+
+// Whether Windows shows apps in dark colors (Settings > Personalization).
+bool DarkApps() {
+  DWORD light = 1;
+  DWORD size = sizeof(light);
+  return ::RegGetValueW(
+             HKEY_CURRENT_USER,
+             L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes"
+             L"\\Personalize",
+             L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &light,
+             &size) == ERROR_SUCCESS &&
+         light == 0;
+}
 
 // Resize zones of the shelf (bits).
 constexpr int kZoneLeft = 1;
@@ -700,18 +734,49 @@ const wchar_t* PickFontFace() {
   return L"MS UI Gothic";
 }
 
+// A box with round corners and an edge one pixel wide (|border| == |fill|:
+// no edge). The corners are blended with what is under them, as GDI's own
+// RoundRect leaves steps.
 void DrawRound(HDC dc, const RECT& r, int radius, COLORREF fill,
                COLORREF border) {
-  HBRUSH brush = ::CreateSolidBrush(fill);
-  HPEN pen = ::CreatePen(PS_SOLID, 1, border);
-  HGDIOBJ old_brush = ::SelectObject(dc, brush);
-  HGDIOBJ old_pen = ::SelectObject(dc, pen);
-  ::RoundRect(dc, r.left, r.top, r.right + 1, r.bottom + 1, radius * 2,
-              radius * 2);
-  ::SelectObject(dc, old_brush);
-  ::SelectObject(dc, old_pen);
-  ::DeleteObject(brush);
-  ::DeleteObject(pen);
+  const RECT box = {r.left, r.top, r.right + 1, r.bottom + 1};
+  const int w = box.right - box.left;
+  const int h = box.bottom - box.top;
+  if (w <= 0 || h <= 0) return;
+  const int n = std::clamp(radius, 0, std::min(w, h) / 2);
+  const auto paint = [dc](int left, int top, int right, int bottom,
+                          COLORREF color) {
+    if (right <= left || bottom <= top) return;
+    const RECT part = {left, top, right, bottom};
+    ::SetDCBrushColor(dc, color);
+    ::FillRect(dc, &part, static_cast<HBRUSH>(::GetStockObject(DC_BRUSH)));
+  };
+  // The corners first: they need the pixels under the box.
+  for (int y = 0; y < n; ++y) {
+    for (int x = 0; x < n; ++x) {
+      const double d = std::hypot(n - x - 0.5, n - y - 0.5);
+      const double outer = std::clamp(n - d + 0.5, 0.0, 1.0);
+      if (outer <= 0) continue;
+      const double inner = std::clamp(n - 1 - d + 0.5, 0.0, 1.0);
+      const COLORREF color = Blend(border, fill, inner / outer);
+      const POINT at[] = {{box.left + x, box.top + y},
+                          {box.right - 1 - x, box.top + y},
+                          {box.left + x, box.bottom - 1 - y},
+                          {box.right - 1 - x, box.bottom - 1 - y}};
+      for (const POINT& p : at) {
+        ::SetPixelV(dc, p.x, p.y,
+                    outer >= 1 ? color
+                               : Blend(::GetPixel(dc, p.x, p.y), color, outer));
+      }
+    }
+  }
+  paint(box.left + n, box.top, box.right - n, box.top + 1, border);
+  paint(box.left + n, box.bottom - 1, box.right - n, box.bottom, border);
+  paint(box.left, box.top + n, box.left + 1, box.bottom - n, border);
+  paint(box.right - 1, box.top + n, box.right, box.bottom - n, border);
+  paint(box.left + n, box.top + 1, box.right - n, box.top + n, fill);
+  paint(box.left + n, box.bottom - n, box.right - n, box.bottom - 1, fill);
+  paint(box.left + 1, box.top + n, box.right - 1, box.bottom - n, fill);
 }
 
 // A thin × of |half| pixels each way from the center of |box|.
@@ -730,15 +795,33 @@ void DrawCross(HDC dc, const RECT& box, int half, int width, COLORREF color) {
 }
 
 void DrawDot(HDC dc, int left, int top, int size, COLORREF color) {
-  HBRUSH brush = ::CreateSolidBrush(color);
-  HPEN pen = ::CreatePen(PS_SOLID, 1, color);
-  HGDIOBJ ob = ::SelectObject(dc, brush);
-  HGDIOBJ op = ::SelectObject(dc, pen);
-  ::Ellipse(dc, left, top, left + size, top + size);
-  ::SelectObject(dc, ob);
-  ::SelectObject(dc, op);
-  ::DeleteObject(brush);
-  ::DeleteObject(pen);
+  DrawRound(dc, RECT{left, top, left + size - 1, top + size - 1}, size / 2,
+            color, color);
+}
+
+// How many characters of |text| fit into one line of |width|: Latin words are
+// not cut, and a line does not start with 「。」 or 「、」.
+size_t FitLine(HDC dc, const std::wstring& text, int width) {
+  int fit = 0;
+  SIZE size = {};
+  const int length = static_cast<int>(text.size());
+  if (!::GetTextExtentExPointW(dc, text.c_str(), length, width, &fit, nullptr,
+                               &size) ||
+      fit >= length) {
+    return text.size();
+  }
+  size_t n = static_cast<size_t>(std::max(1, fit));
+  const auto latin = [&text](size_t i) {
+    return text[i] > L' ' && text[i] < 0x80;
+  };
+  if (n > 1 && latin(n - 1) && latin(n)) {
+    const size_t space = text.rfind(L' ', n);
+    if (space != std::wstring::npos && space > n / 2) n = space + 1;
+  } else if (n > 1 && std::wstring_view(L"、。，．）」』】！？ー").find(text[n]) !=
+                          std::wstring_view::npos) {
+    --n;
+  }
+  return n;
 }
 
 // The grip of a card: six dots in two columns (as "⠿"), the sign that the
@@ -828,17 +911,11 @@ void DrawPushPin(HDC dc, const RECT& box, double scale, COLORREF color,
 
 int64_t NowSeconds() { return static_cast<int64_t>(::_time64(nullptr)); }
 
-LocalDateTime ToLocalDateTime(int64_t unix_seconds) {
-  LocalDateTime out;
-  const __time64_t t = static_cast<__time64_t>(unix_seconds);
-  struct tm lt = {};
-  if (_localtime64_s(&lt, &t) != 0) return out;
-  out.year = lt.tm_year + 1900;
-  out.month = lt.tm_mon + 1;
-  out.day = lt.tm_mday;
-  out.hour = lt.tm_hour;
-  out.minute = lt.tm_min;
-  return out;
+// Whether a menu is open somewhere (the menu of the 「あ」 mark is one). Menus
+// are top-most as well: the shelf must not be put on top of them.
+bool MenuIsOpen() {
+  const HWND menu = ::FindWindowW(L"#32768", nullptr);
+  return menu != nullptr && ::IsWindowVisible(menu) != FALSE;
 }
 
 // Whether any mouse button is held down now (physical buttons, so also
@@ -987,7 +1064,6 @@ class CopyShelf {
   void StartDrag(uint64_t id);
   std::vector<std::wstring> ExistingPaths(const ShelfCard& card) const;
   void Flash(uint64_t id, const wchar_t* text, bool ok);
-  std::wstring TimeLabel(const ShelfCard& card) const;
 
   // In-place edit of a text card.
   static bool CanEdit(const ShelfCard& card);
@@ -1050,7 +1126,10 @@ class CopyShelf {
   RECT GripRect(int slot) const;
   // The push pin at the right of a card.
   RECT PinRect(int slot) const;
+  RECT TextRect(int slot, int lines) const;
   RECT EditRect(int slot) const;
+  void DrawCheck(HDC dc, int slot, const ShelfCard& card);
+  void ReadLook();
   int MaxScroll() const;
   void SetScroll(int value);
   int ResizeZoneAt(POINT pt) const;
@@ -1130,7 +1209,6 @@ class CopyShelf {
   void ClearSelection();
   void PasteSelected();
   void UpdateEscHotKey();
-  int CardInset() const { return multi_paste_on_ ? S(kCheckW) : 0; }
   RECT CheckRect(int slot) const;
   RECT BarRect() const;
   RECT BarPasteRect() const;
@@ -1257,6 +1335,8 @@ class CopyShelf {
   LPARAM edit_serial_ = 0;
   HWND edit_prev_foreground_ = nullptr;
   HBRUSH edit_brush_ = nullptr;
+  Look look_ = kLightLook;
+  int line_h_ = 17;  // of font_
 
   // Opening / closing animation.
   bool anim_ = false;
@@ -1405,6 +1485,19 @@ void CopyShelf::MakeFonts() {
   font_bold_ = make(12, FW_BOLD);
   font_small_ = make(11, FW_NORMAL);
   font_count_ = make(10, FW_BOLD);
+  HDC dc = ::GetDC(nullptr);
+  HGDIOBJ old = ::SelectObject(dc, font_);
+  TEXTMETRICW tm = {};
+  if (::GetTextMetricsW(dc, &tm)) line_h_ = tm.tmHeight;
+  ::SelectObject(dc, old);
+  ::ReleaseDC(nullptr, dc);
+}
+
+// Light or dark, as Windows is set.
+void CopyShelf::ReadLook() {
+  look_ = DarkApps() ? kDarkLook : kLightLook;
+  if (edit_brush_ != nullptr) ::DeleteObject(edit_brush_);
+  edit_brush_ = ::CreateSolidBrush(look_.card);
 }
 
 bool CopyShelf::Create(bool show) {
@@ -1455,7 +1548,7 @@ bool CopyShelf::Create(bool show) {
                              WS_POPUP | WS_CLIPCHILDREN, 0, 0, 0, 0, nullptr,
                              nullptr, inst, nullptr);
   if (handle_ == nullptr || panel_ == nullptr) return false;
-  edit_brush_ = ::CreateSolidBrush(kWhite);
+  ReadLook();
   CreateTip();
   // The search box (round 16): always there while the setting is on.
   search_edit_ = ::CreateWindowExW(0, L"EDIT", L"",
@@ -1849,9 +1942,9 @@ void CopyShelf::BuildVisual(const ShelfCard& card, CardVisual* v) const {
     } else if (n == 1) {
       v->sub = first_is_dir ? L"フォルダー" : FormatSize(total);
     } else {
-      v->sub = std::to_wstring(n) + L"個・" + FormatSize(total);
+      v->sub = FormatSize(total);
     }
-    if (card.from_download && !v->missing) v->sub = L"ダウンロード・" + v->sub;
+    if (card.from_download && existing == n) v->sub = L"ダウンロードしたファイル";
     if (v->icon == nullptr) {
       const std::wstring& path = card.paths[0];
       SHFILEINFOW sfi = {};
@@ -2029,6 +2122,7 @@ void CopyShelf::LoadPinnedCards() {
       switch (pin.kind) {
         case CardKind::kText:
           card.text = Utf8ToWide(pin.text);
+          card.is_template = pin.is_template;
           break;
         case CardKind::kFiles:
           // Files that are gone show "元のファイルが見つかりません".
@@ -2099,6 +2193,7 @@ bool CopyShelf::SavePins(bool force) {
     switch (card.kind) {
       case CardKind::kText:
         pin.text = WideToUtf8(card.text);
+        pin.is_template = card.is_template;
         break;
       case CardKind::kFiles:
         for (const std::wstring& path : card.paths) {
@@ -2169,12 +2264,6 @@ void CopyShelf::RemoveCard(uint64_t id) {
   AfterModelChange();
 }
 
-std::wstring CopyShelf::TimeLabel(const ShelfCard& card) const {
-  if (card.copied_at <= 0) return std::wstring();
-  return FormatCopiedAt(ToLocalDateTime(card.copied_at),
-                        ToLocalDateTime(NowSeconds()));
-}
-
 // --- In-place edit ---------------------------------------------------------------
 
 bool CopyShelf::CanEdit(const ShelfCard& card) {
@@ -2219,6 +2308,7 @@ void CopyShelf::StartEdit(uint64_t id, const POINT* click) {
   const std::wstring text = ToEditText(card->text);
   ::SetWindowTextW(edit_, text.c_str());
   ::SendMessageW(edit_, EM_EMPTYUNDOBUFFER, 0, 0);
+  PositionEdit();  // two lines when the text needs them
   SubclassEdit(edit_);
 
   // The caret where the text was clicked.
@@ -2418,7 +2508,7 @@ LRESULT CopyShelf::OnEdit(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
           ::SendMessageW(hwnd, EM_GETRECT, 0, reinterpret_cast<LPARAM>(&rc));
           HGDIOBJ old_font = ::SelectObject(dc, font_);
           ::SetBkMode(dc, TRANSPARENT);
-          ::SetTextColor(dc, kSubText);
+          ::SetTextColor(dc, look_.sub);
           ::DrawTextW(dc, L"検索", -1, &rc,
                       DT_SINGLELINE | DT_LEFT | DT_VCENTER | DT_NOPREFIX);
           ::SelectObject(dc, old_font);
@@ -2881,6 +2971,19 @@ void CopyShelf::Layout() {
     if (BarShown()) height += S(kBarH);
     height = std::min(height, std::max(S(kMinPanelH), space));
   }
+  if (fill_id_ != 0) {
+    // Room for the box with the blanks next to its card: above it when the
+    // cards there leave enough, else under it.
+    const int chrome = pad + S(kHeaderH) + pad +
+                       (SearchShown() ? S(kSearchH) + S(kSearchGap) : 0) +
+                       (notice_h_ > 0 ? notice_h_ + S(kSearchGap) : 0) +
+                       (BarShown() ? S(kBarH) : 0);
+    const int above = std::max(0, SlotOfId(fill_id_)) * slot_h - scroll_;
+    const int box = S(3) + FillHeight() + S(1);
+    if (above < box) {
+      height = std::max(height, chrome + above + S(kCardH) + box);
+    }
+  }
   height = std::clamp(height, std::min(S(kMinPanelH), max_h), max_h);
 
   ShelfRect panel;
@@ -2922,7 +3025,8 @@ void CopyShelf::Layout() {
   }
 
   const bool show_handle = enabled_ && !HandleHidden();
-  const UINT flags = SWP_NOACTIVATE | SWP_NOOWNERZORDER;
+  const UINT flags = SWP_NOACTIVATE | SWP_NOOWNERZORDER |
+                     (MenuIsOpen() ? SWP_NOZORDER : 0);
   ::SetWindowPos(handle_, HWND_TOPMOST, handle.left, handle.top,
                  handle.width(), handle.height(),
                  flags | (show_handle ? SWP_SHOWWINDOW : SWP_HIDEWINDOW));
@@ -3183,7 +3287,11 @@ void CopyShelf::OnWatch() {
   }
   // Other top-most windows (a game overlay, the taskbar after Explorer
   // restarts) may have gone over the handle: put it on top again, without
-  // activating anything.
+  // activating anything. An open menu and mio's own update window stay above.
+  if (MenuIsOpen()) return;
+  const HWND update = ::FindWindowW(
+      nullptr, sakiyomi_process_names::kUpdateWindowTitle);
+  if (update != nullptr && ::IsWindowVisible(update)) return;
   const auto reassert = [this](HWND w, const RECT& r) {
     if (w == nullptr || !::IsWindowVisible(w)) return;
     const POINT center = {(r.left + r.right) / 2, (r.top + r.bottom) / 2};
@@ -3505,7 +3613,7 @@ RECT CopyShelf::SlotRect(int slot) const {
 
 RECT CopyShelf::GripRect(int slot) const {
   const RECT r = SlotRect(slot);
-  const int left = r.left + CardInset();
+  const int left = r.left + S(2);
   return RECT{left, r.top, left + S(kGripW), r.bottom};
 }
 
@@ -3516,11 +3624,24 @@ RECT CopyShelf::PinRect(int slot) const {
   return RECT{right - S(kPinW), top, right, top + S(kPinH)};
 }
 
-// The edit box covers the text and the meta line of the card.
-RECT CopyShelf::EditRect(int slot) const {
+// Where the text of a card is, for |lines| lines (in the middle of the card).
+RECT CopyShelf::TextRect(int slot, int lines) const {
   const RECT r = SlotRect(slot);
-  return RECT{r.left + CardInset() + S(kGripW) + S(2), r.top + S(8),
-              PinRect(slot).left - S(4), r.bottom - S(5)};
+  const int h = std::min<int>(lines * line_h_, r.bottom - r.top);
+  const int top = r.top + (r.bottom - r.top - h) / 2;
+  const int right =
+      (multi_paste_on_ ? CheckRect(slot).left : PinRect(slot).left) - S(4);
+  return RECT{r.left + S(kGripW) + S(6), top, right, top + h};
+}
+
+// The edit box lies exactly over the text, so that nothing moves when a
+// card is clicked. More than two lines scroll.
+RECT CopyShelf::EditRect(int slot) const {
+  const int lines =
+      edit_ == nullptr
+          ? 1
+          : static_cast<int>(::SendMessageW(edit_, EM_GETLINECOUNT, 0, 0));
+  return TextRect(slot, std::clamp(lines, 1, 2));
 }
 
 int CopyShelf::MaxScroll() const {
@@ -3691,10 +3812,9 @@ void CopyShelf::DrawHeader(HDC dc) {
   const LONG text_right = has_capture ? capture.left - S(4) : close.left - S(4);
   RECT text = {h.left + S(6), h.top, text_right, h.bottom};
   std::wstring label = L"コピー棚";
-  if (!model_.empty()) label += L"  " + std::to_wstring(model_.size());
   if (!enabled_) label += L"（オフ）";
   ::SelectObject(dc, font_bold_);
-  ::SetTextColor(dc, kText);
+  ::SetTextColor(dc, look_.ink);
   RECT measure = text;
   ::DrawTextW(dc, label.c_str(), static_cast<int>(label.size()), &measure,
               DT_SINGLELINE | DT_LEFT | DT_NOPREFIX | DT_CALCRECT);
@@ -3707,7 +3827,7 @@ void CopyShelf::DrawHeader(HDC dc) {
     if (note.right > note.left) {
       const wchar_t* kNote = L"画面に留めています";
       ::SelectObject(dc, font_small_);
-      ::SetTextColor(dc, kTeal);
+      ::SetTextColor(dc, look_.sub);
       ::DrawTextW(dc, kNote, -1, &note,
                   DT_SINGLELINE | DT_VCENTER | DT_LEFT | DT_END_ELLIPSIS |
                       DT_NOPREFIX);
@@ -3716,12 +3836,17 @@ void CopyShelf::DrawHeader(HDC dc) {
   if (has_capture) {
     // 「画面から取る」: a small frame with corners, and the words.
     const bool hot_capture = hover_part_ == Part::kHeaderCapture;
-    const COLORREF color = hot_capture ? kBlue : kText;
-    DrawRound(dc, capture, S(6), hot_capture ? kHoverBg : kWhite,
-              hot_capture ? kBlue : kBorder);
+    const COLORREF color = hot_capture ? look_.accent : look_.ink;
+    const COLORREF ground = hot_capture ? look_.hover : look_.card;
+    DrawRound(dc, capture, S(6), ground, ground);
     const int unit = std::max(1, S(1));
     const int box = S(11);
-    const int bx = capture.left + S(7);
+    ::SelectObject(dc, font_small_);
+    SIZE words = {};
+    ::GetTextExtentPoint32W(dc, L"画面から取る", 6, &words);
+    const int width = capture.right - capture.left;
+    const int bx = capture.left +
+                   std::max<int>(S(6), (width - box - S(5) - words.cx) / 2);
     const int by = capture.top + (capture.bottom - capture.top - box) / 2;
     const int arm = S(4);
     HPEN pen = ::CreatePen(PS_SOLID, std::max(1, unit + unit / 2), color);
@@ -3737,7 +3862,6 @@ void CopyShelf::DrawHeader(HDC dc) {
     ::DeleteObject(pen);
     RECT label = {bx + box + S(5), capture.top, capture.right - S(4),
                   capture.bottom};
-    ::SelectObject(dc, font_small_);
     ::SetTextColor(dc, color);
     ::DrawTextW(dc, L"画面から取る", -1, &label,
                 DT_SINGLELINE | DT_VCENTER | DT_LEFT | DT_END_ELLIPSIS |
@@ -3747,90 +3871,90 @@ void CopyShelf::DrawHeader(HDC dc) {
   const bool hot = hover_part_ == Part::kHeaderClose;
   if (hot) DrawRound(dc, close, S(6), kCloseHot, kCloseHot);
   DrawCross(dc, close, S(5), std::max(1, S(1) + S(1) / 2),
-            hot ? kWhite : kSubText);
+            hot ? kWhite : look_.sub);
 }
 
 void CopyShelf::DrawHint(HDC dc) {
   RECT r = SlotRect(0);
-  DrawRound(dc, r, S(kRadius), kWhite, kBorder);
+  DrawRound(dc, r, S(kRadius), look_.card, look_.card);
   ::InflateRect(&r, -S(10), 0);
   const wchar_t* hint =
       enabled_ ? L"コピーしたものがここに並びます（ファイルや画像も）"
                : L"コピー棚はオフです。右クリックでオンにできます";
   ::SelectObject(dc, font_small_);
-  ::SetTextColor(dc, kSubText);
+  ::SetTextColor(dc, look_.sub);
   ::DrawTextW(dc, hint, -1, &r,
               DT_SINGLELINE | DT_VCENTER | DT_CENTER | DT_END_ELLIPSIS |
                   DT_NOPREFIX);
 }
 
+// まとめて貼る: a circle next to the pin, seen under the mouse or once any
+// card is chosen, with the card's place in the order of pasting.
+void CopyShelf::DrawCheck(HDC dc, int slot, const ShelfCard& card) {
+  const bool chosen = IsSelected(card.id);
+  const bool hover = hover_id_ == card.id;
+  if (!Selectable(card) || !(hover || chosen || !selected_.empty())) return;
+  const RECT box = CheckRect(slot);
+  const int d = S(16);
+  const int x = box.left + (box.right - box.left - d) / 2;
+  const int y = box.top + (box.bottom - box.top - d) / 2;
+  RECT circle = {x, y, x + d - 1, y + d - 1};
+  if (!chosen) {
+    const bool hot = hover && hover_part_ == Part::kCheck;
+    DrawRound(dc, circle, d / 2, look_.card, hot ? look_.accent : look_.faint);
+    return;
+  }
+  DrawRound(dc, circle, d / 2, look_.accent_fill, look_.accent_fill);
+  const auto it = std::find(selected_.begin(), selected_.end(), card.id);
+  const std::wstring n =
+      std::to_wstring(static_cast<int>(it - selected_.begin()) + 1);
+  ::SelectObject(dc, font_small_);
+  ::SetTextColor(dc, kWhite);
+  circle.right += 1;
+  circle.bottom += 1;
+  ::DrawTextW(dc, n.c_str(), static_cast<int>(n.size()), &circle,
+              DT_SINGLELINE | DT_VCENTER | DT_CENTER | DT_NOPREFIX);
+}
+
 void CopyShelf::DrawCard(HDC dc, int slot) {
   const ShelfCard* card = CardAtSlot(slot);
   if (card == nullptr) return;
-  const int unit = std::max(1, S(1));
   const RECT r = SlotRect(slot);
   const bool hover = hover_id_ == card->id;
   const bool editing = edit_ != nullptr && edit_id_ == card->id;
-  RECT shadow = r;
-  ::OffsetRect(&shadow, 0, S(kShadow));
-  DrawRound(dc, shadow, S(kRadius), kShadowColor, kShadowColor);
-  COLORREF border = kBorder;
-  if (editing) {
-    border = kBlue;
-  } else if (card->pinned) {
-    border = Blend(kBorder, kBlue, 0.45);
-  }
-  const bool chosen = IsSelected(card->id);
-  if (chosen && !editing) border = kBlue;
-  DrawRound(dc, r, S(kRadius),
-            chosen ? Blend(kWhite, kBlue, 0.08)
-                   : ((hover && !editing) ? kHoverBg : kWhite),
-            border);
-  // まとめて貼る: a circle at the left, seen under the mouse or once any
-  // card is chosen.
-  if (Selectable(*card) && (hover || chosen || !selected_.empty())) {
-    const RECT box = CheckRect(slot);
-    const int d = S(14);
-    const int cx = box.left + (box.right - box.left - d) / 2 + S(2);
-    const int cy = r.top + (S(kCardH) - d) / 2;
-    const bool hot = hover && hover_part_ == Part::kCheck;
-    const COLORREF ring = chosen ? kBlue : (hot ? kBlue : kQuiet);
-    HPEN pen = ::CreatePen(PS_SOLID, std::max(1, unit + unit / 2), ring);
-    HBRUSH fill = ::CreateSolidBrush(chosen ? kBlue : kWhite);
-    HGDIOBJ old_pen = ::SelectObject(dc, pen);
-    HGDIOBJ old_brush = ::SelectObject(dc, fill);
-    ::Ellipse(dc, cx, cy, cx + d, cy + d);
-    ::SelectObject(dc, old_brush);
-    ::SelectObject(dc, old_pen);
-    ::DeleteObject(fill);
-    ::DeleteObject(pen);
-    if (chosen) {
-      // Its place in the order of pasting.
-      const auto it = std::find(selected_.begin(), selected_.end(), card->id);
-      const std::wstring n =
-          std::to_wstring(static_cast<int>(it - selected_.begin()) + 1);
-      RECT nr = {cx, cy, cx + d, cy + d};
-      ::SelectObject(dc, font_small_);
-      ::SetTextColor(dc, kWhite);
-      ::DrawTextW(dc, n.c_str(), static_cast<int>(n.size()), &nr,
-                  DT_SINGLELINE | DT_VCENTER | DT_CENTER | DT_NOPREFIX);
-    }
-  }
+  const COLORREF ground = editing                  ? look_.card
+                          : IsSelected(card->id)   ? look_.accent_soft
+                          : hover                  ? look_.hover
+                                                   : look_.card;
+  DrawRound(dc, r, S(kRadius), ground, editing ? look_.accent : ground);
 
   // The grip: the sign that the card can be dragged (and a click on it
   // copies).
-  const bool hot_grip = hover && hover_part_ == Part::kGrip;
-  DrawGrip(dc, GripRect(slot), unit,
-           hot_grip ? kBlue : (hover ? kSubText : kQuiet));
+  DrawGrip(dc, GripRect(slot), std::max(1, S(1)),
+           hover && hover_part_ == Part::kGrip ? look_.accent
+           : hover                             ? look_.sub
+                                               : look_.faint);
+  // The push pin: always there, quiet grey until the mouse is on it, blue
+  // (filled) while the card is pinned.
+  DrawPushPin(dc, PinRect(slot), Scale(),
+              card->pinned || (hover && hover_part_ == Part::kPin)
+                  ? look_.accent
+                  : look_.faint,
+              card->pinned, ground);
+  DrawCheck(dc, slot, *card);
+  if (editing) return;  // the edit box shows the text
 
   auto it = visuals_.find(card->id);
   const CardVisual* v = it == visuals_.end() ? nullptr : &it->second;
-  int left = r.left + CardInset() + S(kGripW) + S(2);
+  const RECT two = TextRect(slot, 2);
+  int left = two.left;
+  int right = two.right;
   if (card->kind == CardKind::kFiles && v != nullptr && v->icon != nullptr) {
     const int size = S(kIcon);
     const int top = r.top + (S(kCardH) - size) / 2;
-    ::DrawIconEx(dc, left, top, v->icon, size, size, 0, nullptr, DI_NORMAL);
-    left += size + S(8);
+    ::DrawIconEx(dc, left + (S(kThumb) - size) / 2, top, v->icon, size, size,
+                 0, nullptr, DI_NORMAL);
+    left += S(kThumb) + S(8);
   } else if (card->kind == CardKind::kImage && v != nullptr &&
              v->thumb != nullptr) {
     const int box = S(kThumb);
@@ -3849,111 +3973,99 @@ void CopyShelf::DrawCard(HDC dc, int slot) {
     ::DeleteDC(mem);
     left += box + S(8);
   }
-  // The push pin: always there, quiet grey until the mouse is on it, blue
-  // (filled) while the card is pinned.
-  {
-    const COLORREF back = (hover && !editing) ? kHoverBg : kWhite;
-    const bool hot_pin = hover && hover_part_ == Part::kPin;
-    DrawPushPin(dc, PinRect(slot), Scale(),
-                (card->pinned || hot_pin) ? kBlue : kQuiet, card->pinned,
-                back);
-  }
-  if (editing) return;  // the edit box shows the text
-
-  int right = PinRect(slot).left - S(4);
-  const int mid = r.top + S(kCardH) / 2;
-  const bool is_template =
-      templates_on_ && card->kind == CardKind::kText && card->is_template;
-  if (is_template) {
-    // 「定型文」: a small badge at the right of the title.
+  if (templates_on_ && card->kind == CardKind::kText && card->is_template) {
+    // 「定型文」: a click asks for the blanks instead of copying.
     const wchar_t* kBadge = L"定型文";
     ::SelectObject(dc, font_small_);
-    RECT m = {0, 0, 0, 0};
-    ::DrawTextW(dc, kBadge, -1, &m, DT_SINGLELINE | DT_CALCRECT | DT_NOPREFIX);
-    const int bw = static_cast<int>(m.right - m.left) + S(10);
-    const int bh = static_cast<int>(m.bottom - m.top) + S(2);
+    SIZE size = {};
+    ::GetTextExtentPoint32W(dc, kBadge, 3, &size);
+    const int bw = static_cast<int>(size.cx) + S(10);
+    const int bh = static_cast<int>(size.cy) + S(2);
     if (right - left > bw + S(40)) {
-      const int btop = r.top + S(6) + (mid + S(2) - r.top - S(6) - bh) / 2;
-      RECT badge = {right - bw, btop, right, btop + bh};
-      const COLORREF tint = Blend(kWhite, kTeal, 0.16);
+      const int top = r.top + (S(kCardH) - bh) / 2;
+      RECT badge = {right - bw, top, right, top + bh};
+      const COLORREF tint = hover || IsSelected(card->id) ? look_.card
+                                                          : look_.accent_soft;
       DrawRound(dc, badge, S(4), tint, tint);
-      ::SetTextColor(dc, kTeal);
+      ::SetTextColor(dc, look_.accent);
       ::DrawTextW(dc, kBadge, -1, &badge,
                   DT_SINGLELINE | DT_VCENTER | DT_CENTER | DT_NOPREFIX);
       right = badge.left - S(6);
     }
   }
-  RECT title = {left, r.top + S(6), right, mid + S(2)};
-  RECT sub = {left, mid + S(1), right, r.bottom - S(5)};
+  const int width = std::max(1, right - left);
 
-  std::wstring title_text;
-  std::wstring sub_text;
-  COLORREF sub_color = kSubText;
+  // Two lines of the text that was copied; for files and pictures, the name
+  // and a smaller line under it.
+  std::wstring first;
+  std::wstring second;
+  bool second_is_text = false;
+  COLORREF second_color = look_.sub;
   bool missing = false;
-  switch (card->kind) {
-    case CardKind::kText:
-      title_text = MakeShelfPreview(card->text, 1, 120);
-      if (title_text.empty()) title_text = L"（空白）";
-      sub_text = card->long_text ? L"長い文・" +
-                                       std::to_wstring(card->text.size()) +
-                                       L"文字"
-                                 : std::to_wstring(card->text.size()) + L"文字";
-      break;
-    case CardKind::kFiles:
-    case CardKind::kImage:
-      if (v != nullptr) {
-        title_text = v->title;
-        sub_text = v->sub;
-        missing = v->missing;
-        if (missing) sub_color = kWarnText;
-      }
-      break;
-  }
-  const std::wstring when = TimeLabel(*card);
-  if (!when.empty()) {
-    sub_text = sub_text.empty() ? when : sub_text + L" ・ " + when;
-  }
-  if (is_template && TemplateBlankNames(card->text).empty()) {
-    sub_text = kTemplateHintText;  // how to make a blank
-  }
-  title.right = std::max(title.right, title.left);
-  const bool flashing = flash_id_ == card->id && !flash_text_.empty();
-  if (flashing) {
-    sub_text = flash_text_;
-    sub_color = flash_ok_ ? kTeal : kWarnText;
-  }
   ::SelectObject(dc, font_);
-  ::SetTextColor(dc, missing ? kSubText : kText);
-  ::DrawTextW(dc, title_text.c_str(), static_cast<int>(title_text.size()),
-              &title,
-              DT_SINGLELINE | DT_VCENTER | DT_LEFT | DT_END_ELLIPSIS |
-                  DT_NOPREFIX);
-  ::SelectObject(dc, font_small_);
-  ::SetTextColor(dc, sub_color);
-  ::DrawTextW(dc, sub_text.c_str(), static_cast<int>(sub_text.size()), &sub,
-              DT_SINGLELINE | DT_VCENTER | DT_LEFT | DT_END_ELLIPSIS |
-                  DT_NOPREFIX);
+  if (card->kind == CardKind::kText) {
+    first = MakeShelfPreview(card->text, 2, 200);
+    if (first.empty()) first = L"（空白）";
+    const size_t line_end = first.find(L'\n');
+    if (line_end != std::wstring::npos) {
+      second = first.substr(line_end + 1);
+      first.resize(line_end);
+    } else {
+      const size_t n = FitLine(dc, first, width);
+      second = first.substr(n);
+      first.resize(n);
+    }
+    second_is_text = !second.empty();
+    if (card->is_template && templates_on_ &&
+        TemplateBlankNames(card->text).empty()) {
+      second = kTemplateHintText;  // how to make a blank
+      second_is_text = false;
+    }
+  } else if (v != nullptr) {
+    first = v->title;
+    second = v->sub;
+    missing = v->missing;
+    if (missing) second_color = look_.danger;
+  }
+  if (flash_id_ == card->id && !flash_text_.empty()) {
+    second = flash_text_;
+    second_is_text = false;
+    second_color = flash_ok_ ? look_.accent : look_.danger;
+  }
+  const RECT block = TextRect(slot, second.empty() ? 1 : 2);
+  RECT line = {left, block.top, left + width, block.top + line_h_};
+  constexpr UINT kLine = DT_SINGLELINE | DT_LEFT | DT_END_ELLIPSIS |
+                         DT_NOPREFIX;
+  ::SetTextColor(dc, missing ? look_.sub : look_.ink);
+  ::DrawTextW(dc, first.c_str(), static_cast<int>(first.size()), &line, kLine);
+  if (second.empty()) return;
+  ::OffsetRect(&line, 0, line_h_);
+  if (!second_is_text) {
+    ::SelectObject(dc, font_small_);
+    ::SetTextColor(dc, second_color);
+  }
+  ::DrawTextW(dc, second.c_str(), static_cast<int>(second.size()), &line,
+              kLine | DT_VCENTER);
 }
 
 void CopyShelf::DrawPanelContent(HDC dc, int w, int h) {
   RECT all = {0, 0, w, h};
-  const COLORREF back = RGB(0xF7, 0xF8, 0xFB);
+  const COLORREF back = look_.paper;
   HBRUSH brush = ::CreateSolidBrush(back);
   ::FillRect(dc, &all, brush);
   ::DeleteObject(brush);
   DrawRound(dc, RECT{0, 0, w - 1, h - 1}, S(kRadius),
             drag_over_ ? Blend(back, kGlow, 0.12) : back,
-            drag_over_ ? kGlow : kBorder);
+            drag_over_ ? kGlow : look_.line);
   ::SetBkMode(dc, TRANSPARENT);
   DrawHeader(dc);
   if (SearchShown()) DrawSearch(dc);
   if (notice_h_ > 0) {
     RECT n = NoticeRect();
-    const COLORREF tint = Blend(kWhite, kBlue, 0.07);
-    DrawRound(dc, n, S(kRadius), tint, Blend(kBorder, kBlue, 0.35));
+    DrawRound(dc, n, S(kRadius), look_.accent_soft, look_.accent_soft);
     ::InflateRect(&n, -S(12), -S(8));
     ::SelectObject(dc, font_small_);
-    ::SetTextColor(dc, kText);
+    ::SetTextColor(dc, look_.ink);
     ::DrawTextW(dc, notice_text_.c_str(),
                 static_cast<int>(notice_text_.size()), &n,
                 DT_WORDBREAK | DT_LEFT | DT_NOPREFIX);
@@ -3963,7 +4075,7 @@ void CopyShelf::DrawPanelContent(HDC dc, int w, int h) {
     if (!search_query_.empty() && SearchShown()) {
       RECT r = SlotRect(0);
       ::SelectObject(dc, font_small_);
-      ::SetTextColor(dc, kSubText);
+      ::SetTextColor(dc, look_.sub);
       ::DrawTextW(dc, L"見つかりませんでした", -1, &r,
                   DT_SINGLELINE | DT_VCENTER | DT_CENTER | DT_NOPREFIX);
     } else {
@@ -3973,8 +4085,8 @@ void CopyShelf::DrawPanelContent(HDC dc, int w, int h) {
   }
   const RECT body = BodyRect();
   const int saved = ::SaveDC(dc);
-  ::IntersectClipRect(dc, body.left, body.top, body.right,
-                      body.bottom + S(kShadow));
+  ::IntersectClipRect(dc, body.left, body.top, body.right + 1,
+                      body.bottom + 1);
   for (int slot = 0; slot < static_cast<int>(visible_.size()); ++slot) {
     const RECT r = SlotRect(slot);
     if (r.bottom < body.top || r.top > body.bottom) continue;
@@ -3991,7 +4103,7 @@ void CopyShelf::DrawPanelContent(HDC dc, int w, int h) {
     const int top =
         body.top + (track - bar) * scroll_ / std::max(1, max_scroll);
     const RECT r = {w - S(6), top, w - S(3), top + bar};
-    DrawRound(dc, r, std::max(1, S(1)), kScrollBar, kScrollBar);
+    DrawRound(dc, r, std::max(1, S(1)), look_.faint, look_.faint);
   }
 }
 
@@ -4050,15 +4162,16 @@ void CopyShelf::PaintHandle(HDC dc) {
   HDC mem = ::CreateCompatibleDC(dc);
   HBITMAP bmp = ::CreateCompatibleBitmap(dc, w, h);
   HGDIOBJ old_bmp = ::SelectObject(mem, bmp);
-  COLORREF color = model_.empty() ? kHandleEmpty : kHandleRest;
+  COLORREF color = model_.empty() ? look_.handle_empty : look_.handle_rest;
   const uint64_t now = ::GetTickCount64();
   if (glow_until_ > now) {
     // A soft pulse after something arrived without opening the shelf.
     const double t = static_cast<double>(glow_until_ - now) / kGlowMs;
-    color = Blend(kHandleRest, kGlow, t);
+    color = Blend(look_.handle_rest, kGlow, t);
   }
-  if (handle_hover_ || open_ || moving_ || drag_over_) color = kBlue;
-  if (place_.open_pinned) color = Blend(color, kTeal, 0.5);
+  if (handle_hover_ || open_ || moving_ || drag_over_) {
+    color = look_.accent_fill;
+  }
   RECT all = {0, 0, w, h};
   HBRUSH brush = ::CreateSolidBrush(color);
   ::FillRect(mem, &all, brush);
@@ -4533,14 +4646,15 @@ void CopyShelf::ClearSearch() {
 
 void CopyShelf::DrawSearch(HDC dc) {
   const RECT r = SearchRect();
-  DrawRound(dc, r, S(7), kWhite, search_focused_ ? kBlue : kBorder);
+  DrawRound(dc, r, S(7), look_.card,
+            search_focused_ ? look_.accent : look_.line);
   // A magnifier: a ring and a short handle.
   {
     const int unit = std::max(1, S(1));
     const int d = S(10);
     const int cx = r.left + S(10);
     const int cy = r.top + (r.bottom - r.top - d) / 2 - unit;
-    HPEN pen = ::CreatePen(PS_SOLID, std::max(1, unit + unit / 2), kSubText);
+    HPEN pen = ::CreatePen(PS_SOLID, std::max(1, unit + unit / 2), look_.sub);
     HGDIOBJ old_pen = ::SelectObject(dc, pen);
     HGDIOBJ old_brush = ::SelectObject(dc, ::GetStockObject(NULL_BRUSH));
     ::Ellipse(dc, cx, cy, cx + d, cy + d);
@@ -4553,7 +4667,7 @@ void CopyShelf::DrawSearch(HDC dc) {
   // Under the edit box (seen in the opening / closing picture only).
   RECT text = SearchEditRect();
   ::SelectObject(dc, font_);
-  ::SetTextColor(dc, search_query_.empty() ? kSubText : kText);
+  ::SetTextColor(dc, search_query_.empty() ? look_.sub : look_.ink);
   const std::wstring shown = search_query_.empty() ? L"検索" : search_query_;
   ::DrawTextW(dc, shown.c_str(), static_cast<int>(shown.size()), &text,
               DT_SINGLELINE | DT_VCENTER | DT_LEFT | DT_END_ELLIPSIS |
@@ -4562,7 +4676,7 @@ void CopyShelf::DrawSearch(HDC dc) {
     const RECT clear = SearchClearRect();
     const bool hot = hover_part_ == Part::kSearchClear;
     DrawCross(dc, clear, S(4), std::max(1, S(1) + S(1) / 2),
-              hot ? kBlue : kSubText);
+              hot ? look_.accent : look_.sub);
   }
 }
 
@@ -4768,7 +4882,7 @@ void CopyShelf::PaintOverlay(HDC dc, const RECT& paint) {
                in.right - in.left, in.bottom - in.top, src, in.left, in.top,
                SRCCOPY);
     }
-    HPEN pen = ::CreatePen(PS_SOLID, std::max(1, S(2)), kBlue);
+    HPEN pen = ::CreatePen(PS_SOLID, std::max(1, S(2)), kGlow);
     HGDIOBJ old_pen = ::SelectObject(mem, pen);
     HGDIOBJ old_brush = ::SelectObject(mem, ::GetStockObject(NULL_BRUSH));
     ::Rectangle(mem, sel.left - paint.left, sel.top - paint.top,
@@ -4781,9 +4895,9 @@ void CopyShelf::PaintOverlay(HDC dc, const RECT& paint) {
   RECT dummy = {};
   if (!selecting_ && ::IntersectRect(&dummy, &label, &paint)) {
     ::OffsetRect(&label, -paint.left, -paint.top);
-    DrawRound(mem, label, S(8), kWhite, kBorder);
+    DrawRound(mem, label, S(8), look_.card, look_.card);
     ::SetBkMode(mem, TRANSPARENT);
-    ::SetTextColor(mem, kText);
+    ::SetTextColor(mem, look_.ink);
     HGDIOBJ old_font = ::SelectObject(mem, font_);
     ::DrawTextW(mem,
                 L"文字を読み取る範囲をドラッグしてください（Esc でやめる）",
@@ -5043,7 +5157,8 @@ void CopyShelf::UpdateEscHotKey() {
 
 RECT CopyShelf::CheckRect(int slot) const {
   const RECT r = SlotRect(slot);
-  return RECT{r.left, r.top, r.left + CardInset() + S(2), r.bottom};
+  const int right = PinRect(slot).left;
+  return RECT{right - S(kCheckW), r.top, right, r.bottom};
 }
 
 RECT CopyShelf::BarRect() const {
@@ -5054,26 +5169,24 @@ RECT CopyShelf::BarRect() const {
 
 RECT CopyShelf::BarPasteRect() const {
   const RECT bar = BarRect();
-  const int inner = bar.right - bar.left - S(12);
-  const int w = std::min(S(176), inner * 3 / 5);
-  const int top = bar.top + S(5);
-  return RECT{bar.left + S(6), top, bar.left + S(6) + w, bar.bottom - S(5)};
+  const int w = std::min<int>(S(176), (bar.right - bar.left) * 3 / 5);
+  const int top = bar.top + S(4);
+  return RECT{bar.left, top, bar.left + w, bar.bottom - S(2)};
 }
 
 RECT CopyShelf::BarClearRect() const {
   const RECT bar = BarRect();
   const RECT paste = BarPasteRect();
   return RECT{paste.right + S(6), paste.top,
-              std::min<LONG>(bar.right - S(6), paste.right + S(6) + S(112)),
+              std::min<LONG>(bar.right, paste.right + S(6) + S(112)),
               paste.bottom};
 }
 
 void CopyShelf::DrawBar(HDC dc) {
-  const RECT bar = BarRect();
-  DrawRound(dc, bar, S(kRadius), kWhite, Blend(kBorder, kBlue, 0.35));
   const RECT paste = BarPasteRect();
   const bool hot_paste = hover_part_ == Part::kBarPaste;
-  const COLORREF fill = hot_paste ? Blend(kBlue, RGB(0, 0, 0), 0.15) : kBlue;
+  const COLORREF fill = hot_paste ? Blend(look_.accent_fill, RGB(0, 0, 0), 0.15)
+                                  : look_.accent_fill;
   DrawRound(dc, paste, S(6), fill, fill);
   const std::wstring label = L"まとめて貼る（" +
                              std::to_wstring(selected_.size()) + L"件）";
@@ -5086,10 +5199,10 @@ void CopyShelf::DrawBar(HDC dc) {
   const RECT clear = BarClearRect();
   if (clear.right > clear.left) {
     const bool hot = hover_part_ == Part::kBarClear;
-    if (hot) DrawRound(dc, clear, S(6), kHoverBg, kHoverBg);
+    if (hot) DrawRound(dc, clear, S(6), look_.hover, look_.hover);
     RECT c = clear;
     ::SelectObject(dc, font_small_);
-    ::SetTextColor(dc, hot ? kBlue : kText);
+    ::SetTextColor(dc, hot ? look_.accent : look_.ink);
     ::DrawTextW(dc, L"選択をやめる", -1, &c,
                 DT_SINGLELINE | DT_VCENTER | DT_CENTER | DT_END_ELLIPSIS |
                     DT_NOPREFIX);
@@ -5201,7 +5314,10 @@ void CopyShelf::CloseFill(bool give_back) {
   fill_rect_ = RECT{0, 0, 0, 0};
   for (HWND e : edits) ::DestroyWindow(e);
   if (!search_focused_) ReleaseKeyboard(give_back);
-  if (panel_ != nullptr) ::InvalidateRect(panel_, nullptr, FALSE);
+  if (panel_ != nullptr) {
+    ::InvalidateRect(panel_, nullptr, FALSE);
+    ::PostMessageW(panel_, kRelayoutMessage, 0, 0);
+  }
   UpdateTickTimer();
 }
 
@@ -5270,26 +5386,24 @@ void CopyShelf::PositionFill() {
 
 void CopyShelf::DrawFill(HDC dc) {
   if (fill_id_ == 0) return;
-  RECT shadow = fill_rect_;
-  ::OffsetRect(&shadow, 0, S(2));
-  DrawRound(dc, shadow, S(kRadius), kShadowColor, kShadowColor);
-  DrawRound(dc, fill_rect_, S(kRadius), kWhite, kBlue);
+  DrawRound(dc, fill_rect_, S(kRadius), look_.card, look_.line);
   const HWND focus = ::GetFocus();
   for (size_t i = 0; i < fill_edits_.size() && i < fill_names_.size(); ++i) {
     const RECT f = FillFieldRect(i);
     RECT label = {fill_rect_.left + S(10), f.top, f.left - S(6), f.bottom};
     ::SelectObject(dc, font_small_);
-    ::SetTextColor(dc, kText);
+    ::SetTextColor(dc, look_.ink);
     ::DrawTextW(dc, fill_names_[i].c_str(),
                 static_cast<int>(fill_names_[i].size()), &label,
                 DT_SINGLELINE | DT_VCENTER | DT_LEFT | DT_END_ELLIPSIS |
                     DT_NOPREFIX);
-    DrawRound(dc, f, S(5), kWhite,
-              focus == fill_edits_[i] ? kBlue : kBorder);
+    DrawRound(dc, f, S(5), look_.card,
+              focus == fill_edits_[i] ? look_.accent : look_.line);
   }
   const RECT copy = FillCopyRect();
   const bool hot_copy = hover_part_ == Part::kFillCopy;
-  const COLORREF fill = hot_copy ? Blend(kBlue, RGB(0, 0, 0), 0.15) : kBlue;
+  const COLORREF fill = hot_copy ? Blend(look_.accent_fill, RGB(0, 0, 0), 0.15)
+                                  : look_.accent_fill;
   DrawRound(dc, copy, S(6), fill, fill);
   RECT t = copy;
   ::SelectObject(dc, font_bold_);
@@ -5298,11 +5412,10 @@ void CopyShelf::DrawFill(HDC dc) {
               DT_SINGLELINE | DT_VCENTER | DT_CENTER | DT_NOPREFIX);
   const RECT cancel = FillCancelRect();
   const bool hot_cancel = hover_part_ == Part::kFillCancel;
-  DrawRound(dc, cancel, S(6), hot_cancel ? kHoverBg : kWhite,
-            hot_cancel ? kBlue : kBorder);
+  if (hot_cancel) DrawRound(dc, cancel, S(6), look_.hover, look_.hover);
   RECT c = cancel;
   ::SelectObject(dc, font_small_);
-  ::SetTextColor(dc, hot_cancel ? kBlue : kText);
+  ::SetTextColor(dc, hot_cancel ? look_.accent : look_.ink);
   ::DrawTextW(dc, L"やめる", -1, &c,
               DT_SINGLELINE | DT_VCENTER | DT_CENTER | DT_NOPREFIX);
 }
@@ -5388,6 +5501,10 @@ LRESULT CopyShelf::OnHost(UINT msg, WPARAM wp, LPARAM lp) {
     }
     case WM_DISPLAYCHANGE:
     case WM_SETTINGCHANGE:
+      ReadLook();
+      if (search_edit_ != nullptr) {
+        ::InvalidateRect(search_edit_, nullptr, TRUE);
+      }
       Layout();
       return 0;
     case WM_QUERYENDSESSION:
@@ -5610,6 +5727,9 @@ LRESULT CopyShelf::OnPanel(UINT msg, WPARAM wp, LPARAM lp) {
         if (::GetFocus() != search_edit_) ::SetFocus(search_edit_);
       }
       return 0;
+    case kRelayoutMessage:
+      Layout();
+      return 0;
     case kFillDoneMessage:
       if (fill_id_ != 0) {
         if (wp == 1) {
@@ -5627,6 +5747,11 @@ LRESULT CopyShelf::OnPanel(UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
       }
       if (HIWORD(wp) == EN_CHANGE && fill_id_ != 0) {
+        return 0;
+      }
+      if (HIWORD(wp) == EN_CHANGE && edit_ != nullptr &&
+          reinterpret_cast<HWND>(lp) == edit_) {
+        PositionEdit();  // one line or two
         return 0;
       }
       break;
@@ -5647,8 +5772,8 @@ LRESULT CopyShelf::OnPanel(UINT msg, WPARAM wp, LPARAM lp) {
            std::find(fill_edits_.begin(), fill_edits_.end(),
                      reinterpret_cast<HWND>(lp)) != fill_edits_.end())) {
         HDC dc = reinterpret_cast<HDC>(wp);
-        ::SetTextColor(dc, kText);
-        ::SetBkColor(dc, kWhite);
+        ::SetTextColor(dc, look_.ink);
+        ::SetBkColor(dc, look_.card);
         return reinterpret_cast<LRESULT>(edit_brush_);
       }
       break;
