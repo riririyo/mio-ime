@@ -2509,7 +2509,8 @@ Until 1.2.14 「もしかして」 knew 244 words and English 1,108 words, both 
 
 - 打ってすぐ Space を押すと、ライブ変換も Zenz も始まる前なので、辞書だけの
   変換になっていた。`Session::KeepZenzForSpace` がその場で両方を始めて、Zenz の
-  答えを待つ（`ZenzWaitForSpace`: 180ms + 1文字5ms、上限500ms）。画面にあったのは
+  答えを待つ（`ZenzWaitForSpace`: 180ms + 1文字5ms、上限500ms。
+  打ち間違いを探す分と合わせて550msまで）。画面にあったのは
   読みなので、この Space は読みに戻さず、そのまま変換になる。
 - 短い文で3回続けて間に合わなければ、1分間は待たない（`MissedZenzWaits`）。
 - Zenz に聞くまでの時間（`zenz_live_correction_delay_msec`）の初期値を700から
@@ -2520,4 +2521,4 @@ Until 1.2.14 「もしかして」 knew 244 words and English 1,108 words, both 
 - 起動と同時に Zenz を用意する（`session/zenz_warm_up`）。
 - `mailの`、`testの` のように、子音が余る打ち方の中によく使う英単語（4文字以上、
   `kEverydayEnglish`）がそのまま入っていれば、日本語の打ち間違い（枚の）より先に
-  出す。1か所まちがえた1,547文で英語に変わってしまったのは2文。
+  出す。英語を含む案どうし（email と 絵mail）では順番を変えない。1か所まちがえた1,547文で英語に変わってしまったのは2文。

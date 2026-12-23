@@ -181,7 +181,11 @@ TEST_F(TypoAnswerTest, EverydayEnglishBeforeJapanese) {
   };
   for (const auto& [typed, value] :
        std::vector<std::pair<std::string, std::string>>{
-           {"mailno", "mailの"}, {"testno", "testの"}}) {
+           {"mailno", "mailの"},
+           {"testno", "testの"},
+           {"email", "email"},
+           {"download", "download"},
+           {"deploy", "deploy"}}) {
     const auto answers =
         FindTypoAnswers(table_, typed, Cost(), score, TypoAnswerOptions());
     ASSERT_FALSE(answers.empty()) << typed;

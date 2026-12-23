@@ -48,6 +48,7 @@
 #include "absl/strings/numbers.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/string_view.h"
+#include "absl/time/clock.h"
 #include "absl/time/time.h"
 #include "base/clock.h"
 #include "base/util.h"
@@ -9055,9 +9056,10 @@ bool Session::MaybeHandleSpaceDidYouMean(commands::Command* command) {
   // before the cursor it takes so long that the search got no answer.
   const bool live_first =
       pending_zenz_live_.pending && pending_zenz_live_.submitted;
-  if (live_first) KeepZenzForSpace();
+  const absl::Time pressed = absl::Now();
+  if (live_first) KeepZenzForSpace(pressed);
   if (MaybeShowDidYouMeanWord(command)) return true;
-  if (!live_first) KeepZenzForSpace();
+  if (!live_first) KeepZenzForSpace(pressed);
   return false;
 }
 
@@ -9225,6 +9227,9 @@ absl::Duration ZenzWaitForSpace(size_t chars) {
   return absl::Milliseconds(std::min<size_t>(180 + 5 * chars, 500));
 }
 
+// What the search for a slip and Zenz together may take.
+constexpr absl::Duration kMaxSpaceTime = absl::Milliseconds(550);
+
 // A machine that is too slow for that: after so many waits in vain in a row
 // Space goes on at once, and tries again after a while. A long text says
 // nothing about the next, short one.
@@ -9250,7 +9255,7 @@ bool MayWaitForZenz(absl::Time now) {
 
 }  // namespace
 
-void Session::KeepZenzForSpace() {
+void Session::KeepZenzForSpace(absl::Time pressed) {
   // Space right after the last key: the live conversion has not started yet,
   // so it starts here, for Zenz only. What was on the screen is the reading,
   // so this Space is the one that converts it.
@@ -9279,7 +9284,9 @@ void Session::KeepZenzForSpace() {
       const std::optional<ZenzLiveResponse> response =
           zenz_live_corrector_->WaitResult(
               pending_zenz_live_.generation,
-              ZenzWaitForSpace(Util::CharsLen(live_conversion_key_)));
+              std::min(ZenzWaitForSpace(Util::CharsLen(live_conversion_key_)),
+                       std::max(kMaxSpaceTime - (absl::Now() - pressed),
+                                absl::Milliseconds(100))));
       MissedZenzWaits& missed = GetMissedZenzWaits();
       if (response.has_value()) {
         missed.count = 0;

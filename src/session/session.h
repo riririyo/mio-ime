@@ -840,7 +840,7 @@ class Session {
   std::string space_zenz_value_;
   // Keeps the Zenz result of the live conversion for that (waits a moment for
   // one that is on its way).
-  void KeepZenzForSpace();
+  void KeepZenzForSpace(absl::Time pressed);
   // sakiyomi round 17: Shift+Enter while something is being composed commits
   // the reading as typed (input mode script), with no conversion and no
   // newline for the application. Nothing composed: not handled.

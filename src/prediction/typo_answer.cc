@@ -360,10 +360,15 @@ std::vector<TypoAnswer> FindTypoAnswers(const composer::Table& table,
         });
     std::stable_sort(result.found.begin(), result.found.end(),
                      [&](const TypoFound& x, const TypoFound& y) {
-                       const bool ex = english_as_it_is(x);
-                       const bool ey = english_as_it_is(y);
-                       return ex != ey ? ex : x.gain > y.gain;
+                       return x.gain > y.gain;
                      });
+    // With letters left over it only goes before a Japanese slip: another way
+    // to see English in them (email, not 絵mail) is as good a guess.
+    if (!result.typed_has_leftover ||
+        result.found.front().slip.kind != SlipKind::kEnglish) {
+      std::stable_partition(result.found.begin(), result.found.end(),
+                            english_as_it_is);
+    }
     std::vector<TypoAnswer> step;
     for (TypoFound& one : result.found) {
       TypoAnswer answer;
