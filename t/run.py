@@ -21,7 +21,7 @@ for i, x in enumerate(json.loads((W / 'aj.json').read_text('utf-8'))):
 
 
 ALL = CASES
-if len(sys.argv) > 4: CASES = [c for c in CASES if c['g'] == sys.argv[4]]
+if len(sys.argv) > 4: CASES = [c for c in CASES if c['g'].startswith(sys.argv[4])]
 
 
 def run(*a, timeout=600): return subprocess.run(a, capture_output=True, timeout=timeout)
@@ -182,7 +182,8 @@ class Conv:
     def type(self, s):
         for ch in s: self.key(ch); self.pump(GAP)
     def reset(self):
-        for _ in range(4): self.key(special=10)
+        for _ in range(5):
+            if self.pre or self.words: self.words = []; self.key(special=10)
         self.due = None; self.pre = ''; self.words = []; self.result = ''; self.changes = ()
 
 
@@ -197,6 +198,11 @@ def listing():
             if SIDE == 'b': c.key(special=4); c.pump(0.5)
             c.key(special=5); r['base'] = c.result; c.reset()
         key_ms = []
+        for _ in range(3):      # a session that no longer answers is opened again
+            c.key('a')
+            if c.pre: break
+            say('new session'); c.id = None; c.id = c.ask(c.cp.Input.CREATE_SESSION).id; c.key(special=2)
+        c.reset()
         for ch in x['keys']: c.key(ch); key_ms.append(c.ms); c.pump(GAP)
         r['key_ms'] = round(statistics.median(key_ms), 1); r['key_max'] = round(max(key_ms), 1)
         last = time.perf_counter(); c.pump(0.9)
