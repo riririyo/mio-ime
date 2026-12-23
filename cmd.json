@@ -1,12 +1,9 @@
 {
 "run": "51463430166",
-"n": 1,
+"n": 2,
 "ops": [
 {
-"open": "notepad"
-},
-{
-"t": "{zen}{w500}"
+"t": "{enter}{henkan}{w500}"
 },
 {
 "t": "kyouhaasakaraameda{w800}"
