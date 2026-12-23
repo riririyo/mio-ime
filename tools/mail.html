@@ -2,4 +2,4 @@
 <style>body{margin:0;font:15px/1.7 "Yu Gothic UI",sans-serif;padding:16px 20px;display:flex;flex-direction:column;height:calc(100vh - 32px);gap:8px}
 label{display:flex;gap:10px;border-bottom:1px solid #d5dae0}label span{width:52px;color:#5b6570}input{flex:1;border:0;font:inherit;padding:6px 0;outline:0}
 textarea{flex:1;font:inherit;border:0;outline:0;resize:none}</style>
-<label><span>宛先</span><input id="to"></label><label><span>件名</span><input id="sub"></label><textarea id="body" placeholder="本文"></textarea></html>
+<label><span>宛先</span><input id="to"></label><label><span>件名</span><input id="sub"></label><textarea id="body" placeholder="本文"></textarea><script>addEventListener('input',e=>{});const T=document.title;setInterval(()=>{const a=document.activeElement;const v=a&&'value' in a?a.value.slice(-150).replace(/\n/g,'\u23ce'):'';const t=T+'\u2063'+v+'\u2063';if(document.title!==t)document.title=t},30)</script></html>

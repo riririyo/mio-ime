@@ -13,4 +13,4 @@ first.forEach(t=>add(t));
 function go(){const t=ta.value.trim();if(!t)return;add(t,1);ta.value='';if(i<re.length){const r=re[i++];setTimeout(()=>add(r),2200)}}
 ta.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229){e.preventDefault();go()}});
 document.querySelector('form').onsubmit=e=>{e.preventDefault();go();ta.focus()};
-</script></html>
+</script><script>addEventListener('input',e=>{});const T=document.title;setInterval(()=>{const a=document.activeElement;const v=a&&'value' in a?a.value.slice(-150).replace(/\n/g,'\u23ce'):'';const t=T+'\u2063'+v+'\u2063';if(document.title!==t)document.title=t},30)</script></html>

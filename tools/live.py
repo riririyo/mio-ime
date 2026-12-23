@@ -18,6 +18,7 @@ RUN = os.environ.get('GITHUB_RUN_ID', 'x')
 OUT = REPO / 'out'
 SIZE = (1366, 768)
 HKL = None
+AGAIN = len(sys.argv) > 2
 random.seed(7)
 
 
@@ -106,6 +107,9 @@ def front(): return user32.GetForegroundWindow()
 def text():
     """The text where the caret is, what is still being typed included."""
     h = front(); e = child_edit(h)
+    # the practice pages say in the window title what stands in the box
+    n = user32.GetWindowTextLengthW(h); b = ctypes.create_unicode_buffer(n + 1); user32.GetWindowTextW(h, b, n + 1)
+    if '\u2063' in b.value: return b.value.split('\u2063')[1].replace('\u23ce', '\n')
     if e:
         n = user32.SendMessageW(e, 0x000E, 0, 0); b = ctypes.create_unicode_buffer(n + 2)
         user32.SendMessageW(e, 0x000D, n + 1, b); return b.value.replace('\r\n', '\n').replace('\r', '\n')
@@ -116,7 +120,12 @@ def text():
         except Exception: pass
         return f.GetCurrentPattern(10014).QueryInterface(d.IUIAutomationTextPattern).DocumentRange.GetText(-1)
     except Exception as x:
+        global uia_error
+        uia_error = repr(x)[:200]
         return ''
+
+
+uia_error = None
 
 
 def added(a, b):
@@ -136,14 +145,15 @@ def picture(path, box=None, scale=1):
 def openapp(what):
     before = {w[0] for w in windows()}
     edge = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
-    flags = ['--no-first-run', '--no-default-browser-check', '--disable-sync', f'--user-data-dir={W / "edge"}', '--new-window']
+    flags = ['--no-first-run', '--no-default-browser-check', '--disable-sync', '--disable-features=Translate,msEdgeSidebarV2,msUndersideButton,msCopilotUI', '--hide-crash-restore-bubble', f'--user-data-dir={W / "edge"}', '--new-window']
     if what.endswith('.html'): subprocess.Popen([edge, *flags, (HERE / what).as_uri()])
     elif what == 'edge': subprocess.Popen([edge, *flags, 'about:blank'])
     elif what == 'notepad': subprocess.Popen(['notepad.exe'])
     elif what == 'explorer':
         d = pathlib.Path(os.environ['USERPROFILE']) / 'Documents'; d.mkdir(exist_ok=True); subprocess.Popen(['explorer.exe', str(d)])
     else: raise ValueError(what)
-    w = find(lambda w: w[0] not in before and w[1] and w[3][2] - w[3][0] > 200 and w[2] != 'ConsoleWindowClass', 25)
+    if what == 'edge' or what.endswith('.html'): time.sleep(4)
+    w = find(lambda w: w[0] not in before and w[1] and ('Edge' in w[1] or 'Notepad' in w[1] or what == 'explorer') and w[3][2] - w[3][0] > 200 and w[2] != 'ConsoleWindowClass', 25)
     if w: place(w[0], 60, 30, 1000, 660); focus(w[0]); time.sleep(1.5)
     return w and w[1]
 
@@ -160,18 +170,19 @@ def do(op, log, d):
     elif 't' in op:
         a = text(); keys(op['t']); time.sleep(op.get('look', 0.25)); r['added'] = added(a, text())
     elif 'c' in op:
-        a = text(); keys(op['c']); r['typed'] = b = added(a, text())
-        t1 = time.monotonic(); press(0x20)
-        while added(a, text()) == b and time.monotonic() - t1 < 1.5: time.sleep(0.01)
-        r['ms'] = round((time.monotonic() - t1) * 1000)
-        time.sleep(random.uniform(0.3, 0.6) if not op.get('blind') else 0.12)
-        now = r['now'] = added(a, text()); ok = r['ok'] = now in op['want']
-        if op.get('blind') or ok:
-            if op.get('end', 'enter') == 'enter':
-                press(0x0D); gap(1.5)
-                time.sleep(0.05); r['done'] = added(a, text())
-            if not ok and not op.get('blind'): raise Stop
-        else: stat['busy'] += time.monotonic() - t0; raise Stop
+        # sp: how often Space is pressed before looking; no Enter when it reads wrong
+        a = text(); blindapp = child_edit(front()) is not None
+        keys(op['c']); r['typed'] = b = added(a, text())
+        for _ in range(op.get('sp', 0)):
+            t1 = time.monotonic(); press(0x20)
+            while added(a, text()) == b and time.monotonic() - t1 < 0.9: time.sleep(0.01)
+            r['ms'] = round((time.monotonic() - t1) * 1000); b = added(a, text())
+        if not op.get('blind'): time.sleep(op.get('look') or random.uniform(0.3, 0.6))
+        r['now'] = added(a, text()); ok = r['now'] in op['want']
+        if op.get('blind') or blindapp or ok:
+            press(0x0D); time.sleep(0.12); r['done'] = added(a, text()); ok = r['done'].rstrip('\n') in op['want']; gap()
+        r['ok'] = ok
+        if not ok: r['s'] = round(time.monotonic() - t0, 2); stat['busy'] += time.monotonic() - t0; raise Stop
     elif 'open' in op: r['title'] = openapp(op['open']); return
     elif 'front' in op:
         w = find(lambda w: op['front'] in w[1], 5); r['found'] = bool(w)
@@ -186,6 +197,11 @@ def do(op, log, d):
     elif 'drag' in op: drag(*op['drag']); time.sleep(0.5)
     elif 'move' in op: move_abs(*op['move']); time.sleep(op.get('look', 0.6))
     elif 'wheel' in op: wheel(op['wheel']); time.sleep(0.5)
+    elif 'tool' in op: subprocess.Popen([str(DIR / 'mozc_tool.exe'), '--mode=' + op['tool']]); time.sleep(3); return
+    elif 'who' in op:
+        q = ctypes.c_int(); ctypes.windll.shell32.SHQueryUserNotificationState(ctypes.byref(q))
+        r['state'] = q.value; r['marker'] = (pathlib.Path(os.environ['USERPROFILE']) / 'AppData/LocalLow/Mozc/welcome_shown.txt').exists()
+        r['procs'] = ps("Get-CimInstance Win32_Process | ? { $_.Name -match 'moz|llama' } | % { $_.Name + ' ' + (($_.CommandLine -split '\"')[-1]) + ' ' + [int]($_.WorkingSetSize/1MB) + 'MB' }"); return
     elif 'wait' in op: time.sleep(op['wait']); return
     elif 'shot' in op: picture(d / f"{op['shot']}.png", op.get('box')); return
     elif 'film' in op:
@@ -212,6 +228,10 @@ def send(n, msg):
 
 
 def main():
+    global HKL
+    if AGAIN:
+        HKL = user32.LoadKeyboardLayoutW('00000411', 1); st = json.loads((W / 'state.json').read_text()); stat.update(st['stat'])
+        d = OUT / f'r{RUN}'; return rounds(d, st['done'])
     prepare()
     git('config', 'user.name', 'mio test machine'); git('config', 'user.email', 'noreply@anthropic.com')
     c, _, _ = git('fetch', '-q', '--depth', '1', 'origin', 'wip/try-out')
@@ -224,7 +244,11 @@ def main():
     d = OUT / f'r{RUN}'; d.mkdir(parents=True, exist_ok=True)
     picture(d / '000.png')
     (d / '000.json').write_text(json.dumps(dict(n=0, ready=True)), 'utf-8'); send(0, 'ready')
-    say('ready'); done, idle = 0, time.time()
+    say('ready'); rounds(d, 0)
+
+
+def rounds(d, done):
+    idle = time.time()
     while time.time() - idle < 45 * 60:
         c, _, _ = git('fetch', '-q', '--depth', '1', 'origin', 'wip/try-in')
         o = git('show', 'FETCH_HEAD:cmd.json')[1] if c == 0 else ''
@@ -233,6 +257,10 @@ def main():
         if str(cmd.get('run')) != RUN or cmd.get('n', 0) <= done: time.sleep(0.7); continue
         done, idle = cmd['n'], time.time(); log = []; left = 0; err = None
         for i, op in enumerate(cmd['ops']):
+            if op.get('reload'):
+                git('fetch', '-q', '--depth', '1', 'origin', 'wip/try-hour'); git('checkout', '-q', 'FETCH_HEAD', '--', 'tools')
+                (W / 'state.json').write_text(json.dumps(dict(done=done, stat=stat))); send(done, 'reload')
+                sys.exit(subprocess.call([sys.executable, '-u', str(HERE / 'live.py'), str(W), 'again']))
             if op.get('quit'): send(done, 'end'); say('END', stat); return
             try: do(op, log, d)
             except Stop: left = len(cmd['ops']) - i - 1; break
@@ -240,7 +268,7 @@ def main():
         try: t = text()
         except Exception as x: t = repr(x)
         picture(d / f'{done:03}.png')
-        res = dict(n=done, log=log, left=left, err=err, text=t[-700:], keys=stat['keys'], busy=round(stat['busy']))
+        res = dict(n=done, log=log, left=left, err=err, text=t[-700:], keys=stat['keys'], busy=round(stat['busy']), uia=uia_error)
         (d / f'{done:03}.json').write_text(json.dumps(res, ensure_ascii=False), 'utf-8')
         say(done, 'keys', stat['keys'], 'busy', round(stat['busy']), 'left', left, err); send(done, f'round {done}')
 
