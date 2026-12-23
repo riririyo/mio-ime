@@ -96,7 +96,7 @@ def case(c, mode, tag=''):
     clear(); base = ''
     if c['ctx']:
         convert(c['ctx'], 'enter' if SIDE == 'a' else 'space1'); base = settled('')
-    convert(c['keys'], *SPEED.get(mode, (mode,)))
+    shown = convert(c['keys'], *SPEED.get(mode, (mode,)))
     full = settled(base)
     got = full[len(base):].replace('\r\n', ''); enters = 1
     left = 0
@@ -104,7 +104,7 @@ def case(c, mode, tag=''):
     ok = norm(got) in {norm(w) for w in c['want']}
     rows.append(dict(id=c['id'], g=c['g'], tag=tag, want=c['want'], keys=c['keys'], base=base, got=got, ok=ok))
     public = c['g'] == 'bench'
-    say('OK ' if ok else 'NG ', c['id'], *([] if public else [c['keys'], '|', got, '' if ok else '(want %s)' % c['want'][0]]))
+    say('OK ' if ok else 'NG ', c['id'], *([] if public else [c['keys'], '|', got, '' if ok else '(want %s)' % c['want'][0]]), *(['shown', shown[len(base):]] if os.environ.get('REP') else []))
 
 
 def procs(d): return ps(f"Get-Process | ? {{ $_.Path -like '{d}*' }} | % {{ $_.Name + ':' + [int]($_.WorkingSet64/1MB) + 'MB' }}").split()
@@ -243,8 +243,8 @@ def main():
     elif MODE == 'cold': cold(d, broker)
     elif MODE == 'ms': quick()
     else:
-        for c in CASES:
-            case(c, MODE)
+        for i in range(int(os.environ.get('REP') or 1)):
+            for c in CASES: case(c, MODE, f'round{i}' if i else '')
     say(procs(d))
     g = {}
     for r in rows:
