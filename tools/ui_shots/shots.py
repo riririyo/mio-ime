@@ -591,12 +591,44 @@ def part_keys():
         close_tools()
 
 
+def part_open():
+    """How long each window takes to show: the first time after the install, and again."""
+    psutil = __import__('psutil')
+    made_up_data()
+    for i, mode in enumerate(('config_dialog', 'config_dialog', 'config_dialog', 'welcome', 'monthly_recap',
+                              'typing_history', 'dictionary_tool', 'config_dialog', 'config_dialog')):
+        old = {p.pid: _cpu(p) or 0 for p in psutil.process_iter()}
+        before, t = now(), time.time()
+        q = subprocess.Popen([TOOL, '--mode=' + mode])
+        w = None
+        while not w and time.time() - t < 90:
+            w = next((x for x in windows() if x[0] not in before and x[2].startswith('Qt') and x[3][2] - x[3][0] > 80), None)
+            time.sleep(0.05)
+        took = time.time() - t
+        used = []
+        for p in psutil.process_iter():
+            c = _cpu(p)
+            if c is not None and c - old.get(p.pid, 0) > 0.2:
+                used.append((round(c - old.get(p.pid, 0), 1), p.name()))
+        say('OPEN', i, mode, 'shown' if w else 'NEVER', round(took, 2), 's | cpu', sorted(used, reverse=True)[:6])
+        time.sleep(1.5)
+        run('taskkill', '/f', '/pid', str(q.pid))
+        time.sleep(1)
+
+
+def _cpu(p):
+    try:
+        return sum(p.cpu_times()[:2])
+    except Exception:
+        return None
+
+
 prepare()
 install()
 say('ui', ps('(Get-UICulture).Name; (Get-Culture).Name; [Globalization.CultureInfo]::InstalledUICulture.Name'))
 say('look', THEME, PERCENT, get_scale(), screen_size())
 try:
-    {'windows': part_windows, 'settings': part_settings, 'desk': part_desk, 'keys': part_keys}[PART]()
+    {'windows': part_windows, 'settings': part_settings, 'desk': part_desk, 'keys': part_keys, 'open': part_open}[PART]()
 except Exception:
     import traceback
     traceback.print_exc()
