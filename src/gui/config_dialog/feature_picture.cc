@@ -115,9 +115,9 @@ void PaintTyping(QPainter* p, const QRectF& all,
     pale.setAlphaF(0.75);
     x = Put(p, x + 5, left.center().y(), QStringLiteral("いい天気"), big,
             pale);
-    const QFont small = mio::Font(12);
+    const QFont hint = mio::Font(12);
     const QString does = QStringLiteral("で入力");
-    const QFontMetricsF m(small);
+    const QFontMetricsF m(hint);
     // In a narrow window the key says it alone.
     double w =
         m.horizontalAdvance(state.key) + 16 + 6 + m.horizontalAdvance(does);
@@ -125,7 +125,7 @@ void PaintTyping(QPainter* p, const QRectF& all,
     if (!words) w = m.horizontalAdvance(state.key) + 16;
     x = Key(p, std::max(x + 12, left.right() - 20 - w), left.center().y(),
             state.key);
-    if (words) Put(p, x + 6, left.center().y(), does, small, t.sub);
+    if (words) Put(p, x + 6, left.center().y(), does, hint, t.sub);
   }
   // A slip of the fingers, and the word that was meant.
   const double x2 = right.left() + 18;
@@ -163,7 +163,7 @@ void PaintShelf(QPainter* p, const QRectF& all) {
   // The shelf at the right edge of the screen, and its blue handle.
   const QRectF shelf(all.right() - 268, 14, 248, 92);
   Sheet(p, shelf);
-  const QFont small = mio::Font(13);
+  const QFont hint = mio::Font(13);
   const char* const texts[] = {"会議は3時からです。", "見積もり.pdf",
                                "060-0000 札幌市中央区"};
   for (int i = 0; i < 3; ++i) {
@@ -173,7 +173,7 @@ void PaintShelf(QPainter* p, const QRectF& all) {
       p->drawLine(QPointF(shelf.left() + 14, y - 14.5),
                   QPointF(shelf.right() - 14, y - 14.5));
     }
-    Put(p, shelf.left() + 14, y, QString::fromUtf8(texts[i]), small, t.ink);
+    Put(p, shelf.left() + 14, y, QString::fromUtf8(texts[i]), hint, t.ink);
     Pin(p, QPointF(shelf.right() - 20, y), i == 2);
   }
   p->setPen(Qt::NoPen);
