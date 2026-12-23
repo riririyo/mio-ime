@@ -24,7 +24,7 @@
 #include <QSignalBlocker>
 #include <QTableWidget>
 #include <QTableWidgetItem>
-#include <QTextBrowser>
+#include <QTextEdit>
 #include <QUrl>
 #include <QVBoxLayout>
 #include <QWidget>
@@ -117,7 +117,9 @@ void ShowHelp(QWidget* parent) {
   auto* root = new QVBoxLayout(&dialog);
   root->setContentsMargins(16, 16, 16, 16);
   root->setSpacing(12);
-  auto* text = new QTextBrowser(&dialog);
+  auto* text = new QTextEdit(&dialog);
+  text->setReadOnly(true);
+  text->setTabChangesFocus(true);
   text->setAccessibleName(dialog.windowTitle());
   text->setHtml(QStringLiteral(
       "<p><b>書き方</b></p>"

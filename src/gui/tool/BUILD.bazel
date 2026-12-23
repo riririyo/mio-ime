@@ -74,6 +74,7 @@ mozc_cc_qt_library(
         "//client:client_interface",
         "//gui/base:gui_base",
         "//gui/config_dialog",
+        "//gui/config_dialog:mio_style",
         "//protocol:commands_cc_proto",
         "//protocol:config_cc_proto",
         "//renderer:renderer_client",
