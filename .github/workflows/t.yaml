@@ -1,0 +1,45 @@
+name: WIP check
+on:
+  push:
+    branches: [wip/t1]
+permissions:
+  contents: read
+jobs:
+  prep:
+    runs-on: ubuntu-latest
+    outputs:
+      m: ${{ steps.m.outputs.m }}
+    steps:
+      - uses: actions/checkout@v6
+      - id: m
+        run: echo "m=$(tr -d '\n' < t/jobs.json)" >> "$GITHUB_OUTPUT"
+  t:
+    needs: prep
+    strategy:
+      fail-fast: false
+      matrix:
+        j: ${{ fromJSON(needs.prep.outputs.m) }}
+    runs-on: windows-2025
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -q pillow protobuf grpcio-tools
+      - shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PYTHONUTF8: '1'
+          J: ${{ matrix.j }}
+        run: |
+          mkdir -p w o; set -- $J
+          bash t/get.sh "$1" > w/log.txt 2>&1 && python -u t/run.py w "$1" "$2" >> w/log.txt 2>&1; echo "exit $?" >> w/log.txt
+          tar -C w -czf o.tgz log.txt $(cd w; ls out-*.json 2>/dev/null)
+          openssl cms -encrypt -binary -aes256 -stream -in o.tgz -outform DER -out "o/$1-$2-${3:-1}.bin" t/c.pem
+          tail -1 w/log.txt
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: ${{ matrix.j }}
+          path: o
