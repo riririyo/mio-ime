@@ -20,6 +20,10 @@ for i, x in enumerate(json.loads((W / 'aj.json').read_text('utf-8'))):
         CASES.append(dict(g='bench', id=f'bench{i:03}', want=x['expected_output'], keys=k, ctx=None, orig=None))
 
 
+ALL = CASES
+if len(sys.argv) > 4: CASES = [c for c in CASES if c['g'] == sys.argv[4]]
+
+
 def run(*a, timeout=600): return subprocess.run(a, capture_output=True, timeout=timeout)
 def ps(c):
     r = run('powershell', '-NoProfile', '-Command', c); return (r.stdout + r.stderr).decode('mbcs', 'replace').strip()
@@ -80,15 +84,18 @@ def convert(keys, mode, wait=0.9, after=0.5):
     return shown
 
 
+def settled(before):
+    end = time.time() + 1.5
+    while len(text()) <= len(before) and time.time() < end: time.sleep(0.03)
+    time.sleep(0.15); return text()
 # enter2: Enter after the AI had time; fast*: Space or Enter right after the last key
 SPEED = {'enter2': ('enter', 2.4), 'fast': ('space1', 0.05, 0.05), 'fastenter': ('enter', 0.05)}
 def case(c, mode, tag=''):
     clear(); base = ''
     if c['ctx']:
-        convert(c['ctx'], 'enter' if SIDE == 'a' else 'space1'); base = text()
+        convert(c['ctx'], 'enter' if SIDE == 'a' else 'space1'); base = settled('')
     convert(c['keys'], *SPEED.get(mode, (mode,)))
-    full = text()
-    if len(full) <= len(base): time.sleep(0.4); full = text()
+    full = settled(base)
     got = full[len(base):].replace('\r\n', ''); enters = 1
     left = 0
     leave()
@@ -212,7 +219,7 @@ def main():
     for h, title, cls, _ in windows():
         if cls not in ('Shell_TrayWnd', 'Progman', 'WorkerW') and title: user32.ShowWindow(h, 6)
     d, broker = install(); time.sleep(3); notepad()
-    first = [c for c in CASES if c['id'] in ('normal001', 'normal002', 'normal003')]
+    first = [c for c in ALL if c['id'] in ('normal001', 'normal002', 'normal003')]
     if MODE != 'cold':
         for c in first: case(c, 'enter' if SIDE == 'a' else 'space1', 'after-install')
     for k in ('tesutodesu', 'ohayougozaimasu', 'kyouhaiitennkidesu'):
