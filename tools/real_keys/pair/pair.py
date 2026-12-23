@@ -242,6 +242,7 @@ def main():
         listing_small()
     elif MODE == 'cold': cold(d, broker)
     elif MODE == 'ms': quick()
+    elif MODE == 'long': long_use()
     else:
         for i in range(int(os.environ.get('REP') or 1)):
             for c in CASES: case(c, MODE, f'round{i}' if i else '')
@@ -269,6 +270,30 @@ def quick():
         say(x['id'], round(ms), 'OK' if ok else 'NG')
     for g, v in T.items():
         v.sort(); say('MS', g, len(v), 'median', round(v[len(v) // 2]), '90%', round(v[len(v) * 9 // 10]), 'max', round(v[-1]))
+
+
+def long_use():
+    # the same sentences round after round: does the answer or its time change
+    c = Conv(); say('pids', ps("Get-Process | ? { $_.Name -like 'moz*' -or $_.Name -like 'llama*' } | % { $_.Name + ':' + $_.Id }").split())
+    n = 0
+    for i in range(int(os.environ.get('REP') or 1)):
+        T, B = [], []
+        for x in CASES:
+            if x['ctx']: c.type(x['ctx']); c.pump(0.9); c.key(special=5); c.reset(); n += 1
+            c.key('a')
+            if not c.pre: say('new session'); c.id = None; c.id = c.ask(c.cp.Input.CREATE_SESSION).id; c.key(special=2)
+            c.reset()
+            for ch in x['keys']: c.key(ch); c.pump(GAP)
+            if os.environ.get('SETTLE'): c.pump(0.9)
+            shown = c.pre; ms = 0
+            for _ in range(2 if os.environ.get('SETTLE') else 1): c.key(special=4); ms += c.ms
+            got = c.pre; c.key(special=5); e = c.ms; c.reset(); n += 1; T.append(ms)
+            ok = norm(got) in {norm(w) for w in x['want']}
+            rows.append(dict(id=x['id'], g=x['g'], tag=f'round{i}', ms=ms, ok=ok))
+            if not ok: B.append(x['id'][-3:])
+            say('L', i, n, x['id'], round(ms), round(e), 'OK' if ok else 'NG', got, '' if ok else 'shown ' + shown)
+        T.sort(); say('ROUND', i, 'commits', n, 'median', round(T[len(T) // 2]), '90%', round(T[len(T) * 9 // 10]), 'max', round(T[-1]), 'NG', *B)
+    say('pids', ps("Get-Process | ? { $_.Name -like 'moz*' -or $_.Name -like 'llama*' } | % { $_.Name + ':' + $_.Id }").split())
 
 
 def listing_small():

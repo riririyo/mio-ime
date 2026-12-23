@@ -12,8 +12,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ver: [51271761572, 51259741830]
-        mode: [fast ctx, space2 ctx]
+        ver: [51271761572]
+        settle: ['', '1']
+        mode: [long ctx, "long homo,ctx"]
     runs-on: windows-2025
     timeout-minutes: 60
     steps:
@@ -45,5 +46,6 @@ jobs:
       - name: Type
         env:
           PYTHONUTF8: '1'
-          REP: '4'
+          REP: '12'
+          SETTLE: '${{ matrix.settle }}'
         run: python -u tools/real_keys/pair/pair.py w ${{ matrix.mode }}
