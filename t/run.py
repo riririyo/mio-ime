@@ -101,13 +101,14 @@ def procs(d): return ps(f"Get-Process | ? {{ $_.Path -like '{d}*' }} | % {{ $_.N
 
 
 def cold(d, broker):
+    how = 'space1' if SIDE == 'a' else 'space2'
     s = [c for c in CASES if c['g'].startswith('slip')]
-    for c in s[:45]: case(c, 'space1', 'warm-ref')
+    for c in s[:45]: case(c, how, 'warm-ref')
     for n in range(15):
         ps(f"Get-Process | ? {{ $_.Path -like '{d}*' }} | Stop-Process -Force"); time.sleep(1)
         lead = 6 if n % 2 else 1
         subprocess.Popen([broker, '--mode=prelaunch_processes']); time.sleep(lead)
-        for k in range(3): case(s[n * 3 + k], 'space1', f'cold{lead}-{k + 1}')
+        for k in range(3): case(s[n * 3 + k], how, f'cold{lead}-{k + 1}')
         say(procs(d))
 
 
