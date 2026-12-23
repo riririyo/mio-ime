@@ -82,7 +82,7 @@ def made_up_data():
     f = lambda x: x.strftime('%Y-%m')
     (PROFILE / 'monthly_recap.dat').write_bytes(seal(month(f(d), 0.71, True)))
     (PROFILE / 'monthly_recap_prev.dat').write_bytes(seal(month(f(p1), 1.0, True)))
-    (PROFILE / 'monthly_recap_archive.dat').write_bytes(seal(month(f(p1), 1.0, True) + month(f(p2), 0.62, False)))
+    (PROFILE / 'monthly_recap_archive.dat').write_bytes(seal(month(f(p1), 1.0, True) + '===\n' + month(f(p2), 0.62, False)))
     n, s = int(time.time() * 1000), ''
     for ago, k, a, t in (
             (9000, 't', 'chrome.exe', '水脈　意味'), (8800, 't', 'chrome.exe', '舟の通る道'),
@@ -439,7 +439,7 @@ def update_windows():
     h = ask('found', 'found', 4)
     if h:
         state['mode'] = 'slow'
-        press(h, 'ダウンロードして入れる', 'ダウンロード', '更新をダウンロード')
+        press(h, 'ダウンロードして更新', 'ダウンロードして入れる', 'ダウンロード', '更新をダウンロード')
         time.sleep(5); picture('update-downloading', h)
         end = time.time() + 60
         while time.time() < end and not any('インストール' in b.window_text() for b in uia(h).descendants(control_type='Button')):
@@ -551,12 +551,11 @@ def part_keys():
     w = tool('keys-add', '--mode=dictionary_tool', wait=2.5, keep=True)
     if w:
         focus(w[0]); time.sleep(0.4)
-        if go('単語を追加', 20):
-            tap('enter'); time.sleep(0.6)
+        if True:   # an empty dictionary opens with its first row being written
             paste('みおてすと'); tap('tab'); time.sleep(0.4)
             paste('試験用の語'); tap('enter'); time.sleep(0.4)
             picture('keys-added', w[0])
-        user32.PostMessageW(w[0], 0x0010, 0, 0); time.sleep(1.5)
+        combo('alt', 'f4'); time.sleep(1.5)
         say('window gone', not user32.IsWindowVisible(w[0]))
         say('in the dictionary', db.exists() and '試験用の語'.encode() in db.read_bytes())
     close_tools()
