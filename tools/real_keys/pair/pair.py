@@ -258,7 +258,7 @@ def main():
         clear(); convert(k, 'enter' if SIDE == 'a' else 'space1', 2, 1.5); say('warm', text())
     say(procs(d))
     hogs = []
-    if os.environ.get('LOAD'):
+    if os.environ.get('LOAD', '').strip():
         # a machine that is busy with something else
         hogs = [subprocess.Popen([sys.executable, '-c', 'while True: pass']) for _ in range(int(os.environ['LOAD']))]
         say('load', len(hogs), 'of', os.cpu_count()); time.sleep(3)
@@ -316,8 +316,8 @@ def long_use():
     for i in range(int(os.environ.get('REP') or 1)):
         T, B = [], []
         for x in CASES:
-            c.field = ''
-            if x['ctx']: c.type(x['ctx']); c.pump(0.9); c.key(special=5); c.field = c.result; c.reset(); n += 1
+            if 'doc' not in os.environ.get('SETTLE', ''): c.field = ''
+            if x['ctx']: c.type(x['ctx']); c.pump(0.9); c.key(special=5); c.field += c.result; c.reset(); n += 1
             c.key('a')
             if not c.pre: say('new session'); c.id = None; c.id = c.ask(c.cp.Input.CREATE_SESSION).id; c.key(special=2)
             c.reset()
@@ -325,7 +325,7 @@ def long_use():
             if os.environ.get('SETTLE') == '1': c.pump(0.9)
             shown = c.pre; ms = 0
             for _ in range(2 if os.environ.get('SETTLE') == '1' else 1): c.key(special=4); ms += c.ms
-            got = c.pre; c.key(special=5); e = c.ms; c.reset(); n += 1; T.append(ms)
+            got = c.pre; c.key(special=5); e = c.ms; c.field = (c.field + c.result + '。')[-200:]; c.reset(); n += 1; T.append(ms)
             ok = norm(got) in {norm(w) for w in x['want']}
             rows.append(dict(id=x['id'], g=x['g'], tag=f'round{i}', ms=ms, ok=ok))
             if not ok: B.append(x['id'][-3:])
