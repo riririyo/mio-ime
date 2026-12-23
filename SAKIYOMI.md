@@ -2504,3 +2504,17 @@ Until 1.2.14 「もしかして」 knew 244 words and English 1,108 words, both 
 - Real keys: branch `wip/kana-real-keys` installs a build on a test Windows and types into Notepad (`tools/real_keys`).
 - Measure: `sakiyomi_eval --pass=script --script=FILE` plays keys (`<sp>`, `<ent>`, `<reset>`...), `--data_file` takes
   the data set of a released build; `typo_lab` prints what the search finds.
+
+## 打ってすぐの変換と長い文（2026-12-23）
+
+- 打ってすぐ Space を押すと、ライブ変換も Zenz も始まる前なので、辞書だけの
+  変換になっていた。`Session::KeepZenzForSpace` がその場で両方を始めて、Zenz の
+  答えを待つ（`ZenzWaitForSpace`: 150ms + 1文字4ms、上限400ms）。画面にあったのは
+  読みなので、この Space は読みに戻さず、そのまま変換になる。
+- 3回続けて間に合わなければ、3分間は待たない（`MissedZenzWaits`）。
+- Zenz に聞くまでの時間（`zenz_live_correction_delay_msec`）の初期値を700から
+  100にした。ライブ変換が出るまでの228msは別にある。設定画面が700を保存して
+  いた人の分は、一度だけ直す（`run_with_you_zenz_delay_updated`）。
+- 長い文で負けていた理由も同じで、長いほど Zenz の答えが遅い。読みの上限を
+  64文字から100文字に、答えの上限を64から128トークンにした。
+- 起動と同時に Zenz を用意する（`session/zenz_warm_up`）。

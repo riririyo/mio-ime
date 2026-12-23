@@ -391,7 +391,7 @@ class ZenzHttpClient : public session::ZenzClient {
       const session::ZenzLiveRequest& request) override {
     zenz_scorer::LlamaHttpCompletionRequest r;
     r.port = port_;
-    r.n_predict = 64;
+    r.n_predict = 128;
     r.api_key = absl::GetFlag(FLAGS_zenz_api_key);
     // Reading scores (U+EE0F) are asked while Space waits: the real limit.
     r.timeout_msec = request.prompt.starts_with("\xEE\xB8\x8F")

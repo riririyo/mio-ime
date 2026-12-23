@@ -26,7 +26,7 @@ namespace {
 
 constexpr int kDefaultContextSize = 256;
 constexpr int kDefaultThreads = 4;
-constexpr int kDefaultNPredict = 64;
+constexpr int kDefaultNPredict = 128;
 constexpr char kModelFileName[] = "zenz-v3.2-small-Q5_K_M.gguf";
 
 volatile std::sig_atomic_t g_shutdown_requested = 0;

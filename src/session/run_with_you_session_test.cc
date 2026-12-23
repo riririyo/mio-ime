@@ -34,6 +34,7 @@
 // did not call the zero-query decoder at all.
 
 #include <algorithm>
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <iostream>
@@ -66,6 +67,8 @@
 #include "session/inline_completion.h"
 #include "session/keymap.h"
 #include "session/session_handler.h"
+#include "session/zenz_client_factory.h"
+#include "session/zenz_live_corrector.h"
 #include "testing/gunit.h"
 #include "testing/mozctest.h"
 
@@ -1180,6 +1183,90 @@ TEST_F(RunWithYouSessionTest, HenkanAsksTheClientBeforeChangingTheMode) {
       commands::SessionCommand::CYCLE_SAKIYOMI_MODE);
   ASSERT_TRUE(session_->SendCommand(&command));
   EXPECT_EQ(command.output().mode(), commands::HALF_ASCII);
+}
+
+// Space right after the last key, before the live conversion and Zenz.
+class FastSpaceTest : public SpaceDidYouMeanTest {
+ protected:
+  class FakeZenz : public session::ZenzClient {
+   public:
+    explicit FakeZenz(FastSpaceTest* test) : test_(test) {}
+    bool IsAvailable() const override { return true; }
+    session::ZenzLiveResponse Convert(
+        const session::ZenzLiveRequest& request) override {
+      ++test_->asked_;
+      absl::SleepFor(test_->takes_);
+      session::ZenzLiveResponse response;
+      response.generation = request.generation;
+      response.key = request.key;
+      response.ok = true;
+      response.value = "京は";
+      return response;
+    }
+
+   private:
+    FastSpaceTest* test_;
+  };
+
+  void SetUp() override {
+    SpaceDidYouMeanTest::SetUp();
+    session::SetZenzClientFactoryOverrideForTesting(
+        [this] { return std::make_unique<FakeZenz>(this); });
+    config::Config config = config_;
+    config.set_use_live_conversion(true);
+    config.set_live_conversion_delay_msec(228);
+    config.set_use_zenz_live_correction(true);
+    session_->SetConfig(config);
+  }
+  void TearDown() override {
+    session_.reset();
+    session::SetZenzClientFactoryOverrideForTesting({});
+    SpaceDidYouMeanTest::TearDown();
+  }
+
+  std::atomic<int> asked_ = 0;
+  absl::Duration takes_ = absl::ZeroDuration();
+};
+
+TEST_F(FastSpaceTest, ConvertsWithTheAnswerOfZenz) {
+  commands::Command command;
+  SendChars("kyouha", &command);
+  ASSERT_TRUE(command.output().live_conversion_pending());
+  ASSERT_TRUE(SendSpecial(commands::KeyEvent::SPACE, &command));
+  EXPECT_EQ(asked_, 1);
+  // Not the reading: that is what was on the screen.
+  EXPECT_TRUE(IsConversionPreedit(command.output())) << Dump(command.output());
+  EXPECT_FALSE(command.output().live_conversion());
+  // Gray text may follow.
+  EXPECT_TRUE(absl::StartsWith(Preedit(command.output(), true), "京は"))
+      << Dump(command.output());
+  ASSERT_TRUE(SendSpecial(commands::KeyEvent::ENTER, &command));
+  EXPECT_TRUE(absl::StartsWith(command.output().result().value(), "京は"));
+}
+
+TEST_F(FastSpaceTest, DoesNotKeepWaitingForASlowZenz) {
+  takes_ = absl::Milliseconds(500);
+  const auto space = [&] {
+    commands::Command command;
+    SendChars("kyouha", &command);
+    const absl::Time start = absl::Now();
+    EXPECT_TRUE(SendSpecial(commands::KeyEvent::SPACE, &command));
+    const absl::Duration took = absl::Now() - start;
+    EXPECT_TRUE(IsConversionPreedit(command.output()))
+        << Dump(command.output());
+    EXPECT_TRUE(SendSpecial(commands::KeyEvent::ENTER, &command));
+    EXPECT_TRUE(command.output().has_result());
+    return took;
+  };
+  for (int i = 0; i < 3; ++i) space();
+  EXPECT_LT(space(), absl::Milliseconds(100));
+  // Later it tries again.
+  (*clock_)->Advance(absl::Minutes(5));
+  takes_ = absl::ZeroDuration();
+  absl::SleepFor(absl::Milliseconds(600));
+  const int before = asked_;
+  space();
+  EXPECT_EQ(asked_, before + 1);
 }
 
 // Round 17b: English words typed as romaji in hiragana mode, key by key, then
