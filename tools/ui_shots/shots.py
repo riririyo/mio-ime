@@ -183,7 +183,7 @@ def part_windows():
     w = tool('history', '--mode=typing_history', keep=True)
     if w:
         for b in uia(w[0]).descendants(control_type='Button'):
-            if '記録しないアプリ' in b.window_text():
+            if 'アプリ' in b.window_text():
                 before = now(); b.click_input(); time.sleep(1.2)
                 picture('history-apps', w[0]); n = new_window(before, 2)
                 if n: picture('history-apps-window', n[0])
@@ -195,7 +195,6 @@ def part_windows():
     tool('dictionary', '--mode=dictionary_tool', wait=3)
     tool('cost', '--mode=dictionary_cost_inspector')
     tool('admin', '--mode=administration_dialog')
-    tool('post-install', '--mode=post_install_dialog')
     tool('error', '--mode=error_message_dialog', '--error_type=server_fatal', wait=3.5)
     tool('plain-toggle', '--mode=plain_mode_toggle')
 
@@ -238,7 +237,8 @@ def part_settings():
         say('page', p.window_text(), 'out of the window:', out[:5])
         for b in top.descendants(control_type='Button'):
             t = b.window_text()
-            if not b.is_visible() or not t.endswith(('…', '...')) or (i, t) in seen:
+            if (not b.is_visible() or (i, t) in seen or '既定' in t or '更新' in t
+                    or not t.endswith(('…', '...', 'を開く', 'を編集', 'を消す'))):
                 continue
             seen.add((i, t))
             before = now()
@@ -337,6 +337,11 @@ def part_desk():
                     right_click((r.left + r.right) // 2, (r.top + r.bottom) // 2); time.sleep(1.2)
                     shot(f'{THEME}-{PERCENT}-tray-menu', (1920 - int(620 * S), 1080 - int(640 * S), 1920, 1080), full=True)
                     tap('esc'); time.sleep(0.5)
+                    tool('plain-notice', '--mode=plain_mode_toggle', wait=1.2, keep=True); time.sleep(3)
+                    right_click((r.left + r.right) // 2, (r.top + r.bottom) // 2); time.sleep(1.2)
+                    shot(f'{THEME}-{PERCENT}-tray-menu-plain', (1920 - int(620 * S), 1080 - int(640 * S), 1920, 1080), full=True)
+                    tap('esc'); time.sleep(0.5); close_tools()
+                    break
         except Exception as e:
             say('tray?', repr(e))
         run('taskkill', '/f', '/im', 'notepad.exe')
@@ -442,12 +447,157 @@ def update_windows():
         time.sleep(0.5); picture('update-ready', h)
 
 
+# ---- the settings with the keyboard only, and what they change while typing ----
+def focused():
+    from pywinauto.uia_defines import IUIA
+    for _ in range(3):
+        try:
+            return IUIA().iuia.GetFocusedElement().CurrentName or ''
+        except Exception:
+            time.sleep(0.2)
+    return '?'
+
+
+def go(name, most=60, keys=('tab',)):
+    """Tab until |name| has the focus."""
+    seen = []
+    for _ in range(most):
+        now_at = focused()
+        if now_at == name:
+            return True
+        seen.append(now_at)
+        combo(*keys); time.sleep(0.12)
+    say('KEYS never came to', name, seen)
+    return False
+
+
+def typed(keys, name, end='enter'):
+    """What Notepad holds after |keys|."""
+    before = now()
+    subprocess.Popen(['notepad.exe'])
+    w = find(lambda w: w[2] == 'Notepad' and w[0] not in before, 20)
+    if not w:
+        say('no notepad'); return ''
+    place(w[0], 100, 80, 700, 330); focus(w[0])
+    edit = child_edit(w[0])
+    user32.PostMessageW(w[0], 0x0050, 0, user32.LoadKeyboardLayoutW('00000411', 1))
+    time.sleep(1); click(300, 240); time.sleep(0.3)
+    ime_open(edit, True); time.sleep(1)
+    type_keys(keys, 0.12); time.sleep(1.8)
+    shot(f'{THEME}-{PERCENT}-keys-{name}', (60, 40, 860, 500), full=True)
+    if end:
+        tap(end); time.sleep(0.6)
+    n = user32.SendMessageW(edit, 0x000E, 0, 0)
+    b = ctypes.create_unicode_buffer(n + 1)
+    user32.SendMessageW(edit, 0x000D, n + 1, b)
+    run('taskkill', '/f', '/im', 'notepad.exe'); time.sleep(0.5)
+    say('typed', name, repr(b.value))
+    return b.value
+
+
+def part_keys():
+    subprocess.Popen([str(DIR / 'mozc_broker.exe'), '--mode=prelaunch_processes'])
+    time.sleep(6)
+    say(ps("$l = New-WinUserLanguageList ja-JP; $l[0].InputMethodTips.Clear(); "
+           f"$l[0].InputMethodTips.Add('{MIO_TIP}'); Set-WinUserLanguageList $l -Force; "
+           f"Set-WinDefaultInputMethodOverride -InputTip '{MIO_TIP}'")[-200:])
+    time.sleep(2)
+    typed('a,', 'warm')
+    results = {'comma before': typed('a,', 'comma-before'), 'live before': typed('kaigi', 'live-before')}
+    w = tool('keys-settings', '--mode=config_dialog', wait=4, keep=True)
+    if not w:
+        return
+    focus(w[0]); time.sleep(0.5)
+    say('first focus', focused())
+    order = []
+    for _ in range(14):
+        order.append(focused()); tap('tab'); time.sleep(0.12)
+    say('order', order)
+
+    def page(name):
+        for back in range(80):
+            if focused() == name:
+                return True
+            if focused() in PAGES:
+                break
+            combo('shift', 'tab'); time.sleep(0.1)
+        for k in ('up',) * 12 + ('down',) * 12:
+            if focused() == name:
+                return True
+            tap(k); time.sleep(0.15)
+        say('KEYS no page', name, focused())
+        return False
+    PAGES = ('入力の補助', '自分の情報', 'コピー棚', '月末まとめ', 'モジレコ', 'キーと文字', '変換', '見た目',
+             '辞書', '学習と履歴', 'mio について')
+    if page('キーと文字') and go('句読点'):
+        tap('down'); time.sleep(0.4)
+        picture('keys-comma', w[0])
+    if page('変換') and go('入力しながら自動で変換する（ライブ変換）', 30):
+        tap('space'); time.sleep(0.5)
+        picture('keys-live', w[0])
+    c = PROFILE / 'config1.db'
+    was = c.read_bytes() if c.exists() else b''
+    if go('適用', 90):
+        tap('enter'); time.sleep(1.5)
+    say('saved', (c.read_bytes() if c.exists() else b'') != was)
+    close_tools()
+    results['comma after'] = typed('a,', 'comma-after')
+    results['live after'] = typed('kaigi', 'live-after')
+    say('RESULTS', results)
+    # a word added with the keyboard: in the list, and in the small window
+    def paste(text):
+        set_clip(text); time.sleep(0.3); combo('ctrl', 'v'); time.sleep(0.3)
+    db = PROFILE / 'user_dictionary.db'
+    w = tool('keys-add', '--mode=dictionary_tool', wait=2.5, keep=True)
+    if w:
+        focus(w[0]); time.sleep(0.4)
+        if go('単語を追加', 20):
+            tap('enter'); time.sleep(0.6)
+            paste('みおてすと'); tap('tab'); time.sleep(0.4)
+            paste('澪テスト'); tap('enter'); time.sleep(0.4)
+            picture('keys-added', w[0])
+        user32.PostMessageW(w[0], 0x0010, 0, 0); time.sleep(1.5)
+        say('window gone', not user32.IsWindowVisible(w[0]))
+        say('in the dictionary', db.exists() and '澪テスト'.encode() in db.read_bytes())
+    close_tools()
+    w = tool('keys-word', '--mode=word_register_dialog', '--quick=true', wait=2, keep=True)
+    if w:
+        focus(w[0]); time.sleep(0.4)
+        if go('単語', 8):
+            paste('澪の家')
+        if go('よみ（ひらがな）', 8):
+            paste('みおのいえ')
+        picture('keys-word-filled', w[0])
+        tap('enter'); time.sleep(1.2)
+        say('registered', db.exists() and '澪の家'.encode() in db.read_bytes(), 'closed', not user32.IsWindowVisible(w[0]))
+    close_tools()
+    results['added word'] = typed('miotesuto ', 'word-1')
+    results['registered word'] = typed('mionoie ', 'word-2')
+    say('RESULTS', results)
+    # the other windows
+    for name, *a in (('dictionary', '--mode=dictionary_tool'), ('word', '--mode=word_register_dialog'),
+                     ('history', '--mode=typing_history'), ('recap', '--mode=monthly_recap'),
+                     ('welcome', '--mode=welcome')):
+        w = tool('keys-' + name, *a, wait=2.5, keep=True)
+        if not w:
+            continue
+        focus(w[0]); time.sleep(0.4)
+        order = []
+        for _ in range(16):
+            order.append(focused()); tap('tab'); time.sleep(0.12)
+        say('order', name, order)
+        picture('keys-focus-' + name, w[0])
+        tap('esc'); time.sleep(0.8)
+        say('esc closes', name, not user32.IsWindowVisible(w[0]))
+        close_tools()
+
+
 prepare()
 install()
 say('ui', ps('(Get-UICulture).Name; (Get-Culture).Name; [Globalization.CultureInfo]::InstalledUICulture.Name'))
 say('look', THEME, PERCENT, get_scale(), screen_size())
 try:
-    {'windows': part_windows, 'settings': part_settings, 'desk': part_desk}[PART]()
+    {'windows': part_windows, 'settings': part_settings, 'desk': part_desk, 'keys': part_keys}[PART]()
 except Exception:
     import traceback
     traceback.print_exc()
