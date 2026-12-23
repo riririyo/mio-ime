@@ -1,9 +1,9 @@
 {
 "run": "51463430166",
-"n": 2,
+"n": 3,
 "ops": [
 {
-"t": "{enter}{henkan}{w500}"
+"t": "{esc*3}{enter*3}"
 },
 {
 "t": "kyouhaasakaraameda{w800}"
@@ -18,20 +18,43 @@
 "shot": "b"
 },
 {
+"t": " {w700}"
+},
+{
+"shot": "c"
+},
+{
 "t": "{enter}"
 },
 {
-"c": "nanode",
-"want": [
-"なので"
-]
+"t": "nanodedensyadekaisyanikita{w100}"
 },
 {
-"c": "densyadekaisyanikita",
-"want": [
-"電車で会社に来た",
-"電車で会社にきた"
-]
+"shot": "d"
+},
+{
+"t": " {w600}"
+},
+{
+"shot": "e"
+},
+{
+"t": "{enter}{w300}"
+},
+{
+"t": "ohirugohannhaudonnwotabeta{w900}"
+},
+{
+"shot": "f"
+},
+{
+"t": " {w600}"
+},
+{
+"shot": "g"
+},
+{
+"t": "{enter}{w300}"
 }
 ]
 }
