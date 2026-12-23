@@ -74,7 +74,7 @@ constexpr wchar_t kDefaultHost[] = L"127.0.0.1";
 constexpr int kApiKeyBytes = 32;
 constexpr int kDefaultCtx = 256;
 constexpr int kDefaultThreads = 4;
-constexpr int kDefaultNPredict = 64;
+constexpr int kDefaultNPredict = 128;
 constexpr int kMaxLlamaLaunchAttempts = 3;
 constexpr int kLlamaReadyProbeAttempts = 120;
 constexpr int kLlamaReadyProbeIntervalMsec = 500;
@@ -1121,7 +1121,9 @@ bool LaunchLlamaServer(const Options& options,
           nullptr,
           nullptr,
           FALSE,
-          CREATE_NO_WINDOW,
+          // It works for a tenth of a second at a time while someone waits for
+          // it, so it goes before what the machine does in the background.
+          CREATE_NO_WINDOW | ABOVE_NORMAL_PRIORITY_CLASS,
           nullptr,
           work_dir.c_str(),
           &startup,

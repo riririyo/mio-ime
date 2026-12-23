@@ -364,6 +364,17 @@ void ApplyMozkeyProductDefaults(Config* config) {
   if (!config->has_use_zenz_live_correction()) {
     config->set_use_zenz_live_correction(true);
   }
+  if (!config->run_with_you_zenz_delay_updated()) {
+    // 700 was the default, stored by the settings dialog; now it is 100.
+    if (config->zenz_live_correction_delay_msec() == 700) {
+      config->clear_zenz_live_correction_delay_msec();
+    }
+    config->set_run_with_you_zenz_delay_updated(true);
+  }
+  // Set here, so that the settings dialog shows it.
+  if (!config->has_zenz_live_correction_delay_msec()) {
+    config->set_zenz_live_correction_delay_msec(100);
+  }
   if (!config->has_use_zenz_strict_reading_preservation()) {
     config->set_use_zenz_strict_reading_preservation(false);
   }

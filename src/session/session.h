@@ -58,6 +58,7 @@
 #include "session/zenz_feedback_store.h"
 #include "session/zenz_live_corrector.h"
 #include "session/zenz_output_validator.h"
+#include "session/zenz_prompt_builder.h"
 #include "session/zenz_segment_projection.h"
 #include "transliteration/transliteration.h"
 
@@ -838,9 +839,10 @@ class Session {
   // Space starts prefers it.
   std::string space_zenz_key_;
   std::string space_zenz_value_;
+  std::string zenz_read_;  // the last prompt of LetZenzReadAhead
   // Keeps the Zenz result of the live conversion for that (waits a moment for
   // one that is on its way).
-  void KeepZenzForSpace();
+  void KeepZenzForSpace(absl::Time pressed);
   // sakiyomi round 17: Shift+Enter while something is being composed commits
   // the reading as typed (input mode script), with no conversion and no
   // newline for the application. Nothing composed: not handled.
@@ -952,6 +954,9 @@ class Session {
   // zenz live correction.
   bool MaybeApplyZenzFeedbackLiveCorrection(
       mozc::commands::Command* command);
+  ZenzContextAssemblyResult AssembleZenzPromptOptions(
+      absl::string_view key, ZenzPromptOptions* options);
+  void LetZenzReadAhead(absl::string_view key);
   bool MaybeScheduleZenzLiveCorrection(
       mozc::commands::Command* command, bool forced = false,
       bool bypass_automatic_feedback = false);

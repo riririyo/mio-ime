@@ -2504,3 +2504,30 @@ Until 1.2.14 「もしかして」 knew 244 words and English 1,108 words, both 
 - Real keys: branch `wip/kana-real-keys` installs a build on a test Windows and types into Notepad (`tools/real_keys`).
 - Measure: `sakiyomi_eval --pass=script --script=FILE` plays keys (`<sp>`, `<ent>`, `<reset>`...), `--data_file` takes
   the data set of a released build; `typo_lab` prints what the search finds.
+
+## 打ってすぐの変換と長い文（2026-12-23）
+
+- 打ってすぐ Space を押すと、ライブ変換も Zenz も始まる前なので、辞書だけの
+  変換になっていた。`Session::KeepZenzForSpace` がその場で両方を始めて、Zenz の
+  答えを待つ（`ZenzWaitForSpace`: 180ms + 1文字5ms、上限500ms。
+  打ち間違いを探す分と合わせて550msまで）。画面にあったのは
+  読みなので、この Space は読みに戻さず、そのまま変換になる。
+- 短い文で3回続けて間に合わなければ、15秒は待たない（`MissedZenzWaits`）。ほかの
+  作業でCPUが100%のときに起きる。llama-server の優先度は「通常より上」。
+- 前に文があると Zenz はそれを読むだけで100ms前後かかる。打ち始めの3文字までに
+  `Session::LetZenzReadAhead` が前の文だけを先に読ませる（答えは使わない）。
+  待つ上限も、前の文1文字につき2ms延ばす。
+- Zenz に聞くまでの時間（`zenz_live_correction_delay_msec`）の初期値を700から
+  100にした。ライブ変換が出るまでの228msは別にある。設定画面が700を保存して
+  いた人の分は、一度だけ直す（`run_with_you_zenz_delay_updated`）。
+- 長い文で負けていた理由も同じで、長いほど Zenz の答えが遅い。読みの上限を
+  64文字から100文字に、答えの上限を64から128トークンにした。
+- 起動と同時に Zenz を用意する（`session/zenz_warm_up`）。
+- `mailの`、`testの` のように、子音が余る打ち方の中によく使う英単語（4文字以上、
+  `kEverydayEnglish`）がそのまま入っていれば、日本語の打ち間違い（枚の）より先に
+  出す。英語を含む案どうし（email と 絵mail）では順番を変えない。1か所まちがえた1,547文で英語に変わってしまったのは2文。
+- Zenz の文を Enter で受け入れたことは、言葉を選んだことにしない
+  （`Options::external_learning`）。前は 家を建てる を1回確定すると、そのアプリの
+  「たてる」がいつも 建てる になった。
+- `sakiyomi_eval --pass=script` は、確定した文を次の Zenz に渡す（前は渡して
+  いなかった）。`<empty>` で欄を空にする。`--script_prompts` で Zenz への文を出す。

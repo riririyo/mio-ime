@@ -250,6 +250,13 @@ SessionHandler::SessionHandler(std::unique_ptr<EngineInterface> engine)
 
   // Everything is OK.
   is_available_ = true;
+
+#ifdef _WIN32
+  // The server starts with Windows: Zenz is ready before the first key.
+  if (!absl::GetFlag(FLAGS_restricted)) {
+    zenz_warm_up_.Touch(*session_config_, Clock::GetAbslTime());
+  }
+#endif  // _WIN32
 }
 
 bool SessionHandler::IsAvailable() const { return is_available_; }
@@ -645,6 +652,11 @@ bool SessionHandler::SendKey(commands::Command* command) {
     LOG(WARNING) << "SessionID " << id << " is not available";
     return false;
   }
+#ifdef _WIN32
+  if ((*session)->context().state() != session::ImeContext::DIRECT) {
+    zenz_warm_up_.Touch(*session_config_, Clock::GetAbslTime());
+  }
+#endif  // _WIN32
   const bool record_typing = ApplyTypingHistoryConfig();
   std::string typing_before;
   if (record_typing) {

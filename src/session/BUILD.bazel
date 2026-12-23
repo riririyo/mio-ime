@@ -297,6 +297,32 @@ mozc_cc_test(
     ),
 )
 
+mozc_cc_library(
+    name = "zenz_warm_up",
+    srcs = ["zenz_warm_up.cc"],
+    hdrs = ["zenz_warm_up.h"],
+    deps = [
+        ":session",
+        "//protocol:config_cc_proto",
+        "//zenz:score_prompt",
+        "@com_google_absl//absl/time",
+    ],
+)
+
+mozc_cc_test(
+    name = "zenz_warm_up_test",
+    size = "small",
+    srcs = ["zenz_warm_up_test.cc"],
+    deps = [
+        ":session",
+        ":zenz_warm_up",
+        "//protocol:config_cc_proto",
+        "//testing:gunit_main",
+        "//zenz:score_prompt",
+        "@com_google_absl//absl/time",
+    ],
+)
+
 # Worker-only lifetime tests; never start llama-server or the installed IME.
 mozc_cc_test(
     name = "zenz_live_corrector_test",
@@ -753,6 +779,7 @@ mozc_cc_library(
         ":session",
         ":typing_history",
         ":zenz_context_request",
+        ":zenz_warm_up",
         "//base:clock",
         "//base:stopwatch",
         "//base:util",

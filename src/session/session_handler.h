@@ -50,6 +50,7 @@
 #include "session/common.h"
 #include "session/keymap.h"
 #include "session/session.h"
+#include "session/zenz_warm_up.h"
 #include "storage/lru_cache.h"
 
 #ifndef MOZC_DISABLE_SESSION_WATCHDOG
@@ -225,6 +226,9 @@ class SessionHandler {
   std::shared_ptr<keymap::KeyMapManager> key_map_manager_;
 
   absl::BitGen bitgen_;
+
+  // Windows only: elsewhere the scorer is not part of what is shipped.
+  session::ZenzWarmUp zenz_warm_up_;
 };
 
 }  // namespace mozc

@@ -356,6 +356,28 @@ TEST_F(RunWithYouRewriterTest, ChoiceIsRememberedPerApplication) {
   EXPECT_EQ(convert("discord.exe").front(), "伊藤");
 }
 
+TEST_F(RunWithYouRewriterTest, AcceptedZenzTextIsNoChoiceOfAWord) {
+  config::Config config;
+  const ConversionRequest request =
+      Request(ConversionRequest::CONVERSION, "notepad.exe", "", "", config);
+  Segments shown = OneSegment("たてる", {"立てる", "建てる"});
+  rewriter_.Rewrite(request, &shown);
+  Segments committed = OneSegment("たてる", {"建てる"});
+  committed.mutable_conversion_segment(0)->mutable_candidate(0)->attributes |=
+      converter::Attribute::RERANKED;
+  ConversionRequest::Options options = request.options();
+  options.external_learning = true;
+  const ConversionRequest from_zenz = ConversionRequestBuilder()
+                                          .SetConversionRequest(request)
+                                          .SetOptions(std::move(options))
+                                          .Build();
+  rewriter_.Finish(from_zenz, committed);
+  EXPECT_EQ(AppConversionMemory::Global().size(), 0);
+  // Picked in the list, it is one.
+  rewriter_.Finish(request, committed);
+  EXPECT_EQ(AppConversionMemory::Global().size(), 1);
+}
+
 TEST_F(RunWithYouRewriterTest, ReturnToKanaIsLearnedAtOnceAndAppliedToLive) {
   config::Config config;
   Segments first = OneSegment("かのじょ", {"彼女", "かのじょ"});

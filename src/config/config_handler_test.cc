@@ -88,6 +88,8 @@ void SetMozkeyProductDefaultsForTesting(Config* config) {
   config->set_use_direct_commit(false);
   config->set_direct_commit_key(kExpectedMozkeyDirectCommitKey);
   config->set_use_zenz_live_correction(true);
+  config->set_run_with_you_zenz_delay_updated(true);
+  config->set_zenz_live_correction_delay_msec(100);
   config->set_use_zenz_feedback_learning(true);
   config->set_use_zenz_feedback_recording(true);
   config->set_use_zenz_feedback_reuse(true);
@@ -133,7 +135,7 @@ void ExpectMozkeyProductDefaults(const Config& config) {
   EXPECT_FALSE(config.use_zenz_strict_reading_preservation());
   EXPECT_FALSE(config.allow_zenz_emoji_changes());
   EXPECT_FALSE(config.defer_live_conversion_display_until_zenz_result());
-  EXPECT_EQ(config.zenz_live_correction_delay_msec(), 700);
+  EXPECT_EQ(config.zenz_live_correction_delay_msec(), 100);
   EXPECT_EQ(config.zenz_deferred_presentation_timeout_msec(), 250);
   EXPECT_EQ(config.zenz_live_correction_timeout_msec(), 500);
   EXPECT_EQ(config.zenz_live_correction_min_key_length(), 2);
@@ -1140,6 +1142,25 @@ TEST_F(ConfigHandlerTest, MozkeyProductDefaultsPreserveExplicitSettings) {
   EXPECT_FALSE(output.use_custom_preedit_target_underline_color());
   EXPECT_EQ(output.preedit_target_underline_color(), 0x445566);
 #endif  // _WIN32
+}
+
+// The settings dialog stored the old default of 700 msec for everyone.
+TEST_F(ConfigHandlerTest, OldZenzDelayDefaultIsReplacedOnce) {
+  TempDirectory temp_dir = testing::MakeTempDirectoryOrDie();
+  ConfigHandler::SetConfigFileNameForTesting(
+      FileUtil::JoinPath(temp_dir.path(), "mozc_config_test_tmp"));
+  const auto stored = [](uint32_t msec, bool updated) {
+    Config input;
+    input.set_zenz_live_correction_delay_msec(msec);
+    if (updated) input.set_run_with_you_zenz_delay_updated(true);
+    ConfigHandler::SetConfig(input);
+    return ConfigHandler::GetCopiedConfig().zenz_live_correction_delay_msec();
+  };
+  EXPECT_EQ(stored(700, false), 100);
+  EXPECT_EQ(stored(300, false), 300);
+  EXPECT_EQ(stored(0, false), 0);
+  // Chosen later on.
+  EXPECT_EQ(stored(700, true), 700);
 }
 
 // Strict reading is opt-in. Missing fields must remain OFF, while an explicit
