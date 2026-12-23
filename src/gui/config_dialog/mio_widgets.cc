@@ -707,6 +707,13 @@ void KeepInSight(QWidget* w, QScrollArea* area) {
 
 // ---- Heading ----
 
+QWidget* MakeInfoMark(const QString& text, QWidget* parent) {
+  auto* mark = new InfoMark(parent);
+  mark->setToolTip(text);
+  mark->setAccessibleName(text);
+  return mark;
+}
+
 QLabel* MakeHeading(const QString& name, QWidget* parent, const QString& tip) {
   auto* title = new QLabel(name, parent);
   title->setProperty("role", "heading");

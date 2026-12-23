@@ -208,6 +208,9 @@ void SteadyScrollBar(QScrollArea* area);
 // while the rest of the parent scrolls by below it.
 void KeepInSight(QWidget* w, QScrollArea* area);
 
+// The small mark with what is good to know but not needed.
+QWidget* MakeInfoMark(const QString& text, QWidget* parent);
+
 // A heading above a card.
 QLabel* MakeHeading(const QString& name, QWidget* parent,
                     const QString& tip = QString());

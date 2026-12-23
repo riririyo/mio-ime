@@ -101,7 +101,7 @@ bool MergeIntoPersonalTable(const std::vector<pti::PersonalRow>& rows,
 
 PasteLearnDialog::PasteLearnDialog(QWidget* parent)
     : QDialog(parent), client_(client::ClientFactory::NewClient()) {
-  setWindowTitle(QStringLiteral("前に書いた文章から覚える"));
+  setWindowTitle(QStringLiteral("前に書いた文章から言い回しを覚える"));
   mio::FollowTheme(this, [this]() { setStyleSheet(mio::WindowStyle()); });
   auto* layout = new QVBoxLayout(this);
   layout->setContentsMargins(24, 22, 24, 20);
@@ -113,12 +113,9 @@ PasteLearnDialog::PasteLearnDialog(QWidget* parent)
     layout->addWidget(label);
     return label;
   };
-  add_text(QStringLiteral("前に書いた文章から覚える"), "title");
-  layout->addSpacing(6);
   add_text(QStringLiteral(
-               "自分で書いたチャットやメール、メモを貼り付けると、言い回しと"
-               "言葉のつながりを覚えます。端末内で処理し、<b>貼った文章"
-               "そのものは保存しません。</b>"),
+               "自分で書いたチャットやメール、メモを貼り付けると、言い回しを"
+               "覚えます。<b>貼った文章そのものは保存しません。</b>"),
            "");
   layout->addSpacing(14);
   editor_ = new QPlainTextEdit(this);
@@ -129,9 +126,8 @@ PasteLearnDialog::PasteLearnDialog(QWidget* parent)
   layout->addWidget(editor_, 1);
   layout->addSpacing(10);
   add_text(QStringLiteral(
-               "ほかの人が書いた文章は貼らないでください。一度に覚えるのは "
-               "%1個までです。珍しい名前は、違う読みで覚えることがあります。"
-               "覚えた内容は、設定の「自分の情報」の下で消せます。")
+               "一度に覚えるのは %1個までです。覚えた内容は、設定の"
+               "「学習と履歴」で消せます。")
                .arg(Number(pti::kMaxHistoryEntries)),
            "sub");
   layout->addSpacing(16);
@@ -171,7 +167,7 @@ void PasteLearnDialog::Run(QWidget* parent) {
 void PasteLearnDialog::Learn() {
   const QString kLearningOff = QStringLiteral(
       "入力の学習がオフになっているため、覚えられませんでした。"
-      "（設定の「辞書」の学習の設定で変えられます）");
+      "設定の「学習と履歴」で変えられます。");
 
   std::vector<std::string> texts;
   {
@@ -194,7 +190,8 @@ void PasteLearnDialog::Learn() {
   config::Config config;
   if (!client_->GetConfig(&config)) {
     result_->setText(QStringLiteral(
-        "変換サーバーに接続できなかったため、覚えられませんでした。"));
+        "mio の準備ができていないため、覚えられませんでした。少し待ってから、"
+        "もう一度お試しください。"));
     return;
   }
   if (config.incognito_mode() ||
