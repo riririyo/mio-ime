@@ -112,9 +112,6 @@ mozc_qt_moc(
 mozc_qt_rcc(
     name = "qrc_config_dialog",
     srcs = [
-        "config_dialog_en.qm",
-        "config_dialog_ja.qm",
-        "keymap_en.qm",
         "keymap_ja.qm",
         "roman_table_presets/seoto.BSD-LICENSE",
         "roman_table_presets/seoto.LICENSE",

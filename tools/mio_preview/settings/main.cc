@@ -50,9 +50,6 @@ int main(int argc, char** argv) {
   QApplication::setStyle(QStyleFactory::create("fusion"));
   QApplication app(argc, argv);
   PreviewPalette(&app, dark);
-  QTranslator ja;
-  // MIO_EN: the words of a Windows that is not Japanese.
-  if (!getenv("MIO_EN") && ja.load(QStringLiteral(MIO_SRC "/gui/config_dialog/config_dialog_ja.qm"))) app.installTranslator(&ja);
   mozc::gui::ConfigDialog d;
   auto* nav = d.findChild<QWidget*>("nav");
   d.resize(size.isValid() ? size : QSize(920, 680));  // the size on a usual screen

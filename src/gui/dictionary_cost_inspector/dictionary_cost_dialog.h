@@ -5,12 +5,12 @@
 
 #include <QDialog>
 #include <QPointer>
+#include <QString>
 #include <cstdint>
 
 class QLabel;
 class QLineEdit;
 class QPushButton;
-class QSpinBox;
 class QTableWidget;
 class QCloseEvent;
 
@@ -33,12 +33,13 @@ class DictionaryCostDialog final : public QDialog {
   void OnFinished(LookupThread* thread, uint64_t generation);
   void FillTable(const LookupThread& thread);
   void SetBusy(bool value);
+  // One line in the empty table.
+  void Tell(const QString& text);
 
   QLineEdit* reading_ = nullptr;
-  QSpinBox* limit_ = nullptr;
   QPushButton* search_ = nullptr;
   QLabel* status_ = nullptr;
-  QLabel* notice_ = nullptr;
+  QLabel* more_ = nullptr;
   QTableWidget* table_ = nullptr;
   QPointer<LookupThread> active_;
   uint64_t generation_ = 0;

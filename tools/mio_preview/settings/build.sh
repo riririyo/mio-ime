@@ -21,5 +21,5 @@ L="$H/settings/main.cc $H/settings/stand_ins.cc $H/gen/typing_history.cc $H/stub
  gui/config_dialog/notice.cc session/monthly_recap.cc composer/english_input_exceptions.cc"
 [ -f $O/main.o ] && [ -n "$(find gui/config_dialog $H/preview_palette.h -name "*.h" -newer $O/main.o)" ] && CHANGED=1
 for f in $L; do [ -f $f ] || continue; o=$O/$(basename $f .cc).o; if [ ! -f $o ] || [ $f -nt $o ] || [ -n "$ALL" ] || { [ -n "$CHANGED" ] && [[ $f =~ config_dialog|main.cc|moc_ ]]; }; then echo "$f $o"; fi; done > $O/todo
-xargs -P4 -L1 bash -c 'g++ '"$F"' -c $0 -o $1 2> $1.log || { echo "FAILED $0"; grep -m3 -E "error" $1.log; }' < $O/todo
+xargs -r -P4 -L1 bash -c 'g++ '"$F"' -c $0 -o $1 2> $1.log || { echo "FAILED $0"; grep -m3 -E "error" $1.log; }' < $O/todo
 g++ $O/*.o -o $OUT -Wl,--warn-unresolved-symbols $(pkg-config --libs protobuf $(pkg-config --list-all | grep -o '^absl_[a-z0-9_]*')) -lQt6Widgets -lQt6Gui -lQt6Core 2>&1 | grep -o "undefined reference to .*" | sort -u | grep -v "Zenz\|KeyMap" | head -40

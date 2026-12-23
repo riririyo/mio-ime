@@ -11,6 +11,9 @@ config::Config& Stored() {
     auto* n = new config::Config;
     n->set_session_keymap(config::Config::MSIME);
     n->set_use_live_conversion(true);
+    for (const auto& w : {std::pair{"github", "GitHub"}, {"iphone", "iPhone"}, {"javascript", "JavaScript"}}) {
+      auto* e = n->add_english_input_exceptions(); e->set_input(w.first); e->set_preferred(w.second); e->set_enabled(true);
+    }
     n->set_show_live_conversion_ruby_window(true);
     n->set_show_candidate_window_on_initial_conversion(true);
     n->set_use_zenz_live_correction(true);

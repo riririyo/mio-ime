@@ -34,6 +34,8 @@
 #include "gui/config_dialog/roman_table_editor.h"
 #include "absl/flags/declare.h"
 #include "absl/flags/flag.h"
+#include "gui/dictionary_cost_inspector/dictionary_cost_dialog.h"
+#include "gui/dictionary_cost_inspector/query_client.h"
 #include "gui/dictionary_tool/dictionary_tool.h"
 #include "gui/dictionary_tool/import_dialog.h"
 #include "gui/error_message_dialog/error_message_dialog.h"
@@ -95,6 +97,18 @@ void SetupUtil::SetDefaultProperty(uint32_t) {}
 
 namespace mozc::config { Config::SessionKeymap ConfigHandler::GetDefaultKeyMap() { return Config::MSIME; } }
 
+namespace mozc { bool Util::IsValidUtf8(absl::string_view) { return true; } }
+namespace mozc::gui::cost_inspector {
+QueryOutcome QueryRunningMozkey(absl::string_view, uint32_t, absl::Duration) {
+  QueryOutcome o;
+  o.status = getenv("MIO_ERROR") ? QueryStatus::kServerUnavailable : QueryStatus::kOk;
+  for (const auto& [w, c] : {std::pair{"橋", 4210}, {"端", 5120}, {"箸", 5383}, {"HASHI", 9000}}) {
+    auto* e = o.result.add_entries(); e->set_reading("はし"); e->set_value(w); e->set_cost(c); e->set_source(c == 9000 ? commands::DictionaryCostEntry::USER : commands::DictionaryCostEntry::SYSTEM);
+  }
+  return o;
+}
+}  // namespace mozc::gui::cost_inspector
+
 ABSL_DECLARE_FLAG(std::string, error_type);
 
 int main(int argc, char** argv) {
@@ -104,7 +118,7 @@ int main(int argc, char** argv) {
   QApplication::setStyle(QStyleFactory::create("fusion"));
   QApplication app(argc, argv);
   PreviewPalette(&app, dark);
-  for (const char* f : {"base/tr", "config_dialog/config_dialog", "config_dialog/keymap", "post_install_dialog/post_install_dialog"}) {
+  for (const char* f : {"base/tr", "config_dialog/keymap", "post_install_dialog/post_install_dialog"}) {
     auto* t = new QTranslator(&app);
     if (t->load(QStringLiteral(MIO_SRC "/gui/") + f + "_ja.qm")) app.installTranslator(t);
   }
@@ -148,6 +162,11 @@ int main(int argc, char** argv) {
     auto* d = new CommandSequenceEditorDialog({"Commit", "Convert", "Cancel"}, {{"Commit", "確定"}, {"Convert", "変換"}, {"Cancel", "キャンセル"}});
     d->SetCommandSequence("Convert|Commit");
     d->show();
+  } else if (name == "cost") {
+    auto* d = new cost_inspector::DictionaryCostDialog;
+    d->findChild<QLineEdit*>()->setText(QStringLiteral("はし"));
+    d->show();
+    d->findChild<QPushButton*>()->click();
   } else if (name == "external") {
     bool on = true;
     auto sources = mozc::config::GetExternalDictionarySources(mozc::config::Config());
