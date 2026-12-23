@@ -229,6 +229,7 @@ def main():
         if cls not in ('Shell_TrayWnd', 'Progman', 'WorkerW') and title: user32.ShowWindow(h, 6)
     d, broker = install(); time.sleep(3); notepad()
     first = [c for c in ALL if c['id'] in ('normal001', 'normal002', 'normal003')]
+    for f in glob.glob(d + '/**/*.data', recursive=True): say('data', os.path.getsize(f), __import__('hashlib').sha256(open(f, 'rb').read()).hexdigest()[:16])
     if MODE != 'cold':
         for c in first: case(c, 'enter' if SIDE == 'a' else 'space1', 'after-install')
     for k in ('tesutodesu', 'ohayougozaimasu', 'kyouhaiitennkidesu'):
@@ -284,9 +285,9 @@ def long_use():
             if not c.pre: say('new session'); c.id = None; c.id = c.ask(c.cp.Input.CREATE_SESSION).id; c.key(special=2)
             c.reset()
             for ch in x['keys']: c.key(ch); c.pump(GAP)
-            if os.environ.get('SETTLE'): c.pump(0.9)
+            if os.environ.get('SETTLE') == '1': c.pump(0.9)
             shown = c.pre; ms = 0
-            for _ in range(2 if os.environ.get('SETTLE') else 1): c.key(special=4); ms += c.ms
+            for _ in range(2 if os.environ.get('SETTLE') == '1' else 1): c.key(special=4); ms += c.ms
             got = c.pre; c.key(special=5); e = c.ms; c.reset(); n += 1; T.append(ms)
             ok = norm(got) in {norm(w) for w in x['want']}
             rows.append(dict(id=x['id'], g=x['g'], tag=f'round{i}', ms=ms, ok=ok))

@@ -12,9 +12,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ver: [51271761572]
-        settle: ['', '1']
-        mode: [long ctx, "long homo,ctx"]
+        ver: [51271761572, 51259741830]
+        settle: ['', '2']
+        mode: ["long normal,homo,casual,mixed,ctx", "fast normal,homo,casual,mixed,ctx"]
     runs-on: windows-2025
     timeout-minutes: 60
     steps:
@@ -41,11 +41,12 @@ jobs:
             curl -fsSL -o w/x.msi "https://github.com/$GITHUB_REPOSITORY/releases/latest/download/mio.msi"
           fi
           sha256sum w/x.msi
+          7z l w/x.msi | tail -40 || true
           curl -fsSL -o w/aj.json https://raw.githubusercontent.com/azooKey/AJIMEE-Bench/main/JWTD_v2/v1/evaluation_items.json
           cd src && python -m grpc_tools.protoc -I. --python_out=../w/pb protocol/candidate_window.proto protocol/commands.proto protocol/config.proto protocol/engine_builder.proto protocol/user_dictionary_storage.proto
       - name: Type
         env:
           PYTHONUTF8: '1'
-          REP: '12'
+          REP: '1'
           SETTLE: '${{ matrix.settle }}'
         run: python -u tools/real_keys/pair/pair.py w ${{ matrix.mode }}
