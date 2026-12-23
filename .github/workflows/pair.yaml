@@ -1,0 +1,56 @@
+name: Pair (Windows)
+# The same sentences with a build that is not released and with the released
+# one, typed key by key into Notepad on a test machine. Nothing is published.
+on:
+  push:
+    branches: [wip/pair-keys]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  pair:
+    strategy:
+      fail-fast: false
+      matrix:
+        ver: [old]
+        mode:
+          - fast normal,homo,casual,ctx,mixed
+          - fast slip
+          - fast bench
+          - enter normal,homo,casual,ctx,mixed
+          - enter bench
+          - space2 normal,homo,casual,ctx,mixed
+          - space2 bench
+          - ms normal,homo,casual,mixed,slip,bench
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: |
+            tools/real_keys
+            src/protocol
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -q pillow protobuf grpcio-tools
+      - name: Get the installer
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eu
+          mkdir -p w/n w/pb
+          if [ "${{ matrix.ver }}" = new ]; then
+            gh run download "$(cat tools/real_keys/new_run.txt)" --repo "$GITHUB_REPOSITORY" -n Mozc64_x64.msi -D w/n
+            mv w/n/*.msi w/x.msi
+          else
+            curl -fsSL -o w/x.msi "https://github.com/$GITHUB_REPOSITORY/releases/latest/download/mio.msi"
+          fi
+          sha256sum w/x.msi
+          curl -fsSL -o w/aj.json https://raw.githubusercontent.com/azooKey/AJIMEE-Bench/main/JWTD_v2/v1/evaluation_items.json
+          cd src && python -m grpc_tools.protoc -I. --python_out=../w/pb protocol/candidate_window.proto protocol/commands.proto protocol/config.proto protocol/engine_builder.proto protocol/user_dictionary_storage.proto
+      - name: Type
+        env:
+          PYTHONUTF8: '1'
+        run: python -u tools/real_keys/pair/pair.py w ${{ matrix.mode }}

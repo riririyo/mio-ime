@@ -1,0 +1,3341 @@
+[
+{
+"g": "normal",
+"id": "normal001",
+"want": [
+"傘を電車に置き忘れた",
+"傘を電車に置きわすれた"
+],
+"keys": "kasawodennsyaniokiwasureta",
+"ctx": null,
+"orig": null
+},
+{
+"g": "normal",
+"id": "normal002",
+"want": [
+"駐車場の入り口が見つからない"
+],
+"keys": "tyuusyazyounoirigutigamitukaranai",
+"ctx": null,
+"orig": null
+},
+{
+"g": "normal",
+"id": "normal003",
+"want": [
+"洗濯物を取り込んでおいて"
+],
+"keys": "senntakumonowotorikonndeoite",
+"ctx": null,
+"orig": null
+},
+{
+"g": "normal",
+"id": "normal004",
+"want": [
+"来月から家賃が上がるらしい"
+],
+"keys": "raigetukarayatinngaagarurasii",
+"ctx": null,
+"orig": null
+},
+{
+"g": "normal",
+"id": "normal005",
+"want": [
+"保証書はどこにしまいましたか"
+],
+"keys": "hosyousyohadokonisimaimasitaka",
+"ctx": null,
+"orig": null
+},
+{
+"g": "normal",
+"id": "normal006",
+"want": [
+"隣の席が空いています"
+],
+"keys": "tonarinosekigaaiteimasu",
+"ctx": null,
+"orig": null
+},
+{
+"g": "normal",
+"id": "normal007",
+"want": [
+"魚を焼いたら煙がすごかった"
+],
+"keys": "sakanawoyaitarakemurigasugokatta",
+"ctx": null,
+"orig": null
+},
+{
+"g": "normal",
+"id": "normal008",
+"want": [
+"この道をまっすぐ進んでください"
+],
+"keys": "konomitiwomassugususunndekudasai",
+"ctx": null,
+"orig": null
+},
+{
+"g": "normal",
+"id": "normal009",
+"want": [
+"祖父の家は海の近くにある"
+],
+"keys": "sohunoiehauminotikakuniaru",
+"ctx": null,
+"orig": null
+},
+{
+"g": "normal",
+"id": "normal010",
+"want": [
+"申請の締め切りは金曜日です"
+],
+"keys": "sinnseinosimekirihakinnyoubidesu",
+"ctx": null,
+"orig": null
+},
+{
+"g": "normal",
+"id": "normal011",
+"want": [
+"卵を三つ割って混ぜる"
+],
+"keys": "tamagowomittuwattemazeru",
+"ctx": null,
+"orig": null
+},
+{
+"g": "normal",
+"id": "normal012",
+"want": [
+"階段で転んで膝を擦りむいた"
+],
+"keys": "kaidanndekoronndehizawosurimuita",
+"ctx": null,
+"orig": null
+},
+{
+"g": "normal",
+"id": "normal013",
+"want": [
+"新幹線の指定席を予約しました"
+],
+"keys": "sinnkannsennnositeisekiwoyoyakusimasita",
+"ctx": null,
+"orig": null
+},
+{
+"g": "normal",
+"id": "normal014",
+"want": [
+"彼女は去年結婚したそうです"
+],
+"keys": "kanozyohakyonennkekkonnsitasoudesu",
+"ctx": null,
+"orig": null
+},
+{
+"g": "normal",
+"id": "normal015",
+"want": [
+"電池が切れて時計が止まった"
+],
+"keys": "denntigakiretetokeigatomatta",
+"ctx": null,
+"orig": null
+},
+{
+"g": "normal",
+"id": "normal016",
+"want": [
+"請求書の宛名を直してもらえますか"
+],
+"keys": "seikyuusyonoatenawonaositemoraemasuka",
+"ctx": null,
+"orig": null
+},
+{
+"g": "normal",
+"id": "normal017",
+"want": [
+"庭に小さな花が咲いた"
+],
+"keys": "niwanitiisanahanagasaita",
+"ctx": null,
+"orig": null
+},
+{
+"g": "normal",
+"id": "normal018",
+"want": [
+"鍵を閉めたか不安になる",
+"カギを閉めたか不安になる",
+"鍵をしめたか不安になる"
+],
+"keys": "kagiwosimetakahuannninaru",
+"ctx": null,
+"orig": null
+},
+{
+"g": "normal",
+"id": "normal019",
+"want": [
+"市役所で住民票を取ってきた"
+],
+"keys": "siyakusyodezyuuminnhyouwotottekita",
+"ctx": null,
+"orig": null
+},
+{
+"g": "normal",
+"id": "normal020",
+"want": [
+"夕方から風が強くなった"
+],
+"keys": "yuugatakarakazegatuyokunatta",
+"ctx": null,
+"orig": null
+},
+{
+"g": "normal",
+"id": "normal021",
+"want": [
+"子供の頃よくこの公園で遊んだ"
+],
+"keys": "kodomonokoroyokukonokouenndeasonnda",
+"ctx": null,
+"orig": null
+},
+{
+"g": "normal",
+"id": "normal022",
+"want": [
+"会場までの地図を印刷する"
+],
+"keys": "kaizyoumadenotizuwoinnsatusuru",
+"ctx": null,
+"orig": null
+},
+{
+"g": "normal",
+"id": "normal023",
+"want": [
+"店員さんがとても親切だった"
+],
+"keys": "tenninnsanngatotemosinnsetudatta",
+"ctx": null,
+"orig": null
+},
+{
+"g": "normal",
+"id": "normal024",
+"want": [
+"在庫が残りわずかです"
+],
+"keys": "zaikoganokoriwazukadesu",
+"ctx": null,
+"orig": null
+},
+{
+"g": "normal",
+"id": "normal025",
+"want": [
+"荷造りがまだ終わっていない"
+],
+"keys": "nidukurigamadaowatteinai",
+"ctx": null,
+"orig": null
+},
+{
+"g": "normal",
+"id": "normal026",
+"want": [
+"先方に確認してから連絡します"
+],
+"keys": "sennpounikakuninnsitekararennrakusimasu",
+"ctx": null,
+"orig": null
+},
+{
+"g": "normal",
+"id": "normal027",
+"want": [
+"壁にポスターを貼った",
+"壁にポスターを張った"
+],
+"keys": "kabeniposuta-wohatta",
+"ctx": null,
+"orig": null
+},
+{
+"g": "normal",
+"id": "normal028",
+"want": [
+"毎朝五時に目が覚める",
+"毎朝五時に目がさめる",
+"毎朝五時に目が醒める"
+],
+"keys": "maiasagozinimegasameru",
+"ctx": null,
+"orig": null
+},
+{
+"g": "normal",
+"id": "normal029",
+"want": [
+"次の駅で乗り換えます"
+],
+"keys": "tuginoekidenorikaemasu",
+"ctx": null,
+"orig": null
+},
+{
+"g": "normal",
+"id": "normal030",
+"want": [
+"水道の水が冷たい"
+],
+"keys": "suidounomizugatumetai",
+"ctx": null,
+"orig": null
+},
+{
+"g": "normal",
+"id": "normal031",
+"want": [
+"彼の話は長くて退屈だ"
+],
+"keys": "karenohanasihanagakutetaikutuda",
+"ctx": null,
+"orig": null
+},
+{
+"g": "normal",
+"id": "normal032",
+"want": [
+"参加費は当日集めます"
+],
+"keys": "sannkahihatouzituatumemasu",
+"ctx": null,
+"orig": null
+},
+{
+"g": "normal",
+"id": "normal033",
+"want": [
+"髪を短く切ってもらった"
+],
+"keys": "kamiwomizikakukittemoratta",
+"ctx": null,
+"orig": null
+},
+{
+"g": "normal",
+"id": "normal034",
+"want": [
+"窓口の営業時間を調べる"
+],
+"keys": "madogutinoeigyouzikannwosiraberu",
+"ctx": null,
+"orig": null
+},
+{
+"g": "normal",
+"id": "normal035",
+"want": [
+"書類に印鑑を押す"
+],
+"keys": "syoruiniinnkannwoosu",
+"ctx": null,
+"orig": null
+},
+{
+"g": "normal",
+"id": "normal036",
+"want": [
+"昼休みに郵便局へ行く"
+],
+"keys": "hiruyasuminiyuubinnkyokuheiku",
+"ctx": null,
+"orig": null
+},
+{
+"g": "normal",
+"id": "normal037",
+"want": [
+"弟は背が高い"
+],
+"keys": "otoutohasegatakai",
+"ctx": null,
+"orig": null
+},
+{
+"g": "normal",
+"id": "normal038",
+"want": [
+"契約の内容を見直す必要がある"
+],
+"keys": "keiyakunonaiyouwominaosuhituyougaaru",
+"ctx": null,
+"orig": null
+},
+{
+"g": "normal",
+"id": "normal039",
+"want": [
+"空港まで迎えに来てくれた"
+],
+"keys": "kuukoumademukaenikitekureta",
+"ctx": null,
+"orig": null
+},
+{
+"g": "normal",
+"id": "normal040",
+"want": [
+"鍋に水を入れて火にかける"
+],
+"keys": "nabenimizuwoiretehinikakeru",
+"ctx": null,
+"orig": null
+},
+{
+"g": "normal",
+"id": "normal041",
+"want": [
+"展示会の準備を手伝う"
+],
+"keys": "tennzikainozyunnbiwotetudau",
+"ctx": null,
+"orig": null
+},
+{
+"g": "normal",
+"id": "normal042",
+"want": [
+"眼鏡をかけないと字が読めない"
+],
+"keys": "meganewokakenaitozigayomenai",
+"ctx": null,
+"orig": null
+},
+{
+"g": "normal",
+"id": "normal043",
+"want": [
+"予算を超えそうなので相談したい"
+],
+"keys": "yosannwokoesounanodesoudannsitai",
+"ctx": null,
+"orig": null
+},
+{
+"g": "normal",
+"id": "normal044",
+"want": [
+"自動販売機の場所を教える"
+],
+"keys": "zidouhannbaikinobasyowoosieru",
+"ctx": null,
+"orig": null
+},
+{
+"g": "normal",
+"id": "normal045",
+"want": [
+"川沿いを散歩するのが好きだ"
+],
+"keys": "kawazoiwosannposurunogasukida",
+"ctx": null,
+"orig": null
+},
+{
+"g": "normal",
+"id": "normal046",
+"want": [
+"先週の議事録を共有します"
+],
+"keys": "sennsyuunogizirokuwokyouyuusimasu",
+"ctx": null,
+"orig": null
+},
+{
+"g": "normal",
+"id": "normal047",
+"want": [
+"冬の星座を観察した"
+],
+"keys": "huyunoseizawokannsatusita",
+"ctx": null,
+"orig": null
+},
+{
+"g": "normal",
+"id": "normal048",
+"want": [
+"布団を干したらふかふかになった"
+],
+"keys": "hutonnwohositarahukahukaninatta",
+"ctx": null,
+"orig": null
+},
+{
+"g": "normal",
+"id": "normal049",
+"want": [
+"面接の日程を調整する"
+],
+"keys": "mennsetunonitteiwotyouseisuru",
+"ctx": null,
+"orig": null
+},
+{
+"g": "normal",
+"id": "normal050",
+"want": [
+"試合は引き分けに終わった"
+],
+"keys": "siaihahikiwakeniowatta",
+"ctx": null,
+"orig": null
+},
+{
+"g": "normal",
+"id": "normal051",
+"want": [
+"古い写真を整理している"
+],
+"keys": "huruisyasinnwoseirisiteiru",
+"ctx": null,
+"orig": null
+},
+{
+"g": "normal",
+"id": "normal052",
+"want": [
+"募集要項をよく読んでください"
+],
+"keys": "bosyuuyoukouwoyokuyonndekudasai",
+"ctx": null,
+"orig": null
+},
+{
+"g": "normal",
+"id": "normal053",
+"want": [
+"友人の引っ越しを手伝った"
+],
+"keys": "yuuzinnnohikkosiwotetudatta",
+"ctx": null,
+"orig": null
+},
+{
+"g": "normal",
+"id": "normal054",
+"want": [
+"会費は口座振替で払う",
+"会費は口座振り替えで払う"
+],
+"keys": "kaihihakouzahurikaedeharau",
+"ctx": null,
+"orig": null
+},
+{
+"g": "normal",
+"id": "normal055",
+"want": [
+"消しゴムを貸してくれませんか"
+],
+"keys": "kesigomuwokasitekuremasennka",
+"ctx": null,
+"orig": null
+},
+{
+"g": "normal",
+"id": "normal056",
+"want": [
+"この薬は食後に飲みます"
+],
+"keys": "konokusurihasyokugoninomimasu",
+"ctx": null,
+"orig": null
+},
+{
+"g": "normal",
+"id": "normal057",
+"want": [
+"雨の日は洗濯物が乾かない"
+],
+"keys": "amenohihasenntakumonogakawakanai",
+"ctx": null,
+"orig": null
+},
+{
+"g": "normal",
+"id": "normal058",
+"want": [
+"図面の寸法が合っていない"
+],
+"keys": "zumennnosunnpougaatteinai",
+"ctx": null,
+"orig": null
+},
+{
+"g": "normal",
+"id": "normal059",
+"want": [
+"来客用のお茶を用意する"
+],
+"keys": "raikyakuyounootyawoyouisuru",
+"ctx": null,
+"orig": null
+},
+{
+"g": "normal",
+"id": "normal060",
+"want": [
+"工事のため通行止めです"
+],
+"keys": "kouzinotametuukoudomedesu",
+"ctx": null,
+"orig": null
+},
+{
+"g": "homo",
+"id": "homo001",
+"want": [
+"地震で家が揺れた"
+],
+"keys": "zisinndeiegayureta",
+"ctx": null,
+"orig": null
+},
+{
+"g": "homo",
+"id": "homo002",
+"want": [
+"自信を持って答える"
+],
+"keys": "zisinnwomottekotaeru",
+"ctx": null,
+"orig": null
+},
+{
+"g": "homo",
+"id": "homo003",
+"want": [
+"自分自身で決める"
+],
+"keys": "zibunnzisinndekimeru",
+"ctx": null,
+"orig": null
+},
+{
+"g": "homo",
+"id": "homo004",
+"want": [
+"医者に診てもらう"
+],
+"keys": "isyanimitemorau",
+"ctx": null,
+"orig": null
+},
+{
+"g": "homo",
+"id": "homo005",
+"want": [
+"熱が三十八度ある"
+],
+"keys": "netugasannzyuuhatidoaru",
+"ctx": null,
+"orig": null
+},
+{
+"g": "homo",
+"id": "homo006",
+"want": [
+"火事で工場が焼けた"
+],
+"keys": "kazidekouzyougayaketa",
+"ctx": null,
+"orig": null
+},
+{
+"g": "homo",
+"id": "homo007",
+"want": [
+"家事を分担する"
+],
+"keys": "kaziwobunntannsuru",
+"ctx": null,
+"orig": null
+},
+{
+"g": "homo",
+"id": "homo008",
+"want": [
+"感情を顔に出す"
+],
+"keys": "kannzyouwokaonidasu",
+"ctx": null,
+"orig": null
+},
+{
+"g": "homo",
+"id": "homo009",
+"want": [
+"お勘定をお願いします"
+],
+"keys": "okannzyouwoonegaisimasu",
+"ctx": null,
+"orig": null
+},
+{
+"g": "homo",
+"id": "homo010",
+"want": [
+"解答用紙に名前を書く"
+],
+"keys": "kaitouyousininamaewokaku",
+"ctx": null,
+"orig": null
+},
+{
+"g": "homo",
+"id": "homo011",
+"want": [
+"アンケートに回答する"
+],
+"keys": "annke-tonikaitousuru",
+"ctx": null,
+"orig": null
+},
+{
+"g": "homo",
+"id": "homo012",
+"want": [
+"冷凍の肉を解凍する"
+],
+"keys": "reitounonikuwokaitousuru",
+"ctx": null,
+"orig": null
+},
+{
+"g": "homo",
+"id": "homo013",
+"want": [
+"対照的な性格の兄弟"
+],
+"keys": "taisyoutekinaseikakunokyoudai",
+"ctx": null,
+"orig": null
+},
+{
+"g": "homo",
+"id": "homo014",
+"want": [
+"線対称な図を描く",
+"線対称な図をかく",
+"線対称な図を書く"
+],
+"keys": "senntaisyounazuwokaku",
+"ctx": null,
+"orig": null
+},
+{
+"g": "homo",
+"id": "homo015",
+"want": [
+"小学生を対象にした本"
+],
+"keys": "syougakuseiwotaisyounisitahonn",
+"ctx": null,
+"orig": null
+},
+{
+"g": "homo",
+"id": "homo016",
+"want": [
+"過程を大切にする"
+],
+"keys": "kateiwotaisetunisuru",
+"ctx": null,
+"orig": null
+},
+{
+"g": "homo",
+"id": "homo017",
+"want": [
+"家庭の事情で休む"
+],
+"keys": "kateinozizyoudeyasumu",
+"ctx": null,
+"orig": null
+},
+{
+"g": "homo",
+"id": "homo018",
+"want": [
+"電気代を節約する"
+],
+"keys": "dennkidaiwosetuyakusuru",
+"ctx": null,
+"orig": null
+},
+{
+"g": "homo",
+"id": "homo019",
+"want": [
+"偉人の伝記を読む"
+],
+"keys": "izinnnodennkiwoyomu",
+"ctx": null,
+"orig": null
+},
+{
+"g": "homo",
+"id": "homo020",
+"want": [
+"橋の下を船が通る"
+],
+"keys": "hasinositawohunegatooru",
+"ctx": null,
+"orig": null
+},
+{
+"g": "homo",
+"id": "homo021",
+"want": [
+"箸で豆をつまむ"
+],
+"keys": "hasidemamewotumamu",
+"ctx": null,
+"orig": null
+},
+{
+"g": "homo",
+"id": "homo022",
+"want": [
+"道の端に寄る"
+],
+"keys": "mitinohasiniyoru",
+"ctx": null,
+"orig": null
+},
+{
+"g": "homo",
+"id": "homo023",
+"want": [
+"景気が悪化している"
+],
+"keys": "keikigaakkasiteiru",
+"ctx": null,
+"orig": null
+},
+{
+"g": "homo",
+"id": "homo024",
+"want": [
+"卒業を契機に家を出る"
+],
+"keys": "sotugyouwokeikiniiewoderu",
+"ctx": null,
+"orig": null
+},
+{
+"g": "homo",
+"id": "homo025",
+"want": [
+"公園で講演を聞く",
+"公園で講演を聴く"
+],
+"keys": "kouenndekouennwokiku",
+"ctx": null,
+"orig": null
+},
+{
+"g": "homo",
+"id": "homo026",
+"want": [
+"機械が故障した"
+],
+"keys": "kikaigakosyousita",
+"ctx": null,
+"orig": null
+},
+{
+"g": "homo",
+"id": "homo027",
+"want": [
+"留学する機会を逃す"
+],
+"keys": "ryuugakusurukikaiwonogasu",
+"ctx": null,
+"orig": null
+},
+{
+"g": "homo",
+"id": "homo028",
+"want": [
+"成績が下降している"
+],
+"keys": "seisekigakakousiteiru",
+"ctx": null,
+"orig": null
+},
+{
+"g": "homo",
+"id": "homo029",
+"want": [
+"魚を加工する"
+],
+"keys": "sakanawokakousuru",
+"ctx": null,
+"orig": null
+},
+{
+"g": "homo",
+"id": "homo030",
+"want": [
+"火口から煙が出る"
+],
+"keys": "kakoukarakemurigaderu",
+"ctx": null,
+"orig": null
+},
+{
+"g": "homo",
+"id": "homo031",
+"want": [
+"税金を納める"
+],
+"keys": "zeikinnwoosameru",
+"ctx": null,
+"orig": null
+},
+{
+"g": "homo",
+"id": "homo032",
+"want": [
+"成功を収める"
+],
+"keys": "seikouwoosameru",
+"ctx": null,
+"orig": null
+},
+{
+"g": "homo",
+"id": "homo033",
+"want": [
+"国を治める"
+],
+"keys": "kuniwoosameru",
+"ctx": null,
+"orig": null
+},
+{
+"g": "homo",
+"id": "homo034",
+"want": [
+"会社に勤める"
+],
+"keys": "kaisyanitutomeru",
+"ctx": null,
+"orig": null
+},
+{
+"g": "homo",
+"id": "homo035",
+"want": [
+"司会を務める",
+"司会をつとめる"
+],
+"keys": "sikaiwotutomeru",
+"ctx": null,
+"orig": null
+},
+{
+"g": "homo",
+"id": "homo036",
+"want": [
+"解決に努める"
+],
+"keys": "kaiketunitutomeru",
+"ctx": null,
+"orig": null
+},
+{
+"g": "homo",
+"id": "homo037",
+"want": [
+"布を裁つ"
+],
+"keys": "nunowotatu",
+"ctx": null,
+"orig": null
+},
+{
+"g": "homo",
+"id": "homo038",
+"want": [
+"連絡を絶つ",
+"連絡を断つ"
+],
+"keys": "rennrakuwotatu",
+"ctx": null,
+"orig": null
+},
+{
+"g": "homo",
+"id": "homo039",
+"want": [
+"日が暮れる前に帰る"
+],
+"keys": "higakurerumaenikaeru",
+"ctx": null,
+"orig": null
+},
+{
+"g": "homo",
+"id": "homo040",
+"want": [
+"蛙が池で鳴く",
+"カエルが池で鳴く",
+"かえるが池で鳴く"
+],
+"keys": "kaerugaikedenaku",
+"ctx": null,
+"orig": null
+},
+{
+"g": "homo",
+"id": "homo041",
+"want": [
+"赤ちゃんが泣く"
+],
+"keys": "akatyannganaku",
+"ctx": null,
+"orig": null
+},
+{
+"g": "homo",
+"id": "homo042",
+"want": [
+"車の速度を測る",
+"車の速度を計る"
+],
+"keys": "kurumanosokudowohakaru",
+"ctx": null,
+"orig": null
+},
+{
+"g": "homo",
+"id": "homo043",
+"want": [
+"小麦粉の重さを量る",
+"小麦粉の重さを計る",
+"小麦粉の重さを測る"
+],
+"keys": "komugikonoomosawohakaru",
+"ctx": null,
+"orig": null
+},
+{
+"g": "homo",
+"id": "homo044",
+"want": [
+"走ったタイムを計る",
+"走ったタイムを測る"
+],
+"keys": "hasittataimuwohakaru",
+"ctx": null,
+"orig": null
+},
+{
+"g": "homo",
+"id": "homo045",
+"want": [
+"厚いコートを着る"
+],
+"keys": "atuiko-towokiru",
+"ctx": null,
+"orig": null
+},
+{
+"g": "homo",
+"id": "homo046",
+"want": [
+"今年の夏は暑い"
+],
+"keys": "kotosinonatuhaatui",
+"ctx": null,
+"orig": null
+},
+{
+"g": "homo",
+"id": "homo047",
+"want": [
+"身元を保証する"
+],
+"keys": "mimotowohosyousuru",
+"ctx": null,
+"orig": null
+},
+{
+"g": "homo",
+"id": "homo048",
+"want": [
+"損害を補償する"
+],
+"keys": "sonngaiwohosyousuru",
+"ctx": null,
+"orig": null
+},
+{
+"g": "homo",
+"id": "homo049",
+"want": [
+"紹介状を書いてもらう"
+],
+"keys": "syoukaizyouwokaitemorau",
+"ctx": null,
+"orig": null
+},
+{
+"g": "homo",
+"id": "homo050",
+"want": [
+"在庫を照会する"
+],
+"keys": "zaikowosyoukaisuru",
+"ctx": null,
+"orig": null
+},
+{
+"g": "casual",
+"id": "casual001",
+"want": [
+"まじで眠いんだけど"
+],
+"keys": "mazidenemuinndakedo",
+"ctx": null,
+"orig": null
+},
+{
+"g": "casual",
+"id": "casual002",
+"want": [
+"それ昨日も言ってたよ"
+],
+"keys": "sorekinoumoittetayo",
+"ctx": null,
+"orig": null
+},
+{
+"g": "casual",
+"id": "casual003",
+"want": [
+"めっちゃ腹減った"
+],
+"keys": "mettyaharahetta",
+"ctx": null,
+"orig": null
+},
+{
+"g": "casual",
+"id": "casual004",
+"want": [
+"今どのへん"
+],
+"keys": "imadonohenn",
+"ctx": null,
+"orig": null
+},
+{
+"g": "casual",
+"id": "casual005",
+"want": [
+"ごめん寝てた"
+],
+"keys": "gomennneteta",
+"ctx": null,
+"orig": null
+},
+{
+"g": "casual",
+"id": "casual006",
+"want": [
+"先に座ってて"
+],
+"keys": "sakinisuwattete",
+"ctx": null,
+"orig": null
+},
+{
+"g": "casual",
+"id": "casual007",
+"want": [
+"あれ何だったっけ"
+],
+"keys": "arenanndattakke",
+"ctx": null,
+"orig": null
+},
+{
+"g": "casual",
+"id": "casual008",
+"want": [
+"全然気にしてないよ",
+"ぜんぜん気にしてないよ"
+],
+"keys": "zennzennkinisitenaiyo",
+"ctx": null,
+"orig": null
+},
+{
+"g": "casual",
+"id": "casual009",
+"want": [
+"そろそろ帰るわ"
+],
+"keys": "sorosorokaeruwa",
+"ctx": null,
+"orig": null
+},
+{
+"g": "casual",
+"id": "casual010",
+"want": [
+"明日暇"
+],
+"keys": "asitahima",
+"ctx": null,
+"orig": null
+},
+{
+"g": "casual",
+"id": "casual011",
+"want": [
+"やばい遅刻する"
+],
+"keys": "yabaitikokusuru",
+"ctx": null,
+"orig": null
+},
+{
+"g": "casual",
+"id": "casual012",
+"want": [
+"もう無理かも"
+],
+"keys": "moumurikamo",
+"ctx": null,
+"orig": null
+},
+{
+"g": "casual",
+"id": "casual013",
+"want": [
+"これ誰の忘れ物"
+],
+"keys": "koredarenowasuremono",
+"ctx": null,
+"orig": null
+},
+{
+"g": "casual",
+"id": "casual014",
+"want": [
+"後で送っとくね"
+],
+"keys": "atodeokuttokune",
+"ctx": null,
+"orig": null
+},
+{
+"g": "casual",
+"id": "casual015",
+"want": [
+"別に怒ってないし"
+],
+"keys": "betuniokottenaisi",
+"ctx": null,
+"orig": null
+},
+{
+"g": "casual",
+"id": "casual016",
+"want": [
+"行けたら行く"
+],
+"keys": "iketaraiku",
+"ctx": null,
+"orig": null
+},
+{
+"g": "casual",
+"id": "casual017",
+"want": [
+"何食べたい"
+],
+"keys": "nanitabetai",
+"ctx": null,
+"orig": null
+},
+{
+"g": "casual",
+"id": "casual018",
+"want": [
+"家着いたら連絡して"
+],
+"keys": "ietuitararennrakusite",
+"ctx": null,
+"orig": null
+},
+{
+"g": "casual",
+"id": "casual019",
+"want": [
+"さっき駅で会ったよね"
+],
+"keys": "sakkiekideattayone",
+"ctx": null,
+"orig": null
+},
+{
+"g": "casual",
+"id": "casual020",
+"want": [
+"それは言い過ぎじゃない"
+],
+"keys": "sorehaiisugizyanai",
+"ctx": null,
+"orig": null
+},
+{
+"g": "casual",
+"id": "casual021",
+"want": [
+"今日寒すぎでしょ"
+],
+"keys": "kyousamusugidesyo",
+"ctx": null,
+"orig": null
+},
+{
+"g": "casual",
+"id": "casual022",
+"want": [
+"どっちでもいいよ"
+],
+"keys": "dottidemoiiyo",
+"ctx": null,
+"orig": null
+},
+{
+"g": "casual",
+"id": "casual023",
+"want": [
+"俺も同じこと思った"
+],
+"keys": "oremoonazikotoomotta",
+"ctx": null,
+"orig": null
+},
+{
+"g": "casual",
+"id": "casual024",
+"want": [
+"あの店潰れたらしいよ"
+],
+"keys": "anomisetuburetarasiiyo",
+"ctx": null,
+"orig": null
+},
+{
+"g": "casual",
+"id": "casual025",
+"want": [
+"髪切った"
+],
+"keys": "kamikitta",
+"ctx": null,
+"orig": null
+},
+{
+"g": "casual",
+"id": "casual026",
+"want": [
+"とりあえず飯行こう"
+],
+"keys": "toriaezumesiikou",
+"ctx": null,
+"orig": null
+},
+{
+"g": "casual",
+"id": "casual027",
+"want": [
+"なんか変な音しない"
+],
+"keys": "nannkahennnaotosinai",
+"ctx": null,
+"orig": null
+},
+{
+"g": "casual",
+"id": "casual028",
+"want": [
+"もうすぐ着く"
+],
+"keys": "mousugutuku",
+"ctx": null,
+"orig": null
+},
+{
+"g": "casual",
+"id": "casual029",
+"want": [
+"誕生日いつだっけ"
+],
+"keys": "tannzyoubiitudakke",
+"ctx": null,
+"orig": null
+},
+{
+"g": "casual",
+"id": "casual030",
+"want": [
+"お金貸してくれない"
+],
+"keys": "okanekasitekurenai",
+"ctx": null,
+"orig": null
+},
+{
+"g": "casual",
+"id": "casual031",
+"want": [
+"絶対そっちの方がいい"
+],
+"keys": "zettaisottinohougaii",
+"ctx": null,
+"orig": null
+},
+{
+"g": "casual",
+"id": "casual032",
+"want": [
+"こっちは雪降ってる"
+],
+"keys": "kottihayukihutteru",
+"ctx": null,
+"orig": null
+},
+{
+"g": "casual",
+"id": "casual033",
+"want": [
+"やっと課題出した"
+],
+"keys": "yattokadaidasita",
+"ctx": null,
+"orig": null
+},
+{
+"g": "casual",
+"id": "casual034",
+"want": [
+"ずっとゲームしてた"
+],
+"keys": "zuttoge-musiteta",
+"ctx": null,
+"orig": null
+},
+{
+"g": "casual",
+"id": "casual035",
+"want": [
+"充電切れそう"
+],
+"keys": "zyuudennkiresou",
+"ctx": null,
+"orig": null
+},
+{
+"g": "casual",
+"id": "casual036",
+"want": [
+"寝坊して一限飛んだ"
+],
+"keys": "nebousiteitigenntonnda",
+"ctx": null,
+"orig": null
+},
+{
+"g": "casual",
+"id": "casual037",
+"want": [
+"その服どこで買ったの"
+],
+"keys": "sonohukudokodekattano",
+"ctx": null,
+"orig": null
+},
+{
+"g": "casual",
+"id": "casual038",
+"want": [
+"久々に笑った"
+],
+"keys": "hisabisaniwaratta",
+"ctx": null,
+"orig": null
+},
+{
+"g": "casual",
+"id": "casual039",
+"want": [
+"なるほどそういうことか"
+],
+"keys": "naruhodosouiukotoka",
+"ctx": null,
+"orig": null
+},
+{
+"g": "casual",
+"id": "casual040",
+"want": [
+"悪いけど先に行ってて"
+],
+"keys": "waruikedosakiniittete",
+"ctx": null,
+"orig": null
+},
+{
+"g": "mixed",
+"id": "mixed001",
+"want": [
+"zoomで会議に参加する"
+],
+"keys": "zoomdekaiginisannkasuru",
+"ctx": null,
+"orig": null
+},
+{
+"g": "mixed",
+"id": "mixed002",
+"want": [
+"googleで検索して"
+],
+"keys": "googledekennsakusite",
+"ctx": null,
+"orig": null
+},
+{
+"g": "mixed",
+"id": "mixed003",
+"want": [
+"excelの表を直す"
+],
+"keys": "excelnohyouwonaosu",
+"ctx": null,
+"orig": null
+},
+{
+"g": "mixed",
+"id": "mixed004",
+"want": [
+"pythonを勉強している"
+],
+"keys": "pythonwobennkyousiteiru",
+"ctx": null,
+"orig": null
+},
+{
+"g": "mixed",
+"id": "mixed005",
+"want": [
+"wifiがつながらない"
+],
+"keys": "wifigatunagaranai",
+"ctx": null,
+"orig": null
+},
+{
+"g": "mixed",
+"id": "mixed006",
+"want": [
+"iphoneを落とした"
+],
+"keys": "iphonewootosita",
+"ctx": null,
+"orig": null
+},
+{
+"g": "mixed",
+"id": "mixed007",
+"want": [
+"instagramに写真を載せる"
+],
+"keys": "instagramnisyasinnwonoseru",
+"ctx": null,
+"orig": null
+},
+{
+"g": "mixed",
+"id": "mixed008",
+"want": [
+"mailの返信が来ない"
+],
+"keys": "mailnohennsinngakonai",
+"ctx": null,
+"orig": null
+},
+{
+"g": "mixed",
+"id": "mixed009",
+"want": [
+"serverが落ちている"
+],
+"keys": "servergaotiteiru",
+"ctx": null,
+"orig": null
+},
+{
+"g": "mixed",
+"id": "mixed010",
+"want": [
+"fileを開けない"
+],
+"keys": "filewohirakenai",
+"ctx": null,
+"orig": null
+},
+{
+"g": "mixed",
+"id": "mixed011",
+"want": [
+"linkを送ります"
+],
+"keys": "linkwookurimasu",
+"ctx": null,
+"orig": null
+},
+{
+"g": "mixed",
+"id": "mixed012",
+"want": [
+"passwordを忘れた"
+],
+"keys": "passwordwowasureta",
+"ctx": null,
+"orig": null
+},
+{
+"g": "mixed",
+"id": "mixed013",
+"want": [
+"spotifyで曲を聴く",
+"spotifyで曲を聞く"
+],
+"keys": "spotifydekyokuwokiku",
+"ctx": null,
+"orig": null
+},
+{
+"g": "mixed",
+"id": "mixed014",
+"want": [
+"twitterを開く"
+],
+"keys": "twitterwohiraku",
+"ctx": null,
+"orig": null
+},
+{
+"g": "mixed",
+"id": "mixed015",
+"want": [
+"tokyoに住んでいる"
+],
+"keys": "tokyonisunndeiru",
+"ctx": null,
+"orig": null
+},
+{
+"g": "mixed",
+"id": "mixed016",
+"want": [
+"cssを書き換える"
+],
+"keys": "csswokakikaeru",
+"ctx": null,
+"orig": null
+},
+{
+"g": "mixed",
+"id": "mixed017",
+"want": [
+"reactで画面を作る"
+],
+"keys": "reactdegamennwotukuru",
+"ctx": null,
+"orig": null
+},
+{
+"g": "mixed",
+"id": "mixed018",
+"want": [
+"testの結果を見る"
+],
+"keys": "testnokekkawomiru",
+"ctx": null,
+"orig": null
+},
+{
+"g": "mixed",
+"id": "mixed019",
+"want": [
+"chromeを再起動する"
+],
+"keys": "chromewosaikidousuru",
+"ctx": null,
+"orig": null
+},
+{
+"g": "mixed",
+"id": "mixed020",
+"want": [
+"discordで話そう"
+],
+"keys": "discorddehanasou",
+"ctx": null,
+"orig": null
+},
+{
+"g": "mixed",
+"id": "mixed021",
+"want": [
+"updateが終わらない"
+],
+"keys": "updategaowaranai",
+"ctx": null,
+"orig": null
+},
+{
+"g": "mixed",
+"id": "mixed022",
+"want": [
+"designを変更した"
+],
+"keys": "designwohennkousita",
+"ctx": null,
+"orig": null
+},
+{
+"g": "mixed",
+"id": "mixed023",
+"want": [
+"amazonで注文した"
+],
+"keys": "amazondetyuumonnsita",
+"ctx": null,
+"orig": null
+},
+{
+"g": "mixed",
+"id": "mixed024",
+"want": [
+"netflixを解約する"
+],
+"keys": "netflixwokaiyakusuru",
+"ctx": null,
+"orig": null
+},
+{
+"g": "mixed",
+"id": "mixed025",
+"want": [
+"windowsの設定を開く"
+],
+"keys": "windowsnosetteiwohiraku",
+"ctx": null,
+"orig": null
+},
+{
+"g": "mixed",
+"id": "mixed026",
+"want": [
+"branchを分ける"
+],
+"keys": "branchwowakeru",
+"ctx": null,
+"orig": null
+},
+{
+"g": "mixed",
+"id": "mixed027",
+"want": [
+"loginできない"
+],
+"keys": "logindekinai",
+"ctx": null,
+"orig": null
+},
+{
+"g": "mixed",
+"id": "mixed028",
+"want": [
+"apiの仕様を読む"
+],
+"keys": "apinosiyouwoyomu",
+"ctx": null,
+"orig": null
+},
+{
+"g": "mixed",
+"id": "mixed029",
+"want": [
+"lineで連絡する"
+],
+"keys": "linederennrakusuru",
+"ctx": null,
+"orig": null
+},
+{
+"g": "mixed",
+"id": "mixed030",
+"want": [
+"scheduleを確認する"
+],
+"keys": "schedulewokakuninnsuru",
+"ctx": null,
+"orig": null
+},
+{
+"g": "ctx",
+"id": "ctx001",
+"want": [
+"奥の歯を抜いた"
+],
+"keys": "okunohawonuita",
+"ctx": "haisyaniitta",
+"orig": null
+},
+{
+"g": "ctx",
+"id": "ctx002",
+"want": [
+"葉を拾って帰る"
+],
+"keys": "hawohirottekaeru",
+"ctx": "yamagaakakunatta",
+"orig": null
+},
+{
+"g": "ctx",
+"id": "ctx003",
+"want": [
+"麦茶を冷やす"
+],
+"keys": "mugityawohiyasu",
+"ctx": "nodogakawaita",
+"orig": null
+},
+{
+"g": "ctx",
+"id": "ctx004",
+"want": [
+"指が動かない"
+],
+"keys": "yubigaugokanai",
+"ctx": "pianowonaratteiru",
+"orig": null
+},
+{
+"g": "ctx",
+"id": "ctx005",
+"want": [
+"投票に行く"
+],
+"keys": "touhyouniiku",
+"ctx": "sennkyogatikai",
+"orig": null
+},
+{
+"g": "ctx",
+"id": "ctx006",
+"want": [
+"暴風に注意"
+],
+"keys": "bouhuunityuui",
+"ctx": "taihuugakiteiru",
+"orig": null
+},
+{
+"g": "ctx",
+"id": "ctx007",
+"want": [
+"投手が代わった",
+"投手が替わった",
+"投手が変わった"
+],
+"keys": "tousyugakawatta",
+"ctx": "yakyuunosiaiwomita",
+"orig": null
+},
+{
+"g": "ctx",
+"id": "ctx008",
+"want": [
+"被告の証言"
+],
+"keys": "hikokunosyougenn",
+"ctx": "saibanngahazimaru",
+"orig": null
+},
+{
+"g": "ctx",
+"id": "ctx009",
+"want": [
+"起動が速い"
+],
+"keys": "kidougahayai",
+"ctx": "pasokonnwokatta",
+"orig": null
+},
+{
+"g": "ctx",
+"id": "ctx010",
+"want": [
+"時間が早い"
+],
+"keys": "zikanngahayai",
+"ctx": "asanodennsyaninoru",
+"orig": null
+},
+{
+"g": "ctx",
+"id": "ctx011",
+"want": [
+"傷が治る"
+],
+"keys": "kizuganaoru",
+"ctx": "kegawosita",
+"orig": null
+},
+{
+"g": "ctx",
+"id": "ctx012",
+"want": [
+"鎖を直す",
+"くさりを直す"
+],
+"keys": "kusariwonaosu",
+"ctx": "zitennsyagakowareta",
+"orig": null
+},
+{
+"g": "ctx",
+"id": "ctx013",
+"want": [
+"駅で会う"
+],
+"keys": "ekideau",
+"ctx": "tomodatitomatiawasewosita",
+"orig": null
+},
+{
+"g": "ctx",
+"id": "ctx014",
+"want": [
+"合計が合わない"
+],
+"keys": "goukeigaawanai",
+"ctx": "keisannwotasikameru",
+"orig": null
+},
+{
+"g": "ctx",
+"id": "ctx015",
+"want": [
+"急いで出る"
+],
+"keys": "isoidederu",
+"ctx": "dennwaganatteiru",
+"orig": null
+},
+{
+"g": "ctx",
+"id": "ctx016",
+"want": [
+"お湯が熱い"
+],
+"keys": "oyugaatui",
+"ctx": "ohuronihairu",
+"orig": null
+},
+{
+"g": "ctx",
+"id": "ctx017",
+"want": [
+"単語を引く"
+],
+"keys": "tanngowohiku",
+"ctx": "zisyowohiraku",
+"orig": null
+},
+{
+"g": "ctx",
+"id": "ctx018",
+"want": [
+"曲を弾く"
+],
+"keys": "kyokuwohiku",
+"ctx": "gita-wokatta",
+"orig": null
+},
+{
+"g": "ctx",
+"id": "ctx019",
+"want": [
+"車に気をつける"
+],
+"keys": "kurumanikiwotukeru",
+"ctx": "dourowowataru",
+"orig": null
+},
+{
+"g": "ctx",
+"id": "ctx020",
+"want": [
+"木に登る"
+],
+"keys": "kininoboru",
+"ctx": "moriwoaruita",
+"orig": null
+},
+{
+"g": "ctx",
+"id": "ctx021",
+"want": [
+"柱を立てる"
+],
+"keys": "hasirawotateru",
+"ctx": "iewotateru",
+"orig": null
+},
+{
+"g": "ctx",
+"id": "ctx022",
+"want": [
+"関数を習う"
+],
+"keys": "kannsuuwonarau",
+"ctx": "suugakunozyugyouwouketa",
+"orig": null
+},
+{
+"g": "ctx",
+"id": "ctx023",
+"want": [
+"水溶液は酸性だ"
+],
+"keys": "suiyouekihasannseida",
+"ctx": "rikanozikkennwosita",
+"orig": null
+},
+{
+"g": "ctx",
+"id": "ctx024",
+"want": [
+"全員が賛成した"
+],
+"keys": "zenninngasannseisita",
+"ctx": "kaigideikennwokiita",
+"orig": null
+},
+{
+"g": "ctx",
+"id": "ctx025",
+"want": [
+"政党が分かれる"
+],
+"keys": "seitougawakareru",
+"ctx": "seizinohanasiwosita",
+"orig": null
+},
+{
+"g": "ctx",
+"id": "ctx026",
+"want": [
+"合唱を練習する"
+],
+"keys": "gassyouworennsyuusuru",
+"ctx": "onngakunozyugyougaaru",
+"orig": null
+},
+{
+"g": "ctx",
+"id": "ctx027",
+"want": [
+"監督が有名だ"
+],
+"keys": "kanntokugayuumeida",
+"ctx": "eigawomita",
+"orig": null
+},
+{
+"g": "ctx",
+"id": "ctx028",
+"want": [
+"絵画を鑑賞する"
+],
+"keys": "kaigawokannsyousuru",
+"ctx": "bizyutukannniitta",
+"orig": null
+},
+{
+"g": "ctx",
+"id": "ctx029",
+"want": [
+"干渉しないで"
+],
+"keys": "kannsyousinaide",
+"ctx": "taninnnomonndaida",
+"orig": null
+},
+{
+"g": "ctx",
+"id": "ctx030",
+"want": [
+"明るく撮れた"
+],
+"keys": "akarukutoreta",
+"ctx": "syasinnwogennzousita",
+"orig": null
+},
+{
+"g": "slip-near",
+"id": "slip-near001",
+"want": [
+"電池が切れて時計が止まった"
+],
+"keys": "denntjgakiretetokeigatomatta",
+"ctx": null,
+"orig": "denntigakiretetokeigatomatta"
+},
+{
+"g": "slip-swap",
+"id": "slip-swap001",
+"want": [
+"どっちでもいいよ"
+],
+"keys": "dottiedmoiiyo",
+"ctx": null,
+"orig": "dottidemoiiyo"
+},
+{
+"g": "slip-missing",
+"id": "slip-missing001",
+"want": [
+"それ昨日も言ってたよ"
+],
+"keys": "sorekinoumoitetayo",
+"ctx": null,
+"orig": "sorekinoumoittetayo"
+},
+{
+"g": "slip-extra",
+"id": "slip-extra001",
+"want": [
+"毎朝五時に目が覚める",
+"毎朝五時に目がさめる",
+"毎朝五時に目が醒める"
+],
+"keys": "mmaiasagozinimegasameru",
+"ctx": null,
+"orig": "maiasagozinimegasameru"
+},
+{
+"g": "slip-near",
+"id": "slip-near002",
+"want": [
+"古い写真を整理している"
+],
+"keys": "huruisyasinnwlseirisiteiru",
+"ctx": null,
+"orig": "huruisyasinnwoseirisiteiru"
+},
+{
+"g": "slip-swap",
+"id": "slip-swap002",
+"want": [
+"来客用のお茶を用意する"
+],
+"keys": "raikyakuyounootyaowyouisuru",
+"ctx": null,
+"orig": "raikyakuyounootyawoyouisuru"
+},
+{
+"g": "slip-missing",
+"id": "slip-missing002",
+"want": [
+"お金貸してくれない"
+],
+"keys": "okaneasitekurenai",
+"ctx": null,
+"orig": "okanekasitekurenai"
+},
+{
+"g": "slip-extra",
+"id": "slip-extra002",
+"want": [
+"階段で転んで膝を擦りむいた"
+],
+"keys": "kaidaqnndekoronndehizawosurimuita",
+"ctx": null,
+"orig": "kaidanndekoronndehizawosurimuita"
+},
+{
+"g": "slip-near",
+"id": "slip-near003",
+"want": [
+"予算を超えそうなので相談したい"
+],
+"keys": "yosannwokoesounanodesoudanmsitai",
+"ctx": null,
+"orig": "yosannwokoesounanodesoudannsitai"
+},
+{
+"g": "slip-swap",
+"id": "slip-swap003",
+"want": [
+"久々に笑った"
+],
+"keys": "hisabisnaiwaratta",
+"ctx": null,
+"orig": "hisabisaniwaratta"
+},
+{
+"g": "slip-missing",
+"id": "slip-missing003",
+"want": [
+"試合は引き分けに終わった"
+],
+"keys": "iaihahikiwakeniowatta",
+"ctx": null,
+"orig": "siaihahikiwakeniowatta"
+},
+{
+"g": "slip-extra",
+"id": "slip-extra003",
+"want": [
+"先週の議事録を共有します"
+],
+"keys": "sennsyuunogizirokuwokyouyuusiumasu",
+"ctx": null,
+"orig": "sennsyuunogizirokuwokyouyuusimasu"
+},
+{
+"g": "slip-near",
+"id": "slip-near004",
+"want": [
+"充電切れそう"
+],
+"keys": "zyuudennkjresou",
+"ctx": null,
+"orig": "zyuudennkiresou"
+},
+{
+"g": "slip-swap",
+"id": "slip-swap004",
+"want": [
+"在庫が残りわずかです"
+],
+"keys": "zaikoganookriwazukadesu",
+"ctx": null,
+"orig": "zaikoganokoriwazukadesu"
+},
+{
+"g": "slip-missing",
+"id": "slip-missing004",
+"want": [
+"川沿いを散歩するのが好きだ"
+],
+"keys": "kawaziwosannposurunogasukida",
+"ctx": null,
+"orig": "kawazoiwosannposurunogasukida"
+},
+{
+"g": "slip-extra",
+"id": "slip-extra004",
+"want": [
+"会費は口座振替で払う",
+"会費は口座振り替えで払う"
+],
+"keys": "kaihihakouzahurikaaedeharau",
+"ctx": null,
+"orig": "kaihihakouzahurikaedeharau"
+},
+{
+"g": "slip-near",
+"id": "slip-near005",
+"want": [
+"まじで眠いんだけど"
+],
+"keys": "nazidenemuinndakedo",
+"ctx": null,
+"orig": "mazidenemuinndakedo"
+},
+{
+"g": "slip-swap",
+"id": "slip-swap005",
+"want": [
+"鍵を閉めたか不安になる",
+"カギを閉めたか不安になる",
+"鍵をしめたか不安になる"
+],
+"keys": "kgaiwosimetakahuannninaru",
+"ctx": null,
+"orig": "kagiwosimetakahuannninaru"
+},
+{
+"g": "slip-missing",
+"id": "slip-missing005",
+"want": [
+"卵を三つ割って混ぜる"
+],
+"keys": "tamagowomittuwttemazeru",
+"ctx": null,
+"orig": "tamagowomittuwattemazeru"
+},
+{
+"g": "slip-extra",
+"id": "slip-extra005",
+"want": [
+"友人の引っ越しを手伝った"
+],
+"keys": "yuuzinnnohiikkosiwotetudatta",
+"ctx": null,
+"orig": "yuuzinnnohikkosiwotetudatta"
+},
+{
+"g": "slip-near",
+"id": "slip-near006",
+"want": [
+"面接の日程を調整する"
+],
+"keys": "mennxetunonitteiwotyouseisuru",
+"ctx": null,
+"orig": "mennsetunonitteiwotyouseisuru"
+},
+{
+"g": "slip-swap",
+"id": "slip-swap006",
+"want": [
+"子供の頃よくこの公園で遊んだ"
+],
+"keys": "kodomonokoroyokuknookouenndeasonnda",
+"ctx": null,
+"orig": "kodomonokoroyokukonokouenndeasonnda"
+},
+{
+"g": "slip-missing",
+"id": "slip-missing006",
+"want": [
+"工事のため通行止めです"
+],
+"keys": "kouzinotametuukoudomedes",
+"ctx": null,
+"orig": "kouzinotametuukoudomedesu"
+},
+{
+"g": "slip-extra",
+"id": "slip-extra006",
+"want": [
+"冬の星座を観察した"
+],
+"keys": "huygunoseizawokannsatusita",
+"ctx": null,
+"orig": "huyunoseizawokannsatusita"
+},
+{
+"g": "slip-near",
+"id": "slip-near007",
+"want": [
+"なんか変な音しない"
+],
+"keys": "hannkahennnaotosinai",
+"ctx": null,
+"orig": "nannkahennnaotosinai"
+},
+{
+"g": "slip-swap",
+"id": "slip-swap007",
+"want": [
+"誕生日いつだっけ"
+],
+"keys": "atnnzyoubiitudakke",
+"ctx": null,
+"orig": "tannzyoubiitudakke"
+},
+{
+"g": "slip-missing",
+"id": "slip-missing007",
+"want": [
+"何食べたい"
+],
+"keys": "nanitabeta",
+"ctx": null,
+"orig": "nanitabetai",
+"skip": true
+},
+{
+"g": "slip-extra",
+"id": "slip-extra007",
+"want": [
+"書類に印鑑を押す"
+],
+"keys": "syoruiniiinnkannwoosu",
+"ctx": null,
+"orig": "syoruiniinnkannwoosu"
+},
+{
+"g": "slip-near",
+"id": "slip-near008",
+"want": [
+"別に怒ってないし"
+],
+"keys": "bdtuniokottenaisi",
+"ctx": null,
+"orig": "betuniokottenaisi"
+},
+{
+"g": "slip-swap",
+"id": "slip-swap008",
+"want": [
+"荷造りがまだ終わっていない"
+],
+"keys": "nidukurigamaadowatteinai",
+"ctx": null,
+"orig": "nidukurigamadaowatteinai"
+},
+{
+"g": "slip-missing",
+"id": "slip-missing008",
+"want": [
+"今どのへん"
+],
+"keys": "imadoohenn",
+"ctx": null,
+"orig": "imadonohenn"
+},
+{
+"g": "slip-extra",
+"id": "slip-extra008",
+"want": [
+"絶対そっちの方がいい"
+],
+"keys": "zedttaisottinohougaii",
+"ctx": null,
+"orig": "zettaisottinohougaii"
+},
+{
+"g": "slip-near",
+"id": "slip-near009",
+"want": [
+"彼の話は長くて退屈だ"
+],
+"keys": "karenohanasihanagakutwtaikutuda",
+"ctx": null,
+"orig": "karenohanasihanagakutetaikutuda"
+},
+{
+"g": "slip-swap",
+"id": "slip-swap009",
+"want": [
+"先方に確認してから連絡します"
+],
+"keys": "sennpounikakuninnsitekaarrennrakusimasu",
+"ctx": null,
+"orig": "sennpounikakuninnsitekararennrakusimasu"
+},
+{
+"g": "slip-missing",
+"id": "slip-missing009",
+"want": [
+"次の駅で乗り換えます"
+],
+"keys": "tuginoekidenrikaemasu",
+"ctx": null,
+"orig": "tuginoekidenorikaemasu"
+},
+{
+"g": "slip-extra",
+"id": "slip-extra009",
+"want": [
+"寝坊して一限飛んだ"
+],
+"keys": "nebousiteitigenntonhnda",
+"ctx": null,
+"orig": "nebousiteitigenntonnda"
+},
+{
+"g": "slip-near",
+"id": "slip-near010",
+"want": [
+"この道をまっすぐ進んでください"
+],
+"keys": "konomitieomassugususunndekudasai",
+"ctx": null,
+"orig": "konomitiwomassugususunndekudasai"
+},
+{
+"g": "slip-swap",
+"id": "slip-swap010",
+"want": [
+"募集要項をよく読んでください"
+],
+"keys": "bosyuuyoukouwoyokuyonnedkudasai",
+"ctx": null,
+"orig": "bosyuuyoukouwoyokuyonndekudasai"
+},
+{
+"g": "slip-missing",
+"id": "slip-missing010",
+"want": [
+"窓口の営業時間を調べる"
+],
+"keys": "madogutinoegyouzikannwosiraberu",
+"ctx": null,
+"orig": "madogutinoeigyouzikannwosiraberu"
+},
+{
+"g": "slip-extra",
+"id": "slip-extra010",
+"want": [
+"それは言い過ぎじゃない"
+],
+"keys": "sorehaqiisugizyanai",
+"ctx": null,
+"orig": "sorehaiisugizyanai"
+},
+{
+"g": "slip-near",
+"id": "slip-near011",
+"want": [
+"夕方から風が強くなった"
+],
+"keys": "yuugatakarwkazegatuyokunatta",
+"ctx": null,
+"orig": "yuugatakarakazegatuyokunatta"
+},
+{
+"g": "slip-swap",
+"id": "slip-swap011",
+"want": [
+"これ誰の忘れ物"
+],
+"keys": "koredarenowasuermono",
+"ctx": null,
+"orig": "koredarenowasuremono"
+},
+{
+"g": "slip-missing",
+"id": "slip-missing011",
+"want": [
+"全然気にしてないよ",
+"ぜんぜん気にしてないよ"
+],
+"keys": "zennzennkiniitenaiyo",
+"ctx": null,
+"orig": "zennzennkinisitenaiyo"
+},
+{
+"g": "slip-extra",
+"id": "slip-extra011",
+"want": [
+"髪切った"
+],
+"keys": "kamjikitta",
+"ctx": null,
+"orig": "kamikitta"
+},
+{
+"g": "slip-near",
+"id": "slip-near012",
+"want": [
+"魚を焼いたら煙がすごかった"
+],
+"keys": "sakanawoyajtarakemurigasugokatta",
+"ctx": null,
+"orig": "sakanawoyaitarakemurigasugokatta"
+},
+{
+"g": "slip-swap",
+"id": "slip-swap012",
+"want": [
+"庭に小さな花が咲いた"
+],
+"keys": "niwanitiisanahanagasaiat",
+"ctx": null,
+"orig": "niwanitiisanahanagasaita"
+},
+{
+"g": "slip-missing",
+"id": "slip-missing012",
+"want": [
+"図面の寸法が合っていない"
+],
+"keys": "zumennosunnpougaatteinai",
+"ctx": null,
+"orig": "zumennnosunnpougaatteinai"
+},
+{
+"g": "slip-extra",
+"id": "slip-extra012",
+"want": [
+"市役所で住民票を取ってきた"
+],
+"keys": "siyakuseyodezyuuminnhyouwotottekita",
+"ctx": null,
+"orig": "siyakusyodezyuuminnhyouwotottekita"
+},
+{
+"g": "slip-near",
+"id": "slip-near013",
+"want": [
+"壁にポスターを貼った",
+"壁にポスターを張った"
+],
+"keys": "kabeniposuta-eohatta",
+"ctx": null,
+"orig": "kabeniposuta-wohatta"
+},
+{
+"g": "slip-swap",
+"id": "slip-swap013",
+"want": [
+"家着いたら連絡して"
+],
+"keys": "ietuitararennrkausite",
+"ctx": null,
+"orig": "ietuitararennrakusite"
+},
+{
+"g": "slip-missing",
+"id": "slip-missing013",
+"want": [
+"明日暇"
+],
+"keys": "asiahima",
+"ctx": null,
+"orig": "asitahima"
+},
+{
+"g": "slip-extra",
+"id": "slip-extra013",
+"want": [
+"弟は背が高い"
+],
+"keys": "otouutohasegatakai",
+"ctx": null,
+"orig": "otoutohasegatakai"
+},
+{
+"g": "slip-near",
+"id": "slip-near014",
+"want": [
+"やっと課題出した"
+],
+"keys": "yartokadaidasita",
+"ctx": null,
+"orig": "yattokadaidasita"
+},
+{
+"g": "slip-swap",
+"id": "slip-swap014",
+"want": [
+"雨の日は洗濯物が乾かない"
+],
+"keys": "amenohihasenntakuomnogakawakanai",
+"ctx": null,
+"orig": "amenohihasenntakumonogakawakanai"
+},
+{
+"g": "slip-missing",
+"id": "slip-missing014",
+"want": [
+"駐車場の入り口が見つからない"
+],
+"keys": "tyuusyazyounoiigutigamitukaranai",
+"ctx": null,
+"orig": "tyuusyazyounoirigutigamitukaranai"
+},
+{
+"g": "slip-extra",
+"id": "slip-extra014",
+"want": [
+"傘を電車に置き忘れた",
+"傘を電車に置きわすれた"
+],
+"keys": "kasawodesnnsyaniokiwasureta",
+"ctx": null,
+"orig": "kasawodennsyaniokiwasureta"
+},
+{
+"g": "slip-near",
+"id": "slip-near015",
+"want": [
+"水道の水が冷たい"
+],
+"keys": "suidounomizugatumeyai",
+"ctx": null,
+"orig": "suidounomizugatumetai"
+},
+{
+"g": "slip-swap",
+"id": "slip-swap015",
+"want": [
+"展示会の準備を手伝う"
+],
+"keys": "tennzikainozyunnbiowtetudau",
+"ctx": null,
+"orig": "tennzikainozyunnbiwotetudau"
+},
+{
+"g": "slip-missing",
+"id": "slip-missing015",
+"want": [
+"後で送っとくね"
+],
+"keys": "atodeokuttoune",
+"ctx": null,
+"orig": "atodeokuttokune"
+},
+{
+"g": "slip-extra",
+"id": "slip-extra015",
+"want": [
+"参加費は当日集めます"
+],
+"keys": "sannkahihatouzituatumnemasu",
+"ctx": null,
+"orig": "sannkahihatouzituatumemasu"
+},
+{
+"g": "slip-near",
+"id": "slip-near016",
+"want": [
+"この薬は食後に飲みます"
+],
+"keys": "konokusurihqsyokugoninomimasu",
+"ctx": null,
+"orig": "konokusurihasyokugoninomimasu"
+},
+{
+"g": "slip-swap",
+"id": "slip-swap016",
+"want": [
+"布団を干したらふかふかになった"
+],
+"keys": "hutonnwoohsitarahukahukaninatta",
+"ctx": null,
+"orig": "hutonnwohositarahukahukaninatta"
+},
+{
+"g": "slip-missing",
+"id": "slip-missing016",
+"want": [
+"眼鏡をかけないと字が読めない"
+],
+"keys": "meganewokkenaitozigayomenai",
+"ctx": null,
+"orig": "meganewokakenaitozigayomenai"
+},
+{
+"g": "slip-extra",
+"id": "slip-extra016",
+"want": [
+"こっちは雪降ってる"
+],
+"keys": "koottihayukihutteru",
+"ctx": null,
+"orig": "kottihayukihutteru"
+},
+{
+"g": "slip-near",
+"id": "slip-near017",
+"want": [
+"洗濯物を取り込んでおいて"
+],
+"keys": "senntakumonowororikonndeoite",
+"ctx": null,
+"orig": "senntakumonowotorikonndeoite"
+},
+{
+"g": "slip-swap",
+"id": "slip-swap017",
+"want": [
+"行けたら行く"
+],
+"keys": "kietaraiku",
+"ctx": null,
+"orig": "iketaraiku",
+"skip": true
+},
+{
+"g": "slip-missing",
+"id": "slip-missing017",
+"want": [
+"鍋に水を入れて火にかける"
+],
+"keys": "nabenimizuwoiretehiikakeru",
+"ctx": null,
+"orig": "nabenimizuwoiretehinikakeru"
+},
+{
+"g": "slip-extra",
+"id": "slip-extra017",
+"want": [
+"消しゴムを貸してくれませんか"
+],
+"keys": "kesigomuwokkasitekuremasennka",
+"ctx": null,
+"orig": "kesigomuwokasitekuremasennka"
+},
+{
+"g": "slip-near",
+"id": "slip-near018",
+"want": [
+"髪を短く切ってもらった"
+],
+"keys": "kzmiwomizikakukittemoratta",
+"ctx": null,
+"orig": "kamiwomizikakukittemoratta"
+},
+{
+"g": "slip-swap",
+"id": "slip-swap018",
+"want": [
+"店員さんがとても親切だった"
+],
+"keys": "tenninnsanngaottemosinnsetudatta",
+"ctx": null,
+"orig": "tenninnsanngatotemosinnsetudatta"
+},
+{
+"g": "slip-missing",
+"id": "slip-missing018",
+"want": [
+"さっき駅で会ったよね"
+],
+"keys": "sakkiekideattaone",
+"ctx": null,
+"orig": "sakkiekideattayone"
+},
+{
+"g": "slip-extra",
+"id": "slip-extra018",
+"want": [
+"もうすぐ着く"
+],
+"keys": "mousugutukui",
+"ctx": null,
+"orig": "mousugutuku"
+},
+{
+"g": "slip-near",
+"id": "slip-near019",
+"want": [
+"契約の内容を見直す必要がある"
+],
+"keys": "keiyakunonaiyouwominaosuhiruyougaaru",
+"ctx": null,
+"orig": "keiyakunonaiyouwominaosuhituyougaaru"
+},
+{
+"g": "slip-swap",
+"id": "slip-swap019",
+"want": [
+"保証書はどこにしまいましたか"
+],
+"keys": "hosyousyohdaokonisimaimasitaka",
+"ctx": null,
+"orig": "hosyousyohadokonisimaimasitaka"
+},
+{
+"g": "slip-missing",
+"id": "slip-missing019",
+"want": [
+"そろそろ帰るわ"
+],
+"keys": "soroorokaeruwa",
+"ctx": null,
+"orig": "sorosorokaeruwa"
+},
+{
+"g": "slip-extra",
+"id": "slip-extra019",
+"want": [
+"今日寒すぎでしょ"
+],
+"keys": "kyousamusugvidesyo",
+"ctx": null,
+"orig": "kyousamusugidesyo"
+},
+{
+"g": "slip-near",
+"id": "slip-near020",
+"want": [
+"あれ何だったっけ"
+],
+"keys": "arenanndattajke",
+"ctx": null,
+"orig": "arenanndattakke"
+},
+{
+"g": "slip-swap",
+"id": "slip-swap020",
+"want": [
+"めっちゃ腹減った"
+],
+"keys": "mettyaharhaetta",
+"ctx": null,
+"orig": "mettyaharahetta"
+},
+{
+"g": "slip-missing",
+"id": "slip-missing020",
+"want": [
+"申請の締め切りは金曜日です"
+],
+"keys": "sinnseinsimekirihakinnyoubidesu",
+"ctx": null,
+"orig": "sinnseinosimekirihakinnyoubidesu"
+},
+{
+"g": "slip-extra",
+"id": "slip-extra020",
+"want": [
+"俺も同じこと思った"
+],
+"keys": "oremoonazsikotoomotta",
+"ctx": null,
+"orig": "oremoonazikotoomotta"
+},
+{
+"g": "slip-near",
+"id": "slip-near021",
+"want": [
+"その服どこで買ったの"
+],
+"keys": "sonohukudikodekattano",
+"ctx": null,
+"orig": "sonohukudokodekattano"
+},
+{
+"g": "slip-swap",
+"id": "slip-swap021",
+"want": [
+"空港まで迎えに来てくれた"
+],
+"keys": "kuukomuademukaenikitekureta",
+"ctx": null,
+"orig": "kuukoumademukaenikitekureta"
+},
+{
+"g": "slip-missing",
+"id": "slip-missing021",
+"want": [
+"隣の席が空いています"
+],
+"keys": "tonrinosekigaaiteimasu",
+"ctx": null,
+"orig": "tonarinosekigaaiteimasu"
+},
+{
+"g": "slip-extra",
+"id": "slip-extra021",
+"want": [
+"自動販売機の場所を教える"
+],
+"keys": "zaidouhannbaikinobasyowoosieru",
+"ctx": null,
+"orig": "zidouhannbaikinobasyowoosieru"
+},
+{
+"g": "slip-near",
+"id": "slip-near022",
+"want": [
+"来月から家賃が上がるらしい"
+],
+"keys": "raigetularayatinngaagarurasii",
+"ctx": null,
+"orig": "raigetukarayatinngaagarurasii"
+},
+{
+"g": "slip-swap",
+"id": "slip-swap022",
+"want": [
+"先に座ってて"
+],
+"keys": "sakiniuswattete",
+"ctx": null,
+"orig": "sakinisuwattete"
+},
+{
+"g": "slip-missing",
+"id": "slip-missing022",
+"want": [
+"昼休みに郵便局へ行く"
+],
+"keys": "hiuyasuminiyuubinnkyokuheiku",
+"ctx": null,
+"orig": "hiruyasuminiyuubinnkyokuheiku"
+},
+{
+"g": "slip-extra",
+"id": "slip-extra022",
+"want": [
+"あの店潰れたらしいよ"
+],
+"keys": "anoomisetuburetarasiiyo",
+"ctx": null,
+"orig": "anomisetuburetarasiiyo"
+},
+{
+"g": "slip-near",
+"id": "slip-near023",
+"want": [
+"なるほどそういうことか"
+],
+"keys": "naruhodosouiukotoja",
+"ctx": null,
+"orig": "naruhodosouiukotoka"
+},
+{
+"g": "slip-swap",
+"id": "slip-swap023",
+"want": [
+"会場までの地図を印刷する"
+],
+"keys": "kaizyoumadenotizuwoinsnatusuru",
+"ctx": null,
+"orig": "kaizyoumadenotizuwoinnsatusuru"
+},
+{
+"g": "slip-missing",
+"id": "slip-missing023",
+"want": [
+"請求書の宛名を直してもらえますか"
+],
+"keys": "seikyuusyonoatenawonaositemraemasuka",
+"ctx": null,
+"orig": "seikyuusyonoatenawonaositemoraemasuka"
+},
+{
+"g": "slip-extra",
+"id": "slip-extra023",
+"want": [
+"新幹線の指定席を予約しました"
+],
+"keys": "sinnkannsennnositeiseekiwoyoyakusimasita",
+"ctx": null,
+"orig": "sinnkannsennnositeisekiwoyoyakusimasita"
+},
+{
+"g": "slip-near",
+"id": "slip-near024",
+"want": [
+"彼女は去年結婚したそうです"
+],
+"keys": "kanozyohakuonennkekkonnsitasoudesu",
+"ctx": null,
+"orig": "kanozyohakyonennkekkonnsitasoudesu"
+},
+{
+"g": "slip-swap",
+"id": "slip-swap024",
+"want": [
+"ずっとゲームしてた"
+],
+"keys": "zuttoge-musiteat",
+"ctx": null,
+"orig": "zuttoge-musiteta"
+},
+{
+"g": "slip-missing",
+"id": "slip-missing024",
+"want": [
+"もう無理かも"
+],
+"keys": "mouurikamo",
+"ctx": null,
+"orig": "moumurikamo"
+},
+{
+"g": "slip-extra",
+"id": "slip-extra024",
+"want": [
+"祖父の家は海の近くにある"
+],
+"keys": "sohunoiehauminotiklakuniaru",
+"ctx": null,
+"orig": "sohunoiehauminotikakuniaru"
+},
+{
+"g": "slip-near",
+"id": "slip-near025",
+"want": [
+"悪いけど先に行ってて"
+],
+"keys": "waruikedosaoiniittete",
+"ctx": null,
+"orig": "waruikedosakiniittete"
+},
+{
+"g": "slip-swap",
+"id": "slip-swap025",
+"want": [
+"ごめん寝てた"
+],
+"keys": "gmoennneteta",
+"ctx": null,
+"orig": "gomennneteta"
+},
+{
+"g": "slip-missing",
+"id": "slip-missing025",
+"want": [
+"やばい遅刻する"
+],
+"keys": "yabatikokusuru",
+"ctx": null,
+"orig": "yabaitikokusuru"
+},
+{
+"g": "slip-extra",
+"id": "slip-extra025",
+"want": [
+"とりあえず飯行こう"
+],
+"keys": "toriaezuumesiikou",
+"ctx": null,
+"orig": "toriaezumesiikou"
+},
+{
+"g": "slip-swap",
+"id": "slip-swap026",
+"want": [
+"電池が切れて時計が止まった"
+],
+"keys": "denntigakiretetokeiagtomatta",
+"ctx": null,
+"orig": "denntigakiretetokeigatomatta"
+},
+{
+"g": "slip-missing",
+"id": "slip-missing026",
+"want": [
+"どっちでもいいよ"
+],
+"keys": "dttidemoiiyo",
+"ctx": null,
+"orig": "dottidemoiiyo"
+},
+{
+"g": "slip-extra",
+"id": "slip-extra026",
+"want": [
+"それ昨日も言ってたよ"
+],
+"keys": "sorekkinoumoittetayo",
+"ctx": null,
+"orig": "sorekinoumoittetayo"
+},
+{
+"g": "slip-near",
+"id": "slip-near026",
+"want": [
+"毎朝五時に目が覚める",
+"毎朝五時に目がさめる",
+"毎朝五時に目が醒める"
+],
+"keys": "maiasagpzinimegasameru",
+"ctx": null,
+"orig": "maiasagozinimegasameru"
+},
+{
+"g": "slip-swap",
+"id": "slip-swap027",
+"want": [
+"古い写真を整理している"
+],
+"keys": "huruisysainnwoseirisiteiru",
+"ctx": null,
+"orig": "huruisyasinnwoseirisiteiru"
+},
+{
+"g": "slip-missing",
+"id": "slip-missing027",
+"want": [
+"来客用のお茶を用意する"
+],
+"keys": "raikyakuyunootyawoyouisuru",
+"ctx": null,
+"orig": "raikyakuyounootyawoyouisuru"
+},
+{
+"g": "slip-extra",
+"id": "slip-extra027",
+"want": [
+"お金貸してくれない"
+],
+"keys": "okkanekasitekurenai",
+"ctx": null,
+"orig": "okanekasitekurenai"
+},
+{
+"g": "slip-near",
+"id": "slip-near027",
+"want": [
+"階段で転んで膝を擦りむいた"
+],
+"keys": "kaidanndekoronndehizqwosurimuita",
+"ctx": null,
+"orig": "kaidanndekoronndehizawosurimuita"
+},
+{
+"g": "slip-swap",
+"id": "slip-swap028",
+"want": [
+"予算を超えそうなので相談したい"
+],
+"keys": "yosannwokoesounanodesoduannsitai",
+"ctx": null,
+"orig": "yosannwokoesounanodesoudannsitai"
+},
+{
+"g": "slip-missing",
+"id": "slip-missing028",
+"want": [
+"久々に笑った"
+],
+"keys": "hisaisaniwaratta",
+"ctx": null,
+"orig": "hisabisaniwaratta"
+},
+{
+"g": "slip-extra",
+"id": "slip-extra028",
+"want": [
+"試合は引き分けに終わった"
+],
+"keys": "siaihawhikiwakeniowatta",
+"ctx": null,
+"orig": "siaihahikiwakeniowatta"
+},
+{
+"g": "slip-near",
+"id": "slip-near028",
+"want": [
+"先週の議事録を共有します"
+],
+"keys": "sennsyhunogizirokuwokyouyuusimasu",
+"ctx": null,
+"orig": "sennsyuunogizirokuwokyouyuusimasu"
+},
+{
+"g": "slip-swap",
+"id": "slip-swap029",
+"want": [
+"充電切れそう"
+],
+"keys": "zyuudnenkiresou",
+"ctx": null,
+"orig": "zyuudennkiresou"
+},
+{
+"g": "slip-missing",
+"id": "slip-missing029",
+"want": [
+"在庫が残りわずかです"
+],
+"keys": "zakoganokoriwazukadesu",
+"ctx": null,
+"orig": "zaikoganokoriwazukadesu"
+},
+{
+"g": "slip-extra",
+"id": "slip-extra029",
+"want": [
+"川沿いを散歩するのが好きだ",
+"川沿いをお散歩するのが好きだ"
+],
+"keys": "kawazoiwoosannposurunogasukida",
+"ctx": null,
+"orig": "kawazoiwosannposurunogasukida"
+},
+{
+"g": "slip-near",
+"id": "slip-near029",
+"want": [
+"会費は口座振替で払う",
+"会費は口座振り替えで払う"
+],
+"keys": "kwihihakouzahurikaedeharau",
+"ctx": null,
+"orig": "kaihihakouzahurikaedeharau"
+},
+{
+"g": "slip-swap",
+"id": "slip-swap030",
+"want": [
+"まじで眠いんだけど"
+],
+"keys": "mazidenemuinndakeod",
+"ctx": null,
+"orig": "mazidenemuinndakedo"
+},
+{
+"g": "slip-missing",
+"id": "slip-missing030",
+"want": [
+"鍵を閉めたか不安になる",
+"カギを閉めたか不安になる",
+"鍵をしめたか不安になる"
+],
+"keys": "kagiwosimetakhuannninaru",
+"ctx": null,
+"orig": "kagiwosimetakahuannninaru"
+},
+{
+"g": "slip-extra",
+"id": "slip-extra030",
+"want": [
+"卵を三つ割って混ぜる"
+],
+"keys": "tamagowomiuttuwattemazeru",
+"ctx": null,
+"orig": "tamagowomittuwattemazeru"
+},
+{
+"g": "slip-near",
+"id": "slip-near030",
+"want": [
+"友人の引っ越しを手伝った"
+],
+"keys": "yuuzinnnohikkosiwotetudstta",
+"ctx": null,
+"orig": "yuuzinnnohikkosiwotetudatta"
+}
+]

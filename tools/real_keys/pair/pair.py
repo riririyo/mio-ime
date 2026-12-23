@@ -1,0 +1,283 @@
+"""pair.py WORKDIR MODE GROUPS: types cases.json (written for this test) and the public
+AJIMEE-Bench (azooKey, CC BY-SA 3.0, fetched when it runs) into Notepad with w/x.msi.
+MODE enter|enter2|space1|space2|fast|ms"""
+import ctypes, glob, json, os, pathlib, random, re, statistics, subprocess, sys, time
+from ctypes import wintypes
+for _d in (1, 0): sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[_d]))
+from winput import *  # noqa
+from winput import _send
+from keys import romaji
+from norm import norm
+HERE = pathlib.Path(__file__).resolve().parent
+W = pathlib.Path(sys.argv[1]).resolve(); SIDE, MODE = 'a', sys.argv[2]
+LOW = pathlib.Path(os.environ['USERPROFILE']) / 'AppData/LocalLow'
+MS_TIP = '0411:{03B5835F-F03C-411B-9CE2-AA23E1171E36}{A76C93D9-5523-4E90-AAFA-4DB112F9AC76}'
+GAP = 0.06
+edit = hw = None
+rows = []
+CASES = [c for c in json.loads((HERE / 'cases.json').read_text('utf-8')) if not c.get('skip')]
+for i, x in enumerate(json.loads((W / 'aj.json').read_text('utf-8'))):
+    k = romaji(x['input'])
+    if not x['context_text'] and not re.search(r'[^a-z\-,./0-9]', k):
+        CASES.append(dict(g='bench', id=f'bench{i:03}', want=x['expected_output'], keys=k, ctx=None, orig=None))
+
+
+ALL = CASES
+if len(sys.argv) > 3: CASES = [c for c in CASES if c['g'].split('-')[0] in sys.argv[3].split(',')]
+
+
+def run(*a, timeout=600): return subprocess.run(a, capture_output=True, timeout=timeout)
+def ps(c):
+    r = run('powershell', '-NoProfile', '-Command', c); return (r.stdout + r.stderr).decode('mbcs', 'replace').strip()
+def text():
+    n = user32.SendMessageW(edit, 0x000E, 0, 0); b = ctypes.create_unicode_buffer(n + 2)
+    user32.SendMessageW(edit, 0x000D, n + 1, b); return b.value
+
+
+def install():
+    before = {(t[0], t[1]) for t in tips()}
+    r = run('msiexec', '/i', str(W / 'x.msi'), '/qn', '/norestart')
+    new = [t for t in tips() if (t[0], t[1]) not in before]
+    say('install', r.returncode, new)
+    clsid, prof, _ = new[0]
+    install_tip(clsid, prof)
+    tip = f'0411:{clsid}{prof}'
+    say(ps("$l = New-WinUserLanguageList ja-JP; $l[0].InputMethodTips.Clear(); "
+           f"$l[0].InputMethodTips.Add('{tip}'); $l[0].InputMethodTips.Add('{MS_TIP}'); "
+           f"$l.Add('en-US'); Set-WinUserLanguageList $l -Force; Set-WinDefaultInputMethodOverride -InputTip '{tip}'")[-300:])
+    broker = [p for b in (r'C:\Program Files', r'C:\Program Files (x86)') for p in glob.glob(b + r'\*\*_broker.exe')]
+    say('broker', broker)
+    d = pathlib.Path(broker[0]).parent
+    say(ps(f"Get-ChildItem '{d}\\*.exe' | % {{ $_.Name + ' ' + $_.VersionInfo.FileVersion }}"))
+    if SIDE == 'a':
+        (LOW / 'Mozc').mkdir(parents=True, exist_ok=True); (LOW / 'Mozc/welcome_shown.txt').write_text('1')
+    subprocess.Popen([broker[0], '--mode=prelaunch_processes']); time.sleep(12)
+    return d, broker[0]
+
+
+def notepad():
+    global edit, hw
+    before = {x[0] for x in windows()}
+    subprocess.Popen(['notepad.exe'])
+    hw = find(lambda w: w[2] == 'Notepad' and w[0] not in before, 20)[0]
+    place(hw, 100, 80, 900, 300); focus(hw); edit = child_edit(hw)
+    user32.PostMessageW(hw, 0x0050, 0, user32.LoadKeyboardLayoutW('00000411', 1)); time.sleep(0.8)
+    r = wintypes.RECT(); user32.GetWindowRect(edit, ctypes.byref(r)); click(r.left + 100, r.top + 60); time.sleep(0.4)
+    say('ime open', ime_open(edit, True), keyboard_layout(hw)); time.sleep(0.5)
+
+
+NAMES = {'-': 'minus', '.': 'period', ',': 'comma'}
+def letters(s):
+    for ch in s:
+        if ch == '/': tap_code(0xBF)
+        else: tap(NAMES.get(ch, ch), 0.01)
+        time.sleep(GAP)
+def tap_code(v): _send(v); time.sleep(0.01); _send(v, True)
+def clear(): user32.SendMessageW(edit, 0x000C, 0, ctypes.c_wchar_p('')); time.sleep(0.05)
+def leave(): tap('esc'); time.sleep(0.03); tap('esc'); time.sleep(0.03); tap('esc'); time.sleep(0.03)
+
+
+def convert(keys, mode, wait=0.9, after=0.5):
+    letters(keys); time.sleep(wait)
+    shown = text()
+    for _ in range({'enter': 0, 'space1': 1, 'space2': 2}[mode]):
+        tap('space'); time.sleep(after)
+    tap('enter'); time.sleep(0.2)
+    return shown
+
+
+def settled(before):
+    end = time.time() + 1.5
+    while len(text()) <= len(before) and time.time() < end: time.sleep(0.03)
+    time.sleep(0.15); return text()
+# enter2: Enter after the AI had time; fast*: Space or Enter right after the last key
+SPEED = {'enter2': ('enter', 2.4), 'fast': ('space1', 0.05, 0.05), 'fastenter': ('enter', 0.05)}
+def case(c, mode, tag=''):
+    clear(); base = ''
+    if c['ctx']:
+        convert(c['ctx'], 'enter' if SIDE == 'a' else 'space1'); base = settled('')
+    convert(c['keys'], *SPEED.get(mode, (mode,)))
+    full = settled(base)
+    got = full[len(base):].replace('\r\n', ''); enters = 1
+    left = 0
+    leave()
+    ok = norm(got) in {norm(w) for w in c['want']}
+    rows.append(dict(id=c['id'], g=c['g'], tag=tag, want=c['want'], keys=c['keys'], base=base, got=got, ok=ok))
+    public = c['g'] == 'bench'
+    say('OK ' if ok else 'NG ', c['id'], *([] if public else [c['keys'], '|', got, '' if ok else '(want %s)' % c['want'][0]]))
+
+
+def procs(d): return ps(f"Get-Process | ? {{ $_.Path -like '{d}*' }} | % {{ $_.Name + ':' + [int]($_.WorkingSet64/1MB) + 'MB' }}").split()
+
+
+def cold(d, broker):
+    how = 'space1' if SIDE == 'a' else 'space2'
+    s = [c for c in CASES if c['g'].startswith('slip')]
+    for c in s[:45]: case(c, how, 'warm-ref')
+    for n in range(15):
+        ps(f"Get-Process | ? {{ $_.Path -like '{d}*' }} | Stop-Process -Force"); time.sleep(1)
+        lead = 6 if n % 2 else 1
+        subprocess.Popen([broker, '--mode=prelaunch_processes']); time.sleep(lead)
+        for k in range(3): case(s[n * 3 + k], how, f'cold{lead}-{k + 1}')
+        say(procs(d))
+
+
+# ---- talking to the converter itself: the whole list and the times ----
+k32 = ctypes.WinDLL('kernel32', use_last_error=True); k32.CreateFileW.restype = wintypes.HANDLE
+class Conv:
+    def __init__(self):
+        sys.path.insert(0, str(W / 'pb'))
+        from protocol import commands_pb2 as cp
+        self.cp = cp
+        al = [x for x in os.listdir('\\\\.\\pipe\\') if 'moz' in x.lower() or 'session' in x.lower()]; say('pipes', al)
+        p = [x for x in al if x.endswith('.session')]
+        say('pipes', p); self.pipe = '\\\\.\\pipe\\' + p[0]; self.id = None
+        o = self.ask(cp.Input.CREATE_SESSION); self.id = o.id
+        self.key(special=2)
+    def raw(self, data):
+        for _ in range(300):
+            h = k32.CreateFileW(self.pipe, 0xC0000000, 0, None, 3, 0, None)
+            if h not in (None, wintypes.HANDLE(-1).value): break
+            time.sleep(0.003)
+        else: raise OSError(ctypes.get_last_error())
+        h = wintypes.HANDLE(h); m = wintypes.DWORD(2); k32.SetNamedPipeHandleState(h, ctypes.byref(m), None, None)
+        n = wintypes.DWORD(); k32.WriteFile(h, data, len(data), ctypes.byref(n), None)
+        out, buf = b'', ctypes.create_string_buffer(1 << 20)
+        while True:
+            r = k32.ReadFile(h, buf, 1 << 20, ctypes.byref(n), None); e = ctypes.get_last_error()
+            out += buf.raw[:n.value]
+            if r or e != 234: break
+        k32.CloseHandle(h); return out
+    def ask(self, type_, key=None, cmd=None):
+        i = self.cp.Input(); i.type = type_
+        if self.id is not None: i.id = self.id
+        if type_ == self.cp.Input.CREATE_SESSION:
+            i.capability.text_deletion = 1; i.application_info.process_id = os.getpid(); i.application_info.thread_id = 1
+        if key: i.key.CopyFrom(key)
+        if cmd: i.command.CopyFrom(cmd)
+        t = time.perf_counter(); o = self.cp.Output(); o.ParseFromString(self.raw(i.SerializeToString()))
+        self.ms = (time.perf_counter() - t) * 1000
+        if type_ != self.cp.Input.CREATE_SESSION: self.take(o)
+        return o
+    due = None; pre = ''; words = []; result = ''; changes = ()
+    def take(self, o):
+        p = ''.join(s.value for s in o.preedit.segment)
+        if p != self.pre: self.changes = (*self.changes, (time.perf_counter(), p))
+        self.pre = p
+        if o.HasField('result'): self.result = o.result.value
+        if o.HasField('all_candidate_words'): self.words = [w.value for w in o.all_candidate_words.candidates]; self.words_at = time.perf_counter()
+        self.due = None
+        if o.HasField('callback') and o.callback.HasField('session_command'):
+            self.due = (time.perf_counter() + o.callback.delay_millisec / 1000, o.callback.session_command)
+    def key(self, code=None, special=None):
+        k = self.cp.KeyEvent()
+        if code: k.key_code = ord(code)
+        if special: k.special_key = special
+        return self.ask(self.cp.Input.SEND_KEY, key=k)
+    def pump(self, seconds):
+        end = time.perf_counter() + seconds
+        while True:
+            now = time.perf_counter()
+            if self.due and self.due[0] <= now:
+                c = self.due[1]; self.due = None; self.ask(self.cp.Input.SEND_COMMAND, cmd=c); continue
+            if now >= end: return
+            time.sleep(max(0.0005, min(end, self.due[0] if self.due else end) - now))
+    def type(self, s):
+        for ch in s: self.key(ch); self.pump(GAP)
+    def reset(self):
+        for _ in range(5):
+            if self.pre or self.words: self.words = []; self.key(special=10)
+        self.due = None; self.pre = ''; self.words = []; self.result = ''; self.changes = ()
+
+
+def listing():
+    c = Conv(); PR = 7
+    for warm in ('tesutodesu', 'ohayougozaimasu', 'kyouhaiitennki'):
+        c.type(warm); c.pump(2); c.key(special=4); c.pump(1); c.reset()
+    for x in CASES:
+        r = dict(id=x['id'], g=x['g'], want=x['want'], keys=x['keys'])
+        if x['ctx']:
+            c.type(x['ctx']); c.pump(0.9)
+            if SIDE == 'b': c.key(special=4); c.pump(0.5)
+            c.key(special=5); r['base'] = c.result; c.reset()
+        key_ms = []
+        for _ in range(3):      # a session that no longer answers is opened again
+            c.key('a')
+            if c.pre: break
+            say('new session'); c.id = None; c.id = c.ask(c.cp.Input.CREATE_SESSION).id; c.key(special=2)
+        c.reset()
+        for ch in x['keys']: c.key(ch); key_ms.append(c.ms); c.pump(GAP)
+        r['key_ms'] = round(statistics.median(key_ms), 1); r['key_max'] = round(max(key_ms), 1)
+        last = time.perf_counter(); c.pump(0.9)
+        r['live'] = c.pre; r['live_ms'] = [round((t - last) * 1000) for t, _ in c.changes][-1:]
+        r['steps'] = []
+        for n in range(8):
+            c.changes = (); t = time.perf_counter(); c.key(special=4); ms = c.ms; first = c.pre; w0 = list(c.words)
+            c.pump(1.2 if n < 2 else 0.05)
+            st = dict(ms=round(ms, 1), first=first, last=c.pre)
+            if n < 2: st.update(words0=w0[:12], words=c.words[:12], settle=[round((a - t) * 1000) for a, _ in c.changes][-1:], words_ms=round((getattr(c, 'words_at', t) - t) * 1000))
+            r['steps'].append(st)
+        c.reset()
+        W_ = {norm(w) for w in x['want']}
+        seq = [r['live']] + [s['last'] for s in r['steps']]
+        r['rank'] = next((i for i, s in enumerate(seq) if norm(s) in W_), None)
+        rows.append(r); say(r['id'], 'rank', r['rank'], [seq[0], *seq[1:4]], 'ms', r['steps'][0]['ms'], r['steps'][1]['ms'], r['steps'][0].get('words_ms'))
+
+
+def main():
+    for h, title, cls, _ in windows():
+        if cls not in ('Shell_TrayWnd', 'Progman', 'WorkerW') and title: user32.ShowWindow(h, 6)
+    d, broker = install(); time.sleep(3); notepad()
+    first = [c for c in ALL if c['id'] in ('normal001', 'normal002', 'normal003')]
+    if MODE != 'cold':
+        for c in first: case(c, 'enter' if SIDE == 'a' else 'space1', 'after-install')
+    for k in ('tesutodesu', 'ohayougozaimasu', 'kyouhaiitennkidesu'):
+        clear(); convert(k, 'enter' if SIDE == 'a' else 'space1', 2, 1.5); say('warm', text())
+    say(procs(d))
+    if MODE == 'probe':
+        for k in ('sorehairannnabaai', 'denhsa', 'kyouhaamegahururasii'):
+            clear(); letters(k); time.sleep(0.9); say('typed', text()); shot(f'{k}-0')
+            for n in (1, 2, 3): tap('space'); time.sleep(1.0); say('space', n, text()); shot(f'{k}-{n}')
+            tap('enter'); time.sleep(0.4); say('enter', text()); leave()
+        listing_small()
+    elif MODE == 'cold': cold(d, broker)
+    elif MODE == 'ms': quick()
+    else:
+        for c in CASES:
+            case(c, MODE)
+    say(procs(d))
+    g = {}
+    for r in rows:
+        a = g.setdefault((r.get('tag', ''), r['g']), [0, 0]); a[1] += 1; a[0] += bool(r.get('ok', r.get('rank') is not None))
+    for k, (a, b) in g.items(): say('TOTAL', SIDE, MODE, *k, f'{a}/{b}')
+
+
+def quick():
+    # Space right after the last key: how long until the server has answered, and with what
+    c = Conv()
+    for k in ('tesutodesu', 'ohayougozaimasu', 'kyouhaiitennki'):
+        c.type(k); c.pump(2); c.key(special=4); c.pump(1); c.reset()
+    T = {}
+    for x in CASES:
+        c.key('a')
+        if not c.pre: say('new session'); c.id = None; c.id = c.ask(c.cp.Input.CREATE_SESSION).id; c.key(special=2)
+        c.reset(); big = 0
+        for ch in x['keys']: c.key(ch); big = max(big, c.ms); c.pump(GAP)
+        c.key(special=4); ms = c.ms; got = c.pre
+        c.reset(); ok = norm(got) in {norm(w) for w in x['want']}
+        rows.append(dict(id=x['id'], g=x['g'], ms=ms, key_max=big, ok=ok)); T.setdefault(x['g'].split('-')[0], []).append(ms)
+        say(x['id'], round(ms), 'OK' if ok else 'NG')
+    for g, v in T.items():
+        v.sort(); say('MS', g, len(v), 'median', round(v[len(v) // 2]), '90%', round(v[len(v) * 9 // 10]), 'max', round(v[-1]))
+
+
+def listing_small():
+    global CASES
+    keep = CASES; CASES = [c for c in keep if c['id'][-3:] in ('001', '002')]; listing(); CASES = keep
+
+
+import traceback
+try: main()
+except BaseException: traceback.print_exc(); say('FAILED')
+finally: (W / f'out-{MODE}.json').write_text(json.dumps(rows, ensure_ascii=False), encoding='utf-8')
+ps("Get-Process | ? { $_.Path -like 'C:\\Program Files*' -and $_.Name -like 'moz*' } | Stop-Process -Force; Stop-Process -Name notepad -Force")
