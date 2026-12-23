@@ -90,6 +90,8 @@ def install():
     (PROFILE / 'welcome_shown.txt').write_text('1')
     subprocess.Popen([str(DIR / 'mozc_broker.exe'), '--mode=prelaunch_processes'])
     time.sleep(6)
+    say('mio version', ps(f"(Get-Item '{DIR / 'mozc_server.exe'}').VersionInfo | "
+                          "Select-Object FileVersion, ProductVersion | Format-List | Out-String"))
 
 
 def notepad(x=150, y=110, w=1500, h=560, text=None):
@@ -169,18 +171,19 @@ def scene_auto():
 
 
 def scene_typo():
-    big_font(48)
-    hw, edit, wr, er = notepad()
-    tap('enter')
-    c = Clip(f'{IME}-typo')
-    time.sleep(0.8)
-    c.keys('saiyop')
-    time.sleep(1.4)
-    c.key('space', 1.6)
-    c.key('enter', 1.2)
-    c.done(window=wr, edit=er)
-    close(hw)
-    big_font(32)
+    for key, text in (('typo', 'saiyop'), ('typo2', 'irannnabaai')):
+        big_font(48)
+        hw, edit, wr, er = notepad()
+        tap('enter')
+        c = Clip(f'{IME}-{key}')
+        time.sleep(0.8)
+        c.keys(text)
+        time.sleep(1.4)
+        c.key('space', 1.6)
+        c.key('enter', 1.2)
+        c.done(window=wr, edit=er, text=text)
+        close(hw)
+        big_font(32)
 
 
 def scene_context():
