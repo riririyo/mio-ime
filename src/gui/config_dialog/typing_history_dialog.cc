@@ -924,7 +924,7 @@ void TypingHistoryDialog::EditExcluded() {
   layout->setSpacing(12);
   layout->addWidget(MakeLabel(
       QStringLiteral("オンにしたアプリの文字は、モジレコ、コピー棚、月末まとめ"
-                     "に残しません。<b>これまでの記録も消えます。</b>"),
+                     "に残しません。<br><b>これまでの記録も消えます。</b>"),
       "", &dialog));
   auto* area = new QScrollArea(&dialog);
   area->setWidgetResizable(true);
@@ -932,13 +932,11 @@ void TypingHistoryDialog::EditExcluded() {
   auto* inner = new QWidget;
   inner->setObjectName(QStringLiteral("page"));
   auto* column = new QVBoxLayout(inner);
-  column->setContentsMargins(0, 0, 14, 0);
+  column->setContentsMargins(0, 0, 0, 0);
   auto* card = new mio::Card(inner);
   column->addWidget(card);
   column->addStretch(1);
   area->setWidget(inner);
-  layout->addWidget(area, 1);
-
   const auto add_row = [this, card](const std::string& app) {
     const QString name = mio::AppName(app);
     const QString file = QString::fromStdString(app);
@@ -982,7 +980,9 @@ void TypingHistoryDialog::EditExcluded() {
   add->setEnabled(false);
   add_line->addWidget(name, 1);
   add_line->addWidget(add);
+  // Above the list: it stays in place while the list grows.
   layout->addLayout(add_line);
+  layout->addWidget(area, 1);
   QObject::connect(name, &QLineEdit::textChanged, add,
                    [add](const QString& text) {
                      add->setEnabled(!text.trimmed().isEmpty());
@@ -1025,7 +1025,7 @@ void TypingHistoryDialog::EditExcluded() {
   QObject::connect(add, &QPushButton::clicked, &dialog, add_typed);
   QObject::connect(name, &QLineEdit::returnPressed, &dialog, add_typed);
 
-  dialog.resize(460, std::min(520, 220 + 62 * static_cast<int>(apps.size())));
+  dialog.resize(540, std::min(520, 176 + 58 * static_cast<int>(apps.size())));
   dialog.exec();
   Refresh(true);
 }

@@ -115,7 +115,7 @@ PasteLearnDialog::PasteLearnDialog(QWidget* parent)
   };
   add_text(QStringLiteral(
                "自分で書いたチャットやメール、メモを貼り付けると、言い回しを"
-               "覚えます。<b>貼った文章そのものは保存しません。</b>"),
+               "覚えます。<br><b>貼った文章そのものは保存しません。</b>"),
            "");
   layout->addSpacing(14);
   editor_ = new QPlainTextEdit(this);

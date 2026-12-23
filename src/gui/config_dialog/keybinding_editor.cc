@@ -652,8 +652,8 @@ KeyBindingEditor::KeyBindingEditor(QWidget *parent, QWidget *trigger_parent)
   setWindowFlags(Qt::WindowSystemMenuHint | Qt::WindowCloseButtonHint |
                  Qt::Tool | Qt::WindowStaysOnTopHint);
 #else   // __linux__
-  setWindowFlags(Qt::WindowSystemMenuHint | Qt::WindowCloseButtonHint |
-                 Qt::Tool);
+  setWindowFlags(Qt::Dialog | Qt::WindowTitleHint | Qt::WindowSystemMenuHint |
+                 Qt::WindowCloseButtonHint);
 #endif  // __linux__
 
   auto *column = new QVBoxLayout(this);

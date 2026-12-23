@@ -104,6 +104,7 @@ class Notice::Bar : public QWidget {
 Notice::Notice(QWidget* parent, Qt::WindowFlags flags)
     : QWidget(parent, flags) {
   setObjectName(QStringLiteral("notice"));
+  setWindowTitle(QStringLiteral("mio"));
   setAttribute(Qt::WA_StyledBackground, true);
   const bool framed = !flags.testFlag(Qt::FramelessWindowHint);
   FollowTheme(this, [this, framed]() {

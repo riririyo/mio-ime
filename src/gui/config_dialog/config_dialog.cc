@@ -1797,6 +1797,21 @@ bool EndsWithCaseInsensitive(const std::wstring& text,
              static_cast<int>(suffix.size()), TRUE) == CSTR_EQUAL;
 }
 
+// The TIP DLL is installed as "mozc_tip32_<16 hex digits>.dll" ("Updating
+// without a restart" in SAKIYOMI.md); the same test as in
+// gui/tool/mozc_tool_libmain.cc.
+bool IsTip32DllPath(const std::wstring& path) {
+  const size_t slash = path.find_last_of(L"\\/");
+  const std::wstring name =
+      slash == std::wstring::npos ? path : path.substr(slash + 1);
+  constexpr wchar_t kPrefix[] = L"mozc_tip32";
+  constexpr int kPrefixSize = static_cast<int>(std::size(kPrefix)) - 1;
+  return name.size() >= kPrefixSize + 4 &&
+         ::CompareStringOrdinal(name.c_str(), kPrefixSize, kPrefix,
+                                kPrefixSize, TRUE) == CSTR_EQUAL &&
+         EndsWithCaseInsensitive(name, L".dll");
+}
+
 int GetTsfProfileIconIndexForImeIconStyle(
     config::Config::WindowsImeIconStyle style) {
   switch (style) {
@@ -1866,7 +1881,7 @@ bool IsTsfProfileIconCurrent(config::Config::WindowsImeIconStyle style) {
 
   return icon_index ==
              static_cast<DWORD>(GetTsfProfileIconIndexForImeIconStyle(style)) &&
-         EndsWithCaseInsensitive(icon_file, L"\\mozc_tip32.dll");
+         IsTip32DllPath(icon_file);
 }
 
 const wchar_t* GetTsfProfileIconStyleFlagValue(

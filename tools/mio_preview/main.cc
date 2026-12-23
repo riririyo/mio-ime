@@ -117,6 +117,11 @@ int main(int c, char** v) {
   if (mode == "recap") { gui::MonthlyRecapDialog d(nullptr, true); d.show(); Shot(&d, "recap"); d.findChild<QComboBox*>()->setCurrentIndex(0); Shot(&d, "recap-now"); d.findChild<QComboBox*>()->setCurrentIndex(2); Shot(&d, "recap-first"); }
   if (mode == "empty" || mode == "off") { gui::MonthlyRecapDialog d(nullptr, false); d.show(); Shot(&d, "recap-" + mode); gui::TypingHistoryDialog h(nullptr); h.show(); Shot(&h, "history-" + mode); }
   if (mode == "history" || mode == "long" || mode == "many") { QElapsedTimer t; t.start(); gui::TypingHistoryDialog d(nullptr); d.show(); Shot(&d, mode == "history" ? "history" : "history-" + mode); qInfo("%s: %lld ms", qPrintable(mode), t.elapsed()); }
+  if (mode == "apps") {
+    gui::TypingHistoryDialog d(nullptr); d.show();
+    QTimer::singleShot(400, [&] { if (auto* w = QApplication::activeModalWidget()) Shot(w, "history-apps"); std::_Exit(0); });
+    for (auto* b : d.findChildren<QPushButton*>()) if (b->text().startsWith("記録しないアプリ")) b->click();
+  }
   if (mode == "image") {
     const auto a = Month("2026-11", 1.0, true), b = Month("2026-10", 0.62, false), big = Month("2026-11", 14.7, true);
     gui::MonthlyRecapDialog::RenderImage(a, {}, &b).save(out + "/image.png");

@@ -1007,11 +1007,10 @@ void ConfigDialog::BuildAboutPage() {
   // mutexes it holds (base/sakiyomi_process_names.h). The timer runs only
   // while it works.
   auto* update_button = MakeButton(QStringLiteral("更新を確認"), card);
-  AddButton(card,
-            QStringLiteral("バージョン %1")
-                .arg(QString::fromStdString(
-                    Version::GetMozkeyReleaseVersion())),
-            update_button);
+  QString version =
+      QString::fromStdString(Version::GetMozkeyReleaseVersion());
+  if (version.startsWith(QLatin1Char('v'))) version.remove(0, 1);
+  AddButton(card, QStringLiteral("バージョン %1").arg(version), update_button);
   // 0: no update window, 1: checking, 2: downloading / installing.
   const auto update_state = []() -> int {
 #ifdef _WIN32

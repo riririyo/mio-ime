@@ -475,7 +475,9 @@ STDMETHODIMP TipLangBarButton::OnClick(TfLBIClick click, POINT point,
     return S_OK;
   }
 
-  // 標準変換 has a check mark while it is on.
+  // 標準変換 has a check mark while it is on. It is switched by another
+  // process, so read the file again.
+  config::ConfigHandler::Reload();
   const bool plain =
       config::ConfigHandler::GetSharedConfig()->run_with_you_plain_mode();
   wil::unique_hmenu menu(::CreatePopupMenu());

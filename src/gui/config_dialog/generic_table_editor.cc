@@ -57,8 +57,8 @@ GenericTableEditorDialog::GenericTableEditorDialog(QWidget *parent,
     : QDialog(parent), column_size_(column_size) {
   CHECK_GT(column_size_, 0);
   setWindowTitle(title);
-  setWindowFlags(Qt::WindowSystemMenuHint | Qt::WindowCloseButtonHint |
-                 Qt::Tool);
+  setWindowFlags(Qt::Dialog | Qt::WindowTitleHint | Qt::WindowSystemMenuHint |
+                 Qt::WindowCloseButtonHint);
 
   column_ = new QVBoxLayout(this);
   column_->setContentsMargins(16, 16, 16, 16);
