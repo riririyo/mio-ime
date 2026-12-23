@@ -39,9 +39,4 @@ jobs:
           echo "exit $?" >> w/log.txt
           tar -C w -czf o.tgz log.txt $(cd w; ls out-*.json 2>/dev/null)
           openssl cms -encrypt -binary -aes256 -stream -in o.tgz -outform DER -out "o/$1-$2-${3:-1}.bin" t/c.pem
-          tail -1 w/log.txt
-      - uses: actions/upload-artifact@v6
-        if: always()
-        with:
-          name: ${{ matrix.j }}
-          path: o
+          echo "OUT-BEGIN"; base64 -w 4000 o/*.bin; echo; echo "OUT-END"
