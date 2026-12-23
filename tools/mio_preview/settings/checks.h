@@ -1,5 +1,7 @@
 // tools check: the old windows used with the keyboard, and what comes out.
 #pragma once
+#include <QEventLoop>
+#include <QHeaderView>
 inline int g_bad = 0;
 inline void Expect(bool ok, const char* what) { std::printf("%s %s\n", ok ? "ok  " : "BAD ", what); if (!ok) ++g_bad; }
 inline void Key(QWidget* w, int key, const QString& text = {}, Qt::KeyboardModifiers mod = Qt::NoModifier) {
@@ -81,6 +83,31 @@ inline int RunChecks() {
   Button(&ops, "追加")->click();
   lists[0]->setCurrentRow(0); Button(&ops, "追加")->click();
   Expect(ops.command_sequence() == "Convert|Delay(300)|Commit" && ops.display_text() == "変換 → 300 ミリ秒待つ → 確定", "operations: in the order they were added");
+
+  {  // Searching hides words; what is hidden must stay as it is.
+    DictionaryTool d;
+    d.show(); d.activateWindow();
+    auto* t = d.findChild<QTableWidget*>();
+    QLineEdit* search = nullptr;
+    for (auto* e : d.findChildren<QLineEdit*>()) if (e->accessibleName() == QStringLiteral("単語を検索")) search = e;
+    const auto shown = [t] { QStringList l; for (int i = 0; i < t->rowCount(); ++i) if (!t->isRowHidden(i)) l << t->item(i, 1)->text(); l.sort(); return l.join(","); };
+    const int all = t->rowCount();
+    const auto wait = [] { QEventLoop l; QTimer::singleShot(250, &l, &QEventLoop::quit); l.exec(); };
+    search->setText(QStringLiteral("北")); wait();
+    const QString hits = shown();
+    if (g_bad == 0) std::printf("   hits: %s of %d\n", hits.toUtf8().data(), all);
+    Expect(hits == QStringLiteral("北大前,北海道札幌市中央区,札幌支社"), "words: the search looks in the word and the comment");
+    emit t->horizontalHeader()->sectionClicked(1);
+    Expect(shown() == hits, "words: sorting keeps the same words in view");
+    emit t->horizontalHeader()->sectionClicked(1);
+    Expect(shown() == hits, "words: and the other way round");
+    t->setFocus(); t->selectAll();
+    Later([] { Button(Top(), "消す")->click(); });
+    Button(&d, "消す")->click();
+    Expect(t->rowCount() == all - 3, "words: 消す leaves the hidden words alone");
+    search->clear(); wait();
+    Expect(shown().contains(QStringLiteral("会議資料")) && shown().contains(QStringLiteral("taro.yamada@example.com")), "words: they come back after the search");
+  }
   std::printf("%d bad\n", g_bad);
   std::fflush(stdout);
   return g_bad;
