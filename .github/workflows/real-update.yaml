@@ -1,0 +1,36 @@
+name: Real update (Windows)
+# Installs the release before, updates it with its own update window from the
+# real GitHub release, and types with what is installed then. Publishes nothing.
+on:
+  push:
+    branches: [wip/kana-real-update]
+permissions:
+  contents: read
+jobs:
+  update:
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: tools/real_keys
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -q pywinauto pillow
+      - name: The release before
+        shell: bash
+        run: |
+          set -eu
+          mkdir -p w
+          curl -fsSL -o w/old.msi "https://github.com/$GITHUB_REPOSITORY/releases/download/build-20261222-1308-8e0430b/mio.msi"
+          curl -fsSL -o w/site.msi "https://github.com/$GITHUB_REPOSITORY/releases/latest/download/mio.msi"
+          ls -l w; sha256sum w/*.msi
+      - name: Update
+        env:
+          PYTHONUTF8: '1'
+        run: python -u tools/real_keys/real_update.py w
+      - name: Type
+        env:
+          PYTHONUTF8: '1'
+        run: python -u tools/real_keys/real.py w installed-slip

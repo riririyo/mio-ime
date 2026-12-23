@@ -267,11 +267,12 @@ def main():
         languages(MS_TIP, MS_TIP)
         time.sleep(3)
     else:
-        install({'new': 'new.msi', 'old': 'old.msi', 'swap': 'old.msi'}[IME])
+        if IME != 'installed': install({'new': 'new.msi', 'old': 'old.msi', 'swap': 'old.msi'}[IME])
         languages(MIO_TIP, MS_TIP)
         time.sleep(3)
     notepad(); warm()
     shot(f'{sys.argv[2]}-start')
+    if IME == 'installed': shot('installed')
     reported('reported')
     if IME == 'swap':
         say('--- new version over it, nothing restarted, same Notepad')
