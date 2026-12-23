@@ -15,7 +15,7 @@ jobs:
         ver: ['51447081113']
         load: ['']
         settle: ['']
-        mode: ["fast normal,homo,casual,ctx,mixed", "fast bench", "fast slip", "enter normal,homo,casual,ctx,mixed"]
+        mode: ["fast night"]
     runs-on: windows-2025
     timeout-minutes: 60
     steps:

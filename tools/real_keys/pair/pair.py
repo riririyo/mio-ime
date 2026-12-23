@@ -70,6 +70,7 @@ NAMES = {'-': 'minus', '.': 'period', ',': 'comma'}
 def letters(s):
     for ch in s:
         if ch == '/': tap_code(0xBF)
+        elif ch.isupper(): combo('shift', ch.lower())
         else: tap(NAMES.get(ch, ch), 0.01)
         time.sleep(GAP)
 def tap_code(v): _send(v); time.sleep(0.01); _send(v, True)
@@ -126,7 +127,7 @@ def direct(c):
     say('CPU', ps("Get-Counter '\\Processor(_Total)\\% Processor Time' | % { $_.CounterSamples[0].CookedValue }; Get-Process | sort CPU -desc | select -first 6 | % { $_.Name + ':' + [int]$_.CPU + ':' + $_.HandleCount }").split())
 
 
-def procs(d): return ps(f"Get-Process | ? {{ $_.Path -like '{d}*' }} | % {{ $_.Name + ':' + [int]($_.WorkingSet64/1MB) + 'MB' }}").split()
+def procs(d): return ps(f"Get-Process | ? {{ $_.Path -like '{d}*' }} | % {{ $_.Name + ':' + [int]($_.WorkingSet64/1MB) + 'MB:own' + [int]($_.PrivateMemorySize64/1MB) + 'MB:cpu' + [math]::Round($_.CPU,1) + 's' }}").split()
 
 
 def cold(d, broker):

@@ -3337,5 +3337,505 @@
 "keys": "yuuzinnnohikkosiwotetudstta",
 "ctx": null,
 "orig": "yuuzinnnohikkosiwotetudatta"
+},
+{
+"g": "night",
+"id": "night000",
+"want": [
+"世界"
+],
+"keys": "sekai",
+"ctx": null,
+"orig": null
+},
+{
+"g": "night",
+"id": "night001",
+"want": [
+"参加"
+],
+"keys": "sanka",
+"ctx": null,
+"orig": null
+},
+{
+"g": "night",
+"id": "night002",
+"want": [
+"簡単"
+],
+"keys": "kanntann",
+"ctx": null,
+"orig": null
+},
+{
+"g": "night",
+"id": "night003",
+"want": [
+"目が"
+],
+"keys": "mega",
+"ctx": null,
+"orig": null
+},
+{
+"g": "night",
+"id": "night004",
+"want": [
+"水"
+],
+"keys": "mizu",
+"ctx": null,
+"orig": null
+},
+{
+"g": "night",
+"id": "night005",
+"want": [
+"置く"
+],
+"keys": "oku",
+"ctx": null,
+"orig": null
+},
+{
+"g": "night",
+"id": "night006",
+"want": [
+"行きました"
+],
+"keys": "ikimasita",
+"ctx": null,
+"orig": null
+},
+{
+"g": "night",
+"id": "night007",
+"want": [
+"何でも"
+],
+"keys": "nanndemo",
+"ctx": null,
+"orig": null
+},
+{
+"g": "night",
+"id": "night008",
+"want": [
+"大好き"
+],
+"keys": "daisuki",
+"ctx": null,
+"orig": null
+},
+{
+"g": "night",
+"id": "night009",
+"want": [
+"体の"
+],
+"keys": "karadano",
+"ctx": null,
+"orig": null
+},
+{
+"g": "night",
+"id": "night010",
+"want": [
+"使い方"
+],
+"keys": "tukaikata",
+"ctx": null,
+"orig": null
+},
+{
+"g": "night",
+"id": "night011",
+"want": [
+"10匹"
+],
+"keys": "10piki",
+"ctx": null,
+"orig": null
+},
+{
+"g": "night",
+"id": "night012",
+"want": [
+"3杯"
+],
+"keys": "3pai",
+"ctx": null,
+"orig": null
+},
+{
+"g": "night",
+"id": "night013",
+"want": [
+"5回"
+],
+"keys": "5kai",
+"ctx": null,
+"orig": null
+},
+{
+"g": "night",
+"id": "night014",
+"want": [
+"PCの設定"
+],
+"keys": "PCnosettei",
+"ctx": null,
+"orig": null
+},
+{
+"g": "night",
+"id": "night015",
+"want": [
+"PCを使う"
+],
+"keys": "PCwotukau",
+"ctx": null,
+"orig": null
+},
+{
+"g": "night",
+"id": "night016",
+"want": [
+"今日PCを使う"
+],
+"keys": "kyouPCwotukau",
+"ctx": null,
+"orig": null
+},
+{
+"g": "night",
+"id": "night017",
+"want": [
+"明日はPCが必要"
+],
+"keys": "asitahaPCgahituyou",
+"ctx": null,
+"orig": null
+},
+{
+"g": "night",
+"id": "night018",
+"want": [
+"iPhoneを買う"
+],
+"keys": "iPhonewokau",
+"ctx": null,
+"orig": null
+},
+{
+"g": "night",
+"id": "night019",
+"want": [
+"iPhoneの画面"
+],
+"keys": "iPhonenogamenn",
+"ctx": null,
+"orig": null
+},
+{
+"g": "night",
+"id": "night020",
+"want": [
+"eSIMの設定"
+],
+"keys": "eSIMnosettei",
+"ctx": null,
+"orig": null
+},
+{
+"g": "night",
+"id": "night021",
+"want": [
+"iOSのアプリ"
+],
+"keys": "iOSnoapuri",
+"ctx": null,
+"orig": null
+},
+{
+"g": "night",
+"id": "night022",
+"want": [
+"YouTubeを見る"
+],
+"keys": "YouTubewomiru",
+"ctx": null,
+"orig": null
+},
+{
+"g": "night",
+"id": "night023",
+"want": [
+"Windowsを使う"
+],
+"keys": "Windowswotukau",
+"ctx": null,
+"orig": null
+},
+{
+"g": "night",
+"id": "night024",
+"want": [
+"Googleで調べる"
+],
+"keys": "Googledesiraberu",
+"ctx": null,
+"orig": null
+},
+{
+"g": "night",
+"id": "night025",
+"want": [
+"Notionに書く"
+],
+"keys": "Notionnikaku",
+"ctx": null,
+"orig": null
+},
+{
+"g": "night",
+"id": "night026",
+"want": [
+"Netflixで見る"
+],
+"keys": "Netflixdemiru",
+"ctx": null,
+"orig": null
+},
+{
+"g": "night",
+"id": "night027",
+"want": [
+"AIが強い"
+],
+"keys": "AIgatuyoi",
+"ctx": null,
+"orig": null
+},
+{
+"g": "night",
+"id": "night028",
+"want": [
+"LINEして"
+],
+"keys": "LINEsite",
+"ctx": null,
+"orig": null
+},
+{
+"g": "night",
+"id": "night029",
+"want": [
+"macOS"
+],
+"keys": "macOS",
+"ctx": null,
+"orig": null
+},
+{
+"g": "night",
+"id": "night030",
+"want": [
+"dvdを見る"
+],
+"keys": "dvdwomiru",
+"ctx": null,
+"orig": null
+},
+{
+"g": "night",
+"id": "night031",
+"want": [
+"pcが壊れた"
+],
+"keys": "pcgakowareta",
+"ctx": null,
+"orig": null
+},
+{
+"g": "night",
+"id": "night032",
+"want": [
+"tvを見る"
+],
+"keys": "tvwomiru",
+"ctx": null,
+"orig": null
+},
+{
+"g": "night",
+"id": "night033",
+"want": [
+"cdを買う"
+],
+"keys": "cdwokau",
+"ctx": null,
+"orig": null
+},
+{
+"g": "night",
+"id": "night034",
+"want": [
+"wi-fi"
+],
+"keys": "wi-fi",
+"ctx": null,
+"orig": null
+},
+{
+"g": "night",
+"id": "night035",
+"want": [
+"すごいw"
+],
+"keys": "sugoiw",
+"ctx": null,
+"orig": null
+},
+{
+"g": "night",
+"id": "night036",
+"want": [
+"草www"
+],
+"keys": "kusawww",
+"ctx": null,
+"orig": null
+},
+{
+"g": "night",
+"id": "night037",
+"want": [
+"→次"
+],
+"keys": "zltugi",
+"ctx": null,
+"orig": null
+},
+{
+"g": "night",
+"id": "night038",
+"want": [
+"←これ"
+],
+"keys": "zhkore",
+"ctx": null,
+"orig": null
+},
+{
+"g": "night",
+"id": "night039",
+"want": [
+"今から行くね"
+],
+"keys": "imakaraikune",
+"ctx": null,
+"orig": null
+},
+{
+"g": "night",
+"id": "night040",
+"want": [
+"何してるの"
+],
+"keys": "nanisiteruno",
+"ctx": null,
+"orig": null
+},
+{
+"g": "night",
+"id": "night041",
+"want": [
+"バイト終わった"
+],
+"keys": "baitoowatta",
+"ctx": null,
+"orig": null
+},
+{
+"g": "night",
+"id": "night042",
+"want": [
+"レポート終わらん"
+],
+"keys": "repo-toowarann",
+"ctx": null,
+"orig": null
+},
+{
+"g": "night",
+"id": "night043",
+"want": [
+"ちょっと遅れる"
+],
+"keys": "tyottookureru",
+"ctx": null,
+"orig": null
+},
+{
+"g": "night",
+"id": "night044",
+"want": [
+"駅着いた"
+],
+"keys": "ekituita",
+"ctx": null,
+"orig": null
+},
+{
+"g": "night",
+"id": "night045",
+"want": [
+"寒すぎて死ぬ"
+],
+"keys": "samusugitesinu",
+"ctx": null,
+"orig": null
+},
+{
+"g": "night",
+"id": "night046",
+"want": [
+"充電ない"
+],
+"keys": "juudennnai",
+"ctx": null,
+"orig": null
+},
+{
+"g": "night",
+"id": "night047",
+"want": [
+"バグってる"
+],
+"keys": "bagutteru",
+"ctx": null,
+"orig": null
+},
+{
+"g": "night",
+"id": "night048",
+"want": [
+"写真送って"
+],
+"keys": "syasinnokutte",
+"ctx": null,
+"orig": null
+},
+{
+"g": "night",
+"id": "night049",
+"want": [
+"後で連絡する"
+],
+"keys": "atoderennrakusuru",
+"ctx": null,
+"orig": null
 }
 ]
