@@ -2561,3 +2561,17 @@ Until 1.2.14 「もしかして」 knew 244 words and English 1,108 words, both 
   正解は295 -> 294）。
 - 測り方: `--pass=script` に右、上、Delete、Home、End、F6〜F8、Shift つきのキー
   （`<s-left>`）を足した。
+
+## Every window in one form (2026-12-24, branch wip/ui-standard)
+
+- One look for all windows: colours, buttons, switches, cards, tables, messages and small notices come from
+  `gui/config_dialog/{mio_style,mio_widgets,notice}` (Bazel: `//gui/config_dialog:mio_style`). A window calls
+  `mio::DressWindow(this)` last; messages go through `mio::Say` / `mio::Confirm` / `mio::Ask`.
+- No `.ui` files and no translation files for the settings, the tables, the dictionary tool and word registration:
+  the windows are built in code, in Japanese.
+- Settings: 11 pages (入力の補助, 自分の情報, コピー棚, 月末まとめ, モジレコ, キーと文字, 変換, 辞書, 学習と履歴, 見た目, mio について).
+- Fixed on the way: saving the settings asked for administrator rights every time (the icon check did not know the
+  versioned name of the TIP DLL); a chosen value in a table's list was not written; pinned phrases of the copy shelf
+  were unpinned by a restart; the "あ" menu shows a check mark while 標準変換 is on.
+- `tools/mio_preview/settings/build_tools.sh`: the other windows without Windows; `tools check` uses them with the
+  keyboard and looks at what they save.
