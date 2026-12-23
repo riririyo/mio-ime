@@ -12,9 +12,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ver: [51271761572]
-        settle: [again]
-        mode: ["fast normal,homo,casual,mixed,ctx", "fast homo,casual,mixed,normal,ctx", "fastenter normal,homo,casual,mixed,ctx"]
+        ver: [old, 51271761572]
+        load: ['4']
+        settle: ['']
+        mode: ["fast normal,homo,ctx", "ms normal,homo,slip"]
     runs-on: windows-2025
     timeout-minutes: 60
     steps:
@@ -48,5 +49,6 @@ jobs:
         env:
           PYTHONUTF8: '1'
           REP: '1'
+          LOAD: '${{ matrix.load }}'
           SETTLE: '${{ matrix.settle }}'
         run: python -u tools/real_keys/pair/pair.py w ${{ matrix.mode }}

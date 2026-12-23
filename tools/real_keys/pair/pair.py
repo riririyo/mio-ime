@@ -257,6 +257,11 @@ def main():
     for k in ('tesutodesu', 'ohayougozaimasu', 'kyouhaiitennkidesu'):
         clear(); convert(k, 'enter' if SIDE == 'a' else 'space1', 2, 1.5); say('warm', text())
     say(procs(d))
+    hogs = []
+    if os.environ.get('LOAD'):
+        # a machine that is busy with something else
+        hogs = [subprocess.Popen([sys.executable, '-c', 'while True: pass']) for _ in range(int(os.environ['LOAD']))]
+        say('load', len(hogs), 'of', os.cpu_count()); time.sleep(3)
     if MODE == 'probe':
         for k in ('sorehairannnabaai', 'denhsa', 'kyouhaamegahururasii'):
             clear(); letters(k); time.sleep(0.9); say('typed', text()); shot(f'{k}-0')
@@ -274,6 +279,7 @@ def main():
                     direct(c)
                     for m in ('fast', 'enter', 'fast'): case(c, m, 'again-' + m)
                     direct(c)
+    for h in hogs: h.kill()
     say(procs(d)); time.sleep(32); clear(); convert('tesutodesu', 'enter')
     for n in ('app_conversion_memory.tsv', 'typo_learned.tsv'):
         for f in LOW.rglob(n):
