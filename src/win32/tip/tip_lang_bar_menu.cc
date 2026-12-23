@@ -51,6 +51,8 @@
 #include "absl/base/casts.h"
 #include "absl/base/macros.h"
 #include "base/win32/com.h"
+#include "config/config_handler.h"
+#include "protocol/config.pb.h"
 #include "base/win32/com_implements.h"
 #include "win32/base/text_icon.h"
 #include "win32/base/tsf_profile.h"
@@ -473,9 +475,15 @@ STDMETHODIMP TipLangBarButton::OnClick(TfLBIClick click, POINT point,
     return S_OK;
   }
 
+  // 標準変換 has a check mark while it is on.
+  const bool plain =
+      config::ConfigHandler::GetSharedConfig()->run_with_you_plain_mode();
   wil::unique_hmenu menu(::CreatePopupMenu());
   for (size_t i = 0; i < menu_data_size(); ++i) {
     TipLangBarMenuData* data = menu_data(i);
+    if (data->item_id_ == TipLangBarCallback::kPlainMode) {
+      data->flags_ = plain ? TF_LBMENUF_CHECKED : 0;
+    }
     const UINT id = static_cast<UINT>(data->item_id_);
     MENUITEMINFO info = {};
     info.cbSize = CCSIZEOF_STRUCT(MENUITEMINFO, hbmpItem);
