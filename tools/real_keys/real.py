@@ -254,6 +254,23 @@ def sentences():
             part(rows)
 
 
+# The first word after mio starts (after a restart of Windows, an update):
+# every process of mio is stopped, then a word is typed at once or a little
+# later, and once more.
+def cold():
+    names = ('mozc_server.exe', 'mozc_renderer.exe', 'mozc_zenz_scorer.exe', 'llama-server.exe', 'mozc_llama_server_guard.exe')
+    for lead in (0, 0, 0, 2, 2, 2, 6, 6, 6):
+        for n in names:
+            run('taskkill', '/f', '/im', n)
+        time.sleep(1)
+        if lead:
+            subprocess.Popen([str(DIR / 'mozc_broker.exe'), '--mode=prelaunch_processes'])
+            time.sleep(lead)
+        for k in (1, 2, 3):
+            case(f'cold{lead}-{k}', 'r1b', 'irannnabaai{s}{e}', 'いろんな場合')
+        say('running', ps(f"Get-Process | ? {{ $_.Path -like '{DIR}*' }} | % {{ $_.Name }}").split())
+
+
 def english():
     for w in dict.fromkeys((HERE / 'words.txt').read_text().split()):
         case('english', w, w + '{s}{e}', '|'.join({w, w.capitalize(), {'youtube': 'YouTube', 'github': 'GitHub'}.get(w, w)}))
@@ -284,6 +301,8 @@ def main():
         notepad(); warm(); shot('swap-new-notepad'); reported('new-notepad')
         say('mio processes', ps(f"Get-Process | ? {{ $_.Path -like '{DIR}*' }} | % {{ $_.Name + ' ' + $_.StartTime }}"))
     else:
+        if PART == 'cold':
+            cold()
         if PART == 'zenz':
             for i, (want, kana) in enumerate(lines('sentences.tsv')[:12]):
                 case('live-wait', f's{i}', romaji(kana) + '{e}', want, wait=2.2)
