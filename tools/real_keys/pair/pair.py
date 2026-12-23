@@ -107,6 +107,25 @@ def case(c, mode, tag=''):
     say('OK ' if ok else 'NG ', c['id'], *([] if public else [c['keys'], '|', got, '' if ok else '(want %s)' % c['want'][0]]), *(['shown', shown[len(base):]] if os.environ.get('REP') else []))
 
 
+CONV = None
+def direct(c):
+    # the same sentence asked of the server itself, with times
+    global CONV
+    if CONV is None: CONV = Conv()
+    v = CONV
+    if c['ctx']: v.type(c['ctx']); v.pump(0.9); live = v.pre; v.key(special=5); v.reset()
+    for settle in (0, 0.9):
+        v.key('a')
+        if not v.pre: v.id = None; v.id = v.ask(v.cp.Input.CREATE_SESSION).id; v.key(special=2)
+        v.reset(); big = 0
+        for ch in c['keys']: v.key(ch); big = max(big, v.ms); v.pump(GAP)
+        v.pump(settle); shown = v.pre; ch = [round((t - time.perf_counter()) * 1000) for t, _ in v.changes][-2:]
+        ms = []
+        for _ in range(2 if settle else 1): v.key(special=4); ms.append(round(v.ms))
+        say('DIRECT', c['id'], settle, 'key max', round(big), 'shown', shown, 'space', ms, v.pre); v.reset()
+    say('CPU', ps("Get-Counter '\\Processor(_Total)\\% Processor Time' | % { $_.CounterSamples[0].CookedValue }; Get-Process | sort CPU -desc | select -first 6 | % { $_.Name + ':' + [int]$_.CPU + ':' + $_.HandleCount }").split())
+
+
 def procs(d): return ps(f"Get-Process | ? {{ $_.Path -like '{d}*' }} | % {{ $_.Name + ':' + [int]($_.WorkingSet64/1MB) + 'MB' }}").split()
 
 
@@ -252,7 +271,9 @@ def main():
             for c in CASES:
                 case(c, MODE, f'round{i}' if i else '')
                 if c['g'] == 'ctx' and not rows[-1]['ok'] and os.environ.get('SETTLE') == 'again':
-                    for m in ('fast', 'space2', 'enter', 'fast'): case(c, m, 'again-' + m)
+                    direct(c)
+                    for m in ('fast', 'enter', 'fast'): case(c, m, 'again-' + m)
+                    direct(c)
     say(procs(d)); time.sleep(32); clear(); convert('tesutodesu', 'enter')
     for n in ('app_conversion_memory.tsv', 'typo_learned.tsv'):
         for f in LOW.rglob(n):
