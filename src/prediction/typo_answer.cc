@@ -53,7 +53,10 @@ namespace {
 // With the reading model: gain + kCostPerNat * (its log probability of the
 // new reading - of the typed one).
 constexpr int kCostPerNat = 500;
-constexpr int kScoredMinGain = -1500;
+// Below this the model is not asked. It hardly ever decides otherwise (1 of 400
+// slips more with -1500), and with -500 it is asked for 7% of the sentences that
+// are typed correctly, not for 40%: Space waits for each question.
+constexpr int kScoredMinGain = -500;
 constexpr int kScoredSure = 3500;
 constexpr int kScoredMaybe = 1500;
 // Without it: the gain alone.
