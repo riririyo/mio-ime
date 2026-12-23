@@ -206,6 +206,26 @@ TEST_F(TypoAnswerTest, ALaughIsNoSlip) {
   EXPECT_EQ(answers[0].value, "window");
 }
 
+// The model is asked about a dear slip only when the typed text reads oddly.
+TEST_F(TypoAnswerTest, AsksAboutADearSlipOfAnOddReading) {
+  int asked = 0;
+  const ReadingScoreFn score = [&](const std::vector<ReadingPart>& parts,
+                                   std::vector<std::vector<double>>* scores) {
+    ++asked;
+    scores->assign(parts.size(), std::vector<double>(1, 0.0));
+    return true;
+  };
+  known_["このほん"] = {5900, "この本", {2, 2}};
+  known_["このひん"] = {7500, "この品", {2, 2}};
+  FindTypoAnswers(table_, "konohinn", Cost(), score, TypoAnswerOptions());
+  EXPECT_GT(asked, 0);
+  asked = 0;
+  known_["このほん"] = {3400, "この本", {2, 2}};
+  known_["このひん"] = {5000, "この品", {2, 2}};
+  FindTypoAnswers(table_, "konohinn", Cost(), score, TypoAnswerOptions());
+  EXPECT_EQ(asked, 0);
+}
+
 // Letters are left over, so there is a slip or an English word: an everyday
 // word as it is comes first, whatever the model says about まいの.
 TEST_F(TypoAnswerTest, EverydayEnglishBeforeJapanese) {

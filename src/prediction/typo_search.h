@@ -146,6 +146,10 @@ struct TypoSearchOptions {
   size_t max_results = 1;
   // Only changes with at least this gain are looked for.
   int min_gain = 0;
+  // ... and with this when what was typed costs at least so much per character:
+  // it hardly reads as Japanese, as このひん for このほん. 0 = no difference.
+  int doubtful_cost = 0;
+  int doubtful_min_gain = 0;
   // Changes that are converted at all: the most likely ones as kana.
   size_t max_window = 32;
   // Changes converted as a whole sentence at the end.

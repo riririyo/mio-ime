@@ -53,10 +53,13 @@ namespace {
 // With the reading model: gain + kCostPerNat * (its log probability of the
 // new reading - of the typed one).
 constexpr int kCostPerNat = 500;
-// Below this the model is not asked. It hardly ever decides otherwise (1 of 400
-// slips more with -1500), and with -500 it is asked for 7% of the sentences that
-// are typed correctly, not for 40%: Space waits for each question.
+// Below this the model is not asked, since Space waits for each question. With
+// -1500 it is asked for 20% of the sentences that are typed correctly, with -500
+// for 5%; only slips in short, odd readings need the first (このひん, たんいを
+// おおとしそう), and those cost much per character: 9%.
 constexpr int kScoredMinGain = -500;
+constexpr int kDoubtfulCost = 1440;
+constexpr int kDoubtfulMinGain = -1500;
 constexpr int kScoredSure = 3500;
 constexpr int kScoredMaybe = 1500;
 // Without it: the gain alone.
@@ -317,6 +320,10 @@ std::vector<TypoAnswer> FindTypoAnswers(const composer::Table& table,
   TypoSearchOptions search;
   search.max_results = options.max_results;
   search.min_gain = score ? kScoredMinGain : kMaybe;
+  if (score) {
+    search.doubtful_cost = kDoubtfulCost;
+    search.doubtful_min_gain = kDoubtfulMinGain;
+  }
   if (options.english) {
     search.english = [](absl::string_view word, bool whole) {
       const int known = EnglishLexicon::WordCost(word);
