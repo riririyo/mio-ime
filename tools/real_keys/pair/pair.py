@@ -155,11 +155,14 @@ class Conv:
             i.capability.text_deletion = 1; i.application_info.process_id = os.getpid(); i.application_info.thread_id = 1
         if key: i.key.CopyFrom(key)
         if cmd: i.command.CopyFrom(cmd)
+        v = os.environ.get('SETTLE', '')
+        if 'app' in v: i.context.application_exe_name = 'notepad.exe'
+        if 'text' in v: i.context.preceding_text = self.field; i.context.following_text = ''
         t = time.perf_counter(); o = self.cp.Output(); o.ParseFromString(self.raw(i.SerializeToString()))
         self.ms = (time.perf_counter() - t) * 1000
         if type_ != self.cp.Input.CREATE_SESSION: self.take(o)
         return o
-    due = None; pre = ''; words = []; result = ''; changes = ()
+    due = None; pre = ''; words = []; result = ''; changes = (); field = ''
     def take(self, o):
         p = ''.join(s.value for s in o.preedit.segment)
         if p != self.pre: self.changes = (*self.changes, (time.perf_counter(), p))
@@ -246,7 +249,10 @@ def main():
     elif MODE == 'long': long_use()
     else:
         for i in range(int(os.environ.get('REP') or 1)):
-            for c in CASES: case(c, MODE, f'round{i}' if i else '')
+            for c in CASES:
+                case(c, MODE, f'round{i}' if i else '')
+                if c['g'] == 'ctx' and not rows[-1]['ok'] and os.environ.get('SETTLE') == 'again':
+                    for m in ('fast', 'space2', 'enter', 'fast'): case(c, m, 'again-' + m)
     say(procs(d)); time.sleep(32); clear(); convert('tesutodesu', 'enter')
     for n in ('app_conversion_memory.tsv', 'typo_learned.tsv'):
         for f in LOW.rglob(n):
@@ -283,7 +289,8 @@ def long_use():
     for i in range(int(os.environ.get('REP') or 1)):
         T, B = [], []
         for x in CASES:
-            if x['ctx']: c.type(x['ctx']); c.pump(0.9); c.key(special=5); c.reset(); n += 1
+            c.field = ''
+            if x['ctx']: c.type(x['ctx']); c.pump(0.9); c.key(special=5); c.field = c.result; c.reset(); n += 1
             c.key('a')
             if not c.pre: say('new session'); c.id = None; c.id = c.ask(c.cp.Input.CREATE_SESSION).id; c.key(special=2)
             c.reset()

@@ -12,9 +12,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ver: [51271761572, 51259741830]
-        settle: ['', '2']
-        mode: ["long normal,homo,casual,mixed,ctx", "fast normal,homo,casual,mixed,ctx"]
+        ver: [51271761572]
+        settle: ['app', 'app,text', 'text']
+        mode: ["long normal,homo,casual,mixed,ctx"]
+        include:
+          - {ver: 51271761572, settle: again, mode: "fast normal,homo,casual,mixed,ctx"}
+          - {ver: 51271761572, settle: again, mode: "space2 normal,homo,casual,mixed,ctx"}
+          - {ver: 51271761572, settle: again, mode: "fast mixed,ctx"}
+          - {ver: 51271761572, settle: again, mode: "fast homo,ctx"}
     runs-on: windows-2025
     timeout-minutes: 60
     steps:
