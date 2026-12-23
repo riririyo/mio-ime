@@ -1,0 +1,455 @@
+"""Photographs every window of mio on a test machine.
+
+  shots.py WORKDIR LOOK PART     LOOK: light-100 dark-100 light-150 ...
+PART: windows (one after the other, with made-up data), settings (every page
+and what its buttons open), desk (copy shelf, menus, candidates, update window)
+"""
+import ctypes, datetime, hashlib, json, os, pathlib, subprocess, sys, threading, time, winreg
+from ctypes import wintypes
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from winput import *  # noqa
+
+W = pathlib.Path(sys.argv[1]).resolve()
+THEME, PERCENT = sys.argv[2].split('-')
+PART = sys.argv[3]
+DIR = pathlib.Path(r'C:\Program Files (x86)\sakiyomi')
+PROFILE = pathlib.Path(os.environ['USERPROFILE']) / 'AppData/LocalLow/Mozc'
+TOOL = str(DIR / 'mozc_tool.exe')
+S = int(PERCENT) / 100
+MIO_TIP = '0411:{10A67BC8-22FA-4A59-90DC-2546652C56BF}{186F700C-71CF-43FE-A00E-AACB1D9E6D3D}'
+
+
+def run(*a, timeout=600):
+    return subprocess.run(a, capture_output=True, timeout=timeout)
+
+
+def ps(cmd):
+    r = run('powershell', '-NoProfile', '-Command', cmd)
+    return (r.stdout + r.stderr).decode('mbcs', 'replace').strip()
+
+
+# ---- the machine: Japanese, theme, scale, nothing else on the screen ----
+def prepare():
+    key = r'Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
+    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, key) as k:
+        for n in ('AppsUseLightTheme', 'SystemUsesLightTheme'):
+            winreg.SetValueEx(k, n, 0, winreg.REG_DWORD, 0 if THEME == 'dark' else 1)
+    ps('Set-Culture ja-JP; Set-WinUILanguageOverride ja-JP')
+    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, r'Control Panel\Desktop') as k:
+        winreg.SetValueEx(k, 'PreferredUILanguages', 0, winreg.REG_MULTI_SZ, ['ja-JP'])
+    os.environ['LANG'] = 'ja_JP'
+    set_resolution(1920, 1080)
+    set_scale(int(PERCENT))
+    user32.SystemParametersInfoW(20, 0, '', 3)
+    rgb = (wintypes.DWORD * 1)(0x707070 if THEME == 'dark' else 0xD8D8D8)
+    user32.SetSysColors(1, (ctypes.c_int * 1)(1), rgb)
+    for h, title, cls, _ in windows():
+        if cls not in ('Shell_TrayWnd', 'Progman', 'WorkerW') and title:
+            user32.ShowWindow(h, 6)
+    time.sleep(1)
+
+
+class BLOB(ctypes.Structure):
+    _fields_ = [('n', wintypes.DWORD), ('p', ctypes.c_void_p)]
+
+
+def seal(text):
+    raw = text.encode()
+    buf = ctypes.create_string_buffer(raw, len(raw))
+    a, b = BLOB(len(raw), ctypes.addressof(buf)), BLOB()
+    ctypes.windll.crypt32.CryptProtectData(ctypes.byref(a), None, None, None, None, 1, ctypes.byref(b))
+    return b'SKYH1' + ctypes.string_at(b.p, b.n)
+
+
+def month(m, k, now):
+    s = f'month\t{m}\nchars\t{int(84213 * k)}\nkeys\t{int(19640 * k)}\npicks\t{int(1284 * k)}\nnotified\t1\n'
+    for a, v in (('chrome.exe', 38400 if now else 30100), ('Discord.exe', 21900 if now else 30200),
+                 ('Code.exe', 12700), ('notepad.exe', 6100), ('WINWORD.EXE', 3400)):
+        s += f'app\t{a}\t{int(v * k)}\n'
+    for a, v in (('今日', 212), ('確認', 187), ('デザイン', 164), ('明日', 139), ('動画', 121), ('変換', 98),
+                 ('水脈' if now else '課題', 84), ('リリース', 73), ('授業', 66), ('更新', 58), ('北海道', 41),
+                 ('プレゼンテーション資料', 22)):
+        s += f'word\t{a}\t{int(v * k) + 1}\n'
+    for a, v in (('とりあえず', 46), ('いい感じ', 31), ('そういえば', 19), ('ありがとうございます', 15), ('ちょっと待って', 9)):
+        s += f'phrase\t{a}\t{int(v * k) + 3}\n'
+    return s
+
+
+def made_up_data():
+    d = datetime.date.today().replace(day=1)
+    p1 = (d - datetime.timedelta(days=1)).replace(day=1)
+    p2 = (p1 - datetime.timedelta(days=1)).replace(day=1)
+    f = lambda x: x.strftime('%Y-%m')
+    (PROFILE / 'monthly_recap.dat').write_bytes(seal(month(f(d), 0.71, True)))
+    (PROFILE / 'monthly_recap_prev.dat').write_bytes(seal(month(f(p1), 1.0, True)))
+    (PROFILE / 'monthly_recap_archive.dat').write_bytes(seal(month(f(p1), 1.0, True) + month(f(p2), 0.62, False)))
+    n, s = int(time.time() * 1000), ''
+    for ago, k, a, t in (
+            (9000, 't', 'chrome.exe', '水脈　意味'), (8800, 't', 'chrome.exe', '舟の通る道'),
+            (4300, 't', 'notepad.exe', '買うもの\\n牛乳\\n卵\\n単三電池'),
+            (1500, 't', 'Discord.exe', '今日の夜、新しい版を出すよ'), (1480, 'd', 'Discord.exe', '明日の夜'),
+            (1470, 't', 'Discord.exe', 'ありがとう！'), (620, 't', 'chrome.exe', '＊＊＊＊＊＊＊＊'),
+            (300, 't', 'Code.exe', '設定画面の余白をそろえる'), (130, 't', 'notepad.exe', '明日の会議は'),
+            (120, 't', 'notepad.exe', '2時からです。'), (110, 'd', 'notepad.exe', '2時からです。'),
+            (100, 't', 'notepad.exe', '3時からです。'),
+            (80, 't', 'notepad.exe', '場所はいつもの部屋です。資料は前日までに送ります。もし都合が悪ければ、今日中に連絡してください。よろしくお願いします。')):
+        s += f'{n - ago * 1000}\t{n - ago * 1000 + 1500}\t{k}\t{a}\t{t}\n'
+    (PROFILE / 'typing_history.dat').write_bytes(seal(s))
+
+
+def install():
+    r = run('msiexec', '/i', str(W / 'app.msi'), '/qn', '/norestart')
+    say('install exit', r.returncode, ps(f"(Get-Item '{DIR}\\mozc_server.exe').VersionInfo.FileVersion"))
+    t = [x for x in tips() if x[2] == 'mio']
+    if t:
+        install_tip(t[0][0], t[0][1])
+    PROFILE.mkdir(parents=True, exist_ok=True)
+    (PROFILE / 'welcome_shown.txt').write_text('1')
+    for exe in ('mozc_server.exe', 'mozc_renderer.exe'):
+        subprocess.Popen([str(DIR / exe)])
+    time.sleep(10)
+    run('taskkill', '/f', '/im', 'mozc_server.exe'); run('taskkill', '/f', '/im', 'mozc_renderer.exe')
+
+
+def config(extra):
+    c = PROFILE / 'config1.db'
+    c.write_bytes((c.read_bytes() if c.exists() else b'') + extra)
+
+
+# ---- one window ----
+def frame(h):
+    r = wintypes.RECT()
+    ctypes.windll.dwmapi.DwmGetWindowAttribute(wintypes.HWND(h), 9, ctypes.byref(r), ctypes.sizeof(r))
+    return (max(0, r.left), max(0, r.top), min(1920, r.right), min(1080, r.bottom))
+
+
+def picture(name, h=None, box=None):
+    mouse_move(1918, 700)
+    time.sleep(0.25)
+    shot(f'{THEME}-{PERCENT}-{name}', box or (frame(h) if h else None), full=True)
+
+
+SKIP = ('Shell_TrayWnd', 'Progman', 'WorkerW')
+def new_window(before, timeout=15):
+    return find(lambda w: w[0] not in before and w[2] not in SKIP and w[3][2] - w[3][0] > 80
+                and w[3][3] - w[3][1] > 40 and w[2] != 'ConsoleWindowClass', timeout)
+
+
+def now():
+    return {x[0] for x in windows()}
+
+
+def close_tools():
+    run('taskkill', '/f', '/im', 'mozc_tool.exe')
+    time.sleep(0.4)
+
+
+def tool(name, *args, wait=2.0, keep=False):
+    before = now()
+    subprocess.Popen([TOOL, *args])
+    w = new_window(before)
+    if not w:
+        say('NO WINDOW', name, args)
+        return None
+    time.sleep(wait)
+    picture(name, w[0])
+    say('window', name, repr(w[1]), w[2], frame(w[0]))
+    if not keep:
+        close_tools()
+    return w
+
+
+def uia(h):
+    from pywinauto import Desktop
+    return Desktop(backend='uia').window(handle=h).wrapper_object()
+
+
+def part_windows():
+    made_up_data()
+    w = tool('welcome', '--mode=welcome', keep=True)
+    if w:
+        for i in range(2, 6):
+            b = [c for c in uia(w[0]).descendants(control_type='Button') if c.window_text() in ('次へ',)]
+            if not b or not user32.IsWindow(w[0]):
+                break
+            b[0].invoke(); time.sleep(3.2)
+            picture(f'welcome-{i}', w[0])
+    close_tools()
+    tool('recap', '--mode=monthly_recap')
+    tool('recap-toast', '--mode=monthly_recap_toast')
+    tool('history-off', '--mode=typing_history')
+    config(bytes([0xB0, 0x44, 0x01]))
+    run('taskkill', '/f', '/im', 'mozc_server.exe')
+    w = tool('history', '--mode=typing_history', keep=True)
+    if w:
+        for b in uia(w[0]).descendants(control_type='Button'):
+            if '記録しないアプリ' in b.window_text():
+                before = now(); b.click_input(); time.sleep(1.2)
+                picture('history-apps', w[0]); n = new_window(before, 2)
+                if n: picture('history-apps-window', n[0])
+                break
+    close_tools()
+    tool('about', '--mode=about_dialog')
+    tool('word-register', '--mode=word_register_dialog')
+    tool('word-register-quick', '--mode=word_register_dialog', '--quick')
+    tool('dictionary', '--mode=dictionary_tool', wait=3)
+    tool('cost', '--mode=dictionary_cost_inspector')
+    tool('admin', '--mode=administration_dialog')
+    tool('post-install', '--mode=post_install_dialog')
+    tool('error', '--mode=error_message_dialog', '--error_type=server_fatal', wait=3.5)
+    tool('plain-toggle', '--mode=plain_mode_toggle')
+
+
+def part_settings():
+    made_up_data()
+    w = tool('settings-00', '--mode=config_dialog', wait=4, keep=True)
+    if not w:
+        return
+    h = w[0]
+    top = uia(h)
+    pages = []
+    for c in top.descendants():
+        try:
+            if '.nav.' in c.element_info.automation_id or c.element_info.automation_id.endswith('.nav'):
+                if c.element_info.control_type != 'Group' and c.window_text():
+                    pages.append(c)
+        except Exception:
+            pass
+    if not pages:
+        boxes = top.descendants(control_type='CheckBox')
+        names = [c.window_text() for c in boxes]
+        pages = boxes[names.index('入力'):] if '入力' in names else []
+    say('pages', [p.window_text() for p in pages])
+    seen = set()
+    for i, p in enumerate(pages):
+        p.click_input(); time.sleep(0.7)
+        picture(f'settings-{i + 1:02d}', h)
+        r = top.rectangle()
+        for k in range(1, 9):       # the rest of a long page
+            mouse_move((r.left + r.right) // 2 + 60, (r.top + r.bottom) // 2)
+            old = hashlib.md5(_grab(h)).digest()
+            wheel(4); time.sleep(0.5)
+            if hashlib.md5(_grab(h)).digest() == old:
+                break
+            picture(f'settings-{i + 1:02d}-{k}', h)
+        right = r.right
+        out = [e.window_text() or e.element_info.automation_id.split('.')[-1] for e in top.descendants()
+               if e.is_visible() and e.rectangle().right > right + 2]
+        say('page', p.window_text(), 'out of the window:', out[:5])
+        for b in top.descendants(control_type='Button'):
+            t = b.window_text()
+            if not b.is_visible() or not t.endswith(('…', '...')) or (i, t) in seen:
+                continue
+            seen.add((i, t))
+            before = now()
+            try:
+                b.invoke()
+            except Exception as e:
+                say('press', t, e); continue
+            n = new_window(before, 4)
+            say('button', p.window_text(), t, '->', n and (n[1], n[2]))
+            if n:
+                time.sleep(1.2)
+                picture(f'settings-{i + 1:02d}-opens-{len(seen)}', n[0])
+                user32.PostMessageW(n[0], 0x0010, 0, 0)
+                time.sleep(0.8)
+    close_tools()
+
+
+def _grab(h):
+    from PIL import ImageGrab
+    return ImageGrab.grab(bbox=frame(h)).tobytes()
+
+
+def set_clip(text):
+    subprocess.run(['powershell', '-NoProfile', '-Command', f"Set-Clipboard -Value '{text}'"])
+
+
+def right_click(x, y):
+    mouse_move(x, y); time.sleep(0.15); mouse(0x0008); time.sleep(0.05); mouse(0x0010)
+
+
+def part_desk():
+    subprocess.Popen([str(DIR / 'mozc_broker.exe'), '--mode=copy_shelf'])
+    time.sleep(4)
+    before = now()
+    f = W / '見積もり.txt'; f.write_text('x')
+    for c in ('Set-Clipboard -Value "お世話になっております。{宛名} 様"', 'Set-Clipboard -Value "060-0000 札幌市中央区"',
+              f"Set-Clipboard -Path '{f}'",
+              'Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b=New-Object Drawing.Bitmap 320,180; '
+              '[Drawing.Graphics]::FromImage($b).Clear([Drawing.Color]::SteelBlue); [Windows.Forms.Clipboard]::SetImage($b)',
+              'Set-Clipboard -Value "会議は3時からです。資料は共有フォルダにあります。"'):
+        run('powershell', '-STA', '-NoProfile', '-Command', c); time.sleep(1.0)
+    p = find(lambda w: w[2] == 'SakiyomiCopyShelfPanel', 8)
+    say('shelf', p)
+    if p:
+        h = p[0]
+        x0, y0, x1, y1 = p[3]
+        near = lambda: (max(0, x0 - int(260 * S)), max(0, y0 - int(120 * S)), min(1920, x1 + 60), min(1080, y1 + int(140 * S)))
+        picture('shelf', box=near())
+        row = lambda i: (x0 + int(180 * S), y0 + int((36 + 6 + 28 + 6 + 26 + 56 * i) * S))
+        for i, n in enumerate(('text', 'image', 'file')):
+            mouse_move(*row(i)); time.sleep(0.6)
+            shot(f'{THEME}-{PERCENT}-shelf-over-{n}', near(), full=True)
+            right_click(*row(i)); time.sleep(0.8)
+            shot(f'{THEME}-{PERCENT}-shelf-menu-{n}', near(), full=True)
+            tap('esc'); time.sleep(0.4)
+        right_click(x0 + int(90 * S), y0 + int(16 * S)); time.sleep(0.8)
+        shot(f'{THEME}-{PERCENT}-shelf-menu', near(), full=True)
+        tap('esc'); time.sleep(0.4)
+        click(*row(0)); time.sleep(0.6)
+        shot(f'{THEME}-{PERCENT}-shelf-click', near(), full=True)
+        tap('esc'); time.sleep(0.4)
+        click(x0 + int(120 * S), y0 + int(52 * S)); time.sleep(0.5)
+        shot(f'{THEME}-{PERCENT}-shelf-search', near(), full=True)
+        tap('esc'); time.sleep(0.4)
+    subprocess.Popen([str(DIR / 'mozc_broker.exe'), '--mode=prelaunch_processes'])
+    time.sleep(6)
+    # ---- the menu of 「あ」 and the candidates ----
+    say(ps("$l = New-WinUserLanguageList ja-JP; $l[0].InputMethodTips.Clear(); "
+           f"$l[0].InputMethodTips.Add('{MIO_TIP}'); Set-WinUserLanguageList $l -Force; "
+           f"Set-WinDefaultInputMethodOverride -InputTip '{MIO_TIP}'")[-200:])
+    time.sleep(2)
+    before = now()
+    subprocess.Popen(['notepad.exe'])
+    w = find(lambda w: w[2] == 'Notepad' and w[0] not in before, 20)
+    if w:
+        place(w[0], 100, 80, int(700 * S), int(330 * S)); focus(w[0])
+        edit = child_edit(w[0])
+        user32.PostMessageW(w[0], 0x0050, 0, user32.LoadKeyboardLayoutW('00000411', 1))
+        time.sleep(1)
+        click(300, 80 + int(160 * S)); time.sleep(0.3)
+        say('ime', ime_open(edit, True)); time.sleep(0.8)
+        area = (60, 40, 60 + int(800 * S), min(1080, 40 + int(460 * S)))
+        type_keys('kaigi', 0.12); time.sleep(1.2)
+        shot(f'{THEME}-{PERCENT}-live', area, full=True)
+        tap('space'); time.sleep(0.5); tap('space'); time.sleep(0.4); tap('space'); time.sleep(1.0)
+        shot(f'{THEME}-{PERCENT}-candidates', area, full=True)
+        tap('enter'); time.sleep(0.5)
+        shot(f'{THEME}-{PERCENT}-taskbar', (1100, 1080 - int(60 * S), 1920, 1080), full=True)
+        try:
+            from pywinauto import Desktop
+            tray = Desktop(backend='uia').window(class_name='Shell_TrayWnd').wrapper_object()
+            items = [(c.window_text(), c.rectangle()) for c in tray.descendants(control_type='Button')]
+            say('tray', [(t, (r.left, r.top, r.right, r.bottom)) for t, r in items])
+            for t, r in items:
+                if 'mio' in t or '入力' in t or 'IME' in t or 'Input' in t or 'モード' in t:
+                    right_click((r.left + r.right) // 2, (r.top + r.bottom) // 2); time.sleep(1.2)
+                    shot(f'{THEME}-{PERCENT}-tray-menu', (1920 - int(620 * S), 1080 - int(640 * S), 1920, 1080), full=True)
+                    tap('esc'); time.sleep(0.5)
+        except Exception as e:
+            say('tray?', repr(e))
+        run('taskkill', '/f', '/im', 'notepad.exe')
+    update_windows()
+
+
+# ---- the update window, answered by this machine instead of GitHub ----
+def update_windows():
+    import http.server, ssl
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from cryptography.x509.oid import NameOID
+    hosts = pathlib.Path(r'C:\Windows\System32\drivers\etc\hosts')
+    msi = W / 'app.msi'
+    state = {'mode': 'found'}
+    tag = 'build-20991231-0000-abc1234'
+    path = f'/suzu-works/mio-ime/releases/download/{tag}/mio.msi'
+    sha = hashlib.sha256(msi.read_bytes()).hexdigest()
+
+    class H(http.server.BaseHTTPRequestHandler):
+        protocol_version = 'HTTP/1.1'
+
+        def log_message(self, *a):
+            pass
+
+        def do_GET(self):
+            m = state['mode']
+            if m == 'slow-check':
+                time.sleep(6)
+            if self.path.endswith('.msi'):
+                size = msi.stat().st_size
+                self.send_response(200); self.send_header('Content-Length', str(size)); self.end_headers()
+                try:
+                    with msi.open('rb') as f:
+                        while b := f.read(1 << 20):
+                            self.wfile.write(b)
+                            if m == 'slow': time.sleep(0.12)
+                except OSError:
+                    pass
+                return
+            if m == 'broken':
+                self.send_response(500); self.send_header('Content-Length', '0'); self.end_headers(); return
+            t = 'build-20200101-0000-abc1234' if m == 'latest' else tag
+            body = json.dumps({'html_url': f'https://github.com/suzu-works/mio-ime/releases/tag/{t}', 'tag_name': t,
+                               'assets': [{'name': 'mio.msi', 'size': msi.stat().st_size, 'digest': 'sha256:' + sha,
+                                           'browser_download_url': 'https://github.com' + path}], 'body': 'x'}).encode()
+            self.send_response(200); self.send_header('Content-Length', str(len(body))); self.end_headers()
+            self.wfile.write(body)
+
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, 'ui shots')])
+    t = datetime.datetime.now(datetime.timezone.utc)
+    cert = (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key())
+            .serial_number(x509.random_serial_number()).not_valid_before(t - datetime.timedelta(days=1))
+            .not_valid_after(t + datetime.timedelta(days=2))
+            .add_extension(x509.SubjectAlternativeName([x509.DNSName('api.github.com'), x509.DNSName('github.com')]), False)
+            .add_extension(x509.BasicConstraints(True, None), True).sign(key, hashes.SHA256()))
+    pem = W / 's.pem'
+    pem.write_bytes(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.TraditionalOpenSSL,
+                                      serialization.NoEncryption()) + cert.public_bytes(serialization.Encoding.PEM))
+    (W / 's.cer').write_bytes(cert.public_bytes(serialization.Encoding.DER))
+    run('certutil', '-addstore', '-f', 'Root', str(W / 's.cer'))
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); ctx.load_cert_chain(pem)
+    srv = http.server.ThreadingHTTPServer(('127.0.0.1', 443), H)
+    srv.socket = ctx.wrap_socket(srv.socket, server_side=True)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    with hosts.open('a') as f:
+        f.write('\n127.0.0.1 api.github.com\n127.0.0.1 github.com\n')
+    run('ipconfig', '/flushdns')
+
+    def window():
+        return find(lambda w: w[1] == 'mio の更新' or 'mio の更新' in w[1], 20)
+
+    def press(h, *labels):
+        for b in uia(h).descendants(control_type='Button'):
+            if b.window_text() in labels:
+                b.invoke(); return True
+        say('no button', labels, [b.window_text() for b in uia(h).descendants(control_type='Button')])
+
+    def ask(mode, name, wait):
+        run('taskkill', '/f', '/fi', 'WINDOWTITLE eq mio の更新'); close_tools(); time.sleep(1.5)
+        state['mode'] = mode
+        subprocess.Popen([TOOL, '--mode=update_check'])
+        w = window()
+        if not w:
+            say('no update window'); return None
+        time.sleep(wait); picture('update-' + name, w[0])
+        say('update', name, [c.window_text() for c in uia(w[0]).descendants() if c.window_text()])
+        return w[0]
+
+    ask('slow-check', 'checking', 1.0)
+    ask('latest', 'latest', 4)
+    ask('broken', 'failed', 8)
+    h = ask('found', 'found', 4)
+    if h:
+        state['mode'] = 'slow'
+        press(h, 'ダウンロードして入れる', 'ダウンロード', '更新をダウンロード')
+        time.sleep(5); picture('update-downloading', h)
+        end = time.time() + 60
+        while time.time() < end and not any('インストール' in b.window_text() for b in uia(h).descendants(control_type='Button')):
+            time.sleep(1)
+        time.sleep(0.5); picture('update-ready', h)
+
+
+prepare()
+install()
+say('look', THEME, PERCENT, get_scale(), screen_size())
+try:
+    {'windows': part_windows, 'settings': part_settings, 'desk': part_desk}[PART]()
+except Exception:
+    import traceback
+    traceback.print_exc()
+    shot('failed-' + PART)
+say('END')
+os._exit(0)

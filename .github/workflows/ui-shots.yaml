@@ -1,0 +1,45 @@
+name: UI shots (Windows)
+# Installs mio on a test machine and photographs every window of it. The
+# pictures go into the log only. Nothing is published.
+on:
+  push:
+    branches: [wip/ui-shots]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  shots:
+    strategy:
+      fail-fast: false
+      matrix:
+        look: [light-100, dark-100, light-150]
+        part: [windows, settings, desk]
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: tools/ui_shots
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -q pillow pywinauto cryptography
+      - name: Get the installer
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eu
+          mkdir -p w/n
+          RUN=$(cat tools/ui_shots/run.txt)
+          if [ "$RUN" != release ]; then
+            gh run download "$RUN" --repo "$GITHUB_REPOSITORY" -n Mozc64_x64.msi -D w/n
+            mv w/n/*.msi w/app.msi
+          else
+            curl -fsSL -o w/app.msi "https://github.com/$GITHUB_REPOSITORY/releases/latest/download/mio.msi"
+          fi
+          sha256sum w/app.msi
+      - name: Photograph
+        env:
+          PYTHONUTF8: '1'
+        run: python -u tools/ui_shots/shots.py w ${{ matrix.look }} ${{ matrix.part }}
