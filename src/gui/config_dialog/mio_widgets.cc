@@ -833,6 +833,8 @@ void DressWindow(QWidget* window, const QString& act) {
     table->setShowGrid(false);
     table->setAlternatingRowColors(false);
     table->setProperty("sheet", true);
+    // Tab goes on to the next control; the arrows move in the table.
+    table->setTabKeyNavigation(false);
     table->verticalHeader()->hide();
     table->verticalHeader()->setDefaultSectionSize(34);
     table->horizontalHeader()->setDefaultAlignment(Qt::AlignLeft |

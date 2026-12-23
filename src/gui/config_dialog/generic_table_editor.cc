@@ -105,12 +105,14 @@ GenericTableEditorDialog::GenericTableEditorDialog(QWidget *parent,
   table_widget_->horizontalHeader()->setSortIndicatorShown(true);
   // Do not use QAbstractItemView::AllEditTriggers so that user can easily
   // select multiple items. See b/6488800.
-  table_widget_->setEditTriggers(QAbstractItemView::AnyKeyPressed |
+  table_widget_->setEditTriggers(QAbstractItemView::EditKeyPressed |
+                                 QAbstractItemView::AnyKeyPressed |
                                  QAbstractItemView::DoubleClicked |
                                  QAbstractItemView::SelectedClicked);
   table_widget_->setSortingEnabled(true);
   table_widget_->verticalHeader()->hide();
   table_widget_->verticalHeader()->setSectionResizeMode(QHeaderView::Fixed);
+  table_widget_->setFocus();
 }
 
 const std::string &GenericTableEditorDialog::table() const { return table_; }

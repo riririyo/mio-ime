@@ -30,6 +30,8 @@
 #include "gui/config_dialog/keybinding_editor.h"
 
 #include <QComboBox>
+#include <QCoreApplication>
+#include <QKeyEvent>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPushButton>
@@ -629,6 +631,9 @@ bool KeyBindingFilter::eventFilter(QObject *obj, QEvent *event) {
     // when any of key is released, change the state "committed";
     line_edit_->setCursorPosition(0);
     committed_ = true;
+    // The field takes every key, so the way on is given here. Another key
+    // comes back to the field (KeyBindingEditor::keyPressEvent).
+    if (ok_button_->isEnabled()) ok_button_->setFocus(Qt::TabFocusReason);
     return true;
   }
 
@@ -709,6 +714,21 @@ KeyBindingEditor::KeyBindingEditor(QWidget *parent, QWidget *trigger_parent)
   layout()->setSizeConstraint(QLayout::SetFixedSize);
 
   setFocusProxy(key_);
+}
+
+void KeyBindingEditor::keyPressEvent(QKeyEvent *event) {
+  switch (event->key()) {
+    case Qt::Key_Return:
+    case Qt::Key_Enter:
+    case Qt::Key_Escape:
+    case Qt::Key_Space:
+      QDialog::keyPressEvent(event);
+      return;
+    default:
+      key_->setFocus();
+      QCoreApplication::sendEvent(key_, event);
+      return;
+  }
 }
 
 QString KeyBindingEditor::GetBinding() const {

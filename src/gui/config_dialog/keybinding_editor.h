@@ -106,6 +106,9 @@ class KeyBindingEditor : public QDialog {
     }
   }
 
+ protected:
+  void keyPressEvent(QKeyEvent *event) override;
+
  private:
   void SyncModifierSideControlsFromBinding();
   void ApplyModifierSideControlsToBinding();

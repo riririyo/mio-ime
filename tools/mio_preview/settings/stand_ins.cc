@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <memory>
 #include <sstream>
 #include <string>
 #include "absl/status/status.h"
@@ -37,7 +38,15 @@ namespace mozc {
 std::string Version::GetMozkeyReleaseVersion() { return "1.2.23"; }
 namespace internal { int GetVLogLevel() { return 0; } }
 size_t Util::CharsLen(absl::string_view s) { size_t n = 0; for (unsigned char c : s) if ((c & 0xC0) != 0x80) ++n; return n; }
-std::unique_ptr<std::istream> ConfigFileStream::Open(absl::string_view, std::ios_base::openmode) { return nullptr; }
+// The tables that come with mio (system://ms-ime.tsv, romanji-hiragana.tsv).
+std::unique_ptr<std::istream> ConfigFileStream::Open(absl::string_view name, std::ios_base::openmode) {
+  const std::string file = std::string(name.substr(name.rfind('/') + 1));
+  for (const char* dir : {"/data/keymap/", "/data/preedit/"}) {
+    auto f = std::make_unique<std::ifstream>(MIO_SRC + (dir + file));
+    if (*f) return f;
+  }
+  return nullptr;
+}
 bool Process::OpenBrowser(absl::string_view) { return true; }
 bool Process::SpawnMozcProcess(absl::string_view, absl::string_view, size_t*) { return true; }
 namespace session { bool FirstRunWelcome::MarkShown() { return true; } }

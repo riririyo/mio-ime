@@ -95,6 +95,11 @@ ImportDialog::ImportDialog(QWidget* parent)
   ime_label_->setText(QStringLiteral("元の IME"));
   encoding_label_->setText(QStringLiteral("文字コード"));
   select_file_pushbutton_->setText(QStringLiteral("選ぶ…"));
+  file_location_label_->setBuddy(file_name_lineedit_);
+  dic_name_label_->setBuddy(dic_name_lineedit_);
+  ime_label_->setBuddy(ime_combobox_);
+  encoding_label_->setBuddy(encoding_combobox_);
+  layout()->setContentsMargins(20, 20, 20, 16);
   mio::DressWindow(this, QStringLiteral("読み込む"));
 }
 

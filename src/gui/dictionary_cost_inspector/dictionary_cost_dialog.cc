@@ -152,6 +152,7 @@ DictionaryCostDialog::DictionaryCostDialog(QWidget* parent)
   connect(reading_, &QLineEdit::returnPressed, this, [this] { Search(); });
   mio::DressWindow(this);
   resize(640, 520);
+  reading_->setFocus();
 }
 
 void DictionaryCostDialog::Tell(const QString& text) {

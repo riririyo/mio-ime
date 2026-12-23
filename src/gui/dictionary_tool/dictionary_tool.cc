@@ -1619,6 +1619,7 @@ void DictionaryTool::Build() {
   bar->addWidget(search_);
   right->addLayout(bar);
   dic_content_ = new DictionaryContentTableWidget(page);
+  dic_content_->setAccessibleName(QStringLiteral("単語"));
   right->addWidget(dic_content_, 1);
   columns->addLayout(right, 1);
 

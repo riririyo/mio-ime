@@ -111,6 +111,8 @@ QueryOutcome QueryRunningMozkey(absl::string_view, uint32_t, absl::Duration) {
 
 ABSL_DECLARE_FLAG(std::string, error_type);
 
+#include "checks.h"
+
 int main(int argc, char** argv) {
   const QString out = QString::fromUtf8(argv[1]);
   const std::string name = argc > 2 ? argv[2] : "dictionary";
@@ -122,6 +124,7 @@ int main(int argc, char** argv) {
     auto* t = new QTranslator(&app);
     if (t->load(QStringLiteral(MIO_SRC "/gui/") + f + "_ja.qm")) app.installTranslator(t);
   }
+  if (name == "check") _exit(RunChecks());
   int n = 0;
   const auto shoot = [&] {
     for (QWidget* w : QApplication::topLevelWidgets()) {
@@ -132,6 +135,34 @@ int main(int argc, char** argv) {
     std::fflush(stdout);
     _exit(0);
   };
+  // NAME walk: what Tab comes to, one after the other.
+  if (argc > 3 && std::string(argv[3]) == "walk") {
+    QTimer::singleShot(400, [&] {
+      QWidget* top = QApplication::activeModalWidget() ? QApplication::activeModalWidget() : QApplication::activeWindow();
+      if (top == nullptr) for (QWidget* w : QApplication::topLevelWidgets()) if (w->isVisible()) top = w;
+      top->activateWindow();
+      const auto name_of = [](QWidget* w) {
+        if (w == nullptr) return QString("-");
+        QString t = w->accessibleName();
+        if (t.isEmpty()) if (auto* b = qobject_cast<QAbstractButton*>(w)) t = b->text();
+        if (t.isEmpty()) for (auto* l : w->window()->findChildren<QLabel*>()) if (l->buddy() == w) t = l->text();
+        return QString("%1[%2]").arg(w->metaObject()->className(), t.isEmpty() ? "NO NAME" : t);
+      };
+      QStringList seen;
+      seen << name_of(QApplication::focusWidget());
+      for (int i = 0; i < 30; ++i) {
+        QKeyEvent down(QEvent::KeyPress, Qt::Key_Tab, Qt::NoModifier, "\t");
+        QWidget* f = QApplication::focusWidget();
+        QApplication::sendEvent(f ? f : top, &down);
+        const QString now = name_of(QApplication::focusWidget());
+        if (seen.contains(now) && i > 2) { seen << "(again " + now + ")"; break; }
+        seen << now;
+      }
+      std::printf("%s: %s\n", name.c_str(), qPrintable(seen.join(" > ")));
+      std::fflush(stdout);
+      _exit(0);
+    });
+  } else
   QTimer::singleShot(400, shoot);
   using namespace mozc::gui;
   if (name == "dictionary" || name == "find" || name == "import") {
