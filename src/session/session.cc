@@ -5685,7 +5685,9 @@ bool Session::MaybeScheduleLiveConversion(
   if (!OutputPendingLiveConversion(command)) {
     // Avoid showing raw hiragana fallback. If pending display cannot be built
     // from the stable converted prefix, materialize live conversion immediately.
-    return MaybeStartLiveConversion(command);
+    const bool started = MaybeStartLiveConversion(command);
+    LetZenzReadAhead(key);
+    return started;
   }
 
   if (held_suggestion != nullptr) {
@@ -5711,6 +5713,7 @@ bool Session::MaybeScheduleLiveConversion(
     live_conversion_suggestion_candidate_window_.Clear();
   }
   AttachDelayedLiveConversionCallback(command);
+  LetZenzReadAhead(key);
 
   return true;
 }
@@ -7712,6 +7715,87 @@ bool Session::ForceZenzLiveCorrection(
   return true;
 }
 
+// What goes to Zenz besides the reading `key`.
+ZenzContextAssemblyResult Session::AssembleZenzPromptOptions(
+    absl::string_view key, ZenzPromptOptions* options) {
+  const config::Config& config = context_->GetConfig();
+  const uint32_t left_context_len =
+      GetSakiyomiZenzLeftContextLength(config, key);
+  const uint32_t right_context_len =
+      GetZenzLiveCorrectionRightContextLength(config);
+
+  const ZenzClientContextView zenz_client_context =
+      GetZenzClientContextView(context_->client_context());
+  ZenzContextAssemblyInput context_input;
+  context_input.preceding_text = zenz_client_context.preceding_text;
+  context_input.following_text = zenz_client_context.following_text;
+  context_input.left_max_chars = left_context_len;
+  context_input.right_max_chars = right_context_len;
+  // sakiyomi: what the user typed shortly before in this application goes in
+  // front of the field's text when there is room (モジレコ on only).
+  std::string zenz_history_text;
+  if (left_context_len > GetZenzLiveCorrectionLeftContextLength(config) &&
+      ZenzMayUseRecentTypedText()) {
+    zenz_history_text = prediction::RecentTypedText::Global().RecentText(
+        absl::ToUnixMillis(Clock::GetAbslTime()),
+        context_->client_context().application_exe_name(), left_context_len,
+        zenz_client_context.preceding_text);
+    context_input.history_text = zenz_history_text;
+  }
+
+  ZenzContextAssemblyResult assembled_context =
+      zenz_context_assembler_.Assemble(context_input);
+
+  const std::string& left_context_for_prompt =
+      assembled_context.left.prompt_context;
+  const std::string& right_context_for_prompt =
+      assembled_context.right.prompt_context;
+
+  options->left_context = left_context_for_prompt;
+  options->right_context = right_context_for_prompt;
+  options->profile = config.zenz_live_correction_profile();
+  options->topic = config.zenz_live_correction_topic();
+  if (options->topic.empty()) {
+    options->topic = ZenzTopicFromMemory(left_context_for_prompt);
+  }
+  options->style = config.zenz_live_correction_style();
+  options->settings = config.zenz_live_correction_settings();
+  return assembled_context;
+}
+
+// Reading the text before the cursor takes Zenz longer than a short sentence
+// does, so it starts when the user starts to type: the model keeps what it has
+// read, and the question that follows goes on from there.
+void Session::LetZenzReadAhead(absl::string_view key) {
+  constexpr size_t kStartOfTyping = 3;
+  // A few characters are read in no time.
+  constexpr size_t kMinContextChars = 10;
+  if (Util::CharsLen(key) > kStartOfTyping) return;
+  const config::Config& config = context_->GetConfig();
+  if (!config.use_zenz_live_correction() || pending_zenz_live_.submitted ||
+      !EvaluateZenzLiveKeyPrivacy(key).allow) {
+    return;
+  }
+  ZenzPromptOptions options;
+  AssembleZenzPromptOptions(key, &options);
+  if (Util::CharsLen(options.left_context) + Util::CharsLen(options.topic) <
+      kMinContextChars) {
+    return;
+  }
+  ZenzPromptBuilder prompt_builder;
+  std::string prompt = prompt_builder.Build("あ", options);
+  if (prompt == zenz_read_) return;
+  zenz_read_ = prompt;
+  ZenzLiveRequest request;
+  request.key = "あ";
+  request.prompt = std::move(prompt);
+  request.pipe_name = config.zenz_live_correction_pipe_name();
+  request.timeout_msec = kMaxZenzLiveCorrectionTimeoutMsec;
+  request.max_output_chars = 1;  // nobody waits for the answer
+  request.issued_at = Clock::GetAbslTime();
+  EnsureZenzLiveCorrector()->SubmitAhead(std::move(request));
+}
+
 bool Session::MaybeScheduleZenzLiveCorrection(
     commands::Command* command, const bool forced,
     const bool bypass_automatic_feedback) {
@@ -7768,48 +7852,13 @@ bool Session::MaybeScheduleZenzLiveCorrection(
     return false;
   }
 
-  const uint32_t left_context_len =
-      GetSakiyomiZenzLeftContextLength(config, live_conversion_key_);
-  const uint32_t right_context_len =
-      GetZenzLiveCorrectionRightContextLength(config);
-
-  const ZenzClientContextView zenz_client_context =
-      GetZenzClientContextView(context_->client_context());
-  ZenzContextAssemblyInput context_input;
-  context_input.preceding_text = zenz_client_context.preceding_text;
-  context_input.following_text = zenz_client_context.following_text;
-  context_input.left_max_chars = left_context_len;
-  context_input.right_max_chars = right_context_len;
-  // sakiyomi: what the user typed shortly before in this application goes in
-  // front of the field's text when there is room (モジレコ on only).
-  std::string zenz_history_text;
-  if (left_context_len > GetZenzLiveCorrectionLeftContextLength(config) &&
-      ZenzMayUseRecentTypedText()) {
-    zenz_history_text = prediction::RecentTypedText::Global().RecentText(
-        absl::ToUnixMillis(Clock::GetAbslTime()),
-        context_->client_context().application_exe_name(), left_context_len,
-        zenz_client_context.preceding_text);
-    context_input.history_text = zenz_history_text;
-  }
-
+  ZenzPromptOptions prompt_options;
   const ZenzContextAssemblyResult assembled_context =
-      zenz_context_assembler_.Assemble(context_input);
-
+      AssembleZenzPromptOptions(live_conversion_key_, &prompt_options);
   const std::string& left_context_for_prompt =
       assembled_context.left.prompt_context;
   const std::string& right_context_for_prompt =
       assembled_context.right.prompt_context;
-
-  ZenzPromptOptions prompt_options;
-  prompt_options.left_context = left_context_for_prompt;
-  prompt_options.right_context = right_context_for_prompt;
-  prompt_options.profile = config.zenz_live_correction_profile();
-  prompt_options.topic = config.zenz_live_correction_topic();
-  if (prompt_options.topic.empty()) {
-    prompt_options.topic = ZenzTopicFromMemory(left_context_for_prompt);
-  }
-  prompt_options.style = config.zenz_live_correction_style();
-  prompt_options.settings = config.zenz_live_correction_settings();
 
   ZenzProtectedPromptInput protected_prompt_input;
   protected_prompt_input.key = live_conversion_key_;
@@ -9222,9 +9271,11 @@ namespace {
 
 // How long Space waits for what Zenz makes of a reading of so many characters:
 // about 120 msec for a short sentence and 350 to 450 for 80 characters is what
-// a slow machine with four cores needs, the more with text before it.
-absl::Duration ZenzWaitForSpace(size_t chars) {
-  return absl::Milliseconds(std::min<size_t>(180 + 5 * chars, 500));
+// a slow machine with four cores needs, and 1 to 2 msec more for a character
+// of the text before it.
+absl::Duration ZenzWaitForSpace(size_t chars, size_t context_chars) {
+  return absl::Milliseconds(
+      std::min<size_t>(180 + 5 * chars + 2 * context_chars, 500));
 }
 
 // What the search for a slip and Zenz together may take.
@@ -9285,7 +9336,9 @@ void Session::KeepZenzForSpace(absl::Time pressed) {
     if (zenz_live_corrector_ != nullptr && pending_zenz_live_.pending) {
       const absl::Duration wait =
           may_wait
-              ? std::min(ZenzWaitForSpace(Util::CharsLen(live_conversion_key_)),
+              ? std::min(ZenzWaitForSpace(
+                             Util::CharsLen(live_conversion_key_),
+                             Util::CharsLen(pending_zenz_live_.left_context)),
                          std::max(kMaxSpaceTime - (absl::Now() - pressed),
                                   absl::Milliseconds(100)))
               : absl::ZeroDuration();

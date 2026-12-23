@@ -420,9 +420,13 @@ class InlineCompletionSessionTest : public RunWithYouSessionTest {
       command->Clear();
       command->mutable_input()->set_type(commands::Input::SEND_KEY);
       command->mutable_input()->mutable_key()->set_key_code(c);
+      if (!field_.empty()) {
+        command->mutable_input()->mutable_context()->set_preceding_text(field_);
+      }
       session_->SendKey(command);
     }
   }
+  std::string field_;  // the text before the cursor
   bool SendSpecial(commands::KeyEvent::SpecialKey key,
                    commands::Command* command) {
     (*clock_)->Advance(absl::Milliseconds(20));
@@ -1242,6 +1246,22 @@ TEST_F(FastSpaceTest, ConvertsWithTheAnswerOfZenz) {
       << Dump(command.output());
   ASSERT_TRUE(SendSpecial(commands::KeyEvent::ENTER, &command));
   EXPECT_TRUE(absl::StartsWith(command.output().result().value(), "京は"));
+}
+
+TEST_F(FastSpaceTest, ZenzReadsTheTextBeforeTheCursorWhenTypingStarts) {
+  const auto asked = [&] {
+    absl::SleepFor(absl::Milliseconds(100));
+    return asked_.load();
+  };
+  commands::Command command;
+  SendChars("kyou", &command);
+  EXPECT_EQ(asked(), 0);  // nothing to read
+  ASSERT_TRUE(SendSpecial(commands::KeyEvent::ESCAPE, &command));
+  field_ = "昨日は久しぶりに友達とご飯を食べに行った。";
+  SendChars("kyou", &command);
+  EXPECT_EQ(asked(), 1);
+  SendChars("haharedesu", &command);
+  EXPECT_EQ(asked(), 1);  // once
 }
 
 TEST_F(FastSpaceTest, DoesNotKeepWaitingForASlowZenz) {

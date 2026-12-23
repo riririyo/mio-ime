@@ -116,6 +116,7 @@ ABSL_FLAG(bool, script_fast, false,
           "(before a <key> and at the end), as with a person who types fast");
 ABSL_FLAG(std::string, script, "",
           "Key script for --pass=script (one case per line, see RunScript)");
+ABSL_FLAG(int32_t, script_key_ms, 0, "Time between two keys");
 ABSL_FLAG(bool, script_prompts, false, "Print what Zenz is asked");
 ABSL_FLAG(std::string, eval_set, "", "eval_set.tsv");
 ABSL_FLAG(std::string, profile, "", "Fresh user profile directory");
@@ -717,6 +718,7 @@ class Evaluator {
           const bool wait = line.compare(i + 1, 8, "<nowait>") != 0;
           out = SendChar(line[i], zenz_ && pause && wait,
                          wait && (pause || !absl::GetFlag(FLAGS_script_fast)));
+          absl::SleepFor(absl::Milliseconds(absl::GetFlag(FLAGS_script_key_ms)));
           typed += line[i];
           if (pause) {
             PrintOutput(typed, out);

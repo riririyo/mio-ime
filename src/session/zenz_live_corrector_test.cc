@@ -110,6 +110,25 @@ TEST(ZenzLiveCorrectorTest, CancelledInFlightResultIsNotRepublished) {
   EXPECT_EQ(result->generation, 2);
 }
 
+TEST(ZenzLiveCorrectorTest, ReadingAheadGivesNoResultAndIsNotCancelled) {
+  auto client = std::make_unique<BlockingZenzClient>();
+  BlockingZenzClient* fake = client.get();
+  ZenzLiveCorrector corrector(std::move(client));
+  corrector.SubmitAhead(SyntheticRequest(7));
+  // Every key calls this, also before the worker has started.
+  corrector.CancelPending();
+  ASSERT_TRUE(fake->WaitForEntries(1));
+  corrector.CancelPending();
+  corrector.Submit(SyntheticRequest(8));
+  fake->ReleaseFirst();
+  ASSERT_TRUE(fake->WaitForEntries(2));
+  EXPECT_FALSE(corrector.TakeResult(7).has_value());
+  fake->ReleaseSecond();
+  const auto result = WaitForResult(&corrector, 8);
+  ASSERT_TRUE(result.has_value());
+  EXPECT_EQ(result->generation, 8);
+}
+
 TEST(ZenzLiveCorrectorTest, SupersededSameGenerationIsNotRepublished) {
   auto client = std::make_unique<BlockingZenzClient>();
   BlockingZenzClient* fake = client.get();

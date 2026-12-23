@@ -2514,6 +2514,9 @@ Until 1.2.14 「もしかして」 knew 244 words and English 1,108 words, both 
   読みなので、この Space は読みに戻さず、そのまま変換になる。
 - 短い文で3回続けて間に合わなければ、15秒は待たない（`MissedZenzWaits`）。ほかの
   作業でCPUが100%のときに起きる。llama-server の優先度は「通常より上」。
+- 前に文があると Zenz はそれを読むだけで100ms前後かかる。打ち始めの3文字までに
+  `Session::LetZenzReadAhead` が前の文だけを先に読ませる（答えは使わない）。
+  待つ上限も、前の文1文字につき2ms延ばす。
 - Zenz に聞くまでの時間（`zenz_live_correction_delay_msec`）の初期値を700から
   100にした。ライブ変換が出るまでの228msは別にある。設定画面が700を保存して
   いた人の分は、一度だけ直す（`run_with_you_zenz_delay_updated`）。

@@ -38,6 +38,7 @@ void ZenzLiveCorrector::Stop() {
       client_->RequestStop();
     }
     latest_request_.reset();
+    ahead_request_.reset();
     latest_result_.reset();
   }
   cv_.notify_all();
@@ -67,10 +68,19 @@ void ZenzLiveCorrector::Submit(ZenzLiveRequest request) {
   cv_.notify_one();
 }
 
+void ZenzLiveCorrector::SubmitAhead(ZenzLiveRequest request) {
+  Start();
+  {
+    std::lock_guard<std::mutex> lock(mu_);
+    ahead_request_ = std::move(request);
+  }
+  cv_.notify_one();
+}
+
 void ZenzLiveCorrector::CancelPending() {
   std::lock_guard<std::mutex> lock(mu_);
   ++request_epoch_;
-  if (client_) {
+  if (client_ && !reading_ahead_) {
     client_->RequestCancel();
   }
   latest_request_.reset();
@@ -119,11 +129,13 @@ void ZenzLiveCorrector::WorkerLoop() {
   while (true) {
     std::optional<ZenzLiveRequest> request;
     uint64_t request_epoch = 0;
+    bool ahead = false;
 
     {
       std::unique_lock<std::mutex> lock(mu_);
       cv_.wait(lock, [this] {
-        return stop_ || latest_request_.has_value();
+        return stop_ || latest_request_.has_value() ||
+               ahead_request_.has_value();
       });
 
       if (stop_) {
@@ -136,8 +148,12 @@ void ZenzLiveCorrector::WorkerLoop() {
       if (client_) {
         client_->ResetCancel();
       }
-      request = std::move(latest_request_);
+      // What someone waits for comes first.
+      ahead = !latest_request_.has_value();
+      reading_ahead_ = ahead;
+      request = std::move(ahead ? ahead_request_ : latest_request_);
       latest_request_.reset();
+      ahead_request_.reset();
     }
 
     if (!request.has_value()) {
@@ -161,7 +177,8 @@ void ZenzLiveCorrector::WorkerLoop() {
       // A cancellation or superseding submission must invalidate the result
       // even when an in-flight Convert() eventually returns. Generation alone
       // is insufficient here because a client may reuse it in a later submit.
-      if (!stop_ && request_epoch == request_epoch_) {
+      reading_ahead_ = false;
+      if (!stop_ && !ahead && request_epoch == request_epoch_) {
         latest_result_ = std::move(response);
       }
     }
