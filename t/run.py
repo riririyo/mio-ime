@@ -83,7 +83,7 @@ def convert(keys, mode, wait=0.9, after=0.5):
 def case(c, mode, tag=''):
     clear(); base = ''
     if c['ctx']:
-        convert(c['ctx'], 'space2' if (SIDE, mode) == ('a', 'space2') else 'enter' if SIDE == 'a' else 'space1'); base = text()
+        convert(c['ctx'], 'enter' if SIDE == 'a' else 'space1'); base = text()
     convert(c['keys'], mode)
     full = text()
     if len(full) <= len(base): time.sleep(0.4); full = text()
@@ -116,7 +116,8 @@ class Conv:
         sys.path.insert(0, str(W / 'pb'))
         from protocol import commands_pb2 as cp
         self.cp = cp
-        p = [x for x in os.listdir('\\\\.\\pipe\\') if re.search(r'^(mozc|moz\w+)\.[0-9a-f]{32}\.session$', x)]
+        al = [x for x in os.listdir('\\\\.\\pipe\\') if 'moz' in x.lower() or 'session' in x.lower()]; say('pipes', al)
+        p = [x for x in al if x.endswith('.session')]
         say('pipes', p); self.pipe = '\\\\.\\pipe\\' + p[0]; self.id = None
         o = self.ask(cp.Input.CREATE_SESSION); self.id = o.id
         self.key(special=2)
@@ -224,7 +225,7 @@ def main():
     elif MODE == 'list': listing()
     else:
         for c in CASES:
-            if c['g'].startswith('slip') and MODE == 'space2': continue
+            if MODE == 'space2' and c['g'].startswith('slip') == (SIDE == 'a'): continue
             case(c, MODE)
     say(procs(d))
     g = {}
