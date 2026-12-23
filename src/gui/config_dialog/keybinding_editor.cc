@@ -30,21 +30,18 @@
 #include "gui/config_dialog/keybinding_editor.h"
 
 #include <QComboBox>
-#include <QCoreApplication>
 #include <QHBoxLayout>
 #include <QLabel>
-#include <QMenu>
-#include <QMessageBox>
 #include <QPushButton>
 #include <QSignalBlocker>
 #include <QString>
-#include <QTableWidget>
+#include <QVBoxLayout>
 #include <memory>
 
 #include "absl/log/check.h"
 #include "absl/strings/string_view.h"
 #include "base/container/flat_map.h"
-#include "gui/base/util.h"
+#include "gui/config_dialog/mio_widgets.h"
 
 #if defined(__ANDROID__) || defined(__wasm__)
 #error "This platform is not supported."
@@ -642,7 +639,7 @@ bool KeyBindingFilter::eventFilter(QObject *obj, QEvent *event) {
 
 KeyBindingEditor::KeyBindingEditor(QWidget *parent, QWidget *trigger_parent)
     : QDialog(parent), trigger_parent_(trigger_parent) {
-  setupUi(this);
+  setWindowTitle(QStringLiteral("キー"));
 #if defined(__linux__)
   // Workaround for the issue https://github.com/google/mozc/issues/9
   // Seems that even after clicking the button for the keybinding dialog,
@@ -654,100 +651,68 @@ KeyBindingEditor::KeyBindingEditor(QWidget *parent, QWidget *trigger_parent)
                  Qt::Tool);
 #endif  // __linux__
 
-  QPushButton *ok_button =
-      KeyBindingEditorbuttonBox->button(QDialogButtonBox::Ok);
-  CHECK(ok_button != nullptr);
+  auto *column = new QVBoxLayout(this);
+  column->setContentsMargins(20, 16, 20, 16);
+  column->setSpacing(8);
+  auto *label = new QLabel(QStringLiteral("使うキーを押してください"), this);
+  key_ = new QLineEdit(this);
+  key_->setMinimumWidth(340);
+  label->setBuddy(key_);
+  column->addWidget(label);
+  column->addWidget(key_);
+  buttons_ = new QDialogButtonBox(
+      QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
 
   filter_ = std::make_unique<key_binding_editor_internal::KeyBindingFilter>(
-      KeyBindingLineEdit, ok_button);
-  KeyBindingLineEdit->installEventFilter(filter_.get());
+      key_, buttons_->button(QDialogButtonBox::Ok));
+  key_->installEventFilter(filter_.get());
 
   // no right click
-  KeyBindingLineEdit->setContextMenuPolicy(Qt::NoContextMenu);
-  KeyBindingLineEdit->setMaxLength(32);
-  KeyBindingLineEdit->setAttribute(Qt::WA_InputMethodEnabled, false);
+  key_->setContextMenuPolicy(Qt::NoContextMenu);
+  key_->setMaxLength(32);
+  key_->setAttribute(Qt::WA_InputMethodEnabled, false);
 
 #ifdef _WIN32
-  ::ImmAssociateContext(reinterpret_cast<HWND>(KeyBindingLineEdit->winId()), 0);
+  ::ImmAssociateContext(reinterpret_cast<HWND>(key_->winId()), 0);
 
-  // Replace the spacer under the key capture field with per-modifier
-  // left/right matching controls.  Capturing a physical key keeps the current
-  // side-specific behavior by default; users can independently generalize
-  // Ctrl and Shift to either side.
-  gridLayout->removeItem(verticalSpacer);
-  delete verticalSpacer;
-  verticalSpacer = nullptr;
-
-  auto *modifier_side_layout = new QHBoxLayout();
-  modifier_side_layout->setContentsMargins(0, 0, 0, 0);
-
-  auto *ctrl_label = new QLabel(QStringLiteral("Ctrl:"), this);
-  ctrl_side_combo_ = new QComboBox(this);
-  ctrl_side_combo_->setObjectName(QStringLiteral("CtrlSideComboBox"));
-
-  auto *shift_label = new QLabel(QStringLiteral("Shift:"), this);
-  shift_side_combo_ = new QComboBox(this);
-  shift_side_combo_->setObjectName(QStringLiteral("ShiftSideComboBox"));
-
-  for (QComboBox *combo : {ctrl_side_combo_, shift_side_combo_}) {
-    // These controls are created in C++, while the existing keybinding-editor
-    // strings in the translation catalog use the .ui context
-    // "KeyBindingEditor".  Use that context explicitly so Japanese builds do
-    // not fall back to the English source text.
-    combo->addItem(
-        QCoreApplication::translate("KeyBindingEditor", "Either side"));
-    combo->addItem(
-        QCoreApplication::translate("KeyBindingEditor", "Left only"));
-    combo->addItem(
-        QCoreApplication::translate("KeyBindingEditor", "Right only"));
+  // Which side of the keyboard counts.  Capturing a physical key keeps the
+  // side that was pressed; Ctrl and Shift can each be opened to either side.
+  auto *sides = new QHBoxLayout;
+  sides->setSpacing(8);
+  const auto add_side = [this, sides](const QString &key) {
+    auto *combo = new QComboBox(this);
+    combo->setAccessibleName(key);
+    combo->addItems({QStringLiteral("左右どちらでも"),
+                     QStringLiteral("左だけ"), QStringLiteral("右だけ")});
     combo->setEnabled(false);
-  }
-
-  modifier_side_layout->addWidget(ctrl_label);
-  modifier_side_layout->addWidget(ctrl_side_combo_);
-  modifier_side_layout->addSpacing(8);
-  modifier_side_layout->addWidget(shift_label);
-  modifier_side_layout->addWidget(shift_side_combo_);
-  modifier_side_layout->addStretch(1);
-  gridLayout->addLayout(modifier_side_layout, 2, 0, 1, 3);
-
-  setMinimumSize(QSize(430, 140));
-  setMaximumSize(QSize(430, 140));
-  resize(430, 140);
-
-  QObject::connect(
-      ctrl_side_combo_, qOverload<int>(&QComboBox::currentIndexChanged), this,
-      [this](int) { ApplyModifierSideControlsToBinding(); });
-  QObject::connect(
-      shift_side_combo_, qOverload<int>(&QComboBox::currentIndexChanged), this,
-      [this](int) { ApplyModifierSideControlsToBinding(); });
-  QObject::connect(
-      KeyBindingLineEdit, &QLineEdit::textChanged, this,
-      [this](const QString &) { SyncModifierSideControlsFromBinding(); });
+    connect(combo, &QComboBox::currentIndexChanged, this,
+            [this](int) { ApplyModifierSideControlsToBinding(); });
+    sides->addWidget(new QLabel(key, this));
+    sides->addWidget(combo);
+    return combo;
+  };
+  ctrl_side_combo_ = add_side(QStringLiteral("Ctrl"));
+  sides->addSpacing(8);
+  shift_side_combo_ = add_side(QStringLiteral("Shift"));
+  sides->addStretch(1);
+  column->addSpacing(4);
+  column->addLayout(sides);
+  connect(key_, &QLineEdit::textChanged, this,
+          [this]() { SyncModifierSideControlsFromBinding(); });
 #endif  // _WIN32
 
-  QObject::connect(KeyBindingEditorbuttonBox,
-                   SIGNAL(clicked(QAbstractButton *)), this,
-                   SLOT(Clicked(QAbstractButton *)));
+  column->addSpacing(8);
+  column->addWidget(buttons_);
+  connect(buttons_, &QDialogButtonBox::accepted, this, &QDialog::accept);
+  connect(buttons_, &QDialogButtonBox::rejected, this, &QDialog::reject);
+  mio::DressWindow(this, QStringLiteral("決定"));
+  layout()->setSizeConstraint(QLayout::SetFixedSize);
 
-  GuiUtil::ReplaceWidgetLabels(this);
-
-  setFocusProxy(KeyBindingLineEdit);
-}
-
-void KeyBindingEditor::Clicked(QAbstractButton *button) {
-  switch (KeyBindingEditorbuttonBox->buttonRole(button)) {
-    case QDialogButtonBox::AcceptRole:
-      QDialog::accept();
-      break;
-    default:
-      QDialog::reject();
-      break;
-  }
+  setFocusProxy(key_);
 }
 
 QString KeyBindingEditor::GetBinding() const {
-  return KeyBindingLineEdit->text();
+  return key_->text();
 }
 
 void KeyBindingEditor::SyncModifierSideControlsFromBinding() {
@@ -758,7 +723,7 @@ void KeyBindingEditor::SyncModifierSideControlsFromBinding() {
   }
 
   const QStringList tokens =
-      KeyBindingLineEdit->text().split(QLatin1Char(' '), Qt::SkipEmptyParts);
+      key_->text().split(QLatin1Char(' '), Qt::SkipEmptyParts);
 
   const auto sync_combo = [&tokens](QComboBox *combo,
                                     const QString &generic_token,
@@ -799,7 +764,7 @@ void KeyBindingEditor::ApplyModifierSideControlsToBinding() {
   updating_modifier_side_controls_ = true;
 
   QStringList tokens =
-      KeyBindingLineEdit->text().split(QLatin1Char(' '), Qt::SkipEmptyParts);
+      key_->text().split(QLatin1Char(' '), Qt::SkipEmptyParts);
 
   if (ctrl_side_combo_->isEnabled()) {
     RewriteModifierSide(&tokens, QStringLiteral("Ctrl"),
@@ -815,8 +780,8 @@ void KeyBindingEditor::ApplyModifierSideControlsToBinding() {
   }
 
   const QString binding = tokens.join(QLatin1Char(' '));
-  KeyBindingLineEdit->setText(binding);
-  KeyBindingLineEdit->setCursorPosition(0);
+  key_->setText(binding);
+  key_->setCursorPosition(0);
 
   // Side generalization does not change whether the captured key shape is
   // otherwise valid.  Preserve the filter's current OK-button state instead
@@ -826,13 +791,13 @@ void KeyBindingEditor::ApplyModifierSideControlsToBinding() {
 }
 
 void KeyBindingEditor::SetBinding(const QString &binding) {
-  KeyBindingLineEdit->setText(binding);
-  KeyBindingLineEdit->setCursorPosition(0);
+  key_->setText(binding);
+  key_->setCursorPosition(0);
 #ifdef _WIN32
   SyncModifierSideControlsFromBinding();
 
   if (QPushButton *ok_button =
-          KeyBindingEditorbuttonBox->button(QDialogButtonBox::Ok);
+          buttons_->button(QDialogButtonBox::Ok);
       ok_button != nullptr) {
     ok_button->setEnabled(!binding.trimmed().isEmpty());
   }

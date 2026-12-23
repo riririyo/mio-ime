@@ -29,9 +29,12 @@
 
 #include "gui/administration_dialog/administration_dialog.h"
 
-#include <QMessageBox>
+#include <QDialogButtonBox>
+#include <QString>
+#include <QVBoxLayout>
 
-#include "gui/base/util.h"
+#include "gui/config_dialog/mio_style.h"
+#include "gui/config_dialog/mio_widgets.h"
 
 #ifdef _WIN32
 #include "base/run_level.h"
@@ -41,40 +44,47 @@
 namespace mozc {
 namespace gui {
 
-AdministrationDialog::AdministrationDialog()
-    : dialog_title_(
-          GuiUtil::ReplaceString(tr("[ProductName] administration settings"))) {
-  setupUi(this);
+AdministrationDialog::AdministrationDialog() {
+  setWindowTitle(QStringLiteral("管理者の設定"));
   setWindowFlags(Qt::WindowSystemMenuHint | Qt::WindowCloseButtonHint |
                  Qt::MSWindowsFixedSizeDialogHint | Qt::WindowStaysOnTopHint);
   setWindowModality(Qt::NonModal);
 
-  // signal/slot
-  connect(AdministrationDialogbuttonBox, SIGNAL(clicked(QAbstractButton *)),
-          this, SLOT(clicked(QAbstractButton *)));
+  auto *column = new QVBoxLayout(this);
+  column->setContentsMargins(20, 20, 20, 16);
+  column->setSpacing(16);
+  auto *card = new mio::Card(this);
+  card->setMinimumWidth(480);
+  column->addWidget(card);
+  const auto add = [card](const QString &name) {
+    auto *control = new mio::Switch(name, card);
+    card->Add(new mio::Row(name, QString(), control, card));
+    return control;
+  };
+  in_memory_ = add(QStringLiteral("変換用の辞書を常にメモリに置く"));
+  elevated_ = add(QStringLiteral("管理者として動くアプリでは mio を使わない"));
+
+  auto *buttons = new QDialogButtonBox(
+      QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
+  column->addWidget(buttons);
+  connect(buttons, &QDialogButtonBox::accepted, this,
+          &AdministrationDialog::Save);
+  connect(buttons, &QDialogButtonBox::rejected, this, &QWidget::close);
 
 #ifdef _WIN32
-
-  ElevatedProcessDisabledcheckBox->setChecked(
-      RunLevel::GetElevatedProcessDisabled());
-
-  CacheServiceEnabledcheckBox->setChecked(CacheServiceManager::IsEnabled() ||
-                                          CacheServiceManager::IsRunning());
+  elevated_->setChecked(RunLevel::GetElevatedProcessDisabled());
+  in_memory_->setChecked(CacheServiceManager::IsEnabled() ||
+                         CacheServiceManager::IsRunning());
 #endif  // _WIN32
-  GuiUtil::ReplaceWidgetLabels(this);
+  mio::DressWindow(this, QStringLiteral("保存"));
 }
 
 bool AdministrationDialog::CanStartService() {
 #ifdef _WIN32
-  if (!CacheServiceEnabledcheckBox->isChecked()) {
-    return true;
-  }
-
-  if (!CacheServiceManager::HasEnoughMemory()) {
-    QMessageBox::critical(
-        this, dialog_title_,
-        tr("This computer does not have enough memory to load "
-           "dictionary into physical memory."));
+  if (in_memory_->isChecked() && !CacheServiceManager::HasEnoughMemory()) {
+    mio::Say(this, windowTitle(),
+             QStringLiteral("この PC のメモリでは、辞書を常にメモリに置くことが"
+                            "できません。"));
     return false;
   }
 #endif  // _WIN32
@@ -82,47 +92,27 @@ bool AdministrationDialog::CanStartService() {
   return true;
 }
 
-void AdministrationDialog::clicked(QAbstractButton *button) {
+void AdministrationDialog::Save() {
 #ifdef _WIN32
-  switch (AdministrationDialogbuttonBox->buttonRole(button)) {
-    case QDialogButtonBox::ApplyRole:
-    case QDialogButtonBox::AcceptRole:
-      if (CanStartService()) {
-        bool result = false;
-        if (CacheServiceEnabledcheckBox->isChecked()) {
-          result = CacheServiceManager::EnableAutostart();
-        } else {
-          result = CacheServiceManager::DisableService();
-        }
-        if (!result) {
-          QMessageBox::critical(
-              this, dialog_title_,
-              tr("Failed to change the configuration of on-memory dictionary. "
-                 "Administrator privilege is required to change the "
-                 "configuration."));
-        }
-      }
+  if (CanStartService()) {
+    const bool result = in_memory_->isChecked()
+                            ? CacheServiceManager::EnableAutostart()
+                            : CacheServiceManager::DisableService();
+    if (!result) {
+      mio::Say(this, windowTitle(),
+               QStringLiteral("辞書をメモリに置く設定を変えられませんでした。"
+                              "管理者の権限が必要です。"));
+    }
+  }
 
-      if (ElevatedProcessDisabledcheckBox->isVisible() &&
-          RunLevel::GetElevatedProcessDisabled() !=
-              ElevatedProcessDisabledcheckBox->isChecked()) {
-        if (!RunLevel::SetElevatedProcessDisabled(
-                ElevatedProcessDisabledcheckBox->isChecked())) {
-          QMessageBox::critical(this, dialog_title_,
-                                tr("Failed to save the UAC policy setting. "
-                                   "Administrator privilege is required to "
-                                   "change UAC settings."));
-        }
-      }
-      QWidget::close();
-      break;
-    case QDialogButtonBox::RejectRole:
-      QWidget::close();
-      break;
-    default:
-      break;
+  if (RunLevel::GetElevatedProcessDisabled() != elevated_->isChecked() &&
+      !RunLevel::SetElevatedProcessDisabled(elevated_->isChecked())) {
+    mio::Say(this, windowTitle(),
+             QStringLiteral("管理者として動くアプリの設定を変えられません"
+                            "でした。管理者の権限が必要です。"));
   }
 #endif  // _WIN32
+  close();
 }
 
 }  // namespace gui

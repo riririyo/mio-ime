@@ -38,7 +38,6 @@
 #include "gui/word_register_dialog/word_register_dialog.h"
 
 int RunWordRegisterDialog(int argc, char *argv[]) {
-  Q_INIT_RESOURCE(qrc_word_register_dialog);
   auto app = mozc::gui::GuiUtil::InitQt(
       argc, argv, /*suppress_live_conversion=*/true);
 
@@ -51,8 +50,6 @@ int RunWordRegisterDialog(int argc, char *argv[]) {
     window_helper.ActivatePreviousWindow();
     return -1;
   }
-
-  mozc::gui::GuiUtil::InstallTranslator("word_register_dialog");
 
   mozc::gui::WordRegisterDialog word_register_dialog;
   if (!word_register_dialog.IsAvailable()) {

@@ -223,6 +223,14 @@ bool Confirm(QWidget* parent, const QString& title, const QString& question,
 void Say(QWidget* parent, const QString& title, const QString& text);
 // The look of the two above, for a message with other buttons.
 void DressMessage(QMessageBox* box);
+// Asks for one line of text. Empty when it was called off.
+QString Ask(QWidget* parent, const QString& title, const QString& label,
+            const QString& text, const QString& act);
+
+// The look of mio for a window that was made from standard parts: tables
+// without a grid, standard buttons in words. |act| is what the button for
+// "OK" does; it is the filled one.
+void DressWindow(QWidget* window, const QString& act = QString());
 
 }  // namespace mio
 }  // namespace gui

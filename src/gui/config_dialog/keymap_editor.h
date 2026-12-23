@@ -30,19 +30,18 @@
 #ifndef MOZC_GUI_CONFIG_DIALOG_KEYMAP_EDITOR_H_
 #define MOZC_GUI_CONFIG_DIALOG_KEYMAP_EDITOR_H_
 
-#include <QAbstractButton>
 #include <QWidget>
 #include <istream>
 #include <memory>
 #include <string>
 
-#include "absl/container/fixed_array.h"
 #include "absl/container/flat_hash_map.h"
 #include "absl/container/flat_hash_set.h"
 #include "gui/config_dialog/combobox_delegate.h"
 #include "gui/config_dialog/command_sequence_delegate.h"
 #include "gui/config_dialog/generic_table_editor.h"
 #include "gui/config_dialog/keybinding_editor_delegate.h"
+#include "protocol/config.pb.h"
 
 namespace mozc {
 namespace gui {
@@ -60,11 +59,6 @@ class KeyMapEditorDialog : public GenericTableEditorDialog {
   static bool Show(QWidget *parent, const std::string &current_keymap,
                    std::string *new_keymap);
 
- protected slots:
-  void UpdateMenuStatus() override;
-  void OnEditMenuAction(QAction *action) override;
-  void OnContextMenuRequested(const QPoint &pos) override;
-
  protected:
   QLatin1String GetDefaultFilename() const override {
     return QLatin1String("keymap.txt");
@@ -73,13 +67,13 @@ class KeyMapEditorDialog : public GenericTableEditorDialog {
   bool Update() override;
 
  private:
-  bool InsertKeyMapEntry(int row);
+  // Fills the table with a ready-made one, or with a file when |keymap| is
+  // null.
+  void Replace(const config::Config::SessionKeymap *keymap);
   std::string invisible_keymap_table_;
   // This is used for deciding whether the user has changed the settings that
   // are valid only for new applications.
   absl::flat_hash_set<std::string> direct_mode_commands_;
-  absl::FixedArray<QAction *> actions_;
-  absl::FixedArray<QAction *> import_actions_;
   std::unique_ptr<ComboBoxDelegate> status_delegate_;
   std::unique_ptr<CommandSequenceDelegate> command_sequence_delegate_;
   std::unique_ptr<KeyBindingEditorDelegate> keybinding_delegate_;

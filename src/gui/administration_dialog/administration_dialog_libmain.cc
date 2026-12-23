@@ -35,12 +35,9 @@
 #include "gui/base/util.h"
 
 int RunAdministrationDialog(int argc, char *argv[]) {
-  Q_INIT_RESOURCE(qrc_administration_dialog);
   mozc::SystemUtil::DisableIME();
 
   auto app = mozc::gui::GuiUtil::InitQt(argc, argv);
-
-  mozc::gui::GuiUtil::InstallTranslator("administration_dialog");
 
   mozc::gui::AdministrationDialog administration_dialog;
   administration_dialog.show();

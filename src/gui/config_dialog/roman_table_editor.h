@@ -37,7 +37,6 @@
 #include <istream>
 #include <string>
 
-#include "absl/container/fixed_array.h"
 #include "gui/config_dialog/generic_table_editor.h"
 #include "protocol/config.pb.h"
 
@@ -63,11 +62,6 @@ class RomanTableEditorDialog : public GenericTableEditorDialog {
                    std::string *new_roman_table,
                    std::string *new_preset_id);
 
- protected slots:
-  void UpdateMenuStatus() override;
-  void OnEditMenuAction(QAction *action) override;
-  void OnContextMenuRequested(const QPoint &pos) override;
-
  private slots:
   void MarkRomanTableEdited(QTableWidgetItem *item);
 
@@ -80,7 +74,8 @@ class RomanTableEditorDialog : public GenericTableEditorDialog {
   bool eventFilter(QObject *obj, QEvent *event) override;
 
  private:
-  bool InsertRomanTableEntry(int row);
+  bool InsertRow(int row) override;
+  void ReplaceFromFile();
   void ImportCurrentRomanTable();
   bool LoadDefaultRomanTable();
   static std::string GetDefaultRomanTable();
@@ -93,8 +88,6 @@ class RomanTableEditorDialog : public GenericTableEditorDialog {
   void ManagePersonalPresets();
 
  private:
-  absl::FixedArray<QAction *> actions_;
-  QString dialog_title_;
   bool default_table_requested_;
   bool loading_table_;
   std::string preset_id_;
@@ -102,13 +95,12 @@ class RomanTableEditorDialog : public GenericTableEditorDialog {
   config::Config personal_presets_;
   bool importing_table_ = false;
   bool import_loaded_ = false;
-  QLabel *preset_state_label_ = nullptr;
+  QLabel *unsaved_ = nullptr;
   QLineEdit *search_input_ = nullptr;
   QPushButton *search_next_button_ = nullptr;
   QComboBox *preset_selector_ = nullptr;
   QPushButton *save_preset_button_ = nullptr;
   QPushButton *overwrite_preset_button_ = nullptr;
-  QPushButton *manage_preset_button_ = nullptr;
 };
 
 }  // namespace gui

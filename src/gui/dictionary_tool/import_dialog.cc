@@ -33,7 +33,7 @@
 #include <QtGui>
 
 #include "dictionary/user_dictionary_importer.h"
-#include "gui/base/util.h"
+#include "gui/config_dialog/mio_widgets.h"
 
 namespace mozc {
 namespace gui {
@@ -49,38 +49,33 @@ ImportDialog::ImportDialog(QWidget* parent)
 #endif  // __APPLE__
 
   // Initialize combo boxes for lists of IMEs and character encodings.
-  ime_combobox_->addItem(tr("Auto detection"),
+  ime_combobox_->addItem(QStringLiteral("自動"),
                          static_cast<int>(user_dictionary::IME_AUTO_DETECT));
-  ime_combobox_->addItem(tr("Google"), static_cast<int>(user_dictionary::MOZC));
+  ime_combobox_->addItem(QStringLiteral("mio / Google 日本語入力"), static_cast<int>(user_dictionary::MOZC));
 
 #ifdef _WIN32
-  ime_combobox_->addItem(tr("Microsoft IME"),
+  ime_combobox_->addItem(QStringLiteral("Microsoft IME"),
                          static_cast<int>(user_dictionary::MSIME));
-  ime_combobox_->addItem(tr("ATOK"), static_cast<int>(user_dictionary::ATOK));
-  ime_combobox_->addItem(tr("Kotoeri"),
+  ime_combobox_->addItem(QStringLiteral("ATOK"), static_cast<int>(user_dictionary::ATOK));
+  ime_combobox_->addItem(QStringLiteral("ことえり"),
                          static_cast<int>(user_dictionary::KOTOERI));
 #else   // _WIN32
-  ime_combobox_->addItem(tr("Kotoeri"),
+  ime_combobox_->addItem(QStringLiteral("ことえり"),
                          static_cast<int>(user_dictionary::KOTOERI));
-  ime_combobox_->addItem(tr("ATOK"), static_cast<int>(user_dictionary::ATOK));
-  ime_combobox_->addItem(tr("Microsoft IME"),
+  ime_combobox_->addItem(QStringLiteral("ATOK"), static_cast<int>(user_dictionary::ATOK));
+  ime_combobox_->addItem(QStringLiteral("Microsoft IME"),
                          static_cast<int>(user_dictionary::MSIME));
 #endif  // _WIN32
 
   encoding_combobox_->addItem(
-      tr("Auto detection"),
+      QStringLiteral("自動"),
       static_cast<int>(user_dictionary::ENCODING_AUTO_DETECT));
-  encoding_combobox_->addItem(tr("Unicode"),
+  encoding_combobox_->addItem(QStringLiteral("Unicode（UTF-16）"),
                               static_cast<int>(user_dictionary::UTF16));
-  encoding_combobox_->addItem(tr("Shift JIS"),
+  encoding_combobox_->addItem(QStringLiteral("シフト JIS"),
                               static_cast<int>(user_dictionary::SHIFT_JIS));
-  encoding_combobox_->addItem(tr("UTF-8"),
+  encoding_combobox_->addItem(QStringLiteral("UTF-8"),
                               static_cast<int>(user_dictionary::UTF8));
-
-  QPushButton* button = buttonbox_->button(QDialogButtonBox::Ok);
-  if (button != nullptr) {
-    button->setText(tr("Import"));
-  }
 
   // Signals and slots to connect buttons and actions.
   connect(select_file_pushbutton_, SIGNAL(clicked()), this, SLOT(SelectFile()));
@@ -94,7 +89,13 @@ ImportDialog::ImportDialog(QWidget* parent)
   connect(dic_name_lineedit_, SIGNAL(textChanged(const QString&)), this,
           SLOT(OnFormValueChanged()));
 
-  GuiUtil::ReplaceWidgetLabels(this);
+  setWindowTitle(QStringLiteral("辞書を読み込む"));
+  file_location_label_->setText(QStringLiteral("ファイル"));
+  dic_name_label_->setText(QStringLiteral("辞書の名前"));
+  ime_label_->setText(QStringLiteral("元の IME"));
+  encoding_label_->setText(QStringLiteral("文字コード"));
+  select_file_pushbutton_->setText(QStringLiteral("選ぶ…"));
+  mio::DressWindow(this, QStringLiteral("読み込む"));
 }
 
 QString ImportDialog::file_name() const { return file_name_lineedit_->text(); }
@@ -161,8 +162,8 @@ void ImportDialog::SelectFile() {
                                    ? QDir::homePath()
                                    : file_name_lineedit_->text();
   const QString filename = QFileDialog::getOpenFileName(
-      this, tr("Import dictionary"), initial_path,
-      tr("Text Files (*.txt *.tsv);;All Files (*)"));
+      this, QStringLiteral("辞書を読み込む"), initial_path,
+      QStringLiteral("テキスト (*.txt *.tsv);;すべてのファイル (*)"));
   if (filename.isEmpty()) {
     return;
   }

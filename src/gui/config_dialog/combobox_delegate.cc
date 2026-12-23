@@ -35,14 +35,15 @@
 namespace mozc {
 namespace gui {
 
-ComboBoxDelegate::ComboBoxDelegate(QObject *parent) : QItemDelegate(parent) {}
+ComboBoxDelegate::ComboBoxDelegate(QObject *parent) : QStyledItemDelegate(parent) {}
 
 QWidget *ComboBoxDelegate::createEditor(QWidget *parent,
                                         const QStyleOptionViewItem &option,
                                         const QModelIndex &index) const {
   QComboBox *editor = new QComboBox(parent);
-  connect(editor, SIGNAL(currentIndexChanged(const QString &)), this,
-          SLOT(CommitAndCloseEditor(const QString &)));
+  // Choosing is enough; the table does not wait for the focus to move.
+  connect(editor, &QComboBox::activated, this,
+          &ComboBoxDelegate::CommitAndCloseEditor);
   for (int i = 0; i < item_list_.size(); ++i) {
     editor->addItem(item_list_.at(i));
   }
@@ -81,7 +82,7 @@ void ComboBoxDelegate::updateEditorGeometry(QWidget *editor,
   editor->setGeometry(option.rect);
 }
 
-void ComboBoxDelegate::CommitAndCloseEditor(const QString &) {
+void ComboBoxDelegate::CommitAndCloseEditor() {
   QComboBox *editor = qobject_cast<QComboBox *>(sender());
   emit commitData(editor);
   emit closeEditor(editor);

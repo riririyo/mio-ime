@@ -5,12 +5,16 @@
 
 #include <QAbstractButton>
 #include <QAbstractItemView>
+#include <QDialog>
+#include <QDialogButtonBox>
 #include <QEnterEvent>
 #include <QFocusEvent>
 #include <QFontMetrics>
 #include <QHBoxLayout>
+#include <QHeaderView>
 #include <QIcon>
 #include <QKeyEvent>
+#include <QLineEdit>
 #include <QMessageBox>
 #include <QMouseEvent>
 #include <QPainter>
@@ -21,6 +25,7 @@
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QStyle>
+#include <QTableWidget>
 #include <QTimer>
 #include <QToolTip>
 #include <algorithm>
@@ -735,6 +740,8 @@ QLabel* MakeHeading(const QString& name, QWidget* parent, const QString& tip) {
 
 void DressMessage(QMessageBox* box) {
   box->setTextFormat(Qt::RichText);
+  // Qt leaves the room of an icon at the left.
+  box->layout()->setContentsMargins(0, 18, 20, 16);
   FollowTheme(box, [box]() { box->setStyleSheet(WindowStyle()); });
   for (QAbstractButton* button : box->buttons()) {
     auto* push = static_cast<QPushButton*>(button);
@@ -768,6 +775,73 @@ void Say(QWidget* parent, const QString& title, const QString& text) {
       box.addButton(QStringLiteral("閉じる"), QMessageBox::RejectRole));
   DressMessage(&box);
   box.exec();
+}
+
+QString Ask(QWidget* parent, const QString& title, const QString& label,
+            const QString& text, const QString& act) {
+  QDialog window(parent, Qt::WindowTitleHint | Qt::WindowSystemMenuHint |
+                             Qt::WindowCloseButtonHint);
+  window.setWindowTitle(title);
+  auto* column = new QVBoxLayout(&window);
+  column->setContentsMargins(20, 16, 20, 16);
+  column->setSpacing(6);
+  auto* name = new QLabel(label, &window);
+  auto* line = new QLineEdit(text, &window);
+  name->setBuddy(line);
+  line->setMinimumWidth(320);
+  line->selectAll();
+  auto* buttons = new QDialogButtonBox(
+      QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &window);
+  column->addWidget(name);
+  column->addWidget(line);
+  column->addSpacing(12);
+  column->addWidget(buttons);
+  QObject::connect(buttons, &QDialogButtonBox::accepted, &window,
+                   &QDialog::accept);
+  QObject::connect(buttons, &QDialogButtonBox::rejected, &window,
+                   &QDialog::reject);
+  QPushButton* ok = buttons->button(QDialogButtonBox::Ok);
+  const auto check = [ok, line]() {
+    ok->setEnabled(!line->text().trimmed().isEmpty());
+  };
+  QObject::connect(line, &QLineEdit::textChanged, &window, check);
+  DressWindow(&window, act);
+  check();
+  return window.exec() == QDialog::Accepted ? line->text() : QString();
+}
+
+void DressWindow(QWidget* window, const QString& act) {
+  for (QPushButton* button : window->findChildren<QPushButton*>()) {
+    if (!button->property("kind").isValid()) SetKind(button, Kind::kPlain);
+    button->setIcon(QIcon());
+  }
+  for (QDialogButtonBox* box : window->findChildren<QDialogButtonBox*>()) {
+    if (QPushButton* ok = box->button(QDialogButtonBox::Ok)) {
+      if (!act.isEmpty()) ok->setText(act);
+      SetKind(ok, Kind::kPrimary);
+      ok->setMinimumWidth(96);
+      ok->setDefault(true);
+    }
+    if (QPushButton* cancel = box->button(QDialogButtonBox::Cancel)) {
+      cancel->setText(QStringLiteral("キャンセル"));
+    }
+    if (QPushButton* close = box->button(QDialogButtonBox::Close)) {
+      close->setText(QStringLiteral("閉じる"));
+    }
+  }
+  for (QTableWidget* table : window->findChildren<QTableWidget*>()) {
+    table->setShowGrid(false);
+    table->setAlternatingRowColors(false);
+    table->setProperty("sheet", true);
+    table->verticalHeader()->hide();
+    table->verticalHeader()->setDefaultSectionSize(34);
+    table->horizontalHeader()->setDefaultAlignment(Qt::AlignLeft |
+                                                   Qt::AlignVCenter);
+    table->horizontalHeader()->setHighlightSections(false);
+  }
+  // Last: the kinds of the buttons are read when the style is set.
+  FollowTheme(window, [window]() { window->setStyleSheet(WindowStyle()); });
+  UseControlStyle(window);
 }
 
 }  // namespace mio

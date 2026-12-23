@@ -41,7 +41,6 @@ load(
     "mozc_macos_qt_application",
     "mozc_qt_moc",
     "mozc_qt_rcc",
-    "mozc_qt_uic",
 )
 
 package(default_visibility = ["//gui:__subpackages__"])
@@ -110,22 +109,6 @@ mozc_qt_moc(
     outs = ["moc_roman_table_editor.cc"],
 )
 
-mozc_qt_uic(
-    name = "uic_generic_table_editor",
-    srcs = [
-        "generic_table_editor.ui",
-    ],
-    outs = ["ui_generic_table_editor.h"],
-)
-
-mozc_qt_uic(
-    name = "uic_keybinding_editor",
-    srcs = [
-        "keybinding_editor.ui",
-    ],
-    outs = ["ui_keybinding_editor.h"],
-)
-
 mozc_qt_rcc(
     name = "qrc_config_dialog",
     srcs = [
@@ -176,6 +159,21 @@ mozc_cc_test(
     ],
 )
 
+# The look and the parts every window of mio is made of.
+mozc_cc_qt_library(
+    name = "mio_style",
+    srcs = [
+        "mio_style.cc",
+        "mio_widgets.cc",
+        "notice.cc",
+    ],
+    hdrs = [
+        "mio_style.h",
+        "mio_widgets.h",
+        "notice.h",
+    ],
+)
+
 mozc_cc_qt_library(
     name = "config_dialog",
     srcs = [
@@ -191,9 +189,6 @@ mozc_cc_qt_library(
         "keybinding_editor_delegate.cc",
         "keymap_editor.cc",
         "paste_learn_dialog.cc",
-        "mio_style.cc",
-        "mio_widgets.cc",
-        "notice.cc",
         "monthly_recap_dialog.cc",
         "typing_history_dialog.cc",
         "welcome_dialog.cc",
@@ -218,23 +213,14 @@ mozc_cc_qt_library(
         "keybinding_editor_delegate.h",
         "keymap_editor.h",
         "paste_learn_dialog.h",
-        "mio_style.h",
-        "mio_widgets.h",
-        "notice.h",
         "monthly_recap_dialog.h",
         "typing_history_dialog.h",
         "welcome_dialog.h",
         "roman_table_editor.h",
-        ":uic_generic_table_editor",
-        ":uic_keybinding_editor",
-    ],
-    # Add uic generated headers to additional_compiler_inputs to track changes to the .ui files.
-    additional_compiler_inputs = [
-        ":uic_generic_table_editor",
-        ":uic_keybinding_editor",
     ],
     deps = [
         ":combobox_delegate",
+        ":mio_style",
         ":roman_table_rules",
         "//base:clock",
         "//base:config_file_stream",

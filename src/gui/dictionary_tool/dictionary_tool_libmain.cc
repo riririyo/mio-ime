@@ -28,7 +28,6 @@
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include <QGuiApplication>
-#include <QTranslator>
 #include <string>
 
 #include "absl/log/log.h"
@@ -47,7 +46,6 @@ int RunDictionaryTool(int argc, char *argv[]) {
   mozc::ScopedCOMInitializer com_initializer;
 #endif  // _WIN32
 
-  Q_INIT_RESOURCE(qrc_dictionary_tool);
   auto app = mozc::gui::GuiUtil::InitQt(
       argc, argv, /*suppress_live_conversion=*/true);
 
@@ -60,7 +58,6 @@ int RunDictionaryTool(int argc, char *argv[]) {
     return -1;
   }
 
-  mozc::gui::GuiUtil::InstallTranslator("dictionary_tool");
   mozc::gui::DictionaryTool window;
 
   if (!window.IsAvailable()) {

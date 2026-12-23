@@ -30,14 +30,14 @@
 #ifndef MOZC_GUI_CONFIG_DIALOG_KEYBINDING_EDITOR_DELEGATE_H_
 #define MOZC_GUI_CONFIG_DIALOG_KEYBINDING_EDITOR_DELEGATE_H_
 
-#include <QItemDelegate>
+#include <QStyledItemDelegate>
 #include <QModelIndex>
 #include <QObject>
 
 namespace mozc {
 namespace gui {
 
-class KeyBindingEditorDelegate : public QItemDelegate {
+class KeyBindingEditorDelegate : public QStyledItemDelegate {
   Q_OBJECT
  public:
   explicit KeyBindingEditorDelegate(QObject *parent = nullptr);

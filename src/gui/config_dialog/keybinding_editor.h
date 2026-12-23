@@ -30,11 +30,14 @@
 #ifndef MOZC_GUI_CONFIG_DIALOG_KEYBINDING_EDITOR_H_
 #define MOZC_GUI_CONFIG_DIALOG_KEYBINDING_EDITOR_H_
 
+#include <QDialog>
+#include <QDialogButtonBox>
 #include <QGuiApplication>
+#include <QLineEdit>
+#include <QPushButton>
 #include <QtGui>
 #include <memory>
 
-#include "gui/config_dialog/ui_keybinding_editor.h"
 
 class QComboBox;
 
@@ -77,7 +80,7 @@ class KeyBindingFilter : public QObject {
 
 }  // namespace key_binding_editor_internal
 
-class KeyBindingEditor : public QDialog, private Ui::KeyBindingEditor {
+class KeyBindingEditor : public QDialog {
   Q_OBJECT;
 
  public:
@@ -103,14 +106,13 @@ class KeyBindingEditor : public QDialog, private Ui::KeyBindingEditor {
     }
   }
 
- private slots:
-  void Clicked(QAbstractButton *button);
-
  private:
   void SyncModifierSideControlsFromBinding();
   void ApplyModifierSideControlsToBinding();
 
   QWidget *trigger_parent_;
+  QLineEdit *key_;
+  QDialogButtonBox *buttons_;
   std::unique_ptr<key_binding_editor_internal::KeyBindingFilter> filter_;
   QComboBox *ctrl_side_combo_ = nullptr;
   QComboBox *shift_side_combo_ = nullptr;

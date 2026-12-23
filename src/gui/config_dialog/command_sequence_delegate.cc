@@ -14,7 +14,7 @@ namespace mozc {
 namespace gui {
 
 CommandSequenceDelegate::CommandSequenceDelegate(QObject* parent)
-    : QItemDelegate(parent) {}
+    : QStyledItemDelegate(parent) {}
 
 void CommandSequenceDelegate::SetCommandList(
     const QStringList& raw_commands,
@@ -74,7 +74,7 @@ bool CommandSequenceDelegate::editorEvent(
       break;
   }
 
-  return QItemDelegate::editorEvent(event, model, option, index);
+  return QStyledItemDelegate::editorEvent(event, model, option, index);
 }
 
 bool CommandSequenceDelegate::OpenCommandSequenceEditor(

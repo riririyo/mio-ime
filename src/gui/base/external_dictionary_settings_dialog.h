@@ -9,7 +9,7 @@
 #include "config/external_dictionary_config.h"
 
 class QCheckBox;
-class QLineEdit;
+class QLabel;
 class QPushButton;
 class QTableWidget;
 
@@ -32,17 +32,15 @@ class ExternalDictionarySettingsDialog final : public QDialog {
   void EditSelected();
   void RemoveSelected();
   void MoveSelected(int direction);
-  void CopySelectedPath();
   bool CollectAndValidate(bool* enabled, std::vector<config::ExternalDictionarySourceOptions>* sources);
 
   QCheckBox* enabled_checkbox_ = nullptr;
   QTableWidget* table_ = nullptr;
-  QLineEdit* selected_path_ = nullptr;
+  QLabel* empty_ = nullptr;
   QPushButton* edit_button_ = nullptr;
   QPushButton* remove_button_ = nullptr;
   QPushButton* up_button_ = nullptr;
   QPushButton* down_button_ = nullptr;
-  QPushButton* copy_path_button_ = nullptr;
   std::vector<config::ExternalDictionarySourceOptions> sources_;
 };
 

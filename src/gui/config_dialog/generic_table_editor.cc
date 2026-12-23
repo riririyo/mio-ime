@@ -29,11 +29,12 @@
 
 #include "gui/config_dialog/generic_table_editor.h"
 
+#include <QAction>
+#include <QDir>
 #include <QFile>
 #include <QFileDialog>
-#include <QMenu>
-#include <QMessageBox>
-#include <QtGui>
+#include <QHeaderView>
+#include <QItemSelectionModel>
 #include <cstddef>
 #include <istream>
 #include <sstream>
@@ -42,86 +43,79 @@
 #include "absl/container/btree_set.h"
 #include "absl/log/check.h"
 #include "base/file_stream.h"
-#include "base/port.h"
-#include "gui/base/util.h"
+#include "gui/config_dialog/mio_widgets.h"
 
 namespace mozc {
 namespace gui {
 namespace {
 constexpr size_t kMaxEntrySize = 10000;
-
-int GetTableHeight(QTableWidget *widget) {
-  // Dragon Hack:
-  // Here we use "龍" to calc font size, as it looks almost square
-  const QRect rect =
-      QFontMetrics(widget->font()).boundingRect(QStringLiteral("龍"));
-  if constexpr (port::IsWindows()) {
-    return static_cast<int>(rect.height() * 1.3);
-  } else {
-    return static_cast<int>(rect.height() * 1.4);
-  }
-}
 }  // namespace
 
 GenericTableEditorDialog::GenericTableEditorDialog(QWidget *parent,
-                                                   size_t column_size)
-    : QDialog(parent), edit_menu_(new QMenu(this)), column_size_(column_size) {
-  setupUi(this);
-  editorTableWidget->setAlternatingRowColors(true);
+                                                   size_t column_size,
+                                                   const QString &title)
+    : QDialog(parent), column_size_(column_size) {
+  CHECK_GT(column_size_, 0);
+  setWindowTitle(title);
   setWindowFlags(Qt::WindowSystemMenuHint | Qt::WindowCloseButtonHint |
                  Qt::Tool);
-  editorTableWidget->setColumnCount(column_size_);
 
-  CHECK_GT(column_size_, 0);
+  column_ = new QVBoxLayout(this);
+  column_->setContentsMargins(16, 16, 16, 16);
+  column_->setSpacing(12);
+  bar_ = new QHBoxLayout;
+  bar_->setSpacing(8);
+  add_button_ = new QPushButton(QStringLiteral("行を追加"), this);
+  remove_button_ = new QPushButton(QStringLiteral("消す"), this);
+  auto *menu_button = new QPushButton(QStringLiteral("表の操作"), this);
+  edit_menu_ = new QMenu(this);
+  menu_button->setMenu(edit_menu_);
+  bar_->addWidget(add_button_);
+  bar_->addWidget(remove_button_);
+  bar_->addWidget(menu_button);
+  bar_->addStretch();
+  column_->addLayout(bar_);
 
-  // Mac style
-  if constexpr (port::IsAppleBase()) {
-    editorTableWidget->setShowGrid(false);
-    layout()->setContentsMargins(0, 0, 0, 4);
-    gridLayout->setHorizontalSpacing(12);
-    gridLayout->setVerticalSpacing(12);
-  }
+  table_widget_ = new QTableWidget(this);
+  table_widget_->setAccessibleName(title);
+  table_widget_->setColumnCount(column_size_);
+  column_->addWidget(table_widget_, 1);
+  button_box_ = new QDialogButtonBox(
+      QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
+  column_->addWidget(button_box_);
 
-  editButton->setText(tr("Edit"));
-  editButton->setMenu(edit_menu_);
+  connect(add_button_, &QPushButton::clicked, this,
+          [this]() { InsertRow(table_widget_->rowCount()); });
+  connect(remove_button_, &QPushButton::clicked, this,
+          &GenericTableEditorDialog::DeleteSelectedItems);
+  connect(button_box_, &QDialogButtonBox::accepted, this, [this]() {
+    // A cell that is still being written in is taken over by the table when
+    // the focus leaves it.
+    button_box_->setFocus(Qt::MouseFocusReason);
+    if (Update()) accept();
+  });
+  connect(button_box_, &QDialogButtonBox::rejected, this, &QDialog::reject);
+  table_widget_->setContextMenuPolicy(Qt::CustomContextMenu);
+  connect(table_widget_, &QTableWidget::customContextMenuRequested, this,
+          &GenericTableEditorDialog::OnContextMenuRequested);
+  connect(table_widget_, &QTableWidget::itemSelectionChanged, this,
+          [this]() { UpdateMenuStatus(); });
 
-  QObject::connect(edit_menu_, SIGNAL(triggered(QAction *)), this,
-                   SLOT(OnEditMenuAction(QAction *)));
-
-  QObject::connect(editorButtonBox, SIGNAL(clicked(QAbstractButton *)), this,
-                   SLOT(Clicked(QAbstractButton *)));
-
-  editorTableWidget->setContextMenuPolicy(Qt::CustomContextMenu);
-  connect(editorTableWidget, SIGNAL(customContextMenuRequested(const QPoint &)),
-          this, SLOT(OnContextMenuRequested(const QPoint &)));
-
-  editorTableWidget->horizontalHeader()->setStretchLastSection(true);
-  editorTableWidget->horizontalHeader()->setSortIndicatorShown(true);
-  editorTableWidget->horizontalHeader()->setHighlightSections(false);
+  table_widget_->horizontalHeader()->setStretchLastSection(true);
+  table_widget_->horizontalHeader()->setSortIndicatorShown(true);
   // Do not use QAbstractItemView::AllEditTriggers so that user can easily
   // select multiple items. See b/6488800.
-  editorTableWidget->setEditTriggers(QAbstractItemView::AnyKeyPressed |
-                                     QAbstractItemView::DoubleClicked |
-                                     QAbstractItemView::SelectedClicked);
-  editorTableWidget->setSortingEnabled(true);
-
-  editorTableWidget->verticalHeader()->setSectionResizeMode(QHeaderView::Fixed);
-  editorTableWidget->verticalHeader()->setDefaultSectionSize(
-      GetTableHeight(editorTableWidget));
-
-  GuiUtil::ReplaceWidgetLabels(this);
-  UpdateMenuStatus();
-}
-
-QTableWidget *GenericTableEditorDialog::mutable_table_widget() {
-  return editorTableWidget;
+  table_widget_->setEditTriggers(QAbstractItemView::AnyKeyPressed |
+                                 QAbstractItemView::DoubleClicked |
+                                 QAbstractItemView::SelectedClicked);
+  table_widget_->setSortingEnabled(true);
+  table_widget_->verticalHeader()->hide();
+  table_widget_->verticalHeader()->setSectionResizeMode(QHeaderView::Fixed);
 }
 
 const std::string &GenericTableEditorDialog::table() const { return table_; }
 
 std::string *GenericTableEditorDialog::mutable_table() { return &table_; }
-
-QMenu *GenericTableEditorDialog::mutable_edit_menu() { return edit_menu_; }
 
 bool GenericTableEditorDialog::LoadFromString(const std::string &str) {
   std::istringstream istr(str);
@@ -130,14 +124,11 @@ bool GenericTableEditorDialog::LoadFromString(const std::string &str) {
 
 void GenericTableEditorDialog::DeleteSelectedItems() {
   absl::btree_set<int> rows;
-  QList<QTableWidgetItem *> selected = editorTableWidget->selectedItems();
-
-  for (auto item : selected) {
+  const QList<QTableWidgetItem *> selected = table_widget_->selectedItems();
+  for (const auto *item : selected) {
     rows.insert(item->row());
   }
-
   if (rows.empty()) {
-    QMessageBox::warning(this, windowTitle(), tr("No entry is selected"));
     return;
   }
 
@@ -147,47 +138,54 @@ void GenericTableEditorDialog::DeleteSelectedItems() {
     // last rows from top to bottom in general.
     const int cur_col = selected.back()->column();
     const int cur_row = selected.back()->row();
-    QTableWidgetItem *cur_item = editorTableWidget->item(cur_row + 1, cur_col);
+    QTableWidgetItem *cur_item = table_widget_->item(cur_row + 1, cur_col);
     if (cur_item == nullptr) {
-      cur_item = editorTableWidget->item(cur_row - 1, cur_col);
+      cur_item = table_widget_->item(cur_row - 1, cur_col);
     }
 
     // select item
     if (cur_item != nullptr) {
-      editorTableWidget->setCurrentItem(cur_item);
+      table_widget_->setCurrentItem(cur_item);
     }
   }
 
   // remove from the bottom
   for (auto rit = rows.rbegin(); rit != rows.rend(); ++rit) {
-    editorTableWidget->removeRow(*rit);
+    table_widget_->removeRow(*rit);
   }
 
   UpdateMenuStatus();
 }
 
-void GenericTableEditorDialog::InsertEmptyItem(int row) {
-  editorTableWidget->verticalHeader()->hide();
+bool GenericTableEditorDialog::InsertRow(int row) {
+  if (row < 0 || row > table_widget_->rowCount()) {
+    return false;
+  }
+  if (static_cast<size_t>(table_widget_->rowCount()) >= max_entry_size()) {
+    mio::Say(this, windowTitle(),
+             QStringLiteral("行は %1 までです。").arg(max_entry_size()));
+    return false;
+  }
 
   // It is important to disable auto-sorting before we programmatically edit
   // multiple items. Otherwise, one single edit of cell such as
-  //   editorTableWidget->setItem(row, col, data);
+  //   table_widget_->setItem(row, col, data);
   // will cause auto-sorting and the target row will be moved to different
   // place.
-  const bool sorting_enabled = editorTableWidget->isSortingEnabled();
+  const bool sorting_enabled = table_widget_->isSortingEnabled();
   if (sorting_enabled) {
-    editorTableWidget->setSortingEnabled(false);
+    table_widget_->setSortingEnabled(false);
   }
 
-  editorTableWidget->insertRow(row);
+  table_widget_->insertRow(row);
   for (size_t i = 0; i < column_size_; ++i) {
-    editorTableWidget->setItem(row, i, new QTableWidgetItem(QString()));
+    table_widget_->setItem(row, i, new QTableWidgetItem(QString()));
   }
-  QTableWidgetItem *item = editorTableWidget->item(row, 0);
+  QTableWidgetItem *item = table_widget_->item(row, 0);
   if (item != nullptr) {
-    editorTableWidget->setCurrentItem(item);
-    editorTableWidget->scrollToItem(item, QAbstractItemView::PositionAtCenter);
-    editorTableWidget->editItem(item);
+    table_widget_->setCurrentItem(item);
+    table_widget_->scrollToItem(item, QAbstractItemView::PositionAtCenter);
+    table_widget_->editItem(item);
   }
 
   // Restore auto-sorting setting if necessary.
@@ -195,58 +193,34 @@ void GenericTableEditorDialog::InsertEmptyItem(int row) {
     // From the usability perspective, auto-sorting should be disabled until
     // a user explicitly enables it again by clicking the table header.
     // To achieve it, set -1 to the |logicalIndex| in setSortIndicator.
-    editorTableWidget->horizontalHeader()->setSortIndicator(-1,
-                                                            Qt::AscendingOrder);
-    editorTableWidget->setSortingEnabled(true);
+    table_widget_->horizontalHeader()->setSortIndicator(-1,
+                                                        Qt::AscendingOrder);
+    table_widget_->setSortingEnabled(true);
   }
 
   UpdateMenuStatus();
-}
-
-void GenericTableEditorDialog::InsertItem() {
-  QTableWidgetItem *current = editorTableWidget->currentItem();
-  if (current == nullptr) {
-    QMessageBox::warning(this, windowTitle(), tr("No entry is selected"));
-    return;
-  }
-  InsertEmptyItem(current->row() + 1);
-}
-
-void GenericTableEditorDialog::AddNewItem() {
-  if (editorTableWidget->rowCount() >= max_entry_size()) {
-    QMessageBox::warning(
-        this, windowTitle(),
-        tr("You can't have more than %1 entries").arg(max_entry_size()));
-    return;
-  }
-
-  InsertEmptyItem(editorTableWidget->rowCount());
+  return true;
 }
 
 void GenericTableEditorDialog::Import() {
   const QString filename = QFileDialog::getOpenFileName(
-      this, tr("import from file"), QDir::homePath());
+      this, QStringLiteral("ファイルから読み込む"), QDir::homePath());
   if (filename.isEmpty()) {
     return;
   }
 
-  QFile file(filename);
-  if (!file.exists()) {
-    QMessageBox::warning(this, windowTitle(), tr("File not found"));
-    return;
-  }
-
   const qint64 kMaxSize = 100 * 1024;
-  if (file.size() >= kMaxSize) {
-    QMessageBox::warning(this, windowTitle(),
-                         tr("The specified file is too large (>=100K byte)"));
+  if (QFile(filename).size() >= kMaxSize) {
+    mio::Say(this, windowTitle(),
+             QStringLiteral("ファイルが大きすぎます。100 KB までのファイルを"
+                            "選んでください。"));
     return;
   }
 
   InputFileStream ifs(filename.toStdString());
   if (!LoadFromStream(&ifs)) {
-    QMessageBox::warning(this, windowTitle(), tr("Import failed"));
-    return;
+    mio::Say(this, windowTitle(),
+             QStringLiteral("ファイルを読み込めませんでした。"));
   }
 }
 
@@ -256,7 +230,7 @@ void GenericTableEditorDialog::Export() {
   }
 
   const QString filename = QFileDialog::getSaveFileName(
-      this, tr("export to file"),
+      this, QStringLiteral("ファイルに書き出す"),
       QDir::homePath() + QDir::separator() + GetDefaultFilename());
   if (filename.isEmpty()) {
     return;
@@ -264,62 +238,49 @@ void GenericTableEditorDialog::Export() {
 
   OutputFileStream ofs(filename.toStdString());
   if (!ofs) {
-    QMessageBox::warning(this, windowTitle(), tr("Export failed"));
+    mio::Say(this, windowTitle(),
+             QStringLiteral("ファイルに書き出せませんでした。"));
     return;
   }
 
   ofs << table();
 }
 
-void GenericTableEditorDialog::Clicked(QAbstractButton *button) {
-  // Workaround for http://b/242686
-  // By changing the focus, incomplete entries in QTableView are
-  // submitted to the model.
-  editButton->setFocus(Qt::MouseFocusReason);
-
-  switch (editorButtonBox->buttonRole(button)) {
-    /// number of role might be increased in the future.
-    case QDialogButtonBox::AcceptRole:
-      if (Update()) {
-        QDialog::accept();
-      }
-      break;
-    default:
-      QDialog::reject();
-      break;
-  }
-}
-
 void GenericTableEditorDialog::OnContextMenuRequested(const QPoint &pos) {
-  QTableWidgetItem *item = editorTableWidget->itemAt(pos);
+  QTableWidgetItem *item = table_widget_->itemAt(pos);
   if (item == nullptr) {
     return;
   }
+  const int row = item->row();
+  // Use the row that was right-clicked, not a previously selected row.
+  // Preserve multi-selection when clicking one of its selected cells.
+  table_widget_->setCurrentItem(item,
+                                item->isSelected()
+                                    ? QItemSelectionModel::NoUpdate
+                                    : QItemSelectionModel::ClearAndSelect);
 
-  QMenu *menu = new QMenu(this);
-  QAction *edit_action = nullptr;
-  const QList<QTableWidgetItem *> selected_items =
-      editorTableWidget->selectedItems();
-  if (selected_items.count() == 1) {
-    edit_action = menu->addAction(tr("Edit entry"));
+  QMenu menu(this);
+  QAction *edit = nullptr;
+  if (table_widget_->selectedItems().size() == 1) {
+    edit = menu.addAction(QStringLiteral("書き換える"));
   }
-  QAction *rename_action = menu->addAction(tr("New entry"));
-  QAction *delete_action = menu->addAction(tr("Remove entry"));
-  QAction *selected_action = menu->exec(QCursor::pos());
+  QAction *above = menu.addAction(QStringLiteral("上に行を入れる"));
+  QAction *below = menu.addAction(QStringLiteral("下に行を入れる"));
+  menu.addSeparator();
+  QAction *remove = menu.addAction(QStringLiteral("行を消す"));
 
-  if (edit_action != nullptr && selected_action == edit_action) {
-    editorTableWidget->editItem(selected_items[0]);
-  } else if (selected_action == rename_action) {
-    AddNewItem();
-  } else if (selected_action == delete_action) {
+  const QAction *chosen = menu.exec(table_widget_->viewport()->mapToGlobal(pos));
+  if (chosen == nullptr) {
+    return;
+  }
+  if (chosen == edit) {
+    table_widget_->editItem(item);
+  } else if (chosen == above) {
+    InsertRow(row);
+  } else if (chosen == below) {
+    InsertRow(row + 1);
+  } else if (chosen == remove) {
     DeleteSelectedItems();
-  }
-}
-
-void GenericTableEditorDialog::UpdateOKButton(bool status) {
-  QPushButton *button = editorButtonBox->button(QDialogButtonBox::Ok);
-  if (button != nullptr) {
-    button->setEnabled(status);
   }
 }
 
@@ -331,8 +292,10 @@ bool GenericTableEditorDialog::LoadFromStream(std::istream *is) { return true; }
 
 bool GenericTableEditorDialog::Update() { return true; }
 
-void GenericTableEditorDialog::UpdateMenuStatus() {}
-
-void GenericTableEditorDialog::OnEditMenuAction(QAction *action) {}
+void GenericTableEditorDialog::UpdateMenuStatus() {
+  remove_button_->setEnabled(!table_widget_->selectedItems().isEmpty());
+  button_box_->button(QDialogButtonBox::Ok)
+      ->setEnabled(table_widget_->rowCount() > 0);
+}
 }  // namespace gui
 }  // namespace mozc

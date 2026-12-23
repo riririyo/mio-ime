@@ -20,6 +20,7 @@
 #include <QRadioButton>
 #include <QStyle>
 #include <QStyleOption>
+#include <QTableWidget>
 #include <QVariant>
 #include <QWidget>
 #include <algorithm>
@@ -108,7 +109,17 @@ QFont Font(int px, int weight) {
 QString WindowStyle() {
   const Theme& t = CurrentTheme();
   QString s = QStringLiteral(
-      "QDialog, QScrollArea, #page { background:@paper; border:0; }"
+      "QDialog, QMainWindow, QScrollArea, #page { background:@paper; "
+      "border:0; }"
+      "QDialogButtonBox { button-layout:3; }"
+      "QMenu { background:@card; border:1px solid @line; padding:4px; }"
+      "QMenu::item { padding:6px 20px 6px 12px; border-radius:4px; }"
+      "QMenu::item:selected { background:@soft; }"
+      "QMenu::item:disabled { color:@faint; }"
+      "QMenu::separator { height:1px; background:@line; margin:4px 8px; }"
+      "QPushButton::menu-indicator { subcontrol-position:right center; "
+      "right:10px; }"
+      "QSplitter::handle { background:transparent; }"
       "QWidget { color:@ink; font-family:'Segoe UI','Yu Gothic UI','Meiryo UI',"
       "'Noto Sans JP','Noto Sans CJK JP'; font-size:14px; }"
       "QLabel { background:transparent; }"
@@ -194,6 +205,11 @@ QString WindowStyle() {
       "QTableWidget[form=\"true\"]::item:focus { background:@soft; }"
       "QTableWidget QLineEdit { border:2px solid @accent; border-radius:0; "
       "padding:0 1px; min-height:0; }"
+      // The tables of a window of their own, on a white ground.
+      "QTableWidget[sheet=\"true\"] { background:@card; "
+      "border:1px solid @line; border-radius:8px; }"
+      "QTableWidget[sheet=\"true\"]::item { "
+      "border-bottom:1px solid @line; }"
       "QHeaderView { background:transparent; }"
       "QHeaderView::section { background:@card; color:@sub; "
       "font-size:12px; border:0; border-bottom:1px solid @line; "
@@ -208,6 +224,11 @@ QString WindowStyle() {
       "QPlainTextEdit:focus { border-color:@accent; }"
       "QListWidget { background:@card; border:1px solid @line; "
       "border-radius:8px; outline:0; }"
+      "QListWidget::item { padding:7px 10px; border:0; }"
+      "QListWidget::item:selected { background:@soft; color:@accent; }"
+      "QListWidget::item:hover:!selected { background:@hover; }"
+      "QMessageBox QLabel#qt_msgbox_label, "
+      "QMessageBox QLabel#qt_msgbox_informativelabel { min-width:320px; }"
       "QScrollBar:vertical { background:transparent; width:12px; margin:2px; }"
       "QScrollBar::handle:vertical { background:@thumb; border-radius:4px; "
       "min-height:32px; }"
@@ -310,6 +331,7 @@ class ControlStyle : public QProxyStyle {
     const bool on = option->state & State_On;
     const bool over = enabled && (option->state & State_MouseOver);
     if (element == PE_IndicatorCheckBox ||
+        element == PE_IndicatorItemViewItemCheck ||
         element == PE_IndicatorRadioButton) {
       const bool round = element == PE_IndicatorRadioButton;
       const QRectF box = QRectF(option->rect).adjusted(0.5, 0.5, -0.5, -0.5);
@@ -463,7 +485,9 @@ void UseControlStyle(QWidget* parent) {
     const bool check = qobject_cast<QCheckBox*>(w) != nullptr;
     const bool radio = qobject_cast<QRadioButton*>(w) != nullptr;
     const bool spin = qobject_cast<QAbstractSpinBox*>(w) != nullptr;
-    if (combo == nullptr && !check && !radio && !spin) continue;
+    // For the check boxes in its cells.
+    const bool table = qobject_cast<QTableWidget*>(w) != nullptr;
+    if (combo == nullptr && !check && !radio && !spin && !table) continue;
     w->setStyle(style);
     if (combo != nullptr || spin) w->setMinimumHeight(30);
     if (spin) {

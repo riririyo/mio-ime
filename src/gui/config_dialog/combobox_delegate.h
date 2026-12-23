@@ -31,7 +31,7 @@
 #define MOZC_GUI_CONFIG_DIALOG_COMBOBOX_DELEGATE_H_
 
 #include <QComboBox>
-#include <QItemDelegate>
+#include <QStyledItemDelegate>
 #include <QModelIndex>
 #include <QMouseEvent>
 #include <QObject>
@@ -40,7 +40,7 @@
 namespace mozc {
 namespace gui {
 
-class ComboBoxDelegate : public QItemDelegate {
+class ComboBoxDelegate : public QStyledItemDelegate {
   Q_OBJECT
  public:
   explicit ComboBoxDelegate(QObject *parent = nullptr);
@@ -58,7 +58,7 @@ class ComboBoxDelegate : public QItemDelegate {
                             const QModelIndex &index) const override;
 
  private slots:
-  void CommitAndCloseEditor(const QString &str);
+  void CommitAndCloseEditor();
 
  private:
   QStringList item_list_;
