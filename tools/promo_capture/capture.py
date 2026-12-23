@@ -533,7 +533,7 @@ def menu_item(label, timeout=5):
                     b = ctypes.create_unicode_buffer(128)
                     _u.GetMenuStringW(hm, i, b, 128, 0x0400)
                     names.append(b.value)
-                    if label in b.value:
+                    if any(l_ in b.value for l_ in label):
                         rc = wintypes.RECT()
                         _u.GetMenuItemRect(None, hm, i, ctypes.byref(rc))
                         say('menu', names, 'item', i, (rc.left, rc.top, rc.right, rc.bottom), 'menu', r)
@@ -543,9 +543,31 @@ def menu_item(label, timeout=5):
     return None, None, None
 
 
-def open_from_menu(clip_name, label, after):
-    hw, edit, wr, er = notepad(150, 110, 1500, 560)
+def host_window():
+    """The Japanese-reading text window (host.py) in place of Notepad."""
+    before = {x_[0] for x_ in windows()}
+    p = subprocess.Popen([sys.executable, str(pathlib.Path(__file__).with_name('host.py'))])
+    win = find(lambda w_: w_[2] == 'MioPromoHost' and w_[0] not in before, 20)
+    hw = win[0]
+    focus(hw)
+    edit = child_edit(hw)
+    hkl = user32.LoadKeyboardLayoutW('00000411', 1)
+    user32.PostMessageW(hw, 0x0050, 0, hkl)
+    time.sleep(0.8)
+    r = wintypes.RECT(); user32.GetWindowRect(edit, ctypes.byref(r))
+    click(r.left + 600, r.bottom - 60)
+    time.sleep(0.4)
+    mouse_move(1915, 560)
+    ime_open(edit, True)
     time.sleep(0.6)
+    say('host', hex(hw), 'layout', keyboard_layout(hw), 'ime', ime_status(edit))
+    return p, hw
+
+
+def open_from_menu(clip_name, labels, after):
+    proc_, hw = host_window()
+    r_ = wintypes.RECT(); user32.GetWindowRect(hw, ctypes.byref(r_))
+    wr = (r_.left, r_.top, r_.right, r_.bottom)
     ix, iy = tray_indicator()
     shot(f'{IME}-tray-before', full=True)
     before = {x_[0] for x_ in windows()}
@@ -554,7 +576,7 @@ def open_from_menu(clip_name, label, after):
     c.ev('move'); glide(ix, iy, 1.0)
     time.sleep(0.35)
     c.ev('right-click'); right_click()
-    item, mrect, names = menu_item(label)
+    item, mrect, names = menu_item(labels)
     time.sleep(0.6)
     shot(f'{IME}-{clip_name}-menu', full=True)
     win = None
@@ -572,7 +594,10 @@ def open_from_menu(clip_name, label, after):
         shot(f'{IME}-{clip_name}-window', win[3], full=True)
         user32.PostMessageW(win[0], 0x0010, 0, 0)
     time.sleep(1)
-    close(hw)
+    if not item:
+        tap('esc')
+    proc_.kill()
+    time.sleep(0.8)
 
 
 def after_history(c, win):
@@ -594,8 +619,8 @@ def after_settings(c, win):
 
 
 def scene_menus():
-    open_from_menu(f'{IME}-menu-history', 'モジレコ', after_history)
-    open_from_menu(f'{IME}-menu-settings', 'の設定', after_settings)
+    open_from_menu(f'{IME}-menu-history', ('モジレコ', 'Typing history'), after_history)
+    open_from_menu(f'{IME}-menu-settings', ('の設定', 'Settings'), after_settings)
 
 
 def scene_toast():
@@ -667,7 +692,7 @@ def main():
     elif IME == 'typoprobe':
         steps = [scene_warm, scene_typoprobe]
     elif IME == 'menus':
-        steps = [scene_warm, scene_auto, scene_sentences, scene_history, scene_menus, scene_toast]
+        steps = [scene_warm, scene_auto, scene_sentences, scene_history, scene_menus]
     elif IME != 'mio':
         steps = [scene_warm, scene_sentences]
     else:
