@@ -32,6 +32,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -52,6 +53,14 @@ struct UserDictionaryLookupResult {
   // Exact normalized reading and surface of an actual registration, not an
   // automatically expanded inflection. False also covers unknown provenance.
   bool is_explicit_registration = false;
+};
+
+// The cheapest conversion of a reading (see ConverterInterface::BestPath).
+struct ConversionPath {
+  int cost = 0;
+  std::string value;
+  // Lengths of its phrases, in characters of the reading.
+  std::vector<int> phrases;
 };
 
 struct ExternalConversionSegment {
@@ -201,6 +210,13 @@ class ConverterInterface {
     if (results != nullptr) {
       results->clear();
     }
+  }
+
+  // The cheapest conversion of `key` by the dictionary alone (nothing learned,
+  // no rewriter), as numbers that can be compared between readings. mio's
+  // typing correction asks for many readings, so this must stay quick.
+  virtual std::optional<ConversionPath> BestPath(absl::string_view key) const {
+    return std::nullopt;
   }
 
   // Clear segments and keep the context

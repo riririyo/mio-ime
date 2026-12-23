@@ -77,6 +77,28 @@ void ZenzLiveCorrector::CancelPending() {
   latest_result_.reset();
 }
 
+std::optional<ZenzLiveResponse> ZenzLiveCorrector::WaitResult(
+    uint32_t generation, absl::Duration timeout) {
+  std::unique_lock<std::mutex> lock(mu_);
+  const bool ready = result_cv_.wait_for(
+      lock, absl::ToChronoMilliseconds(timeout), [&] {
+        return stop_ || (latest_result_.has_value() &&
+                         latest_result_->generation == generation);
+      });
+  if (!ready || !latest_result_.has_value() ||
+      latest_result_->generation != generation) {
+    // Nobody waits for it any more.
+    ++request_epoch_;
+    if (client_) client_->RequestCancel();
+    latest_request_.reset();
+    latest_result_.reset();
+    return std::nullopt;
+  }
+  std::optional<ZenzLiveResponse> result = std::move(latest_result_);
+  latest_result_.reset();
+  return result;
+}
+
 std::optional<ZenzLiveResponse> ZenzLiveCorrector::TakeResult(
     uint32_t generation) {
   std::lock_guard<std::mutex> lock(mu_);
@@ -143,6 +165,7 @@ void ZenzLiveCorrector::WorkerLoop() {
         latest_result_ = std::move(response);
       }
     }
+    result_cv_.notify_all();
   }
 }
 

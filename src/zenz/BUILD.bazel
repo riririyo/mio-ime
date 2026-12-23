@@ -12,6 +12,25 @@ mozc_cc_library(
 )
 
 mozc_cc_library(
+    name = "score_prompt",
+    hdrs = ["zenz_score_prompt.h"],
+    visibility = [
+        "//session:__pkg__",
+        "//zenz_scorer:__pkg__",
+    ],
+)
+
+mozc_cc_test(
+    name = "zenz_score_prompt_test",
+    size = "small",
+    srcs = ["zenz_score_prompt_test.cc"],
+    deps = [
+        ":score_prompt",
+        "//testing:gunit_main",
+    ],
+)
+
+mozc_cc_library(
     name = "unix_socket_path",
     srcs = ["zenz_unix_socket_path.cc"],
     hdrs = ["zenz_unix_socket_path.h"],

@@ -33,6 +33,23 @@ TEST(ZenzTopicHintTest, SkipsWeakAndKnownWords) {
   EXPECT_EQ(BuildZenzTopicHint(topics, "明日の会議は"), "資料");
 }
 
+TEST(ZenzTopicHintTest, OnlyOneRealTopicIsPassed) {
+  // Two words of one topic.
+  EXPECT_EQ(FocusedTopics({{"簿記", 1.0}, {"試験", 1.0}}).size(), 2);
+  // Words that were merely typed one after the other.
+  EXPECT_TRUE(
+      FocusedTopics({{"牧場", 1.0}, {"図書館", 1.0}, {"音楽", 1.0}}).empty());
+  // Two related words among many others are no topic either.
+  EXPECT_TRUE(FocusedTopics({{"簿記", 1.0},
+                             {"試験", 1.0},
+                             {"牧場", 1.0},
+                             {"図書館", 1.0},
+                             {"音楽", 1.0},
+                             {"画面", 1.0}})
+                  .empty());
+  EXPECT_TRUE(FocusedTopics({}).empty());
+}
+
 TEST(ZenzTopicHintTest, CapsLengthAndWordCount) {
   const Topics topics = {{"サーバー", 1.0}, {"エラー", 0.9}, {"ログ", 0.8},
                          {"設定", 0.7},     {"原因", 0.6},   {"調査", 0.5}};

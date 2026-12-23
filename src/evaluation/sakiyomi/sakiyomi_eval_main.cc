@@ -79,6 +79,7 @@
 #include "composer/table.h"
 #include "converter/connector.h"
 #include "config/config_handler.h"
+#include "data_manager/data_manager.h"
 #include "data_manager/oss/oss_data_manager.h"
 #include "engine/engine.h"
 #include "evaluation/sakiyomi/small_lm_http_backend.h"
@@ -104,6 +105,17 @@
 #include "session/zenz_live_corrector.h"
 #include "zenz_scorer/llama_http_client.h"
 
+ABSL_FLAG(std::string, data_file, "",
+          "Data set file to use in place of the built-in one (for example the "
+          "one of a released build)");
+ABSL_FLAG(bool, conv_space_only, false,
+          "conv pass: no live conversion and no suggestions while typing "
+          "(faster; the Space conversion is the same)");
+ABSL_FLAG(bool, script_fast, false,
+          "Script pass: the delayed callbacks run only where typing pauses "
+          "(before a <key> and at the end), as with a person who types fast");
+ABSL_FLAG(std::string, script, "",
+          "Key script for --pass=script (one case per line, see RunScript)");
 ABSL_FLAG(std::string, eval_set, "", "eval_set.tsv");
 ABSL_FLAG(std::string, profile, "", "Fresh user profile directory");
 ABSL_FLAG(std::string, config, "all",
@@ -381,7 +393,10 @@ class ZenzHttpClient : public session::ZenzClient {
     r.port = port_;
     r.n_predict = 64;
     r.api_key = absl::GetFlag(FLAGS_zenz_api_key);
-    r.timeout_msec = timeout_ms_;
+    // Reading scores (U+EE0F) are asked while Space waits: the real limit.
+    r.timeout_msec = request.prompt.starts_with("\xEE\xB8\x8F")
+                         ? request.timeout_msec
+                         : timeout_ms_;
     r.max_output_chars = request.max_output_chars;
     r.prompt = request.prompt;
     const auto t0 = std::chrono::steady_clock::now();
@@ -442,10 +457,27 @@ std::vector<Cand> SuggestCands(const commands::Output& output) {
 class Evaluator {
  public:
   Evaluator(std::string config_name, std::string pass)
-      : config_name_(std::move(config_name)), pass_(std::move(pass)) {}
+      : config_name_(std::move(config_name)), pass_(std::move(pass)) {
+    // "zenz+nolive": live conversion off. "zenz+plain": 標準変換.
+    if (const size_t plus = config_name_.find('+');
+        plus != std::string::npos) {
+      no_live_ = absl::StrContains(config_name_.substr(plus), "+nolive");
+      plain_mode_ = absl::StrContains(config_name_.substr(plus), "+plain");
+      strict_ = absl::StrContains(config_name_.substr(plus), "+strict");
+      config_name_.resize(plus);
+    }
+  }
 
   bool Init() {
-    auto engine = Engine::CreateEngine(std::make_unique<oss::OssDataManager>());
+    std::unique_ptr<const DataManager> data;
+    if (const std::string file = absl::GetFlag(FLAGS_data_file); !file.empty()) {
+      auto loaded = DataManager::CreateFromFile(file);
+      if (!loaded.ok()) return false;
+      data = *std::move(loaded);
+    } else {
+      data = std::make_unique<oss::OssDataManager>();
+    }
+    auto engine = Engine::CreateEngine(std::move(data));
     if (!engine.ok()) return false;
     handler_ = std::make_unique<SessionHandler>(*std::move(engine));
     SetupSession();
@@ -467,6 +499,7 @@ class Evaluator {
     zenz_ = config_name_ == "zenz" || config_name_ == "zenz_notopic" ||
             config_name_ == "off_zenz";
     config.set_use_zenz_live_correction(zenz_);
+    config.set_use_zenz_strict_reading_preservation(strict_);
     if (zenz_) {
       const int zport = absl::GetFlag(FLAGS_zenz_port);
       if (zport <= 0) {
@@ -492,10 +525,16 @@ class Evaluator {
     // "all_s5": the same as "all" with five suggestions (the Windows default).
     shown_ = config_name_ == "all_s5" ? 5 : 3;
     config.set_suggestions_size(shown_);
-    if (pass_ == "typo") config.set_use_live_conversion(false);
+    if (pass_ == "typo" || no_live_) config.set_use_live_conversion(false);
     if (pass_ == "conv") {
       // Conversion accuracy: nothing learned from earlier cases.
       config.set_history_learning_level(config::Config::READ_ONLY);
+      if (absl::GetFlag(FLAGS_conv_space_only)) {
+        config.set_use_live_conversion(false);
+        config.set_use_history_suggest(false);
+        config.set_use_dictionary_suggest(false);
+        config.set_use_realtime_conversion(false);
+      }
     }
     const bool on = config_name_ != "off" && config_name_ != "off_zenz";
     // all_live1..3: the live conversion confidence rule at that level.
@@ -636,6 +675,125 @@ class Evaluator {
   const ConvStat& conv_total() const { return conv_total_; }
   const std::map<std::string, ConvStat>& conv_cat() const { return conv_cat_; }
 
+  // Plays keys as the client sends them and prints what is on screen after
+  // each named key. One case per line: characters are typed as they are,
+  // <name> is a special key (sp ent bs esc tab down eisu henkan muhenkan f9
+  // f10), <new> starts a fresh session, <reset> does that and forgets the
+  // field text, <dump> prints the output. '#' starts a comment line.
+  void RunScript(const std::string& path) {
+    static const std::map<std::string, commands::KeyEvent::SpecialKey> kKeys = {
+        {"sp", commands::KeyEvent::SPACE},
+        {"ent", commands::KeyEvent::ENTER},
+        {"bs", commands::KeyEvent::BACKSPACE},
+        {"esc", commands::KeyEvent::ESCAPE},
+        {"tab", commands::KeyEvent::TAB},
+        {"down", commands::KeyEvent::DOWN},
+        {"left", commands::KeyEvent::LEFT},
+        {"eisu", commands::KeyEvent::EISU},
+        {"henkan", commands::KeyEvent::HENKAN},
+        {"muhenkan", commands::KeyEvent::MUHENKAN},
+        {"f9", commands::KeyEvent::F9},
+        {"f10", commands::KeyEvent::F10}};
+    std::ifstream in(path);
+    std::string line;
+    app_ = "claude.exe";
+    while (std::getline(in, line)) {
+      if (line.empty() || line[0] == '#') continue;
+      std::cout << "== " << line << "\n";
+      commands::Output out;
+      std::string typed;
+      for (size_t i = 0; i < line.size(); ++i) {
+        const size_t end =
+            line[i] == '<' ? line.find('>', i) : std::string::npos;
+        if (end == std::string::npos) {
+          // Zenz answers when the typing pauses, not after every key.
+          const bool pause = i + 1 == line.size() || line[i + 1] == '<';
+          // "<nowait>": the next key comes before any delayed callback.
+          const bool wait = line.compare(i + 1, 8, "<nowait>") != 0;
+          out = SendChar(line[i], zenz_ && pause && wait,
+                         wait && (pause || !absl::GetFlag(FLAGS_script_fast)));
+          typed += line[i];
+          if (pause) {
+            PrintOutput(typed, out);
+            if (zenz_) std::cout << "   # " << last_zenz_reason_ << "\n";
+            typed.clear();
+          }
+          continue;
+        }
+        const std::string name = line.substr(i + 1, end - i - 1);
+        i = end;
+        if (name == "nowait") continue;
+        if (name == "new" || name == "reset") {
+          SetupSession();
+          if (name == "reset") {
+            field_text_.clear();
+            prediction::TopicMemory::Global().Clear();
+          }
+          continue;
+        }
+        const auto it = kKeys.find(name);
+        if (it == kKeys.end()) {
+          std::cout << "   unknown key " << name << "\n";
+          continue;
+        }
+        const auto t0 = std::chrono::steady_clock::now();
+        out = SendSpecial(it->second);
+        const double ms = std::chrono::duration<double, std::milli>(
+                              std::chrono::steady_clock::now() - t0)
+                              .count();
+        PrintOutput(absl::StrCat("<", name, "> ", static_cast<int>(ms), "ms"),
+                    out);
+      }
+    }
+  }
+
+  void PrintOutput(const std::string& keys, const commands::Output& out) {
+    std::string text;
+    for (const auto& seg : out.preedit().segment()) {
+      if (seg.is_inline_completion()) {
+        absl::StrAppend(&text, "(gray:", seg.value(), ")");
+      } else {
+        absl::StrAppend(&text, text.empty() ? "" : "/", seg.value());
+      }
+    }
+    absl::StrAppend(&text, "  mode=",
+                    commands::CompositionMode_Name(out.status().mode()));
+    if (out.has_result()) {
+      absl::StrAppend(&text, "  COMMIT=", out.result().value());
+    }
+    if (!out.notice().empty()) absl::StrAppend(&text, "  notice=", out.notice());
+    if (out.has_candidate_window()) {
+      const auto& w = out.candidate_window();
+      absl::StrAppend(&text, "  ", commands::Category_Name(w.category()), "[");
+      for (const auto& c : w.candidate()) {
+        absl::StrAppend(&text, c.index() == w.focused_index() &&
+                                       w.has_focused_index()
+                                   ? "*"
+                                   : "",
+                        c.value(),
+                        c.annotation().description().empty()
+                            ? ""
+                            : absl::StrCat("<", c.annotation().description(),
+                                           ">"),
+                        " ");
+      }
+      absl::StrAppend(&text, "]", w.size());
+      if (w.has_sub_candidate_window()) {
+        absl::StrAppend(&text, " SUB[");
+        const auto& sub = w.sub_candidate_window();
+        for (const auto& c : sub.candidate()) {
+          absl::StrAppend(&text, c.index() == sub.focused_index() &&
+                                         sub.has_focused_index()
+                                     ? "*"
+                                     : "",
+                          c.value(), " ");
+        }
+        absl::StrAppend(&text, "]");
+      }
+    }
+    std::cout << "   " << keys << " -> " << text << "\n";
+  }
+
   void Run(const std::vector<Sentence>& sentences, int limit) {
     int current = -1;
     int conversations = 0;
@@ -772,7 +930,8 @@ class Evaluator {
     }
   }
 
-  commands::Output SendChar(char c, bool settle_zenz = false) {
+  commands::Output SendChar(char c, bool settle_zenz = false,
+                            bool pause = true) {
     commands::Command cmd;
     cmd.mutable_input()->set_type(commands::Input::SEND_KEY);
     cmd.mutable_input()->mutable_key()->set_key_code(
@@ -783,6 +942,7 @@ class Evaluator {
     Latencies("key").push_back(
         std::chrono::duration<double, std::micro>(SteadyClock::now() - t0).count());
     ObserveResult(cmd);
+    if (!pause) return cmd.output();
     std::optional<commands::SessionCommand> inline_refresh;
     if (cmd.output().has_inline_completion_callback()) {
       inline_refresh = cmd.output().inline_completion_callback().session_command();
@@ -1668,6 +1828,8 @@ class Evaluator {
   // Context check: feed モジレコ from committed results; 標準変換 sessions.
   bool observe_typing_ = false;
   bool plain_mode_ = false;
+  bool no_live_ = false;
+  bool strict_ = false;  // Zenz results must keep the reading
   config::Config saved_config_;
   std::unique_ptr<session::Session> session_;
   std::string field_text_;
@@ -1780,6 +1942,13 @@ int main(int argc, char** argv) {
     }
     // Failures go to the screen too (the CI log) when no file was asked for.
     if (out_path.empty()) std::cout << fail_lines;
+    return 0;
+  }
+  if (pass == "script") {
+    mozc::Evaluator evaluator(config, pass);
+    if (!evaluator.Init()) return 1;
+    evaluator.RunScript(absl::GetFlag(FLAGS_script));
+    std::cout << std::flush;
     return 0;
   }
   const std::vector<mozc::Sentence> sentences =

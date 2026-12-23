@@ -554,13 +554,17 @@ HANDLE OpenPipeWithAutoLaunch(const std::wstring& pipe_name,
   }
 
   if (error == ERROR_PIPE_BUSY) {
-    constexpr int kBusyRetryAttempts = 3;
+    // The scorer is still busy with a request nobody waits for any more (it
+    // cannot be stopped): with a long prompt that takes more than the 60 msec
+    // this used to give up after.
     constexpr DWORD kBusyRetryMsec = 20;
+    const Deadline busy_deadline = std::min(
+        transport_deadline,
+        Clock::now() + std::chrono::milliseconds(request_timeout_msec));
 
-    for (int attempt = 0; attempt < kBusyRetryAttempts; ++attempt) {
+    for (int attempt = 0;; ++attempt) {
       const DWORD wait_msec =
-          std::min<DWORD>(kBusyRetryMsec,
-                          RemainingMsec(transport_deadline));
+          std::min<DWORD>(kBusyRetryMsec, RemainingMsec(busy_deadline));
       if (wait_msec == 0 ||
           ::WaitForSingleObject(cancellation_event, 0) == WAIT_OBJECT_0) {
         break;

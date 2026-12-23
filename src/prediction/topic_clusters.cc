@@ -95,6 +95,7 @@ TopicEvidence TopicClusters::BuildEvidence(
   TopicEvidence evidence;
   evidence.kanji = TopicMemory::KanjiEvidence(topics);
   for (const auto& [word, weight] : topics) {
+    evidence.total += weight;
     const Ids ids = Lookup(word);
     if (ids.fine < 0) continue;
     evidence.fine[ids.fine] += weight;
@@ -103,16 +104,27 @@ TopicEvidence TopicClusters::BuildEvidence(
   return evidence;
 }
 
-int TopicClusters::Bonus(absl::string_view value, const TopicEvidence& evidence) {
+int TopicClusters::Bonus(absl::string_view value, const TopicEvidence& evidence,
+                         absl::string_view top, int top_cost) {
   if (evidence.empty()) return 0;
-  const int kanji = TopicMemory::KanjiBonus(value, evidence.kanji);
+  const bool same_kind =
+      top.empty() ||
+      TopicMemory::KanjiCount(top) == TopicMemory::KanjiCount(value);
+  const bool common = top_cost > 0 && top_cost < kCommonWordCost;
+  const int kanji = same_kind && !common
+                        ? TopicMemory::KanjiBonus(value, evidence.kanji)
+                        : 0;
   const Ids ids = Lookup(value);
   double best = 0.0;
   if (ids.fine >= 0) {
     const auto f = evidence.fine.find(ids.fine);
-    if (f != evidence.fine.end()) best = f->second;
+    if (f != evidence.fine.end() &&
+        f->second >= kMinFineShare * evidence.total) {
+      best = f->second;
+    }
     const auto c = evidence.coarse.find(ids.coarse);
-    if (c != evidence.coarse.end()) {
+    if (c != evidence.coarse.end() &&
+        c->second >= kMinCoarseShare * evidence.total) {
       best = std::max(best, kCoarseFactor * c->second);
     }
   }

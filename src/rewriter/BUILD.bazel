@@ -1625,11 +1625,41 @@ mozc_cc_test(
 )
 
 mozc_cc_library(
+    name = "preferred_conversion",
+    srcs = ["preferred_conversion.cc"],
+    hdrs = ["preferred_conversion.h"],
+    visibility = ["//session:__pkg__"],
+    deps = [
+        ":rewriter_interface",
+        "//base:util",
+        "//converter:attribute",
+        "//converter:segments",
+        "//request:conversion_request",
+        "@com_google_absl//absl/strings",
+    ],
+)
+
+mozc_cc_test(
+    name = "preferred_conversion_test",
+    size = "small",
+    srcs = ["preferred_conversion_test.cc"],
+    deps = [
+        ":preferred_conversion",
+        "//converter:attribute",
+        "//converter:segments",
+        "//request:conversion_request",
+        "//testing:gunit_main",
+        "@com_google_absl//absl/strings",
+    ],
+)
+
+mozc_cc_library(
     name = "run_with_you_rewriter",
     srcs = ["run_with_you_rewriter.cc"],
     hdrs = ["run_with_you_rewriter.h"],
     deps = [
         ":kana_helpers",
+        ":preferred_conversion",
         ":rewriter_interface",
         ":sentence_rewrite",
         "//base:clock",
@@ -1640,6 +1670,8 @@ mozc_cc_library(
         "//prediction:topic_clusters",
         "//prediction:topic_context",
         "//prediction:topic_memory",
+        "//prediction:typo_answer",
+        "//prediction:typo_search",
         "//protocol:commands_cc_proto",
         "//protocol:config_cc_proto",
         "//request:conversion_request",

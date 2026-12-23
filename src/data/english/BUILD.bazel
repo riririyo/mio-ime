@@ -1,0 +1,5 @@
+# English words (see tools/english/make_english_words.py).
+
+package(default_visibility = ["//prediction:__pkg__"])
+
+exports_files(["words.txt"])

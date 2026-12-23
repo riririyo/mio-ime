@@ -74,6 +74,7 @@ mozc_cc_library(
     name = "dictionary_interface",
     hdrs = ["dictionary_interface.h"],
     visibility = [
+        "//evaluation/sakiyomi:__pkg__",
         # For //converter:converter_impl.
         "//converter:__pkg__",
         # For //dictionary/system:system_dictionary.
@@ -258,6 +259,7 @@ mozc_cc_library(
     name = "dictionary_token",
     hdrs = ["dictionary_token.h"],
     visibility = [
+        "//evaluation/sakiyomi:__pkg__",
         "//converter:__subpackages__",
         "//dictionary/system:__subpackages__",
         # For //prediction:dictionary_predictor.

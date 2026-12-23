@@ -583,7 +583,10 @@ TEST_F(RunWithYouRewriterTest, NumberCorrectionsAreLearnedPerApplication) {
 
 TEST_F(RunWithYouRewriterTest, TypoSuggestionIsAddedAfterTheFirstCandidate) {
   config::Config config;
-  // "saiyop": the live conversion result stays first, "最初" is offered.
+  // "saiyop": the live conversion result stays first, "最初" is offered
+  // because the user corrected it before.
+  prediction::TypoLearned::Global().Clear();
+  prediction::TypoLearned::Global().Record("saiyop", "最初");
   Segments segments = OneSegment("さいよp", {"再夜p", "採用p"});
   EXPECT_TRUE(rewriter_.Rewrite(
       Request(ConversionRequest::CONVERSION, "notepad.exe", "", "saiyop",
@@ -637,6 +640,53 @@ TEST_F(RunWithYouRewriterTest, RetypedSlipIsLearnedAndShownFirstNextTime) {
               config),
       &again);
   EXPECT_EQ(Values(again)[1], "最初");
+}
+
+TEST_F(RunWithYouRewriterTest, TypingOnTheWayIsNoSlip) {
+  config::Config config;
+  const auto show = [&](const std::string& key, const std::string& raw) {
+    Segments typing = OneSegment(key, {key});
+    rewriter_.Rewrite(Request(ConversionRequest::SUGGESTION, "notepad.exe", "",
+                              raw, config),
+                      &typing);
+  };
+  const auto commit = [&](const std::string& key, const std::string& value,
+                          const std::string& raw) {
+    Segments committed = OneSegment(key, {value});
+    rewriter_.Finish(Request(ConversionRequest::CONVERSION, "notepad.exe", "",
+                             raw, config),
+                     committed);
+  };
+  // 資料 on the way to 資料を送って, then other words close to it.
+  show("しりょう", "siryou");
+  show("しりょうをお", "siryouwoo");
+  show("しりょうをおくって", "siryouwookutte");
+  commit("しりょうをおくって", "資料を送って", "siryouwookutte");
+  commit("しりょうを", "資料を", "siryouwo");
+  // nn is typed for ん.
+  show("じゅんばんを", "zyunnbannwo");
+  commit("じゅんばんを", "順番を", "zyunnbannwo");
+  EXPECT_EQ(TypoLearned::Global().size(), 0);
+  EXPECT_EQ(RunWithYouRewriter::TakeLearnedNotice(), "");
+}
+
+TEST_F(RunWithYouRewriterTest, ReadingCommittedOnceIsNotLearned) {
+  config::Config config;
+  const auto request = [&] {
+    return Request(ConversionRequest::CONVERSION, "notepad.exe", "", "",
+                   config);
+  };
+  const auto show = [&] {
+    Segments segments = OneSegment("かいぎ", {"会議", "かいぎ"});
+    rewriter_.Rewrite(request(), &segments);
+    return Values(segments).front();
+  };
+  const Segments as_typed = OneSegment("かいぎ", {"かいぎ"});
+  EXPECT_EQ(show(), "会議");
+  rewriter_.Finish(request(), as_typed);
+  EXPECT_EQ(show(), "会議");
+  rewriter_.Finish(request(), as_typed);
+  EXPECT_EQ(show(), "かいぎ");
 }
 
 TEST_F(RunWithYouRewriterTest, SlipOfWordOutsideTheBuiltInListIsLearned) {

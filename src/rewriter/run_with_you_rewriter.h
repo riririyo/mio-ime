@@ -39,6 +39,7 @@
 #ifndef MOZC_REWRITER_RUN_WITH_YOU_REWRITER_H_
 #define MOZC_REWRITER_RUN_WITH_YOU_REWRITER_H_
 
+#include <optional>
 #include <string>
 
 #include "converter/segments.h"
@@ -57,6 +58,9 @@ class RunWithYouRewriter final : public RewriterInterface {
   static std::string TakeLearnedNotice();
 
   int capability(const ConversionRequest& request) const override;
+  std::optional<ResizeSegmentsRequest> CheckResizeSegmentsRequest(
+      const ConversionRequest& request,
+      const Segments& segments) const override;
   bool Rewrite(const ConversionRequest& request,
                Segments* segments) const override;
   // Remembers what was committed (per application).

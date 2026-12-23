@@ -35,10 +35,12 @@
 #include <initializer_list>
 #include <map>
 #include <mutex>  // NOLINT
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "absl/strings/match.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/string_view.h"
 #include "absl/time/time.h"
@@ -51,10 +53,14 @@
 #include "prediction/topic_clusters.h"
 #include "prediction/topic_context.h"
 #include "prediction/topic_memory.h"
+#include "prediction/typo_answer.h"
+#include "prediction/typo_search.h"
 #include "protocol/commands.pb.h"
 #include "protocol/config.pb.h"
 #include "request/conversion_request.h"
 #include "rewriter/kana_helpers.h"
+#include "rewriter/preferred_conversion.h"
+#include "rewriter/rewriter_interface.h"
 #include "rewriter/sentence_rewrite.h"
 
 namespace mozc {
@@ -153,6 +159,36 @@ bool NativeTopOf(absl::string_view app, absl::string_view key,
   if (it == NativeTops().end()) return false;
   *value = it->second;
   return true;
+}
+
+// Puts the Japanese of letters into the list (not learned: the key is the
+// letters).
+void PutJapanese(const std::string& value, size_t index, Segment* segment) {
+  for (size_t i = 0; i < segment->candidates_size(); ++i) {
+    if (segment->candidate(i).value == value) {
+      if (i > index) {
+        segment->move_candidate(static_cast<int>(i), static_cast<int>(index));
+      }
+      return;
+    }
+  }
+  index = std::min(index, segment->candidates_size());
+  converter::Candidate* inserted =
+      segment->insert_candidate(static_cast<int>(index));
+  if (inserted == nullptr) return;
+  const converter::Candidate& base = segment->candidate(index == 0 ? 1 : 0);
+  inserted->key = segment->key();
+  inserted->content_key = segment->key();
+  inserted->value = value;
+  inserted->content_value = value;
+  inserted->lid = base.lid;
+  inserted->rid = base.rid;
+  inserted->cost = base.cost;
+  inserted->wcost = base.wcost;
+  inserted->structure_cost = base.structure_cost;
+  inserted->attributes |= converter::Attribute::NO_LEARNING |
+                          converter::Attribute::NO_VARIANTS_EXPANSION |
+                          converter::Attribute::NO_MODIFICATION;
 }
 
 // Moves the candidate whose value is `value` to the top. Meta candidates
@@ -471,6 +507,11 @@ bool PreferTopicHomophones(const ConversionRequest& request,
     const absl::string_view shown = ContentOf(top);
     const int top_score =
         top.cost - prediction::TopicContext::Bonus(shown, evidence);
+    // The cost of the word alone: a particle after it (返事が) costs about
+    // this much.
+    constexpr int kParticleCost = 1300;
+    const int shown_cost =
+        top.value == shown ? top.wcost : top.wcost - kParticleCost;
     int best = 0;
     int best_score = top_score;
     for (size_t i = 1; i < n; ++i) {
@@ -481,7 +522,8 @@ bool PreferTopicHomophones(const ConversionRequest& request,
         continue;
       }
       const int bonus =
-          prediction::TopicContext::BonusOver(ContentOf(c), shown, evidence);
+          prediction::TopicContext::BonusOver(ContentOf(c), shown, evidence,
+                                              shown_cost);
       if (bonus == 0) continue;
       const int score = c.cost - bonus;
       if (score < best_score) {
@@ -615,6 +657,13 @@ bool PreferTimeWords(const ConversionRequest& request,
 }
 }  // namespace
 
+std::optional<RewriterInterface::ResizeSegmentsRequest>
+RunWithYouRewriter::CheckResizeSegmentsRequest(const ConversionRequest& request,
+                                               const Segments& segments) const {
+  if (!Enabled(request)) return std::nullopt;
+  return ResizeForPreferred(request, segments);
+}
+
 bool RunWithYouRewriter::Rewrite(const ConversionRequest& request,
                                  Segments* segments) const {
   if (segments == nullptr || segments->conversion_segments_size() == 0) {
@@ -645,6 +694,9 @@ bool RunWithYouRewriter::Rewrite(const ConversionRequest& request,
     if (PreferTopicHomophones(request, evidence, segments)) changed = true;
     if (PreferTimeWords(request, evidence, segments)) changed = true;
   }
+
+  // 0d. What Zenz made of the whole reading.
+  if (ApplyPreferred(request, segments)) changed = true;
 
   // 1. The usual choice of this application (conversion, including live
   //    conversion, only).
@@ -759,32 +811,51 @@ bool RunWithYouRewriter::Rewrite(const ConversionRequest& request,
       (request.request_type() == ConversionRequest::CONVERSION ||
        request.request_type() == ConversionRequest::SUGGESTION)) {
     const std::string raw = request.composer().GetRawString();
-    if (raw.size() >= 4 && raw.size() <= 24) {
+    if (raw.size() >= 2 && raw.size() <= 90) {
       const std::string app =
           AppTone::NormalizeExeName(request.context().application_exe_name());
       TypoLearned::MaybeLoadFile();
       TypoRequest typo;
       typo.raw = raw;
-      typo.has_leftover = HasAsciiLetter(segment->key());
-      typo.preceding = std::string(request.context().preceding_text());
-      if (typo.preceding.size() > 300) {
-        typo.preceding = typo.preceding.substr(typo.preceding.size() - 300);
+      // What the user corrected before, then what the search at Space found.
+      std::vector<std::string> found;
+      std::string japanese;  // of letters typed in the alphanumeric mode
+      for (TypoSuggestion& s :
+           prediction::SuggestTypos(typo, TypoLearned::Global())) {
+        found.push_back(std::move(s.value));
       }
-      for (const auto& [word, weight] :
-           TopicMemory::Global().Topics(NowSeconds(), kMaxTopicWords, app)) {
-        typo.topic_words.push_back(word);
+      if (request.request_type() == ConversionRequest::CONVERSION) {
+        for (prediction::TypoAnswer& answer :
+             prediction::LastTypoAnswers::Get(raw)) {
+          if (answer.kind == prediction::SlipKind::kJapanese) {
+            japanese = std::move(answer.value);
+          } else if (answer.kind != prediction::SlipKind::kEnglish) {
+            found.push_back(std::move(answer.value));
+          }
+        }
       }
-      const std::vector<TypoSuggestion> found =
-          prediction::SuggestTypos(typo, TypoLearned::Global());
       // Every typed word is remembered (RAM, 180 s, per application): the slip
       // is often a plain kana word (つぺっく) that never shows a leftover
       // letter, and it is only learned if the next commit is a near miss.
-      NoteRecentRaw(app, raw, NowSeconds());
+      if (raw.size() >= 4 && raw.size() <= 24) {
+        NoteRecentRaw(app, raw, NowSeconds());
+      }
       size_t index = 1;
-      for (const TypoSuggestion& t : found) {
+      if (!japanese.empty()) {
+        // Space was pressed to convert: not the letters again, unless they
+        // are an English word.
+        std::string lower = raw;
+        for (char& c : lower) {
+          if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+        }
+        PutJapanese(japanese, prediction::EnglishWords::IsWord(lower) ? 1 : 0,
+                    segment);
+        changed = true;
+      }
+      for (const std::string& value : found) {
         bool present = false;
         for (size_t i = 0; i < segment->candidates_size(); ++i) {
-          if (segment->candidate(i).value == t.value) present = true;
+          if (segment->candidate(i).value == value) present = true;
         }
         if (present) continue;
         converter::Candidate* inserted = segment->insert_candidate(
@@ -793,8 +864,8 @@ bool RunWithYouRewriter::Rewrite(const ConversionRequest& request,
         const converter::Candidate& base = segment->candidate(0);
         inserted->key = segment->key();
         inserted->content_key = segment->key();
-        inserted->value = t.value;
-        inserted->content_value = t.value;
+        inserted->value = value;
+        inserted->content_value = value;
         inserted->lid = base.lid;
         inserted->rid = base.rid;
         inserted->cost = base.cost;
@@ -864,7 +935,11 @@ bool RunWithYouRewriter::Rewrite(const ConversionRequest& request,
       }
     }
     if (present) continue;
-    const int index = c.top ? top_index : after_index;
+    const int index =
+        c.top ? top_index
+              : static_cast<int>(std::min<size_t>(
+                    std::max<size_t>(after_index, c.index),
+                    segment->candidates_size()));
     converter::Candidate* inserted = segment->insert_candidate(index);
     if (inserted == nullptr) continue;
     const converter::Candidate& base = segment->candidate(c.top ? index + 1 : 0);
@@ -893,8 +968,27 @@ bool RunWithYouRewriter::Rewrite(const ConversionRequest& request,
 }
 
 namespace {
+// "nn" and "n" before a consonant are the same ん.
+std::string OneN(absl::string_view romaji) {
+  std::string out;
+  for (size_t i = 0; i < romaji.size(); ++i) {
+    if (romaji[i] == 'n' && i + 1 < romaji.size() && romaji[i + 1] == 'n') {
+      if (i + 2 == romaji.size() ||
+          absl::string_view("aiueoyn").find(romaji[i + 2]) ==
+              absl::string_view::npos) {
+        ++i;
+      }
+    }
+    out += romaji[i];
+  }
+  return out;
+}
+
 // The user retyped a slip: pair the recent mistyped romaji with the word that
-// was committed (only words of the built-in list, only a near miss).
+// was committed (only a near miss of it). A slip is something that was typed
+// and then taken back: what the committed text went through on its way
+// ("siryou" of 資料を送って) and what was committed itself are no slips, and
+// are forgotten here so that no later word is paired with them either.
 void LearnTypos(const ConversionRequest& request, const Segments& segments) {
   const std::string app =
       AppTone::NormalizeExeName(request.context().application_exe_name());
@@ -907,50 +1001,89 @@ void LearnTypos(const ConversionRequest& request, const Segments& segments) {
     recent = it->second;
   }
   constexpr int64_t kWindowSeconds = 180;
-  std::vector<std::string> typed_correctly;
+  constexpr size_t kMinReadingBytes = 9;  // three kana
+  const auto romaji_of = [](absl::string_view reading) {
+    return OneN(
+        prediction::NormalizeRomaji(prediction::KanaToRomaji(reading)));
+  };
+  struct Committed {
+    std::string typing;
+    std::string value;
+  };
+  std::string whole_reading, whole_value;
+  std::vector<Committed> committed;
+  size_t words = 0;
   for (const Segment& segment : segments.conversion_segments()) {
     if (segment.candidates_size() == 0) continue;
-    const std::string& value = segment.candidate(0).value;
-    std::vector<std::string> typings = prediction::TypoRomajiOf(value);
-    // Any committed word: its reading as romaji is what the slip is compared
-    // with (スペック <- つぺっく). Only readings of 3+ kana, nothing else.
-    if (segment.candidate(0).key.empty() ? segment.key().size() >= 9
-                                         : segment.candidate(0).key.size() >= 9) {
-      const std::string reading_romaji = prediction::NormalizeRomaji(
-          prediction::KanaToRomaji(segment.candidate(0).key.empty()
-                                       ? segment.key()
-                                       : segment.candidate(0).key));
-      if (!reading_romaji.empty()) typings.push_back(reading_romaji);
-    }
-    if (typings.empty()) continue;
-    for (const RecentRaw& r : recent) {
-      if (now - r.at > kWindowSeconds) continue;
-      const std::string typed = prediction::NormalizeRomaji(r.raw);
-      const int limit = typed.size() >= 5 ? 4 : 2;
-      for (const std::string& typing : typings) {
-        const int cost = prediction::TypoDistance(typed, typing, limit);
-        if (cost == 0) {
-          typed_correctly.push_back(r.raw);  // this typing was committed itself
-          break;
-        }
-        if (cost > limit) continue;
-        if (TypoLearned::Global().Record(r.raw, value) &&
-            request.config().run_with_you_learn_notice()) {
-          SetNotice("「" + r.raw + "」は「" + value + "」の打ち間違いだと覚えました");
-        }
-        break;
-      }
+    const converter::Candidate& candidate = segment.candidate(0);
+    const std::string reading =
+        candidate.key.empty() ? std::string(segment.key()) : candidate.key;
+    whole_reading += reading;
+    whole_value += candidate.value;
+    ++words;
+    if (reading.size() < kMinReadingBytes) continue;
+    std::string typing = romaji_of(reading);
+    if (!typing.empty()) {
+      committed.push_back({std::move(typing), candidate.value});
     }
   }
-  if (!typed_correctly.empty()) {
+  if (words > 1 && whole_reading.size() >= kMinReadingBytes) {
+    std::string typing = romaji_of(whole_reading);
+    if (!typing.empty()) {
+      committed.insert(committed.begin(),
+                       {std::move(typing), std::move(whole_value)});
+    }
+  }
+  // What was really typed; the reading when the text was put in otherwise.
+  std::string whole = absl::AsciiStrToLower(request.composer().GetRawString());
+  if (whole.empty() ||
+      !std::all_of(whole.begin(), whole.end(), [](char c) {
+        return (c >= 'a' && c <= 'z') || c == '-' || c == ',' || c == '.';
+      })) {
+    whole = prediction::KanaToRomaji(whole_reading);
+  }
+  whole = OneN(prediction::NormalizeRomaji(whole));
+
+  std::vector<std::string> done;
+  for (const RecentRaw& r : recent) {
+    const std::string typed = OneN(prediction::NormalizeRomaji(r.raw));
+    if (absl::StartsWith(whole, typed)) {
+      done.push_back(r.raw);
+      continue;
+    }
+    if (now - r.at > kWindowSeconds) continue;
+    // Taken back to a shorter text, with nothing typed instead.
+    if (!whole.empty() && absl::StartsWith(typed, whole)) continue;
+    const int limit = typed.size() >= 5 ? 4 : 2;
+    for (const Committed& c : committed) {
+      const int cost = prediction::TypoDistance(typed, c.typing, limit);
+      if (cost > limit) continue;
+      if (cost == 0 || absl::StartsWith(c.typing, typed) ||
+          absl::StartsWith(typed, c.typing)) {
+        break;
+      }
+      // The same slip that went on: only the whole of it counts.
+      if (std::any_of(recent.begin(), recent.end(), [&](const RecentRaw& o) {
+            return o.raw.size() > r.raw.size() &&
+                   absl::StartsWith(o.raw, r.raw);
+          })) {
+        break;
+      }
+      if (TypoLearned::Global().Record(r.raw, c.value) &&
+          request.config().run_with_you_learn_notice()) {
+        SetNotice("「" + r.raw + "」は「" + c.value +
+                  "」の打ち間違いだと覚えました");
+      }
+      break;
+    }
+  }
+  if (!done.empty()) {
     std::lock_guard<std::mutex> lock(RecentMutex());
     auto& list = RecentRaws()[app];
     list.erase(std::remove_if(list.begin(), list.end(),
                               [&](const RecentRaw& r) {
-                                return std::find(typed_correctly.begin(),
-                                                 typed_correctly.end(),
-                                                 r.raw) !=
-                                       typed_correctly.end();
+                                return std::find(done.begin(), done.end(),
+                                                 r.raw) != done.end();
                               }),
                list.end());
   }
@@ -1039,11 +1172,22 @@ void RunWithYouRewriter::Finish(const ConversionRequest& request,
     // Learn only a change the user made: the converter's own first choice
     // for this reading was something else.
     std::string native_top;
-    if (!NativeTopOf(app, key, &native_top) || native_top == chosen.value) {
+    if (!NativeTopOf(app, key, &native_top)) continue;
+    if (native_top == chosen.value) {
+      // Back to the converter's own choice: an earlier habit is over.
+      memory.Forget(app, key, chosen.value);
       continue;
     }
+    // The reading committed as it was typed (Space goes back to it, Enter
+    // comes before the conversion shows): it may be only a quick hand, so it
+    // counts from the second time in a row. Picked in the list, or instead of
+    // a learned choice (まだ, not 未だ): at once.
+    const std::string learned = memory.Preferred(app, key);
+    const bool as_typed = chosen.value == key &&
+                          segment.candidates_size() == 1 &&
+                          (learned.empty() || learned == key);
     const bool strong = (chosen.attributes & converter::Attribute::RERANKED) ||
-                        chosen.value == key;
+                        (chosen.value == key && !as_typed);
     if (memory.Record(app, key, chosen.value, strong, now) &&
         config.run_with_you_learn_notice()) {
       SetNotice(AppNameForNotice(app) + " では、「" + key + "」を「" +

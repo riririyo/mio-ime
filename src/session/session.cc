@@ -43,6 +43,7 @@
 
 #include "absl/log/check.h"
 #include "absl/log/log.h"
+#include "absl/strings/ascii.h"
 #include "absl/strings/match.h"
 #include "absl/strings/numbers.h"
 #include "absl/strings/str_cat.h"
@@ -64,6 +65,8 @@
 #include "prediction/personal_memory.h"
 #include "prediction/recent_typed_text.h"
 #include "prediction/topic_memory.h"
+#include "prediction/typo_answer.h"
+#include "prediction/typo_search.h"
 #include "session/small_lm_pipe_backend.h"
 #include "session/zenz_topic_hint.h"
 #include "session/inline_completion.h"
@@ -78,7 +81,9 @@
 #include "base/zenz_stats.h"
 #include "session/zenz_client_factory.h"
 #include "session/zenz_context_assembler.h"
+#include "rewriter/preferred_conversion.h"
 #include "session/zenz_prompt_builder.h"
+#include "zenz/zenz_score_prompt.h"
 #include "session/zenz_text_privacy_analyzer.h"
 #include "transliteration/transliteration.h"
 
@@ -4020,6 +4025,7 @@ void Session::SetTable(std::shared_ptr<const composer::Table> table) {
     return;
   }
   ClearUndoContext();
+  romaji_table_ = table;
   context_->mutable_composer()->SetTable(std::move(table));
 }
 
@@ -7818,6 +7824,7 @@ bool Session::MaybeScheduleZenzLiveCorrection(
   pending_zenz_live_.generation = zenz_live_generation_;
   pending_zenz_live_.key = live_conversion_key_;
   pending_zenz_live_.left_context = left_context_for_prompt;
+  pending_zenz_live_.with_topic = !prompt_options.topic.empty();
   pending_zenz_live_.right_context = right_context_for_prompt;
   pending_zenz_live_.context_class = assembled_context.left.context_class;
   pending_zenz_live_.mozc_value = live_conversion_value_;
@@ -8506,7 +8513,8 @@ bool Session::ApplyZenzLiveCorrectionResult(
                               adopted_value_privacy.reason));
   }
 
-  if (config.use_zenz_strict_reading_preservation()) {
+  if (config.use_zenz_strict_reading_preservation() ||
+      pending_zenz_live_.with_topic) {
     const ZenzValidationResult reading_validation = ValidateZenzStrictReading(
         context_->mutable_converter(), pending_zenz_live_.key, zenz_value);
     if (!reading_validation.accept) {
@@ -8837,6 +8845,126 @@ std::string SwappedEndingFix(const composer::Composer& composer) {
 
 }  // namespace
 
+namespace {
+
+// Puts `text` into the composition as it is: English letters stay half-width
+// letters, and what is typed after them is Japanese again.
+void InsertFixedText(absl::string_view text, composer::Composer* composer) {
+  for (size_t begin = 0; begin < text.size();) {
+    const auto is_ascii = [&](size_t i) {
+      return static_cast<unsigned char>(text[i]) < 0x80;
+    };
+    const bool ascii = is_ascii(begin);
+    size_t end = begin;
+    while (end < text.size() && is_ascii(end) == ascii) ++end;
+    composer->SetInputMode(ascii ? transliteration::HALF_ASCII
+                                 : transliteration::HIRAGANA);
+    composer->InsertCharacterPreedit(text.substr(begin, end - begin));
+    begin = end;
+  }
+  composer->SetInputMode(transliteration::HIRAGANA);
+}
+
+}  // namespace
+
+std::vector<prediction::TypoAnswer> Session::FindTypoAnswersForComposition() {
+  const config::Config& config = context_->GetConfig();
+  if (romaji_table_ == nullptr ||
+      config.preedit_method() != config::Config::ROMAN) {
+    return {};
+  }
+  const std::string raw =
+      absl::AsciiStrToLower(context_->composer().GetRawString());
+  if (raw.size() < 2) return {};
+  for (const char c : raw) {
+    if (!(c >= 'a' && c <= 'z') && c != '-' && c != ',' && c != '.') return {};
+  }
+  const engine::EngineConverterInterface& converter = context_->converter();
+  const prediction::TypoCostFn cost =
+      [&converter](absl::string_view kana)
+      -> std::optional<prediction::TypoPath> {
+    std::optional<ConversionPath> path = converter.BestPath(kana);
+    if (!path.has_value()) return std::nullopt;
+    return prediction::TypoPath{path->cost, std::move(path->value),
+                                std::move(path->phrases)};
+  };
+  prediction::ReadingScoreFn score;
+  if (config.use_zenz_live_correction()) {
+    score = [this](const std::vector<prediction::ReadingPart>& parts,
+                   std::vector<std::vector<double>>* scores) {
+      return ScoreReadings(parts, scores);
+    };
+  }
+  prediction::TypoAnswerOptions options;
+  options.english = config.run_with_you_english_candidates();
+  return prediction::FindTypoAnswers(*romaji_table_, raw, cost, score, options);
+}
+
+void Session::NoteJapaneseOfLetters() {
+  const config::Config& config = context_->GetConfig();
+  const composer::Composer& composer = context_->composer();
+  if (!config.run_with_you_continuation() ||
+      !config.run_with_you_typo_suggest() || config.incognito_mode() ||
+      romaji_table_ == nullptr ||
+      config.preedit_method() != config::Config::ROMAN ||
+      (composer.GetInputMode() != transliteration::HALF_ASCII &&
+       composer.GetInputMode() != transliteration::FULL_ASCII)) {
+    return;
+  }
+  const std::string raw = composer.GetRawString();
+  if (raw.size() < 3 || raw.size() > 60) return;
+  const std::string lower = absl::AsciiStrToLower(raw);
+  for (const char c : lower) {
+    if (!(c >= 'a' && c <= 'z') && c != '-') return;
+  }
+  const std::string kana = prediction::RomajiReading(*romaji_table_, lower);
+  if (kana.empty()) return;
+  std::optional<ConversionPath> path = context_->converter().BestPath(kana);
+  if (!path.has_value()) return;
+  prediction::TypoAnswer answer;
+  answer.value = std::move(path->value);
+  answer.raw = raw;
+  answer.kana = kana;
+  answer.kind = prediction::SlipKind::kJapanese;
+  prediction::LastTypoAnswers::Set(raw, {std::move(answer)});
+}
+
+bool Session::ScoreReadings(const std::vector<prediction::ReadingPart>& parts,
+                            std::vector<std::vector<double>>* scores) {
+  // Space is waiting for this.
+  constexpr uint32_t kScorerMsec = 220;
+  constexpr uint32_t kBudgetMsec = 260;
+  std::vector<zenz::ZenzScoreItem> items;
+  ZenzPromptBuilder prompt_builder;
+  for (const prediction::ReadingPart& part : parts) {
+    items.push_back({prompt_builder.HiraganaToKatakana(part.prefix),
+                     prompt_builder.HiraganaToKatakana(part.rest)});
+  }
+  ZenzLiveRequest request;
+  request.prompt = zenz::BuildZenzScorePrompt(items);
+  if (request.prompt.empty()) return false;
+  // Never the generation of a live correction.
+  reading_score_generation_ = (reading_score_generation_ + 1) | 0x80000000u;
+  request.generation = reading_score_generation_;
+  request.pipe_name = context_->GetConfig().zenz_live_correction_pipe_name();
+  request.timeout_msec = kScorerMsec;
+  request.max_output_chars = 256;
+  request.issued_at = Clock::GetAbslTime();
+  EnsureZenzLiveCorrector()->Submit(std::move(request));
+  const std::optional<ZenzLiveResponse> response =
+      zenz_live_corrector_->WaitResult(reading_score_generation_,
+                                       absl::Milliseconds(kBudgetMsec));
+  return response.has_value() && response->ok && !response->timeout &&
+         zenz::ParseZenzScores(response->value, items, scores);
+}
+
+namespace {
+// A typing that is a reading of its own (かいご) may well be meant: once
+// retyped as something else it is only in the list, from the second time on
+// Space shows the other word.
+constexpr int kTimesForReading = 2;
+}  // namespace
+
 // sakiyomi round 11 (owner's decision): when a "もしかして" word exists for
 // what is typed, the first Space shows that word (before a Zenz or live
 // result), the second Space gives back the reading as typed and the third is
@@ -8860,7 +8988,28 @@ bool Session::MaybeHandleSpaceDidYouMean(commands::Command* command) {
       key.has_special_key() &&
       key.special_key() == commands::KeyEvent::SPACE && !other_modifier &&
       !key.has_key_code();
+  // Longer texts are not written to a file.
+  constexpr size_t kMaxRememberedRaw = 40;
   if (!plain_space) {
+    if (real_key) {
+      same_as_reading_shown_.clear();
+      typo_searched_raw_.clear();
+      space_zenz_key_.clear();
+      space_zenz_value_.clear();
+    }
+    if (space_cycle_.has_value() && space_cycle_->step == 1 &&
+        key.special_key() == commands::KeyEvent::ENTER && !other_modifier &&
+        context_->state() == ImeContext::COMPOSITION &&
+        context_->composer().GetStringForPreedit() == space_cycle_->shown) {
+      // Enter on the word: this typing means it, also when it is a reading of
+      // its own (いらんなばあい).
+      for (int i = 0; i < kTimesForReading; ++i) {
+        prediction::TypoLearned::Global().Record(space_cycle_->raw,
+                                                 space_cycle_->shown);
+      }
+      prediction::TypoLearned::FlushIfDue(
+          absl::ToUnixSeconds(Clock::GetAbslTime()), /*force=*/false);
+    }
     if (real_key) space_cycle_.reset();
     return false;
   }
@@ -8870,7 +9019,13 @@ bool Session::MaybeHandleSpaceDidYouMean(commands::Command* command) {
     if (context_->state() == ImeContext::COMPOSITION &&
         context_->composer().GetStringForPreedit() == cycle.shown) {
       if (cycle.step == 1) {
-        // Second Space: the reading as typed, nothing converted.
+        // Second Space: the reading as typed, nothing converted. The word was
+        // not meant: next time it is only in the list.
+        if (cycle.raw.size() <= kMaxRememberedRaw) {
+          prediction::TypoFix::Reject({cycle.raw, cycle.shown});
+          prediction::TypoFix::FlushIfDue(
+              absl::ToUnixSeconds(Clock::GetAbslTime()), /*force=*/false);
+        }
         *context_->mutable_composer() = cycle.original;
         cycle.step = 2;
         cycle.shown = context_->composer().GetStringForPreedit();
@@ -8885,7 +9040,19 @@ bool Session::MaybeHandleSpaceDidYouMean(commands::Command* command) {
     }
   }
 
-  // First Space: is there a "もしかして" word?
+  // One question to Zenz at a time. A live correction on its way is waited for
+  // first; one that is only planned comes after the search: with a long text
+  // before the cursor it takes so long that the search got no answer.
+  const bool live_first =
+      pending_zenz_live_.pending && pending_zenz_live_.submitted;
+  if (live_first) KeepZenzForSpace();
+  if (MaybeShowDidYouMeanWord(command)) return true;
+  if (!live_first) KeepZenzForSpace();
+  return false;
+}
+
+// The first Space: is there a "もしかして" word?
+bool Session::MaybeShowDidYouMeanWord(commands::Command* command) {
   const config::Config& config = context_->GetConfig();
   if (!config.run_with_you_continuation() ||
       !config.run_with_you_typo_suggest() || config.incognito_mode()) {
@@ -8906,34 +9073,38 @@ bool Session::MaybeHandleSpaceDidYouMean(commands::Command* command) {
   }
   const std::string reading = composer.GetStringForPreedit();
   prediction::TypoLearned::MaybeLoadFile();
+  prediction::TypoFix::MaybeLoadFile();
   prediction::TypoRequest typo;
-  typo.raw = composer.GetRawString();
-  // The query has the leftover letters half-width (the preedit may show
-  // them full-width), as the 「もしかして」 candidate sees them.
-  for (const char c : composer.GetQueryForConversion()) {
-    if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')) {
-      typo.has_leftover = true;
-      break;
-    }
-  }
-  typo.preceding = std::string(context_->client_context().preceding_text());
-  if (typo.preceding.size() > 300) {
-    typo.preceding = typo.preceding.substr(typo.preceding.size() - 300);
-  }
-  const std::string app = prediction::AppTone::NormalizeExeName(
-      context_->client_context().application_exe_name());
-  for (const auto& [word, weight] : prediction::TopicMemory::Global().Topics(
-           absl::ToUnixSeconds(Clock::GetAbslTime()), 12, app)) {
-    typo.topic_words.push_back(word);
-  }
+  typo.raw = absl::AsciiStrToLower(composer.GetRawString());
+  if (!typo.raw.empty() && typo.raw == typo_searched_raw_) return false;
+  typo_searched_raw_ = typo.raw;
   typo.max_results = 1;
-  const std::vector<prediction::TypoSuggestion> found =
+  // What the user corrected before comes first.
+  const std::vector<prediction::TypoSuggestion> learned =
       prediction::SuggestTypos(typo, prediction::TypoLearned::Global());
   std::string fix;
-  if (!found.empty()) {
-    fix = found.front().value;
-  } else if (typo.has_leftover) {
-    fix = SwappedEndingFix(composer);
+  if (!learned.empty() &&
+      (romaji_table_ == nullptr ||
+       prediction::RomajiReading(*romaji_table_, typo.raw).empty() ||
+       prediction::TypoLearned::Global().Count(
+           typo.raw, learned.front().value) >= kTimesForReading)) {
+    fix = learned.front().value;
+  } else {
+    std::vector<prediction::TypoAnswer> answers =
+        FindTypoAnswersForComposition();
+    if (!answers.empty() && answers.front().sure &&
+        !prediction::TypoFix::IsRejected({typo.raw, answers.front().value})) {
+      fix = answers.front().value;
+    }
+    // Two letters typed the wrong way round ("ak"): the kana itself.
+    if (answers.empty() ||
+        (typo.raw.size() == 2 &&
+         answers.front().kind != prediction::SlipKind::kEnglish)) {
+      if (std::string swapped = SwappedEndingFix(composer); !swapped.empty()) {
+        fix = std::move(swapped);
+      }
+    }
+    prediction::LastTypoAnswers::Set(typo.raw, std::move(answers));
   }
   if (fix.empty() || fix == reading) {
     return false;
@@ -8942,6 +9113,7 @@ bool Session::MaybeHandleSpaceDidYouMean(commands::Command* command) {
   SpaceCycle cycle;
   cycle.step = 1;
   cycle.original = composer;
+  cycle.raw = typo.raw;
   if (context_->state() == ImeContext::CONVERSION) {
     if (HasVisibleZenzLiveCorrection()) {
       SetPendingZenzFeedbackRejected("space_did_you_mean");
@@ -8955,7 +9127,7 @@ bool Session::MaybeHandleSpaceDidYouMean(commands::Command* command) {
   ClearPendingRerankedPreeditCommitAfterConvertCancel();
   composer::Composer* mutable_composer = context_->mutable_composer();
   mutable_composer->EditErase();
-  mutable_composer->InsertCharacterPreedit(fix);
+  InsertFixedText(fix, mutable_composer);
   cycle.shown = mutable_composer->GetStringForPreedit();
   space_cycle_ = std::move(cycle);
   typo_fix_undo_.reset();
@@ -9040,6 +9212,35 @@ bool Session::MaybeHandleShiftEnterCommitReading(commands::Command* command) {
 // which starts an ordinary conversion. Nothing to undo (the shown text is the
 // reading itself) or a Zenz result picked by hand on an ordinary conversion
 // keeps the earlier behavior.
+void Session::KeepZenzForSpace() {
+  // About 130 msec with a long text before the cursor (measured on a test
+  // Windows with four slow cores), 60 without.
+  constexpr absl::Duration kMaxWait = absl::Milliseconds(180);
+  if (context_->state() != ImeContext::CONVERSION ||
+      !live_conversion_active_ || !live_conversion_from_composition_) {
+    return;
+  }
+  if (!HasVisibleZenzLiveCorrection() && pending_zenz_live_.pending) {
+    commands::Command unused;
+    if (!pending_zenz_live_.submitted) {
+      AdvancePendingZenzLiveCorrection(&unused,
+                                       /*refresh_output_on_submit=*/false);
+    }
+    if (zenz_live_corrector_ != nullptr && pending_zenz_live_.pending) {
+      const std::optional<ZenzLiveResponse> response =
+          zenz_live_corrector_->WaitResult(pending_zenz_live_.generation,
+                                           kMaxWait);
+      if (response.has_value()) {
+        ApplyZenzLiveCorrectionResult(*response, &unused);
+      }
+    }
+  }
+  if (HasVisibleZenzLiveCorrection()) {
+    space_zenz_key_ = zenz_live_key_;
+    space_zenz_value_ = zenz_live_value_;
+  }
+}
+
 bool Session::RevertLiveConversionToKana(commands::Command* command) {
   const bool zenz_visible = HasVisibleZenzLiveCorrection();
   const bool typing_live = live_conversion_active_ &&
@@ -9053,6 +9254,16 @@ bool Session::RevertLiveConversionToKana(commands::Command* command) {
   const std::string shown =
       zenz_visible ? zenz_live_value_ : live_conversion_value_;
   if (!zenz_visible && (shown.empty() || shown == reading)) {
+    // Nothing would change on the screen (これ, まだ). The first Space opens
+    // the list on what is shown; it used to go straight to the second
+    // candidate (コレ, 未だ), which one more Enter then taught.
+    if (same_as_reading_shown_ != reading) {
+      same_as_reading_shown_ = reading;
+      command->mutable_output()->set_consumed(true);
+      context_->mutable_converter()->SetCandidateListVisible(true);
+      Output(command);
+      return true;
+    }
     return ConvertNext(command);
   }
   manual_zenz_commit_on_next_input_ = false;
@@ -11619,13 +11830,18 @@ bool Session::Convert(commands::Command* command) {
     }
   }
 
+  NoteJapaneseOfLetters();
   ConversionPreferences explicit_preferences =
       context_->converter().conversion_preferences();
   explicit_preferences.prefer_zipcode_literal_top =
       context_->GetConfig().use_live_conversion();
-  if (!context_->mutable_converter()->Convert(
-          context_->composer(), context_->client_context(),
-          explicit_preferences)) {
+  if (!space_zenz_value_.empty() && space_zenz_key_ == composition) {
+    PreferredConversion::Set(space_zenz_key_, space_zenz_value_);
+  }
+  const bool converted = context_->mutable_converter()->Convert(
+      context_->composer(), context_->client_context(), explicit_preferences);
+  PreferredConversion::Clear();
+  if (!converted) {
     LOG(ERROR) << "Conversion failed for some reasons.";
     OutputComposition(command);
     return true;
@@ -13030,7 +13246,7 @@ std::string Session::ZenzTopicFromMemory(
                      });
     topics = std::move(merged);
   }
-  return BuildZenzTopicHint(topics, left_context);
+  return BuildZenzTopicHint(FocusedTopics(topics), left_context);
 }
 
 bool Session::ZenzMayUseRecentTypedText() const {

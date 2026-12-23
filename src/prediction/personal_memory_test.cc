@@ -211,17 +211,15 @@ TEST(CopyHistoryTest, TopicOrderPutsMatchingItemsFirst) {
   EXPECT_EQ(ordered[1], "関係ないメモ");  // then the newest
 }
 
-TEST(EnglishWordsTest, WordsAndDevWords) {
-  EXPECT_GT(EnglishWords::Size(), 800);
+TEST(EnglishWordsTest, WordsAndDevApps) {
   EXPECT_TRUE(EnglishWords::IsWord("meeting"));
   EXPECT_TRUE(EnglishWords::IsWord("design"));
   EXPECT_TRUE(EnglishWords::IsWord("review"));
   EXPECT_FALSE(EnglishWords::IsWord("kitsune"));
   EXPECT_FALSE(EnglishWords::IsWord("Meeting"));  // lower case only
   EXPECT_FALSE(EnglishWords::IsWord(""));
-  EXPECT_TRUE(EnglishWords::IsDevWord("commit"));
-  EXPECT_TRUE(EnglishWords::IsDevWord("deploy"));
-  EXPECT_FALSE(EnglishWords::IsDevWord("meeting"));
+  EXPECT_TRUE(EnglishWords::IsWord("yes"));
+  EXPECT_FALSE(EnglishWords::IsWord("ok"));  // too short for the list
   EXPECT_TRUE(EnglishWords::IsDevApp("code.exe"));
   EXPECT_TRUE(EnglishWords::IsDevApp("cursor.exe"));
   EXPECT_TRUE(EnglishWords::IsDevApp("windowsterminal.exe"));
@@ -264,34 +262,44 @@ TEST(ExtraCandidatesTest, MyInfoCopyHistoryAndEnglish) {
   // follows the top candidate, and goes first in developer tools.
   ExtraRequest english;
   english.app = "winword.exe";
-  english.key = "みーてぃんぐ";
-  english.raw = "meeting";
+  english.key = "かちぇ";
+  english.raw = "cache";
   extras = ComputeExtraCandidates(english, info, history);
   ASSERT_EQ(extras.size(), 1);
-  EXPECT_EQ(extras[0].value, "meeting");
+  EXPECT_EQ(extras[0].value, "cache");
   EXPECT_FALSE(extras[0].top);
   english.app = "code.exe";
   extras = ComputeExtraCandidates(english, info, history);
   ASSERT_EQ(extras.size(), 1);
   EXPECT_TRUE(extras[0].top);
-  // A topic about code lifts it too; so does a programming word.
+  // Not when the reading is ordinary Japanese.
+  ExtraRequest japanese;
+  japanese.app = "code.exe";
+  japanese.key = "まけ";
+  japanese.raw = "make";
+  extras = ComputeExtraCandidates(japanese, info, history);
+  ASSERT_EQ(extras.size(), 1);
+  EXPECT_FALSE(extras[0].top);
+  EXPECT_EQ(extras[0].index, 3);
+  // A text about the word lifts it too.
   english.app = "chrome.exe";
-  english.topic_words = {"deploy", "会議"};
+  english.topic_words = {"Cache", "会議"};
   extras = ComputeExtraCandidates(english, info, history);
   ASSERT_EQ(extras.size(), 1);
   EXPECT_TRUE(extras[0].top);
-  ExtraRequest dev_word;
-  dev_word.key = "こみっと";
-  dev_word.raw = "commit";
-  extras = ComputeExtraCandidates(dev_word, info, history);
+  // Letters that are left over are no Japanese.
+  ExtraRequest leftover;
+  leftover.key = "めえちんg";
+  leftover.raw = "meeting";
+  extras = ComputeExtraCandidates(leftover, info, history);
   ASSERT_EQ(extras.size(), 1);
   EXPECT_TRUE(extras[0].top);
   // Capitalized first letter keeps its case.
-  english.raw = "Meeting";
+  english.raw = "Cache";
   english.topic_words.clear();
   extras = ComputeExtraCandidates(english, info, history);
   ASSERT_EQ(extras.size(), 1);
-  EXPECT_EQ(extras[0].value, "Meeting");
+  EXPECT_EQ(extras[0].value, "Cache");
   // Not a word, mixed case, ASCII key (alphanumeric mode) or switched off.
   english.raw = "kitsune";
   EXPECT_TRUE(ComputeExtraCandidates(english, info, history).empty());
@@ -411,68 +419,92 @@ TEST(TypoTest, NormalizeAndDistance) {
   EXPECT_GT(TypoDistance("zzzzzz", "saisyo", 4), 4);
 }
 
-TEST(TypoTest, SaiyopMeansSaisho) {
+TEST(TypoTest, OnlyWhatWasLearned) {
   TypoLearned learned;
+  TypoFix::SetPersistenceEnabled(false);
+  TypoFix::Clear();
   TypoRequest request;
   request.raw = "saiyop";
-  request.has_leftover = true;
-  const auto result = SuggestTypos(request, learned);
-  ASSERT_FALSE(result.empty());
-  EXPECT_EQ(result[0].value, "最初");
-  EXPECT_LE(result.size(), 2);
-}
-
-TEST(TypoTest, NothingForCorrectTypingOrWithoutAReason) {
-  TypoLearned learned;
-  TypoRequest request;
-  request.raw = "saisho";  // a correct typing
-  request.has_leftover = true;
   EXPECT_TRUE(SuggestTypos(request, learned).empty());
-  // A slip that left no Latin letter and has no context support: silent.
-  request.raw = "saisyi";
-  request.has_leftover = false;
-  EXPECT_TRUE(SuggestTypos(request, learned).empty());
-  // ...unless the text before already holds the word.
-  request.preceding = "最初から最後まで";
-  const auto with_context = SuggestTypos(request, learned);
-  ASSERT_FALSE(with_context.empty());
-  EXPECT_EQ(with_context[0].value, "最初");
-  // Too short, non-letters.
-  request.raw = "sai";
-  EXPECT_TRUE(SuggestTypos(request, learned).empty());
-  request.raw = "sai1op";
-  EXPECT_TRUE(SuggestTypos(request, learned).empty());
-}
-
-TEST(TypoTest, LearnedPairComesFirstAndNeedsNoLeftover) {
-  TypoLearned learned;
   EXPECT_TRUE(learned.Record("saiyop", "最後"));
   EXPECT_FALSE(learned.Record("saiyop", "最後"));  // told only once
   EXPECT_FALSE(learned.Record("a1", "最初"));
-  TypoRequest request;
-  request.raw = "saiyop";
-  request.has_leftover = false;
-  auto result = SuggestTypos(request, learned);
+  const auto result = SuggestTypos(request, learned);
   ASSERT_EQ(result.size(), 1);
   EXPECT_EQ(result[0].value, "最後");
   EXPECT_TRUE(result[0].learned);
-  request.has_leftover = true;
-  result = SuggestTypos(request, learned);
-  ASSERT_GE(result.size(), 2);
-  EXPECT_EQ(result[0].value, "最後");
-  EXPECT_EQ(result[1].value, "最初");
+  // Taken back by the user.
+  TypoFix::Reject({"saiyop", "最後"});
+  EXPECT_TRUE(SuggestTypos(request, learned).empty());
+  TypoFix::Clear();
+  // Too short, non-letters.
+  request.raw = "sa";
+  EXPECT_TRUE(SuggestTypos(request, learned).empty());
+  request.raw = "sai1op";
+  EXPECT_TRUE(SuggestTypos(request, learned).empty());
 }
 
 TEST(TypoTest, SerializeRoundTrip) {
   TypoLearned learned;
   learned.Record("saiyop", "最初");
   learned.Record("saiyop", "最初");
+  // Any word stays after a restart, not only those of a built-in list.
+  learned.Record("tupekku", "スペック");
   const std::string saved = learned.Serialize();
   TypoLearned copy;
-  EXPECT_EQ(copy.Load(saved), 1);
+  EXPECT_EQ(copy.Load(saved), 2);
   EXPECT_EQ(copy.Lookup("saiyop"), std::vector<std::string>{"最初"});
-  EXPECT_EQ(copy.Load("saiyop\t秘密\t1\nx\ty\n"), 0);  // unknown word dropped
-  EXPECT_FALSE(TypoRomajiOf("最初").empty());
+  EXPECT_EQ(copy.Lookup("tupekku"), std::vector<std::string>{"スペック"});
+  EXPECT_EQ(copy.Load("saiyop\t\t1\nx\ty\nab1\tあ\t1\n"), 0);
+}
+
+TEST(TypoTest, KanaLetters) {
+  for (const char* kana : {"siryou", "kaigin", "zyunnbannwo", "tyotto", "n",
+                           "konnnitiha", "kyouhaa", "saiyop"}) {
+    EXPECT_EQ(KanaLetters(kana), absl::string_view(kana).size()) << kana;
+  }
+  EXPECT_EQ(KanaLetters("otukarsamadesu"), 5);
+  EXPECT_LT(KanaLetters("kakunnnnin"), 11);
+  EXPECT_LT(KanaLetters("mdake"), 5);
+}
+
+TEST(TypoTest, OrdinaryTypingOfAnOldFileIsDropped) {
+  TypoLearned learned;
+  EXPECT_EQ(learned.Load("# sakiyomi: typing slips you corrected\n"
+                         "siryou\t資料を\t3\nkaigin\t会議の\t1\n"
+                         "otukarsamadesu\tお疲れ様です\t1\n"),
+            1);
+  EXPECT_TRUE(learned.Lookup("siryou").empty());
+  EXPECT_EQ(learned.Lookup("otukarsamadesu"),
+            std::vector<std::string>{"お疲れ様です"});
+  learned.Record("kaigo", "会議");
+  TypoLearned copy;
+  EXPECT_EQ(copy.Load(learned.Serialize()), 2);
+  EXPECT_EQ(copy.Count("kaigo", "会議"), 1);
+}
+
+TEST(AppConversionMemoryTest, ReadingOfAnOldFileNeedsOneMore) {
+  AppConversionMemory memory;
+  const std::string rows =
+      "a.exe\tかいぎ\tかいぎ\t2\t1\na.exe\tまだ\t未だ\t2\t1\n"
+      "a.exe\tください\tください\t5\t1\n";
+  EXPECT_EQ(memory.Load(rows), 3);
+  EXPECT_EQ(memory.Preferred("a.exe", "かいぎ"), "");
+  EXPECT_EQ(memory.Preferred("a.exe", "まだ"), "未だ");
+  EXPECT_EQ(memory.Preferred("a.exe", "ください"), "ください");
+  EXPECT_TRUE(memory.Record("a.exe", "かいぎ", "かいぎ", false, 2));
+  AppConversionMemory copy;
+  EXPECT_EQ(copy.Load(memory.Serialize()), 3);
+  EXPECT_EQ(copy.Preferred("a.exe", "かいぎ"), "かいぎ");
+}
+
+TEST(AppConversionMemoryTest, ForgetDropsOtherChoices) {
+  AppConversionMemory memory;
+  EXPECT_TRUE(memory.Record("a.exe", "まだ", "未だ", true, 1));
+  EXPECT_EQ(memory.Preferred("a.exe", "まだ"), "未だ");
+  memory.Forget("a.exe", "まだ", "まだ");
+  EXPECT_EQ(memory.Preferred("a.exe", "まだ"), "");
+  EXPECT_EQ(memory.size(), 0);
 }
 
 TEST(EscapeTest, RoundTrip) {

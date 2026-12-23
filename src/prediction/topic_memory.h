@@ -94,19 +94,23 @@ class TopicMemory {
   std::vector<std::pair<std::string, double>> Topics(
       int64_t now_seconds, size_t limit, absl::string_view app = "") const;
 
-  // Kanji-sharing evidence for homophone choice. For each ordinary kanji of
-  // the live topic words the weights of the (distinct) words containing it
-  // are summed: 文 from 文章 and 文字 gives about 2. Very common kanji that
-  // say nothing about a topic (的, 者, 人, 中...) are left out.
+  // Kanji-sharing evidence for homophone choice: the weights of the live topic
+  // words that start with the same kanji are summed (文 from 文章 and 文字
+  // gives about 2). Very common kanji that say nothing about a topic (的, 者,
+  // 人, 中...) are left out. Only the first kanji of a compound: with any kanji
+  // 知覚 won over 近く after 感覚, and 居間 over 今 after 時間.
   static std::unordered_map<std::string, double> KanjiEvidence(
       const std::vector<std::pair<std::string, double>>& topics);
 
-  // Cost bonus (0 = none) for a homophone candidate `value`: the best kanji
-  // it shares with the topic. Needs evidence of at least kMinKanjiEvidence
+  // Characters of `text` when it is all kanji, else 0.
+  static size_t KanjiCount(absl::string_view text);
+
+  // Cost bonus (0 = none) for a homophone candidate `value`, a compound that
+  // starts like a topic word. Needs evidence of at least kMinKanjiEvidence
   // (one fresh word, or older / several words adding up).
   static constexpr double kMinKanjiEvidence = 0.9;
   static constexpr int kKanjiBonusPerEvidence = 3000;
-  static constexpr int kMaxKanjiBonus = 4500;
+  static constexpr int kMaxKanjiBonus = 3000;
   static int KanjiBonus(
       absl::string_view value,
       const std::unordered_map<std::string, double>& evidence);

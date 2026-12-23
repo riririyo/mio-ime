@@ -26,6 +26,8 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
+#include "zenz/zenz_score_prompt.h"
+
 namespace mozc {
 namespace zenz_scorer {
 namespace {
@@ -730,8 +732,7 @@ std::string BuildJsonBody(const LlamaHttpCompletionRequest& request,
 }
 
 std::string BuildHttpRequest(const LlamaHttpCompletionRequest& request,
-                             int n_predict) {
-  const std::string body = BuildJsonBody(request, n_predict);
+                             const std::string& body) {
   std::string output;
   output.reserve(body.size() + request.api_key.size() + 256);
   output += "POST /completion HTTP/1.1\r\n";
@@ -755,6 +756,43 @@ bool IsSafeApiKey(std::string_view api_key) {
     }
   }
   return true;
+}
+
+}  // namespace
+
+namespace {
+
+// Posts one body; `*response_body` is what came back with status 200.
+LlamaHttpCompletionResponse Post(const LlamaHttpCompletionRequest& request,
+                                 const std::string& body,
+                                 const Deadline deadline,
+                                 std::string* response_body);
+
+LlamaHttpCompletionResponse PostScoreRequest(
+    const LlamaHttpCompletionRequest& request, const Deadline deadline) {
+  std::vector<zenz::ZenzScoreItem> items;
+  if (!zenz::ParseZenzScorePrompt(request.prompt, &items)) {
+    return Error("bad_score_prompt");
+  }
+  LlamaHttpCompletionResponse response;
+  size_t lines = 0;
+  for (const zenz::ZenzScoreItem& item : items) {
+    std::string json;
+    LlamaHttpCompletionResponse one =
+        Post(request, zenz::BuildZenzScoreJsonBody(item), deadline, &json);
+    if (one.status != LlamaHttpCompletionStatus::kOk) {
+      if (lines >= zenz::kZenzScoreMinLines) break;
+      return one;
+    }
+    const std::string line = zenz::ZenzScoreLineFromJson(json, item);
+    if (line.empty()) return Error("score_not_found");
+    if (!response.value.empty()) response.value += '\n';
+    response.value += line;
+    ++lines;
+  }
+  response.status = LlamaHttpCompletionStatus::kOk;
+  response.debug = "ok";
+  return response;
 }
 
 }  // namespace
@@ -790,7 +828,34 @@ LlamaHttpCompletionResponse PostLlamaHttpCompletion(
 
   const Deadline deadline =
       Clock::now() + std::chrono::milliseconds(timeout_msec);
+  if (zenz::IsZenzScorePrompt(request.prompt)) {
+    return PostScoreRequest(request, deadline);
+  }
 
+  std::string response_body;
+  LlamaHttpCompletionResponse response =
+      Post(request, BuildJsonBody(request, n_predict), deadline,
+           &response_body);
+  if (response.status != LlamaHttpCompletionStatus::kOk) return response;
+  std::string content;
+  if (!ExtractJsonStringField(response_body, "content", &content)) {
+    return Error("content_field_not_found");
+  }
+  content = CleanGeneratedText(std::move(content), max_output_chars);
+  if (content.empty()) {
+    return Error("empty_content");
+  }
+  response.value = std::move(content);
+  response.debug = "ok";
+  return response;
+}
+
+namespace {
+
+LlamaHttpCompletionResponse Post(const LlamaHttpCompletionRequest& request,
+                                 const std::string& body,
+                                 const Deadline deadline,
+                                 std::string* response_body) {
   int fd = ::socket(AF_INET, SOCK_STREAM, 0);
   if (fd < 0) {
     return Error(ErrnoTag("socket_create_failed"));
@@ -822,7 +887,7 @@ LlamaHttpCompletionResponse PostLlamaHttpCompletion(
                                                  : Error(debug);
   }
 
-  const std::string http_request = BuildHttpRequest(request, n_predict);
+  const std::string http_request = BuildHttpRequest(request, body);
   const IoResult write_result = WriteAll(fd, http_request, deadline, request.cancellation_fd);
   if (write_result == IoResult::kCancelled) {
     close_fd();
@@ -950,23 +1015,15 @@ LlamaHttpCompletionResponse PostLlamaHttpCompletion(
     return Error("http_status_" + std::to_string(parts.status_code));
   }
 
-  const std::string& response_body = parts.chunked ? chunked_body
-                                                    : parts.body_prefix;
-  std::string content;
-  if (!ExtractJsonStringField(response_body, "content", &content)) {
-    return Error("content_field_not_found");
-  }
-  content = CleanGeneratedText(std::move(content), max_output_chars);
-  if (content.empty()) {
-    return Error("empty_content");
-  }
-
+  *response_body = parts.chunked ? std::move(chunked_body)
+                                 : std::move(parts.body_prefix);
   LlamaHttpCompletionResponse response;
   response.status = LlamaHttpCompletionStatus::kOk;
-  response.value = std::move(content);
   response.debug = "ok";
   return response;
 }
+
+}  // namespace
 
 }  // namespace zenz_scorer
 }  // namespace mozc

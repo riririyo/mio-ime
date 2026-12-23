@@ -48,6 +48,7 @@
 #include "engine/engine_interface.h"
 #include "protocol/commands.pb.h"
 #include "prediction/personal_memory.h"
+#include "prediction/typo_answer.h"
 #include "protocol/config.pb.h"
 #include "session/ime_context.h"
 #include "session/keymap.h"
@@ -523,6 +524,8 @@ class Session {
     // Input actually sent to the model; original key remains unchanged.
     std::string prompt_reading;
     bool proper_name_proxy_active = false;
+    // The prompt has topic words: the answer must keep the reading.
+    bool with_topic = false;
     std::vector<ProtectedConversionSpan> protected_spans;
     std::vector<ZenzBaselineSegment> baseline_segments;
     absl::Time issued_at;
@@ -807,12 +810,37 @@ class Session {
   // typed. First Space: the word; second: the reading as typed; third: the
   // ordinary Space (conversion).
   bool MaybeHandleSpaceDidYouMean(commands::Command* command);
+  bool MaybeShowDidYouMeanWord(commands::Command* command);
+  // What the typed letters could have been meant as, by the dictionary and,
+  // when it runs, by Zenz (prediction/typo_answer.h).
+  std::vector<prediction::TypoAnswer> FindTypoAnswersForComposition();
+  // Space in the alphanumeric mode on letters that are Japanese (utiyasui):
+  // gives the conversion to the candidate list.
+  void NoteJapaneseOfLetters();
+  // Asks Zenz how likely readings are. False without an answer in time.
+  bool ScoreReadings(const std::vector<prediction::ReadingPart>& parts,
+                     std::vector<std::vector<double>>* scores);
+  std::shared_ptr<const composer::Table> romaji_table_;
+  uint32_t reading_score_generation_ = 0;
+  // What the search looked at last; the next Space on it does not search again.
+  std::string typo_searched_raw_;
   struct SpaceCycle {
     int step = 0;                   // 1: word shown, 2: reading shown
     composer::Composer original;    // as typed
     std::string shown;              // the preedit this step showed
+    std::string raw;                // as typed, lower case romaji
   };
   std::optional<SpaceCycle> space_cycle_;
+  // The reading for which Space opened the candidate list because the live
+  // conversion is the reading itself.
+  std::string same_as_reading_shown_;
+  // What Zenz made of the reading when Space was pressed: the conversion that
+  // Space starts prefers it.
+  std::string space_zenz_key_;
+  std::string space_zenz_value_;
+  // Keeps the Zenz result of the live conversion for that (waits a moment for
+  // one that is on its way).
+  void KeepZenzForSpace();
   // sakiyomi round 17: Shift+Enter while something is being composed commits
   // the reading as typed (input mode script), with no conversion and no
   // newline for the application. Nothing composed: not handled.

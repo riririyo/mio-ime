@@ -117,12 +117,13 @@ class TopicContext {
   static double Strength(absl::string_view value, const Evidence& evidence);
   // Cost bonus (>= 0) for the content word `value`: the larger of the older
   // TopicMemory rule and the new one.
-  static int Bonus(absl::string_view value, const Evidence& evidence);
-  // The bonus for `value` when `top` is shown first now: when `top` is
-  // hiragana only (ちょっと, どこ), only the older rule may turn it into kanji
-  // (一寸, 何処 are no topic).
+  static int Bonus(absl::string_view value, const Evidence& evidence,
+                   absl::string_view top = "", int top_cost = 0);
+  // The bonus for `value` when `top` is shown first now: none when `top` is
+  // hiragana only (ちょっと, まだ; 一寸 and 未だ are no topic).
+  // `top_cost`: its word cost (0 = unknown), see TopicClusters::Bonus.
   static int BonusOver(absl::string_view value, absl::string_view top,
-                       const Evidence& evidence);
+                       const Evidence& evidence, int top_cost = 0);
   static bool IsHiraganaOnly(absl::string_view text);
 
   // Whether the field text and モジレコ's text may be used for `request`.

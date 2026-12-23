@@ -1,0 +1,6 @@
+# Kana trigram costs for the typing correction (see
+# tools/typo/make_kana_trigram.py).
+
+package(default_visibility = ["//prediction:__pkg__"])
+
+exports_files(["kana_trigram.bin"])

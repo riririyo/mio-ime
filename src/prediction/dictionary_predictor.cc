@@ -248,12 +248,14 @@ void DictionaryPredictor::MaybeBoostTopicCandidates(
         if (first == nullptr || result.cost < first->cost) first = &result;
       }
       const std::string top = first == nullptr ? "" : first->value;
+      const int top_cost = first == nullptr ? 0 : first->wcost;
       for (Result& result : results) {
         if (result.cost >= Result::kInvalidCost ||
             result.key != request.key()) {
           continue;
         }
-        const int bonus = TopicContext::BonusOver(result.value, top, evidence);
+        const int bonus = TopicContext::BonusOver(result.value, top, evidence,
+                                                  top_cost);
         if (bonus > 0) result.cost -= bonus;
       }
     }

@@ -55,5 +55,30 @@ TEST(TopicClustersTest, SameTopicHomophoneGetsABonus) {
   EXPECT_EQ(TopicClusters::Bonus("分量", text), 0);
 }
 
+TEST(TopicClustersTest, OrdinaryWordsAreNotReplaced) {
+  // Real cases: typed one after the other, 近く became 知覚, 今 居間, 雪 行き.
+  const TopicEvidence evidence = TopicClusters::BuildEvidence(
+      {{"感覚", 1.0}, {"時間", 1.0}, {"銀行", 1.0}, {"変更", 1.0},
+       {"変換", 1.0}, {"文章", 1.0}});
+  EXPECT_EQ(TopicClusters::Bonus("知覚", evidence, "近く"), 0);
+  EXPECT_EQ(TopicClusters::Bonus("居間", evidence, "今"), 0);
+  EXPECT_EQ(TopicClusters::Bonus("行き", evidence, "雪"), 0);
+  // 変事 starts like 変更, but 返事 is a very common word.
+  EXPECT_EQ(TopicClusters::Bonus("変事", evidence, "返事", 4331), 0);
+  EXPECT_GT(TopicClusters::Bonus("文量", evidence, "分量", 4974), 2316);
+}
+
+TEST(TopicClustersTest, OneWordAmongManyIsNoTopic) {
+  std::vector<std::pair<std::string, double>> words = {{"新幹線", 1.0}};
+  EXPECT_GT(TopicClusters::Bonus("汽車", TopicClusters::BuildEvidence(words)),
+            0);
+  for (const char* word : {"会議", "資料", "天気", "財布", "映画", "病院",
+                           "領収書", "画面"}) {
+    words.push_back({word, 1.0});
+  }
+  EXPECT_EQ(TopicClusters::Bonus("汽車", TopicClusters::BuildEvidence(words)),
+            0);
+}
+
 }  // namespace
 }  // namespace mozc::prediction

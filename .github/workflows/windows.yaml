@@ -196,7 +196,7 @@ jobs:
         # back to the lines below, so the log and the error annotations of a
         # failed build were never shown.
         run: |
-          call bazelisk build --config release_build package > ..\bazel.log 2>&1
+          call bazelisk build --keep_going --config release_build package > ..\bazel.log 2>&1
           set RWY_RC=%errorlevel%
           type ..\bazel.log
           if not "%RWY_RC%"=="0" python -I ..\.github\scripts\annotate_log.py ..\bazel.log
