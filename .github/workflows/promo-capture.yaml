@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ime: [typoprobe]
+        ime: [menus]
     runs-on: windows-2025
     timeout-minutes: 45
     steps:

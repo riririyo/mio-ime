@@ -466,11 +466,194 @@ def scene_recap():
             time.sleep(1)
 
 
+# ---- opening the windows the way a user does: the あ in the taskbar, right click ----
+def glide(x1, y1, seconds=0.7, steps=40):
+    pt = wintypes.POINT(); user32.GetCursorPos(ctypes.byref(pt))
+    x0, y0 = pt.x, pt.y
+    for i in range(1, steps + 1):
+        u = i / steps
+        e = u * u * (3 - 2 * u)
+        move_abs(x0 + (x1 - x0) * e, y0 + (y1 - y0) * e)
+        time.sleep(seconds / steps)
+
+
+def right_click():
+    mouse(0x0008); time.sleep(0.06); mouse(0x0010)
+
+
+def left_click():
+    mouse(0x0002); time.sleep(0.06); mouse(0x0004)
+
+
+def tray_indicator():
+    """Where the input indicator (あ / A) sits in the taskbar."""
+    found = None
+    try:
+        from pywinauto import Desktop
+        tb = Desktop(backend='uia').window(class_name='Shell_TrayWnd')
+        rows = []
+        for e in tb.descendants():
+            try:
+                r = e.rectangle()
+                info = (e.window_text(), e.element_info.class_name, e.element_info.automation_id,
+                        (r.left, r.top, r.right, r.bottom))
+            except Exception:
+                continue
+            rows.append(info)
+            name = (info[0] or '') + ' ' + (info[2] or '')
+            if found is None and any(k in name for k in ('入力', 'Input', 'IME', 'ひらがな', '日本語')):
+                found = info[3]
+        say('taskbar uia', rows[:120])
+    except Exception as e:
+        say('uia failed', repr(e))
+    say('indicator', found)
+    if found and found[2] - found[0] < 200:
+        return (found[0] + found[2]) // 2, (found[1] + found[3]) // 2
+    return 1519, 1039
+
+
+_u = ctypes.WinDLL('user32')
+_u.SendMessageW.restype = ctypes.c_void_p
+_u.SendMessageW.argtypes = (wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)
+_u.GetMenuItemCount.argtypes = (ctypes.c_void_p,)
+_u.GetMenuStringW.argtypes = (ctypes.c_void_p, wintypes.UINT, wintypes.LPWSTR, ctypes.c_int, wintypes.UINT)
+_u.GetMenuItemRect.argtypes = (wintypes.HWND, ctypes.c_void_p, wintypes.UINT, ctypes.POINTER(wintypes.RECT))
+
+
+def menu_item(label, timeout=5):
+    """Finds the open context menu and the screen rectangle of its item."""
+    end = time.time() + timeout
+    while time.time() < end:
+        for h, t, cls, r in windows():
+            if cls == '#32768':
+                hm = _u.SendMessageW(h, 0x01E1, 0, 0)  # MN_GETHMENU
+                n = _u.GetMenuItemCount(hm)
+                names = []
+                for i in range(max(0, n)):
+                    b = ctypes.create_unicode_buffer(128)
+                    _u.GetMenuStringW(hm, i, b, 128, 0x0400)
+                    names.append(b.value)
+                    if label in b.value:
+                        rc = wintypes.RECT()
+                        _u.GetMenuItemRect(None, hm, i, ctypes.byref(rc))
+                        say('menu', names, 'item', i, (rc.left, rc.top, rc.right, rc.bottom), 'menu', r)
+                        return (rc.left, rc.top, rc.right, rc.bottom), r, names
+                say('menu items', names, r)
+        time.sleep(0.2)
+    return None, None, None
+
+
+def open_from_menu(clip_name, label, after):
+    hw, edit, wr, er = notepad(150, 110, 1500, 560)
+    time.sleep(0.6)
+    ix, iy = tray_indicator()
+    shot(f'{IME}-tray-before', full=True)
+    before = {x_[0] for x_ in windows()}
+    c = Clip(clip_name)
+    time.sleep(1.0)
+    c.ev('move'); glide(ix, iy, 1.0)
+    time.sleep(0.35)
+    c.ev('right-click'); right_click()
+    item, mrect, names = menu_item(label)
+    time.sleep(0.6)
+    shot(f'{IME}-{clip_name}-menu', full=True)
+    win = None
+    if item:
+        c.ev('move-item'); glide((item[0] + item[2]) // 2, (item[1] + item[3]) // 2, 0.6)
+        time.sleep(0.35)
+        c.ev('click'); left_click()
+        win = find(lambda w_: w_[0] not in before and w_[1] and w_[2] not in ('Notepad', '#32768'), 20)
+        c.ev('opened')
+        time.sleep(1.5)
+        if win:
+            after(c, win)
+    c.done(window=wr, menu=mrect, item=item, names=names, opened=win[3] if win else None)
+    if win:
+        shot(f'{IME}-{clip_name}-window', win[3], full=True)
+        user32.PostMessageW(win[0], 0x0010, 0, 0)
+    time.sleep(1)
+    close(hw)
+
+
+def after_history(c, win):
+    x0, y0, x1, y1 = win[3]
+    glide(x1 - 62, y0 + (y1 - y0) * 0.65, 0.5)
+    time.sleep(0.4)
+    for _ in range(80):
+        c.ev('wheel'); wheel(0.1); time.sleep(0.04)
+    time.sleep(1.2)
+
+
+def after_settings(c, win):
+    x0, y0, x1, y1 = win[3]
+    glide(x0 + (x1 - x0) * 0.6, y0 + (y1 - y0) * 0.5, 0.5)
+    time.sleep(0.4)
+    for _ in range(100):
+        c.ev('wheel'); wheel(0.1); time.sleep(0.045)
+    time.sleep(1.0)
+
+
+def scene_menus():
+    open_from_menu(f'{IME}-menu-history', 'モジレコ', after_history)
+    open_from_menu(f'{IME}-menu-settings', 'の設定', after_settings)
+
+
+def scene_toast():
+    """The small window mio shows when a month ends, then 見る. Started here by hand
+    (the converter starts it the same way at the end of the month)."""
+    hw, edit, wr, er = notepad(150, 110, 1500, 560)
+    time.sleep(0.6)
+    before = {x_[0] for x_ in windows()}
+    c = Clip(f'{IME}-toast')
+    time.sleep(0.8)
+    c.ev('toast'); subprocess.Popen([str(DIR / 'mozc_tool.exe'), '--mode=monthly_recap_toast'])
+    t = find(lambda w_: w_[0] not in before and w_[2] != 'Notepad' and w_[3][2] - w_[3][0] < 900, 20)
+    say('toast', t)
+    time.sleep(1.6)
+    shot(f'{IME}-toast-shown', full=True)
+    win = None
+    if t:
+        x0, y0, x1, y1 = t[3]
+        # 見る is the left one of the two buttons at the bottom right; found from the picture
+        bx, by = button_left_of_pair(t[3])
+        before2 = {x_[0] for x_ in windows()}
+        c.ev('move'); glide(bx, by, 0.9)
+        time.sleep(0.35)
+        c.ev('click'); left_click()
+        win = find(lambda w_: w_[0] not in before2 and w_[1] and w_[2] not in ('Notepad',)
+                   and w_[3][2] - w_[3][0] > 500, 20)
+        c.ev('opened')
+        time.sleep(2.5)
+    c.done(window=wr, toast=t[3] if t else None, opened=win[3] if win else None)
+    if win:
+        shot(f'{IME}-toast-window', win[3], full=True)
+        user32.PostMessageW(win[0], 0x0010, 0, 0)
+    time.sleep(1)
+    close(hw)
+
+
+def button_left_of_pair(box):
+    from PIL import ImageGrab
+    x0, y0, x1, y1 = box
+    im = ImageGrab.grab(bbox=box, all_screens=True).convert('RGB')
+    w, h = im.size
+    # the 見る button is filled with the accent blue
+    xs, ys = [], []
+    for y in range(h // 2, h):
+        for x in range(0, w, 2):
+            r, g, b = im.getpixel((x, y))
+            if b > 180 and r < 90 and g < 140:
+                xs.append(x); ys.append(y)
+    if xs:
+        return x0 + (min(xs) + max(xs)) // 2, y0 + (min(ys) + max(ys)) // 2
+    return x0 + w - int(150 * S), y0 + h - int(30 * S)
+
+
 def main():
     set_resolution(1920, 1080)
     time.sleep(2)
     notepad_style()
-    if IME in ('mio', 'recap', 'typoprobe'):
+    if IME in ('mio', 'recap', 'typoprobe', 'menus'):
         install()
     languages()
     clean_desktop()
@@ -483,6 +666,8 @@ def main():
         steps = [scene_warm, scene_memo, scene_recap]
     elif IME == 'typoprobe':
         steps = [scene_warm, scene_typoprobe]
+    elif IME == 'menus':
+        steps = [scene_warm, scene_auto, scene_sentences, scene_history, scene_menus, scene_toast]
     elif IME != 'mio':
         steps = [scene_warm, scene_sentences]
     else:
