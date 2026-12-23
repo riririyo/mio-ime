@@ -259,15 +259,18 @@ def sentences():
 # later, and once more.
 def cold():
     names = ('mozc_server.exe', 'mozc_renderer.exe', 'mozc_zenz_scorer.exe', 'llama-server.exe', 'mozc_llama_server_guard.exe')
-    for lead in (0, 0, 0, 2, 2, 2, 6, 6, 6):
+    need = lines('need_zenz.tsv')
+    for lead in (0, 0, 0, 0, 0, 2, 2, 2, 2, 2, 6, 6, 6, 6, 6):
         for n in names:
             run('taskkill', '/f', '/im', n)
         time.sleep(1)
         if lead:
             subprocess.Popen([str(DIR / 'mozc_broker.exe'), '--mode=prelaunch_processes'])
             time.sleep(lead)
+        # Slips that are put right only with Zenz; another three each time.
         for k in (1, 2, 3):
-            case(f'cold{lead}-{k}', 'r1b', 'irannnabaai{s}{e}', 'いろんな場合')
+            slip, want = need.pop(0)
+            case(f'cold{lead}-{k}', 'need', slip + '{s}{e}', want)
         say('running', ps(f"Get-Process | ? {{ $_.Path -like '{DIR}*' }} | % {{ $_.Name }}").split())
 
 
