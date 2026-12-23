@@ -15,11 +15,10 @@ jobs:
         ver: [51305147824, 51423121727]
         load: ['']
         settle: ['']
-        mode: ["fast night", "enter night", "fast normal,homo,casual,ctx,mixed", "fast bench", "fast slip", "enter normal,homo,casual,ctx,mixed", "ms normal,homo,casual,mixed,slip,bench"]
+        mode: ["ms normal,homo,casual,mixed,bench"]
+        rep: [1, 2, 3, 4]
         include:
-          - {ver: old, load: '', settle: '', mode: "fast night"}
-          - {ver: 51305147824, load: '4', settle: '', mode: "fast normal,homo,ctx"}
-          - {ver: 51423121727, load: '4', settle: '', mode: "fast normal,homo,ctx"}
+          - {ver: old, load: '', settle: '', rep: 1, mode: "fast normal,homo,casual,ctx,mixed"}
     runs-on: windows-2025
     timeout-minutes: 60
     steps:
