@@ -118,11 +118,14 @@ void PaintTyping(QPainter* p, const QRectF& all,
     const QFont small = mio::Font(12);
     const QString does = QStringLiteral("で入力");
     const QFontMetricsF m(small);
-    const double w =
+    // In a narrow window the key says it alone.
+    double w =
         m.horizontalAdvance(state.key) + 16 + 6 + m.horizontalAdvance(does);
+    const bool words = x + 12 + w <= left.right() - 10;
+    if (!words) w = m.horizontalAdvance(state.key) + 16;
     x = Key(p, std::max(x + 12, left.right() - 20 - w), left.center().y(),
             state.key);
-    Put(p, x + 6, left.center().y(), does, small, t.sub);
+    if (words) Put(p, x + 6, left.center().y(), does, small, t.sub);
   }
   // A slip of the fingers, and the word that was meant.
   const double x2 = right.left() + 18;
