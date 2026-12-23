@@ -250,6 +250,7 @@ mozc_cc_library(
         "//prediction:continuation_data",
         "//prediction:continuation_decoder",
         "//prediction:continuation_user",
+        "//prediction:english_words",
         "//prediction:personal_memory",
         "//prediction:recent_typed_text",
         "//prediction:small_lm",

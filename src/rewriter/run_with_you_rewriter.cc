@@ -1166,7 +1166,15 @@ void RunWithYouRewriter::Finish(const ConversionRequest& request,
                                converter::Attribute::NO_HISTORY_LEARNING |
                                converter::Attribute::COMMAND_CANDIDATE |
                                converter::Attribute::NUMBER;
-    if (chosen.attributes & kSkip) continue;
+    // Made with F6 to F10 (EngineConverter::ConvertToTransliteration).
+    constexpr uint32_t kByFunctionKey =
+        converter::Attribute::NO_HISTORY_LEARNING |
+        converter::Attribute::RERANKED;
+    const bool by_function_key =
+        !Util::ContainsScriptType(chosen.value, Util::KANJI) &&
+        (chosen.attributes & kByFunctionKey) == kByFunctionKey &&
+        !(chosen.attributes & kSkip & ~kByFunctionKey);
+    if ((chosen.attributes & kSkip) && !by_function_key) continue;
     if (chosen.effective_converted_segment_count() != 1) continue;
     const std::string key =
         chosen.key.empty() ? std::string(segment.key()) : chosen.key;
@@ -1189,8 +1197,10 @@ void RunWithYouRewriter::Finish(const ConversionRequest& request,
     const bool as_typed = chosen.value == key &&
                           segment.candidates_size() == 1 &&
                           (learned.empty() || learned == key);
-    const bool strong = (chosen.attributes & converter::Attribute::RERANKED) ||
-                        (chosen.value == key && !as_typed);
+    const bool strong =
+        !by_function_key &&
+        ((chosen.attributes & converter::Attribute::RERANKED) ||
+         (chosen.value == key && !as_typed));
     if (memory.Record(app, key, chosen.value, strong, now) &&
         config.run_with_you_learn_notice()) {
       SetNotice(AppNameForNotice(app) + " では、「" + key + "」を「" +

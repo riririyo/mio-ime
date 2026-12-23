@@ -356,6 +356,34 @@ TEST_F(RunWithYouRewriterTest, ChoiceIsRememberedPerApplication) {
   EXPECT_EQ(convert("discord.exe").front(), "伊藤");
 }
 
+// F7 writes this one きょうは as キョウハ. Only twice in a row is it how the user
+// writes the word.
+TEST_F(RunWithYouRewriterTest, AFunctionKeyIsLearnedFromTheSecondTime) {
+  config::Config config;
+  const ConversionRequest request =
+      Request(ConversionRequest::CONVERSION, "notepad.exe", "", "", config);
+  const auto first = [&]() {
+    Segments segments = OneSegment("りんご", {"林檎", "りんご", "リンゴ"});
+    rewriter_.Rewrite(request, &segments);
+    return Values(segments).front();
+  };
+  const auto finish = [&](const std::string& value, uint32_t attributes) {
+    Segments shown = OneSegment("りんご", {"林檎", "りんご", "リンゴ"});
+    rewriter_.Rewrite(request, &shown);
+    Segments committed = OneSegment("りんご", {value});
+    committed.mutable_conversion_segment(0)->mutable_candidate(0)->attributes |=
+        attributes;
+    rewriter_.Finish(request, committed);
+  };
+  constexpr uint32_t kByFunctionKey =
+      converter::Attribute::NO_HISTORY_LEARNING |
+      converter::Attribute::RERANKED;
+  finish("リンゴ", kByFunctionKey);
+  EXPECT_EQ(first(), "林檎");
+  finish("リンゴ", kByFunctionKey);
+  EXPECT_EQ(first(), "リンゴ");
+}
+
 TEST_F(RunWithYouRewriterTest, AcceptedZenzTextIsNoChoiceOfAWord) {
   config::Config config;
   const ConversionRequest request =

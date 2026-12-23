@@ -1601,5 +1601,48 @@ TEST(ZenzAdoptionPolicyTest, RefusesNewOrganizationSuffixAfterNameRepair) {
   EXPECT_EQ(result.action, ZenzAdoptionResult::Action::kReject);
 }
 
+ZenzAdoptionResult DecideSegments(
+    const std::vector<ZenzBaselineSegment>& segments, std::string zenz) {
+  std::string key, mozc_value;
+  for (const ZenzBaselineSegment& segment : segments) {
+    key += segment.key;
+    mozc_value += segment.value;
+  }
+  ZenzAdoptionInput input;
+  input.key = key;
+  input.mozc_value = mozc_value;
+  input.zenz_value = zenz;
+  input.baseline_segments = segments;
+  return ZenzAdoptionPolicy().Decide(input);
+}
+
+TEST(ZenzAdoptionPolicyTest, KeepsTheKanjiOfOneWord) {
+  EXPECT_EQ(DecideSegments({{"せかい", "世界"}}, "セカイ").value, "世界");
+  EXPECT_EQ(DecideSegments({{"さんか", "参加"}}, "さんか").value, "参加");
+  // Katakana the dictionary had in several pieces is a word.
+  EXPECT_EQ(
+      DecideSegments({{"しる", "知る"}, {"きーで", "キーで"}}, "シルキーで")
+          .value,
+      "シルキーで");
+  // Another kanji is still Zenz's to choose.
+  EXPECT_EQ(DecideSegments({{"きしゃ", "汽車"}}, "記者").value, "記者");
+}
+
+TEST(ZenzAdoptionPolicyTest, KeepsTheKanjiOfKata) {
+  EXPECT_EQ(DecideSegments({{"つかいかたを", "使い方を"}, {"みる", "見る"}},
+                           "使いかたを見る")
+                .value,
+            "使い方を見る");
+}
+
+TEST(ZenzAdoptionPolicyTest, KeepsTheCounterAfterANumber) {
+  EXPECT_EQ(DecideSegments({{"10", "10"}, {"ぴき", "匹"}}, "10ピキ").value,
+            "10匹");
+  EXPECT_EQ(DecideSegments({{"3", "３"}, {"ぱい", "杯"}}, "3パイ").value,
+            "３杯");
+  EXPECT_EQ(DecideSegments({{"3", "３"}, {"きろ", "キロ"}}, "３キロ").value,
+            "３キロ");
+}
+
 }  // namespace
 }  // namespace mozc::session

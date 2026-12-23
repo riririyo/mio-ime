@@ -596,6 +596,15 @@ bool EngineConverter::ConvertToTransliteration(
   candidate_list_visible_ = false;
   // Treat as top conversion candidate on usage stats.
   selected_candidate_indices_[segment_index_] = 0;
+  // One F7 on きょうは must not bring キョウハ first from then on; see
+  // Converter::CommitSegmentValue, which does the same for the
+  // transliterations that are not on the list.
+  if (const int index = GetCandidateIndexForConverter(segment_index_);
+      index >= 0) {
+    segments_.mutable_conversion_segment(segment_index_)
+        ->mutable_candidate(index)
+        ->attributes |= converter::Attribute::NO_HISTORY_LEARNING;
+  }
   SegmentFocus();
   return true;
 }

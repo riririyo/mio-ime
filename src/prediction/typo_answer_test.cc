@@ -34,6 +34,7 @@
 #include <string>
 #include <vector>
 
+#include "absl/strings/ascii.h"
 #include "absl/strings/string_view.h"
 #include "composer/table.h"
 #include "prediction/english_words.h"
@@ -169,6 +170,40 @@ TEST_F(TypoAnswerTest, EnglishAsTypedComesBeforeASlip) {
     EXPECT_EQ(answers[0].value, "notion");
     EXPECT_TRUE(answers[0].sure);
   }
+}
+
+// Letters without a vowel are an abbreviation, not a slip: dvdを, pcが.
+TEST_F(TypoAnswerTest, Abbreviations) {
+  const auto first = [&](absl::string_view raw) {
+    const auto answers =
+        FindTypoAnswers(table_, raw, Cost(), nullptr, TypoAnswerOptions());
+    return answers.empty() ? std::string()
+                           : absl::AsciiStrToLower(answers[0].value);
+  };
+  known_["をみる"] = {3000, "を見る", {3}};
+  known_["がこわれた"] = {4000, "が壊れた", {5}};
+  known_["ばこわれた"] = {4000, "ば壊れた", {5}};
+  EXPECT_EQ(first("dvdwomiru"), "dvdを見る");
+  EXPECT_EQ(first("pcgakowareta"), "pcが壊れた");
+  // A word written with a hyphen.
+  EXPECT_EQ(first("wi-fi"), "wi-fi");
+  EXPECT_EQ(first("e-mail"), "e-mail");
+}
+
+TEST_F(TypoAnswerTest, ALaughIsNoSlip) {
+  known_["すごい"] = {3000, "すごい", {3}};
+  known_["すごいわ"] = {3500, "すごいわ", {4}};
+  for (const absl::string_view raw : {"sugoiw", "sugoiwww"}) {
+    EXPECT_TRUE(
+        FindTypoAnswers(table_, raw, Cost(), nullptr, TypoAnswerOptions())
+            .empty())
+        << raw;
+  }
+  // show and window are words.
+  const auto answers = FindTypoAnswers(table_, "window", Cost(), nullptr,
+                                       TypoAnswerOptions());
+  ASSERT_FALSE(answers.empty());
+  EXPECT_EQ(answers[0].value, "window");
 }
 
 // Letters are left over, so there is a slip or an English word: an everyday

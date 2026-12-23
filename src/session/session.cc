@@ -63,6 +63,7 @@
 #include "prediction/app_tone.h"
 #include "prediction/continuation_decoder.h"
 #include "prediction/continuation_user.h"
+#include "prediction/english_words.h"
 #include "prediction/personal_memory.h"
 #include "prediction/recent_typed_text.h"
 #include "prediction/topic_memory.h"
@@ -8879,6 +8880,8 @@ std::string SwappedEndingFix(const composer::Composer& composer) {
       consonant == 'l' || consonant == 'x') {
     return "";
   }
+  // "ow" is を; at the end of more (すごいw) it is a laugh.
+  if (consonant == 'w' && raw.size() > 2) return "";
   // The reading (conversion query) the same table gives for `romaji`.
   const auto query = [&composer](absl::string_view romaji) {
     composer::Composer probe = composer;
@@ -8925,7 +8928,43 @@ void InsertFixedText(absl::string_view text, composer::Composer* composer) {
   composer->SetInputMode(transliteration::HIRAGANA);
 }
 
+// Windowswotukau: a word begun with a capital keeps the letters until it is
+// committed. Not a word as a whole, so something may follow the word.
+bool IsCapitalWordAndMore(const composer::Composer& composer) {
+  if (composer.GetInputMode() != transliteration::HALF_ASCII ||
+      composer.GetComebackInputMode() != transliteration::HIRAGANA) {
+    return false;
+  }
+  const std::string raw = composer.GetRawString();
+  return raw.size() >= 5 && raw.size() <= 40 && absl::ascii_isupper(raw[0]) &&
+         std::all_of(raw.begin() + 1, raw.end(), absl::ascii_islower) &&
+         prediction::EnglishLexicon::WordCost(absl::AsciiStrToLower(raw)) == 0;
+}
+
 }  // namespace
+
+std::string Session::JapaneseAfterCapitalWord() {
+  const std::string raw = context_->composer().GetRawString();
+  const std::vector<prediction::TypoAnswer> answers =
+      FindTypoAnswersForComposition();
+  if (answers.empty() || !answers.front().sure ||
+      answers.front().kind != prediction::SlipKind::kEnglish) {
+    return "";
+  }
+  // The word as it was typed, and Japanese to the end.
+  std::string value = answers.front().value;
+  size_t word = 0;
+  while (word < value.size() && absl::ascii_isalpha(value[word])) ++word;
+  constexpr size_t kShortestWord = 3;
+  if (word < kShortestWord || word >= value.size() ||
+      !absl::EqualsIgnoreCase(absl::string_view(value).substr(0, word),
+                              absl::string_view(raw).substr(0, word)) ||
+      std::any_of(value.begin() + word, value.end(), absl::ascii_isalpha)) {
+    return "";
+  }
+  value.replace(0, word, raw, 0, word);
+  return value;
+}
 
 std::vector<prediction::TypoAnswer> Session::FindTypoAnswersForComposition() {
   const config::Config& config = context_->GetConfig();
@@ -8933,11 +8972,21 @@ std::vector<prediction::TypoAnswer> Session::FindTypoAnswersForComposition() {
       config.preedit_method() != config::Config::ROMAN) {
     return {};
   }
-  const std::string raw =
-      absl::AsciiStrToLower(context_->composer().GetRawString());
+  const std::string typed = context_->composer().GetRawString();
+  // Capitals are English on purpose, and already kept as they are (PCの設定).
+  if (std::any_of(typed.begin(), typed.end(), absl::ascii_isupper) &&
+      std::any_of(typed.begin(), typed.end(), absl::ascii_islower) &&
+      !IsCapitalWordAndMore(context_->composer())) {
+    return {};
+  }
+  const std::string raw = absl::AsciiStrToLower(typed);
   if (raw.size() < 2) return {};
   for (const char c : raw) {
     if (!(c >= 'a' && c <= 'z') && c != '-' && c != ',' && c != '.') return {};
+  }
+  // zh, zl, z. and their like are ← → … : no letters left over, no slip.
+  for (size_t i = 0; i + 1 < raw.size(); ++i) {
+    if (raw[i] == 'z' && absl::StrContains("hjkl-,.", raw[i + 1])) return {};
   }
   const engine::EngineConverterInterface& converter = context_->converter();
   const prediction::TypoCostFn cost =
@@ -9126,7 +9175,9 @@ bool Session::MaybeShowDidYouMeanWord(commands::Command* command) {
     return false;
   }
   const composer::Composer& composer = context_->composer();
-  if (composer.GetInputMode() != transliteration::HIRAGANA ||
+  const bool capital_word = typing_live ? false : IsCapitalWordAndMore(composer);
+  if ((composer.GetInputMode() != transliteration::HIRAGANA &&
+       !capital_word) ||
       composer.GetCursor() != composer.GetLength() ||
       context_->GetRequest().special_romanji_table() !=
           commands::Request::DEFAULT_TABLE) {
@@ -9144,7 +9195,9 @@ bool Session::MaybeShowDidYouMeanWord(commands::Command* command) {
   const std::vector<prediction::TypoSuggestion> learned =
       prediction::SuggestTypos(typo, prediction::TypoLearned::Global());
   std::string fix;
-  if (!learned.empty() &&
+  if (capital_word) {
+    fix = JapaneseAfterCapitalWord();
+  } else if (!learned.empty() &&
       (romaji_table_ == nullptr ||
        prediction::RomajiReading(*romaji_table_, typo.raw).empty() ||
        prediction::TypoLearned::Global().Count(
@@ -9519,6 +9572,49 @@ bool Session::CommitPendingLiveConversionDisplayDirectly(
   return true;
 }
 
+// Fast typing reaches the capital before the live conversion does (きょうPC):
+// what was typed is converted now, as the live conversion would have a moment
+// later, not left in hiragana.
+void Session::CommitPendingLiveConversionConverted(commands::Command* command) {
+  auto [key, value] = GetPendingLiveConversionDisplayCommitStrings();
+  const std::string raw = context_->composer().GetRawString();
+  ClearLiveConversionState();
+  if (HasLatinLetter(key)) {
+    // Letters left over: an English word goes on (macOS).
+    if (context_->GetConfig().run_with_you_english_candidates() &&
+        prediction::EnglishLexicon::WordCost(raw) > 0) {
+      key = raw;
+      value = raw;
+    }
+  } else if (value == context_->composer().GetStringForSubmission()) {
+    // Nothing converted was seen yet.
+    if (std::optional<ConversionPath> path =
+            context_->converter().BestPath(key);
+        path.has_value() && !path->value.empty()) {
+      value = std::move(path->value);
+    }
+  } else {
+    // The part that was seen stays.
+    const std::string submission =
+        context_->composer().GetStringForSubmission();
+    size_t tail = 0;
+    while (tail < value.size() && tail < submission.size() &&
+           value[value.size() - 1 - tail] ==
+               submission[submission.size() - 1 - tail]) {
+      ++tail;
+    }
+    if (std::optional<ConversionPath> path =
+            context_->converter().BestPath(key);
+        path.has_value() && absl::StartsWith(
+                                path->value,
+                                absl::string_view(value).substr(
+                                    0, value.size() - tail))) {
+      value = std::move(path->value);
+    }
+  }
+  CommitStringDirectly(key, value, command);
+}
+
 bool Session::CommitPendingLiveConversionDisplayForSubmit(
     commands::Command* command) {
   if (!live_conversion_pending_ ||
@@ -9883,6 +9979,39 @@ bool Session::InsertCharacter(commands::Command* command) {
   const std::string zenz_context_class_before_edit =
       zenz_live_context_class_.empty() ? "empty" : zenz_live_context_class_;
 
+  // One small letter and then a capital (iPhone, eBook, mRNA) is one word in
+  // letters, not い, え or a letter left over. No such word begins with a, o or
+  // u.
+  if ((live_conversion_active_ || live_conversion_pending_ ||
+       context_->state() == ImeContext::COMPOSITION) &&
+      context_->GetConfig().preedit_method() == config::Config::ROMAN &&
+      ShouldCommitLiveConversionBeforeShiftAsciiInput(
+          context_->GetConfig(), context_->composer(), key)) {
+    const std::string raw = context_->composer().GetRawString();
+    if (raw.size() == 1 && absl::ascii_islower(raw[0]) &&
+        !absl::StrContains("aou", raw[0])) {
+      ClearPendingRerankedPreeditCommitAfterConvertCancel();
+      CancelLiveConversionForEditing();
+      composer::Composer* composer = context_->mutable_composer();
+      const transliteration::TransliterationType mode =
+          composer->GetInputMode();
+      composer->EditErase();
+      composer->SetInputMode(mode);
+      composer->SetTemporaryInputMode(transliteration::HALF_ASCII);
+      composer->InsertCharacter(raw);
+      composer->InsertCharacterKeyEvent(key);
+      ClearUndoContext();
+      ClearLiveConversionState();
+      SetSessionState(ImeContext::COMPOSITION, context_.get());
+      if (Suggest(command->input())) {
+        Output(command);
+      } else {
+        OutputComposition(command);
+      }
+      return true;
+    }
+  }
+
   if ((live_conversion_active_ || live_conversion_pending_) &&
       ShouldCommitLiveConversionBeforeShiftAsciiInput(
           context_->GetConfig(), context_->composer(), key)) {
@@ -9906,7 +10035,7 @@ bool Session::InsertCharacter(commands::Command* command) {
       ClearLiveConversionState();
       CommitStringDirectly(live_key, live_value, command);
     } else if (live_conversion_pending_) {
-      CommitPendingLiveConversionDisplayDirectly(command);
+      CommitPendingLiveConversionConverted(command);
     }
 
     RefreshClientContextAfterCommitForNextInput(*command);
@@ -13131,13 +13260,12 @@ void Session::NoteInlineCompletionSource(
   const session::InlineCompletionCandidate& picked = candidates[index];
   if (picked.key == inline_ghost_.full_key &&
       absl::StartsWith(typed_key, inline_ghost_.base_key)) {
-    return;  // the same completion: keep its word boundaries
+    return;  // the same completion
   }
   inline_ghost_.base_key = std::string(typed_key);
   inline_ghost_.full_key = picked.key;
   inline_ghost_.full_value = picked.value;
-  inline_ghost_.word_starts =
-      session::InlineWordStarts(picked.key, picked.value);
+  inline_ghost_.user_history = picked.user_history;
 }
 
 bool Session::MaybeHandleInlineCompletionKey(commands::Command* command) {
@@ -13156,6 +13284,12 @@ bool Session::MaybeHandleInlineCompletionKey(commands::Command* command) {
           key, context_->GetConfig().run_with_you_inline_accept_key())) {
     // Every other key does what it always does; the gray text goes with the
     // next output (typing a character commits the conversion without it).
+    return false;
+  }
+  // Space and Enter in one go: the user has not seen the gray text.
+  if (key.special_key() == commands::KeyEvent::ENTER &&
+      Clock::GetAbslTime() - inline_ghost_.shown_at <
+          absl::Milliseconds(session::kInlineUnseenMsec)) {
     return false;
   }
   UpdateTime();
@@ -13217,17 +13351,20 @@ void Session::ShowInlineCompletionAfterConversion(commands::Output* output) {
             << " base=" << ghost.base_key << " full=" << ghost.full_key;
     return;  // no completion for what was typed
   }
+  std::string converted;
+  for (const auto& segment : output->preedit().segment()) {
+    converted += segment.value();
+  }
+  const size_t typed_chars = Util::CharsLen(kana);
   std::string gray_key;
-  std::string gray = session::NextInlineWordValue(
-      ghost.full_key, ghost.full_value, Util::CharsLen(kana),
-      session::kInlineMinSuffixChars, &gray_key);
-  if (gray.empty()) {
-    // The value does not line up with the reading here: show the next word
-    // as it reads (kana), as the gray text did before round 10.
-    gray_key = session::NextInlineWord(ghost.full_key, ghost.word_starts,
-                                       Util::CharsLen(kana),
-                                       session::kInlineMinSuffixChars);
-    gray = gray_key;
+  std::string gray;
+  if (session::InlineCompletionFits(ghost.full_key, ghost.full_value,
+                                    typed_chars, converted,
+                                    ghost.user_history)) {
+    gray = session::NextInlineWordValue(ghost.full_key, ghost.full_value,
+                                        typed_chars,
+                                        session::kInlineMinSuffixChars,
+                                        &gray_key);
   }
   if (gray.empty()) {
     VLOG(1) << "[sakiyomi-gray] no next word: full=" << ghost.full_key
@@ -13238,6 +13375,7 @@ void Session::ShowInlineCompletionAfterConversion(commands::Output* output) {
   inline_ghost_.shown = gray;
   inline_ghost_.shown_key = gray_key;
   inline_ghost_.after_space = true;
+  inline_ghost_.shown_at = Clock::GetAbslTime();
 }
 
 void Session::ScheduleInlineCompletionRefresh(commands::Output* output) {

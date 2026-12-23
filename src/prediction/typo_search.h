@@ -140,6 +140,9 @@ struct TypoSearchOptions {
   // ... and when they are only three or four: few slips fit in them, and CPU
   // is typed more often than a slip of こう that looks like it.
   int short_english_bonus = 2500;
+  // The cost of two to four consonants before a particle that are no known word
+  // (pcを, dvdが): an abbreviation. Only with letters left over; 0 = no.
+  int abbreviation = 0;
   size_t max_results = 1;
   // Only changes with at least this gain are looked for.
   int min_gain = 0;

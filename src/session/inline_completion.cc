@@ -329,6 +329,26 @@ std::string NextInlineWordValue(absl::string_view full_key,
       Util::Utf8SubString(full_value, v_begin, v_end - v_begin));
 }
 
+bool InlineCompletionFits(absl::string_view full_key,
+                          absl::string_view full_value, size_t typed_chars,
+                          absl::string_view converted, bool user_history) {
+  for (const auto& [key_pos, value_pos] :
+       InlineKeyValueBoundaries(full_key, full_value)) {
+    if (key_pos != typed_chars) continue;
+    const absl::string_view before =
+        Util::Utf8SubString(full_value, 0, value_pos);
+    const bool as_typed =
+        before == Util::Utf8SubString(full_key, 0, typed_chars);
+    if (user_history) return as_typed || before == converted;
+    if (before != converted) return false;
+    if (!as_typed) return true;
+    const std::vector<char32_t> rest = Codepoints(
+        Util::Utf8SubString(full_value, value_pos, std::string::npos));
+    return !rest.empty() && !IsHiragana(rest[0]);
+  }
+  return false;
+}
+
 std::string NextInlineWord(absl::string_view full_key,
                            const std::vector<size_t>& word_starts,
                            size_t typed_chars, size_t min_chars) {

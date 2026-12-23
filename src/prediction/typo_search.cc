@@ -39,6 +39,7 @@
 #include <utility>
 #include <vector>
 
+#include "absl/strings/match.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/string_view.h"
 #include "base/embedded_file.h"
@@ -383,6 +384,39 @@ void AddEnglishSlips(absl::string_view raw, const EnglishCostFn& english,
 
 using ConvertFn = std::function<const std::optional<TypoPath>&(absl::string_view)>;
 
+// Whether raw[begin, end) looks like an abbreviation typed in the middle of
+// Japanese (pcを, dvdが): all the consonants between a vowel and a particle.
+// The first letters of a syllable (sh, ky) and doubled ones (tt) are more
+// likely a slip.
+bool IsAbbreviation(absl::string_view raw, size_t begin, size_t end) {
+  constexpr absl::string_view kConsonants = "bcdfghjklmnpqrstvwxyz";
+  const absl::string_view part = raw.substr(begin, end - begin);
+  if (part.size() < 2 || part.size() > 4 ||
+      part.find_first_not_of(kConsonants) != absl::string_view::npos) {
+    return false;
+  }
+  // Another consonant before it, or an n that ends the word before.
+  if (begin > 0 && (absl::StrContains(kConsonants, raw[begin - 1]) ||
+                    part[0] == 'n')) {
+    return false;
+  }
+  for (size_t i = 1; i < part.size(); ++i) {
+    if (part[i] == part[i - 1]) return false;
+  }
+  // The keys around "a" are the usual slip of it (bsni for bani).
+  if (part.size() == 2 &&
+      (absl::StrContains("yhsqwzx", part[1]))) {
+    return false;
+  }
+  const absl::string_view rest = raw.substr(end);
+  if (rest.empty()) return true;
+  for (const absl::string_view particle :
+       {"wo", "ga", "ha", "no", "ni", "de", "to", "mo", "ya", "kara", ",", "."}) {
+    if (absl::StartsWith(rest, particle)) return true;
+  }
+  return false;
+}
+
 // English words in what was typed: all of it, or words in a sentence whose
 // other letters are clean kana.
 void AddEnglish(const composer::Table& table, absl::string_view raw,
@@ -417,6 +451,16 @@ void AddEnglish(const composer::Table& table, absl::string_view raw,
             ? whole - options.short_english_bonus
             : whole,
         raw);
+  }
+  // A word written with a hyphen (wi-fi, e-mail).
+  if (const size_t hyphen = raw.find('-');
+      hyphen != absl::string_view::npos && hyphen > 0 &&
+      hyphen + 1 < raw.size() && raw.rfind('-') == hyphen) {
+    const std::string joined =
+        absl::StrCat(raw.substr(0, hyphen), raw.substr(hyphen + 1));
+    if (const int cost = options.english(joined, false); cost > 0) {
+      add(std::string(raw), cost, raw);
+    }
   }
   // Short ones are one slip away from far too many words.
   const size_t shortest = result->typed_has_leftover ? 5 : 6;
@@ -472,7 +516,12 @@ void AddEnglish(const composer::Table& table, absl::string_view raw,
       const absl::string_view part = raw.substr(begin, end - begin);
       if (part.size() >= kMinLetters && part.size() <= kMaxLetters &&
           part.size() < raw.size()) {
-        if (const int cost = options.english(part, false); cost > 0) {
+        int cost = options.english(part, false);
+        if (cost <= 0 && result->typed_has_leftover &&
+            options.abbreviation > 0 && IsAbbreviation(raw, begin, end)) {
+          cost = options.abbreviation;
+        }
+        if (cost > 0) {
           for (const Cut& cut : from) {
             keep(&cuts[end], cut, {begin, end, cost + kSwitchCost, ""},
                  cost + kSwitchCost);
