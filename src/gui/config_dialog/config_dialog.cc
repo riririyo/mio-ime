@@ -2667,7 +2667,7 @@ class ConversionStatusPreviewWidget final : public QWidget {
     const double cell_width = static_cast<double>(width()) / columns;
     const double cell_height = static_cast<double>(height()) / rows;
     const char* words[4] = {"入力中", "変換", "補正中", "補正済み"};
-    const char* symbols[4] = {"あ", "変", "…", "直"};
+    const char* symbols[4] = {"あ", "変", "…", "補"};
     const uint32_t colors[4] = {
         style_.reading_color(), style_.mozc_color(),
         style_.zenz_pending_color(), style_.zenz_color()};
@@ -2707,7 +2707,7 @@ class ConversionStatusPreviewWidget final : public QWidget {
       if (shape == config::Config::CONVERSION_STATUS_CIRCLE) {
         w = h;
       } else if (!title.isEmpty()) {
-        w = std::max(w, metrics.horizontalAdvance(title) + 28);
+        w = std::max(w, metrics.horizontalAdvance(title) + 16);
       }
       // Scale only when a user-selected chip exceeds its cell.  This keeps
       // four large custom labels visible instead of clipping them.
@@ -2746,19 +2746,9 @@ class ConversionStatusPreviewWidget final : public QWidget {
       }
       p.drawRoundedRect(chip, radius, radius);
       if (!title.isEmpty()) {
-        QRectF label_rect = chip;
-        if (shape != config::Config::CONVERSION_STATUS_CIRCLE &&
-            mode == config::Config::CONVERSION_STATUS_FULL_LABEL) {
-          p.setPen(Qt::NoPen);
-          QColor dot = foreground;
-          dot.setAlpha(215);
-          p.setBrush(dot);
-          p.drawEllipse(QPointF(chip.left() + 12, chip.center().y()), 2.5, 2.5);
-          label_rect.adjust(17, 0, -3, 0);
-        }
         p.setPen(foreground);
         p.setFont(label_font);
-        p.drawText(label_rect, Qt::AlignCenter, title);
+        p.drawText(chip, Qt::AlignCenter, title);
       }
       p.restore();
       p.restore();

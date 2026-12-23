@@ -1,7 +1,6 @@
 #include "renderer/win32/conversion_status_window.h"
 
 #include <algorithm>
-#include <cmath>
 #include <cstdint>
 #include <string>
 
@@ -13,41 +12,6 @@ namespace mozc::renderer::win32 {
 namespace {
 COLORREF RGBColor(uint32_t rgb) {
   return RGB((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255);
-}
-
-// Paint the full-label status dot with analytic pixel coverage. GDI Ellipse
-// has binary edge coverage; the dot is composited into the same opaque DIB
-// before that DIB receives the antialiased window-edge alpha mask.
-void PaintAntialiasedStatusDot(uint32_t* pixels, int width, int height,
-                               int center_x, int center_y, int radius,
-                               COLORREF color) {
-  if (pixels == nullptr || width <= 0 || height <= 0 || radius <= 0) {
-    return;
-  }
-  const int x0 = std::max(0, center_x - radius - 1);
-  const int x1 = std::min(width, center_x + radius + 2);
-  const int y0 = std::max(0, center_y - radius - 1);
-  const int y1 = std::min(height, center_y + radius + 2);
-  for (int y = y0; y < y1; ++y) {
-    for (int x = x0; x < x1; ++x) {
-      const double distance = std::hypot(
-          static_cast<double>(x) + 0.5 - center_x,
-          static_cast<double>(y) + 0.5 - center_y);
-      const double coverage = std::clamp(radius + 0.5 - distance, 0.0, 1.0);
-      if (coverage <= 0.0) {
-        continue;
-      }
-      uint32_t& pixel = pixels[static_cast<size_t>(y) * width + x];
-      const auto blend = [coverage](uint32_t from, uint32_t to) -> uint32_t {
-        return static_cast<uint32_t>(std::lround(
-            from * (1.0 - coverage) + to * coverage));
-      };
-      const uint32_t r = blend((pixel >> 16) & 0xff, GetRValue(color));
-      const uint32_t g = blend((pixel >> 8) & 0xff, GetGValue(color));
-      const uint32_t b = blend(pixel & 0xff, GetBValue(color));
-      pixel = (pixel & 0xff000000u) | (r << 16) | (g << 8) | b;
-    }
-  }
 }
 
 // A badge's clip region, painted outline, and shadow must use the same
@@ -112,24 +76,24 @@ std::wstring StatusText(ConversionDisplayStatus state,
   if (label == config::Config::CONVERSION_STATUS_COLOR_ONLY) return L"";
   if (label == config::Config::CONVERSION_STATUS_SYMBOL) {
     switch (state) {
-      // sakiyomi: "m" (mio) for the normal conversion (was "M", Mozc).
-      case ConversionDisplayStatus::kMozc: return L"m";
+      case ConversionDisplayStatus::kMozc: return L"変";
       case ConversionDisplayStatus::kZenzPending: return L"…";
-      case ConversionDisplayStatus::kZenz: return L"Z";
+      case ConversionDisplayStatus::kZenz: return L"補";
       case ConversionDisplayStatus::kReading: return L"あ";
       default: return L"";
     }
   }
   switch (state) {
-    case ConversionDisplayStatus::kMozc: return L"mio";
-    case ConversionDisplayStatus::kZenzPending: return L"Zenz…";
-    case ConversionDisplayStatus::kZenz: return L"Zenz";
+    // The same words as in the settings (gui/config_dialog/config_dialog.cc).
+    case ConversionDisplayStatus::kMozc: return L"変換";
+    case ConversionDisplayStatus::kZenzPending: return L"補正中";
+    case ConversionDisplayStatus::kZenz: return L"補正済み";
     case ConversionDisplayStatus::kReading: return L"入力中";
     default: return L"";
   }
 }
 
-// The saved width is a minimum for text labels; otherwise Zenz… can be
+// The saved width is a minimum for text labels; otherwise 補正済み can be
 // truncated on non-100% DPI displays. The circle always has fixed diameter.
 int RecommendedWidth(HWND hwnd, uint32_t dpi, int height,
                      const config::Config::ConversionStatusIndicatorStyle& style,
@@ -155,10 +119,8 @@ int RecommendedWidth(HWND hwnd, uint32_t dpi, int height,
   if (font) ::DeleteObject(font);
   ::ReleaseDC(hwnd, dc);
   if (!measured_ok) return minimum;
-  const int padding = style.label() == config::Config::CONVERSION_STATUS_FULL_LABEL
-                          ? 28 : 16;
   return std::clamp(std::max(minimum, static_cast<int>(measured.cx) +
-      ::MulDiv(padding, static_cast<int>(dpi), 96)), 12, 360);
+      ::MulDiv(16, static_cast<int>(dpi), 96)), 12, 360);
 }
 
 // Vertical badges show each Unicode BMP glyph upright from top to bottom.
@@ -180,12 +142,10 @@ int RecommendedVerticalHeight(uint32_t dpi, int thickness,
       static_cast<int>(style.width()), static_cast<int>(dpi), 96), 12, 240);
   const std::wstring label = StatusText(state, style.label());
   if (label.empty()) return minimum;
-  const int dot_padding = style.label() == config::Config::CONVERSION_STATUS_FULL_LABEL
-      ? ::MulDiv(18, static_cast<int>(dpi), 96) : 0;
   const int margin = ::MulDiv(12, static_cast<int>(dpi), 96);
   return std::clamp(std::max(minimum,
       static_cast<int>(label.size()) * VerticalTextStep(dpi, style) +
-      dot_padding + margin), 12, 360);
+      margin), 12, 360);
 }
 
 bool ReadAnchor(const commands::RendererCommand& command,
@@ -417,21 +377,6 @@ void ConversionStatusWindow::DoPaint(HDC dc) {
       RGBColor(ConversionStatusColor(status_, style_)));
   FillRect(dc, &client, brush);
   DeleteObject(brush);
-  // Subtle top-edge highlight; no extra bitmap allocation or alpha surface.
-  if (!vertical_ && style_.border_width() == 0 && height_ >= 18 &&
-      style_.shape() != config::Config::CONVERSION_STATUS_CIRCLE) {
-    const uint32_t rgb = ConversionStatusColor(status_, style_);
-    const auto channel = [rgb](int shift) {
-      return std::min(255, static_cast<int>((rgb >> shift) & 255) + 22);
-    };
-    HPEN line = CreatePen(PS_SOLID, 1,
-                          RGB(channel(16), channel(8), channel(0)));
-    HGDIOBJ prior = SelectObject(dc, line);
-    MoveToEx(dc, std::min(width_ - 3, height_ / 2), 1, nullptr);
-    LineTo(dc, std::max(2, width_ - height_ / 2), 1);
-    SelectObject(dc, prior);
-    DeleteObject(line);
-  }
   const auto label = style_.shape() == config::Config::CONVERSION_STATUS_CIRCLE &&
                      style_.label() == config::Config::CONVERSION_STATUS_FULL_LABEL
       ? config::Config::CONVERSION_STATUS_SYMBOL : style_.label();
@@ -447,25 +392,17 @@ void ConversionStatusWindow::DoPaint(HDC dc) {
     SetBkMode(dc, TRANSPARENT);
     SetTextColor(dc, RGBColor(style_.text_color()));
     RECT label_rect = client;
-    const bool show_dot = style_.shape() != config::Config::CONVERSION_STATUS_CIRCLE &&
-                          label == config::Config::CONVERSION_STATUS_FULL_LABEL;
     if (vertical_ && style_.shape() != config::Config::CONVERSION_STATUS_CIRCLE) {
       const int step = VerticalTextStep(dpi_, style_);
-      const int dot_gap = show_dot ? ::MulDiv(18, static_cast<int>(dpi_), 96) : 0;
       const int text_height = static_cast<int>(text.size()) * step;
-      const int top = std::max(0, (height_ - text_height - dot_gap) / 2);
-      // The status dot is drawn with analytic pixel coverage after GdiFlush.
+      const int top = std::max(0, (height_ - text_height) / 2);
       for (size_t i = 0; i < text.size(); ++i) {
-        const int y = top + dot_gap + static_cast<int>(i) * step;
+        const int y = top + static_cast<int>(i) * step;
         RECT glyph_rect{0, y, width_, y + step};
         DrawTextW(dc, text.c_str() + i, 1, &glyph_rect,
                   DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
       }
     } else {
-      if (show_dot) {
-        label_rect.left += ::MulDiv(18, static_cast<int>(dpi_), 96);
-        label_rect.right -= ::MulDiv(4, static_cast<int>(dpi_), 96);
-      }
       DrawTextW(dc, text.c_str(), -1, &label_rect,
                 DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
     }
@@ -503,29 +440,6 @@ bool ConversionStatusWindow::RenderAndPresent() {
   DoPaint(memory_dc);
   // Read the DIB only after all queued GDI text and rectangle operations.
   ::GdiFlush();
-
-  const auto label =
-      style_.shape() == config::Config::CONVERSION_STATUS_CIRCLE &&
-              style_.label() == config::Config::CONVERSION_STATUS_FULL_LABEL
-          ? config::Config::CONVERSION_STATUS_SYMBOL
-          : style_.label();
-  const std::wstring text = StatusText(status_, label);
-  if (!text.empty() && label == config::Config::CONVERSION_STATUS_FULL_LABEL &&
-      style_.shape() != config::Config::CONVERSION_STATUS_CIRCLE) {
-    const int dot_radius = std::max(2, ::MulDiv(3, static_cast<int>(dpi_), 96));
-    int dot_x = ::MulDiv(12, static_cast<int>(dpi_), 96);
-    int dot_y = height_ / 2;
-    if (vertical_) {
-      const int step = VerticalTextStep(dpi_, style_);
-      const int gap = ::MulDiv(18, static_cast<int>(dpi_), 96);
-      const int top = std::max(0, (height_ -
-          static_cast<int>(text.size()) * step - gap) / 2);
-      dot_x = width_ / 2;
-      dot_y = top + gap / 2;
-    }
-    PaintAntialiasedStatusDot(pixels, width_, height_, dot_x, dot_y,
-                              dot_radius, RGBColor(style_.text_color()));
-  }
 
   const int radius = CornerRadiusPx(style_, dpi_, width_, height_);
   const int stroke = BorderWidthPx(style_, dpi_);
