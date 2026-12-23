@@ -30,32 +30,39 @@
 #ifndef MOZC_GUI_CONFIG_DIALOG_CHARACTER_FORM_EDITOR_H_
 #define MOZC_GUI_CONFIG_DIALOG_CHARACTER_FORM_EDITOR_H_
 
-#include <QTableWidget>
-#include <memory>
+#include <QWidget>
+#include <functional>
+#include <string>
+#include <vector>
 
-#include "gui/config_dialog/combobox_delegate.h"
 #include "protocol/config.pb.h"
+
+class QComboBox;
 
 namespace mozc {
 namespace gui {
 
-class CharacterFormEditor : public QTableWidget {
-  Q_OBJECT
+// Half or full width for each kind of character, before and after conversion.
+class CharacterFormEditor : public QWidget {
  public:
   explicit CharacterFormEditor(QWidget *parent = nullptr);
 
   void Load(const config::Config &config);
-  void Save(config::Config *config);
+  void Save(config::Config *config) const;
+
+  std::function<void()> on_change;
 
  private:
-  std::unique_ptr<ComboBoxDelegate> delegate_;
+  struct Line {
+    std::string group;
+    QComboBox *preedit = nullptr;
+    QComboBox *conversion = nullptr;
+  };
+  void MakeLines(const config::Config &config);
+  std::vector<Line> lines_;
 };
 
 }  // namespace gui
 }  // namespace mozc
-
-#if defined UI_CONFIG_DIALOG_H
-using mozc::gui::CharacterFormEditor;
-#endif  // UI_CONFIG_DIALOG_H
 
 #endif  // MOZC_GUI_CONFIG_DIALOG_CHARACTER_FORM_EDITOR_H_

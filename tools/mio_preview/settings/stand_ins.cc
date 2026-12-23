@@ -32,7 +32,9 @@ void RendererStyleHandler::ApplyCandidateRubyFont(const std::string&, RendererSt
 #include "gui/config_dialog/combobox_delegate.h"
 #include "config/roman_table_presets.h"
 #include "session/first_run_welcome.h"
+#include "base/version.h"
 namespace mozc {
+std::string Version::GetMozkeyReleaseVersion() { return "1.2.23"; }
 namespace internal { int GetVLogLevel() { return 0; } }
 size_t Util::CharsLen(absl::string_view s) { size_t n = 0; for (unsigned char c : s) if ((c & 0xC0) != 0x80) ++n; return n; }
 std::unique_ptr<std::istream> ConfigFileStream::Open(absl::string_view, std::ios_base::openmode) { return nullptr; }
@@ -41,6 +43,10 @@ bool Process::SpawnMozcProcess(absl::string_view, absl::string_view, size_t*) { 
 namespace session { bool FirstRunWelcome::MarkShown() { return true; } }
 namespace config {
 Config ConfigHandler::GetProductDefaultConfig() { return Config(); }
+void ConfigHandler::GetDefaultConfig(Config* c) {
+  const struct { const char* g; int p, v; } k[] = {{"ア",1,1},{"A",1,0},{"0",1,0},{"(){}[]",1,0},{".,",1,0},{"。、",1,1},{"・「」",1,0},{"\"'",1,0},{":;",1,0},{"#%&@$^_|`\\",1,0},{"~",1,0},{"<>=+-/*",1,0},{"?!",1,0}};
+  for (const auto& x : k) { auto* r = c->add_character_form_rules(); r->set_group(x.g); r->set_preedit_character_form((Config::CharacterForm)x.p); r->set_conversion_character_form((Config::CharacterForm)x.v); }
+}
 bool ConfigHandler::RequiresDisplayRefresh(const Config&, const Config&) { return false; }
 absl::string_view ResolveRomanTablePreset(const Config&, absl::string_view) { return ""; }
 }

@@ -559,10 +559,6 @@ QWidget* TypingHistoryDialog::BuildOff() {
   auto* column = new QVBoxLayout(page);
   column->setContentsMargins(0, 0, 0, 0);
   column->setSpacing(6);
-  auto* water = new mio::Water(page);
-  water->setFixedHeight(200);
-  column->addWidget(water);
-  column->addSpacing(12);
   column->addWidget(
       MakeLabel(QStringLiteral("モジレコはオフです"), "title", page));
   column->addWidget(MakeLabel(

@@ -53,6 +53,8 @@ class MonthlyRecapDialog : public QDialog {
                             const std::set<std::string>& hidden,
                             const session::RecapData* before = nullptr,
                             std::vector<Place>* places = nullptr);
+  // The newest month in a wide picture (an example while there is none).
+  static void PaintBanner(QPainter* p, const QRectF& rect);
 
  private:
   class Picture;
@@ -74,7 +76,6 @@ class MonthlyRecapDialog : public QDialog {
   QWidget* numbers_ = nullptr;
   QPushButton* save_ = nullptr;
   QPushButton* clear_ = nullptr;
-  QPushButton* close_ = nullptr;
   std::unique_ptr<client::ClientInterface> client_;
   session::RecapData current_;
   // The words and phrases in the picture, and the ones that the person took
