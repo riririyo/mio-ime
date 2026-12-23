@@ -43,6 +43,7 @@
 
 #include "absl/log/check.h"
 #include "absl/log/log.h"
+#include "absl/algorithm/container.h"
 #include "absl/strings/ascii.h"
 #include "absl/strings/match.h"
 #include "absl/strings/numbers.h"
@@ -8928,16 +8929,18 @@ void InsertFixedText(absl::string_view text, composer::Composer* composer) {
   composer->SetInputMode(transliteration::HIRAGANA);
 }
 
-// Windowswotukau: a word begun with a capital keeps the letters until it is
-// committed. Not a word as a whole, so something may follow the word.
+// Windowswotukau, iPhonewokau: a word with a capital keeps the letters until it
+// is committed. Not a word as a whole, so something may follow the word.
 bool IsCapitalWordAndMore(const composer::Composer& composer) {
   if (composer.GetInputMode() != transliteration::HALF_ASCII ||
       composer.GetComebackInputMode() != transliteration::HIRAGANA) {
     return false;
   }
   const std::string raw = composer.GetRawString();
-  return raw.size() >= 5 && raw.size() <= 40 && absl::ascii_isupper(raw[0]) &&
-         std::all_of(raw.begin() + 1, raw.end(), absl::ascii_islower) &&
+  if (raw.size() < 5 || raw.size() > 40) return false;
+  return absl::ascii_isalpha(raw[0]) &&
+         std::all_of(raw.begin(), raw.end(), absl::ascii_isalnum) &&
+         std::any_of(raw.begin(), raw.end(), absl::ascii_isupper) &&
          prediction::EnglishLexicon::WordCost(absl::AsciiStrToLower(raw)) == 0;
 }
 
@@ -8945,25 +8948,62 @@ bool IsCapitalWordAndMore(const composer::Composer& composer) {
 
 std::string Session::JapaneseAfterCapitalWord() {
   const std::string raw = context_->composer().GetRawString();
-  const std::vector<prediction::TypoAnswer> answers =
-      FindTypoAnswersForComposition();
-  if (answers.empty() || !answers.front().sure ||
-      answers.front().kind != prediction::SlipKind::kEnglish) {
+  const std::string lower = absl::AsciiStrToLower(raw);
+  if (romaji_table_ == nullptr ||
+      context_->GetConfig().preedit_method() != config::Config::ROMAN) {
     return "";
   }
-  // The word as it was typed, and Japanese to the end.
-  std::string value = answers.front().value;
-  size_t word = 0;
-  while (word < value.size() && absl::ascii_isalpha(value[word])) ++word;
+  // The end of the word: a particle follows it, and Japanese to the end.
   constexpr size_t kShortestWord = 3;
-  if (word < kShortestWord || word >= value.size() ||
-      !absl::EqualsIgnoreCase(absl::string_view(value).substr(0, word),
-                              absl::string_view(raw).substr(0, word)) ||
-      std::any_of(value.begin() + word, value.end(), absl::ascii_isalpha)) {
-    return "";
+  constexpr absl::string_view kParticles[] = {"wo", "ga",   "ha",   "no", "ni",
+                                              "de", "to",   "mo",   "he", "ya",
+                                              "kara", "made", "tte", "ka",
+                                              "si",   "suru"};
+  // The longest word of the dictionary, or else the first letters that are no
+  // Japanese (Netflix).
+  size_t known = 0, unknown = 0;
+  for (size_t end = kShortestWord; end < raw.size(); ++end) {
+    absl::string_view word = absl::string_view(lower).substr(0, end);
+    while (absl::ascii_isdigit(word.back())) word.remove_suffix(1);  // Python3
+    const absl::string_view rest = absl::string_view(lower).substr(end);
+    if (std::any_of(raw.begin() + end, raw.end(), absl::ascii_isupper)) {
+      continue;
+    }
+    const bool particle_only =
+        absl::c_linear_search(kParticles, rest);
+    const bool after_word =
+        std::any_of(std::begin(kParticles), std::end(kParticles),
+                    [&](absl::string_view particle) {
+                      // Edmon + と + ん is a longer word.
+                      return absl::StartsWith(rest, particle) &&
+                             rest.size() != particle.size() + 1;
+                    });
+    // Apple + note is English, Microsoft + no is not.
+    if (!after_word ||
+        (!particle_only && prediction::EnglishLexicon::WordCost(rest) > 0) ||
+        prediction::RomajiReading(*romaji_table_, rest).empty()) {
+      continue;
+    }
+    if (prediction::EnglishLexicon::WordCost(word) > 0) {
+      known = end;
+    } else if (unknown == 0 && !particle_only &&
+               prediction::RomajiReading(*romaji_table_, word).empty()) {
+      unknown = end;
+    }
   }
-  value.replace(0, word, raw, 0, word);
-  return value;
+  const size_t end = known > 0 ? known : unknown;
+  if (end == 0) return "";
+  const std::string kana = prediction::RomajiReading(
+      *romaji_table_, absl::string_view(lower).substr(end));
+  // これ stands for the word: に書く, not 2画.
+  constexpr absl::string_view kNoun = "これ";
+  std::string value = kana;
+  if (std::optional<ConversionPath> path =
+          context_->converter().BestPath(absl::StrCat(kNoun, kana));
+      path.has_value() && absl::StartsWith(path->value, kNoun)) {
+    value = path->value.substr(kNoun.size());
+  }
+  return absl::StrCat(raw.substr(0, end), value);
 }
 
 std::vector<prediction::TypoAnswer> Session::FindTypoAnswersForComposition() {
@@ -8975,8 +9015,7 @@ std::vector<prediction::TypoAnswer> Session::FindTypoAnswersForComposition() {
   const std::string typed = context_->composer().GetRawString();
   // Capitals are English on purpose, and already kept as they are (PCの設定).
   if (std::any_of(typed.begin(), typed.end(), absl::ascii_isupper) &&
-      std::any_of(typed.begin(), typed.end(), absl::ascii_islower) &&
-      !IsCapitalWordAndMore(context_->composer())) {
+      std::any_of(typed.begin(), typed.end(), absl::ascii_islower)) {
     return {};
   }
   const std::string raw = absl::AsciiStrToLower(typed);

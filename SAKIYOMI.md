@@ -2548,8 +2548,10 @@ Until 1.2.14 「もしかして」 knew 244 words and English 1,108 words, both 
 - **大文字**: 打った大文字はそのまま（PCの設定。前は pcの設定、日の設定）。小文字
   1つのあとの大文字は1つの英単語（iPhone、eBook。あ・う・お の a u o を除く）。
   打ってすぐ大文字を打つと、前の日本語はひらがなでなく変換して確定する（今日PC）。
-  Windowswotukau は Space で Windowsを使う（英単語の辞書にある語だけ。もう一度
-  Space で打ったとおり）。
+  Windowswotukau、iPhonewokau、Python3detukuru は Space で Windowsを使う のように
+  なる（`JapaneseAfterCapitalWord`: 英単語の辞書にある語か、日本語として読めない
+  つづりのあとに助詞が続き、残りが全部かなになるときだけ。もう一度 Space で打った
+  とおり）。Tanakasan、Applenote はそのまま。
 - **F6〜F10 で書いた形は、2回続けてから覚える**。1回の F7 で、次から きょうは が
   キョウハ になっていた。候補の一覧から選んだときは、これまでどおり1回で覚える。
 - **llama-server は `--poll 5`**。既定の50では、答えたあとも約0.1秒、全部のスレッドが

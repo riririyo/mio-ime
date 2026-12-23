@@ -545,6 +545,33 @@ TEST_F(InlineCompletionSessionTest, CapitalAfterFastTyping) {
   EXPECT_EQ(command.output().result().value(), "mac");
 }
 
+// Windowswotukau: the first Space puts the Japanese after the word into
+// Japanese, the second one gives the letters back.
+TEST_F(InlineCompletionSessionTest, JapaneseAfterACapitalWord) {
+  config::Config config = config_;
+  config.set_run_with_you_typo_suggest(true);
+  config.set_run_with_you_english_candidates(true);
+  session_->SetConfig(config);
+  const auto space = [&](const std::string& keys, int times) {
+    commands::Command command;
+    SendChars(keys, &command);
+    for (int i = 0; i < times; ++i) {
+      EXPECT_TRUE(SendSpecial(commands::KeyEvent::SPACE, &command));
+    }
+    const std::string shown = Preedit(command.output(), true);
+    EXPECT_TRUE(SendSpecial(commands::KeyEvent::ENTER, &command));
+    return shown;
+  };
+  EXPECT_TRUE(absl::StartsWith(space("Windowswokau", 1), "Windowsを"));
+  EXPECT_TRUE(absl::StartsWith(space("iPhonewokau", 1), "iPhoneを"));
+  // Netflix is in no dictionary, but it is no Japanese either.
+  EXPECT_TRUE(absl::StartsWith(space("Netflixwokau", 1), "Netflixを"));
+  EXPECT_EQ(space("Windowswokau", 2), "Windowswokau");
+  // Words, and names in letters.
+  EXPECT_EQ(space("Applenote", 1), "Applenote ");
+  EXPECT_EQ(space("Tanakasan", 1), "Tanakasan ");
+}
+
 // Round 11: when what is typed is already shown converted (live conversion),
 // the first Space goes back to the plain reading and the second Space starts
 // the ordinary conversion (with the gray text after it).
