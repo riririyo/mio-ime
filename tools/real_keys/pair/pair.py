@@ -229,7 +229,7 @@ def main():
         if cls not in ('Shell_TrayWnd', 'Progman', 'WorkerW') and title: user32.ShowWindow(h, 6)
     d, broker = install(); time.sleep(3); notepad()
     first = [c for c in ALL if c['id'] in ('normal001', 'normal002', 'normal003')]
-    for f in glob.glob(d + '/**/*.data', recursive=True): say('data', os.path.getsize(f), __import__('hashlib').sha256(open(f, 'rb').read()).hexdigest()[:16])
+    for f in pathlib.Path(d).rglob('*.data'): say('data', os.path.getsize(f), __import__('hashlib').sha256(open(f, 'rb').read()).hexdigest()[:16])
     if MODE != 'cold':
         for c in first: case(c, 'enter' if SIDE == 'a' else 'space1', 'after-install')
     for k in ('tesutodesu', 'ohayougozaimasu', 'kyouhaiitennkidesu'):
@@ -247,7 +247,10 @@ def main():
     else:
         for i in range(int(os.environ.get('REP') or 1)):
             for c in CASES: case(c, MODE, f'round{i}' if i else '')
-    say(procs(d))
+    say(procs(d)); time.sleep(32); clear(); convert('tesutodesu', 'enter')
+    for n in ('app_conversion_memory.tsv', 'typo_learned.tsv'):
+        for f in LOW.rglob(n):
+            for l in f.read_text('utf-8', 'replace').splitlines(): say('FILE', n[:4], l)
     g = {}
     for r in rows:
         a = g.setdefault((r.get('tag', ''), r['g']), [0, 0]); a[1] += 1; a[0] += bool(r.get('ok', r.get('rank') is not None))
