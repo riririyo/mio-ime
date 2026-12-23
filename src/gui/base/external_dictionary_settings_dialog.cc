@@ -146,7 +146,7 @@ void ShowHelp(QWidget* parent) {
                    &QDialog::reject);
   root->addWidget(close);
   mio::DressWindow(&dialog);
-  dialog.resize(600, 560);
+  dialog.resize(640, 680);
   dialog.exec();
 }
 }  // namespace
@@ -297,7 +297,9 @@ void ExternalDictionarySettingsDialog::RefreshRows() {
     const QFileInfo info(path);
     const QString state = info.isFile() && info.isReadable()
         ? QString() : QStringLiteral("ファイルを読めません");
-    table_->setItem(static_cast<int>(i), 2, new QTableWidgetItem(state));
+    auto* note = new QTableWidgetItem(state);
+    note->setForeground(mio::CurrentTheme().danger);
+    table_->setItem(static_cast<int>(i), 2, note);
   }
   if (!sources_.empty()) {
     SelectOnlyRow(table_, std::max(0, std::min(

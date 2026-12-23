@@ -1010,6 +1010,7 @@ void RomanTableEditorDialog::ManagePersonalPresets() {
   content->addWidget(items, 1);
 
   auto *actions = new QVBoxLayout();
+  actions->setSpacing(8);
   auto *add = new QPushButton(QStringLiteral("ファイルから追加…"), &manager);
   auto *rename = new QPushButton(QStringLiteral("名前を変える…"), &manager);
   auto *export_file = new QPushButton(QStringLiteral("ファイルに書き出す…"), &manager);

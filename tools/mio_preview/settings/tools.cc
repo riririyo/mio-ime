@@ -135,6 +135,27 @@ int main(int argc, char** argv) {
     std::fflush(stdout);
     _exit(0);
   };
+  // NAME press TEXT...: the window behind these buttons and menu items.
+  if (argc > 4 && std::string(argv[3]) == "press") {
+    for (int i = 4; i < argc; ++i) QTimer::singleShot(200 * (i - 3), [&, i] {
+      const QString text = QString::fromUtf8(argv[i]);
+      if (text == "dark") return PreviewPalette(&app, true);
+      for (QWidget* top : QApplication::topLevelWidgets()) {
+        if (QApplication::activeModalWidget() && top != QApplication::activeModalWidget()) continue;
+        for (auto* b : top->findChildren<QAbstractButton*>()) if (b->text() == text) return b->click();
+        for (auto* a : top->findChildren<QAction*>()) if (a->text() == text) return a->trigger();
+      }
+      std::printf("nothing says %s\n", argv[i]);
+    });
+    QTimer::singleShot(200 * (argc - 2), [&] {
+      QWidget* top = QApplication::activeModalWidget();
+      if (top == nullptr) for (QWidget* w : QApplication::topLevelWidgets()) if (w->isVisible()) top = w;
+      top->grab().save(QString("%1/press-%2.png").arg(out, name.c_str()));
+      std::printf("%s\n", qPrintable(top->windowTitle()));
+      std::fflush(stdout);
+      _exit(0);
+    });
+  } else
   // NAME walk: what Tab comes to, one after the other.
   if (argc > 3 && std::string(argv[3]) == "walk") {
     QTimer::singleShot(400, [&] {
@@ -186,6 +207,7 @@ int main(int argc, char** argv) {
   } else if (name == "roman") {
     std::string t, id;
     mozc::config::Config c;
+    { auto* e = c.add_user_roman_table_presets(); e->set_id("x1"); e->set_name("ゲーム用"); e->set_table("a\tあ\n"); }
     RomanTableEditorDialog::Show(nullptr, "a\tあ\ni\tい\nkya\tきゃ\nkk\tっ\tk\n", "", &c, &t, &id);
   } else if (name == "bindkey") {
     (new KeyBindingEditor(nullptr, nullptr))->show();
@@ -201,6 +223,7 @@ int main(int argc, char** argv) {
   } else if (name == "external") {
     bool on = true;
     auto sources = mozc::config::GetExternalDictionarySources(mozc::config::Config());
+    if (argc > 3) for (const char* f : {"/etc/hostname", "C:/仕事/製品一覧.tsv"}) sources.emplace_back().set_path(f);
     ExternalDictionarySettingsDialog::Edit(nullptr, &on, &sources);
   }
   return app.exec();
