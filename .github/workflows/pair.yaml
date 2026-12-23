@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ver: ['51427882201']
+        ver: ['51447081113']
         load: ['']
         settle: ['']
         mode: ["fast normal,homo,casual,ctx,mixed", "fast bench", "fast slip", "enter normal,homo,casual,ctx,mixed"]
