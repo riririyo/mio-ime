@@ -80,11 +80,13 @@ def convert(keys, mode, wait=0.9, after=0.5):
     return shown
 
 
+# enter2: Enter after the AI had time; fast*: Space or Enter right after the last key
+SPEED = {'enter2': ('enter', 2.4), 'fast': ('space1', 0.05, 0.05), 'fastenter': ('enter', 0.05)}
 def case(c, mode, tag=''):
     clear(); base = ''
     if c['ctx']:
         convert(c['ctx'], 'enter' if SIDE == 'a' else 'space1'); base = text()
-    convert(c['keys'], mode)
+    convert(c['keys'], *SPEED.get(mode, (mode,)))
     full = text()
     if len(full) <= len(base): time.sleep(0.4); full = text()
     got = full[len(base):].replace('\r\n', ''); enters = 1
@@ -225,6 +227,7 @@ def main():
     elif MODE == 'list': listing()
     else:
         for c in CASES:
+            if MODE in SPEED and (c['g'].startswith('slip') or c['g'] == 'bench'): continue
             if MODE == 'space2' and c['g'].startswith('slip') == (SIDE == 'a'): continue
             case(c, MODE)
     say(procs(d))
