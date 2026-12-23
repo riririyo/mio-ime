@@ -34,3 +34,4 @@ jobs:
         env:
           PYTHONUTF8: '1'
         run: python -u tools/real_keys/real.py w installed-slip
+# released: build-20261223-0024-daa5ba0
