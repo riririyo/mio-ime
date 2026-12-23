@@ -1,0 +1,40 @@
+{
+"run": "51463430166",
+"n": 1,
+"ops": [
+{
+"open": "notepad"
+},
+{
+"t": "{zen}{w500}"
+},
+{
+"t": "kyouhaasakaraameda{w800}"
+},
+{
+"shot": "a"
+},
+{
+"t": " {w700}"
+},
+{
+"shot": "b"
+},
+{
+"t": "{enter}"
+},
+{
+"c": "nanode",
+"want": [
+"なので"
+]
+},
+{
+"c": "densyadekaisyanikita",
+"want": [
+"電車で会社に来た",
+"電車で会社にきた"
+]
+}
+]
+}
