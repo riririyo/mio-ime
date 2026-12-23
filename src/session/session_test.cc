@@ -9787,7 +9787,7 @@ TEST_F(SessionTest,
   Segments segments;
   Segment* segment = segments.add_segment();
   segment->set_key("さすがで");
-  AddCandidate("さすがで", "流石で", segment);
+  AddCandidate("さすがで", "サスガで", segment);
 
   EXPECT_CALL(*converter, StartConversion(_, _))
       .Times(1)
@@ -9809,7 +9809,7 @@ TEST_F(SessionTest,
 
   // Keep the next live conversion delayed so this assertion observes the
   // pending presentation itself. The unresolved consonant must extend the
-  // visible Zenz surface, not the hidden Mozc surface ("流石で").
+  // visible Zenz surface, not the hidden Mozc surface ("サスガで").
   config.set_live_conversion_delay_msec(1000);
   session.SetConfig(config);
 
@@ -9850,17 +9850,17 @@ TEST_F(SessionTest,
   Segments base_segments;
   Segment* base = base_segments.add_segment();
   base->set_key("さすがで");
-  AddCandidate("さすがで", "流石で", base);
+  AddCandidate("さすがで", "サスガで", base);
 
   Segments unresolved_segments;
   Segment* unresolved = unresolved_segments.add_segment();
   unresolved->set_key("さすがでs");
-  AddCandidate("さすがでs", "流石でｓ", unresolved);
+  AddCandidate("さすがでs", "サスガでｓ", unresolved);
 
   Segments resolved_segments;
   Segment* resolved = resolved_segments.add_segment();
   resolved->set_key("さすがです");
-  AddCandidate("さすがです", "流石です", resolved);
+  AddCandidate("さすがです", "サスガです", resolved);
 
   {
     ::testing::InSequence sequence;
@@ -9897,7 +9897,7 @@ TEST_F(SessionTest,
 
   // Before that Zenz request finishes, 'u' resolves the same romaji chunk from
   // "s" to "す". This replacement must extend the original visible basis,
-  // never expose the hidden Mozc result "流石です".
+  // never expose the hidden Mozc result "サスガです".
   command.Clear();
   ASSERT_TRUE(SendKey("u", &session, &command));
   EXPECT_PREEDIT("さすがです", command);
@@ -9938,17 +9938,17 @@ TEST_F(SessionTest,
   Segments base_segments;
   Segment* base = base_segments.add_segment();
   base->set_key("さすがで");
-  AddCandidate("さすがで", "流石で", base);
+  AddCandidate("さすがで", "サスガで", base);
 
   Segments unresolved_segments;
   Segment* unresolved = unresolved_segments.add_segment();
   unresolved->set_key("さすがでs");
-  AddCandidate("さすがでs", "流石でｓ", unresolved);
+  AddCandidate("さすがでs", "サスガでｓ", unresolved);
 
   Segments resolved_segments;
   Segment* resolved = resolved_segments.add_segment();
   resolved->set_key("さすがです");
-  AddCandidate("さすがです", "流石です", resolved);
+  AddCandidate("さすがです", "サスガです", resolved);
 
   {
     ::testing::InSequence sequence;
@@ -12513,12 +12513,12 @@ TEST_F(SessionTest,
   Segments base_segments;
   Segment* base = base_segments.add_segment();
   base->set_key("さすがで");
-  AddCandidate("さすがで", "流石で", base);
+  AddCandidate("さすがで", "サスガで", base);
 
   Segments unresolved_segments;
   Segment* unresolved = unresolved_segments.add_segment();
   unresolved->set_key("さすがでs");
-  AddCandidate("さすがでs", "流石でｓ", unresolved);
+  AddCandidate("さすがでs", "サスガでｓ", unresolved);
 
   {
     ::testing::InSequence sequence;
@@ -12655,12 +12655,12 @@ TEST_F(SessionTest,
   Segments base_segments;
   Segment* base = base_segments.add_segment();
   base->set_key("さすがで");
-  AddCandidate("さすがで", "流石で", base);
+  AddCandidate("さすがで", "サスガで", base);
 
   Segments unresolved_segments;
   Segment* unresolved = unresolved_segments.add_segment();
   unresolved->set_key("さすがでs");
-  AddCandidate("さすがでs", "流石でｓ", unresolved);
+  AddCandidate("さすがでs", "サスガでｓ", unresolved);
 
   {
     ::testing::InSequence sequence;

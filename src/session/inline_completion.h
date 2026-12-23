@@ -64,6 +64,9 @@ inline constexpr size_t kInlineMaxSuffixChars = 10;
 inline constexpr size_t kInlineMaxShownChars = 6;
 // Only the first few suggestions are looked at.
 inline constexpr size_t kInlineLookedAtCandidates = 3;
+// Enter this soon after the gray text appeared was not meant for it: nobody
+// reads it that fast. It commits the conversion alone.
+inline constexpr int kInlineUnseenMsec = 300;
 // New gray text appears only after the user stopped typing this long.
 inline constexpr int kInlinePauseMsec = 350;
 
@@ -121,6 +124,17 @@ std::string NextInlineWordValue(absl::string_view full_key,
                                 size_t typed_chars,
                                 size_t min_chars = kInlineMinSuffixChars,
                                 std::string* word_key = nullptr);
+
+// Whether the completion goes on from what the conversion made of the typed
+// part (`converted`, for the first `typed_chars` characters of `full_key`).
+// It is chosen by its reading alone, so it may be another word altogether
+// (コメティック after 込めて) or the typed part may end in the middle of a word
+// (ほんとうに after ほんと). In a completion that is not the user's own, a typed
+// part in hiragana only ends a word for sure where the text changes to kanji or
+// katakana (とても + 美味しい).
+bool InlineCompletionFits(absl::string_view full_key,
+                          absl::string_view full_value, size_t typed_chars,
+                          absl::string_view converted, bool user_history);
 
 // Splits a typed reading into its kana part and an unfinished romaji tail
 // ("きょうはt" -> "きょうは" + "t"). False when the rest after the kana is not 1

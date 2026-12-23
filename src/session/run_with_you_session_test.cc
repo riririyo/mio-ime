@@ -396,10 +396,12 @@ class InlineCompletionSessionTest : public RunWithYouSessionTest {
     commands::Capability capability;
     capability.set_inline_completion(true);
     session_->set_client_capability(capability);
-    // Teach the user history a phrase: type it and commit it as kana.
+    // Teach the user history a phrase: type it, convert it and commit it.
     commands::Command command;
     for (int i = 0; i < 2; ++i) {
       Type("kyouhaiitenki", &command);
+      command.Clear();
+      ASSERT_TRUE(session_->Convert(&command));
       command.Clear();
       ASSERT_TRUE(session_->Commit(&command));
     }
@@ -491,10 +493,83 @@ TEST_F(InlineCompletionSessionTest, GrayAfterSpaceEnterCommitsBoth) {
   ASSERT_FALSE(gray.empty()) << Dump(command.output());
   EXPECT_FALSE(command.output().has_result());
   EXPECT_EQ(Preedit(command.output(), true), converted + gray);
+  // Once there was time to see it.
+  (*clock_)->Advance(absl::Milliseconds(400));
   ASSERT_TRUE(SendSpecial(commands::KeyEvent::ENTER, &command));
   ASSERT_TRUE(command.output().has_result()) << Dump(command.output());
   EXPECT_EQ(command.output().result().value(), converted + gray);
   EXPECT_FALSE(command.output().has_inline_completion());
+}
+
+// Space and Enter in one go: nobody has seen the gray text yet.
+TEST_F(InlineCompletionSessionTest, QuickEnterLeavesTheGrayTextOut) {
+  commands::Command command;
+  SendChars("kyouha", &command);
+  ASSERT_TRUE(SendSpecial(commands::KeyEvent::SPACE, &command));
+  const std::string converted = Preedit(command.output(), false);
+  ASSERT_FALSE(command.output().inline_completion().empty())
+      << Dump(command.output());
+  (*clock_)->Advance(absl::Milliseconds(100));
+  ASSERT_TRUE(SendSpecial(commands::KeyEvent::ENTER, &command));
+  ASSERT_TRUE(command.output().has_result()) << Dump(command.output());
+  EXPECT_EQ(command.output().result().value(), converted);
+}
+
+// A capital after Japanese: what was typed is committed converted, also when
+// the live conversion had no time yet (きょうPC), and a word such as iPhone
+// keeps its small letter.
+TEST_F(InlineCompletionSessionTest, CapitalAfterFastTyping) {
+  config::Config config = config_;
+  config.set_use_live_conversion(true);
+  config.set_live_conversion_delay_msec(100);
+  config.set_run_with_you_english_candidates(true);
+  session_->SetConfig(config);
+  commands::Command command;
+  SendChars("kyouhaP", &command);
+  ASSERT_TRUE(command.output().has_result()) << Dump(command.output());
+  EXPECT_EQ(command.output().result().value(), "今日は");
+  EXPECT_EQ(Preedit(command.output(), true), "P");
+  SendChars("C", &command);
+  EXPECT_EQ(Preedit(command.output(), true), "PC");
+  ASSERT_TRUE(SendSpecial(commands::KeyEvent::ENTER, &command));
+  EXPECT_EQ(command.output().result().value(), "PC");
+
+  SendChars("iPhone", &command);
+  EXPECT_EQ(Preedit(command.output(), true), "iPhone");
+  ASSERT_TRUE(SendSpecial(commands::KeyEvent::ENTER, &command));
+  EXPECT_EQ(command.output().result().value(), "iPhone");
+
+  // Letters left over that are a word stay letters.
+  SendChars("macO", &command);
+  ASSERT_TRUE(command.output().has_result()) << Dump(command.output());
+  EXPECT_EQ(command.output().result().value(), "mac");
+}
+
+// Windowswotukau: the first Space puts the Japanese after the word into
+// Japanese, the second one gives the letters back.
+TEST_F(InlineCompletionSessionTest, JapaneseAfterACapitalWord) {
+  config::Config config = config_;
+  config.set_run_with_you_typo_suggest(true);
+  config.set_run_with_you_english_candidates(true);
+  session_->SetConfig(config);
+  const auto space = [&](const std::string& keys, int times) {
+    commands::Command command;
+    SendChars(keys, &command);
+    for (int i = 0; i < times; ++i) {
+      EXPECT_TRUE(SendSpecial(commands::KeyEvent::SPACE, &command));
+    }
+    const std::string shown = Preedit(command.output(), true);
+    EXPECT_TRUE(SendSpecial(commands::KeyEvent::ENTER, &command));
+    return shown;
+  };
+  EXPECT_TRUE(absl::StartsWith(space("Windowswokau", 1), "Windowsを"));
+  EXPECT_TRUE(absl::StartsWith(space("iPhonewokau", 1), "iPhoneを"));
+  // Netflix is in no dictionary, but it is no Japanese either.
+  EXPECT_TRUE(absl::StartsWith(space("Netflixwokau", 1), "Netflixを"));
+  EXPECT_EQ(space("Windowswokau", 2), "Windowswokau");
+  // Words, and names in letters.
+  EXPECT_EQ(space("Applenote", 1), "Applenote ");
+  EXPECT_EQ(space("Tanakasan", 1), "Tanakasan ");
 }
 
 // Round 11: when what is typed is already shown converted (live conversion),

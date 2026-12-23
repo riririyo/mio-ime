@@ -755,11 +755,12 @@ class Session {
     std::string base_key;  // the reading the completion was picked for
     std::string full_key;  // the whole reading of the picked completion
     std::string full_value;  // its shown value (gray text after Space)
-    std::vector<size_t> word_starts;  // in full_key (InlineWordStarts)
+    bool user_history = false;  // the user's own phrase
     bool blocked = false;  // Backspace removed it: none until the next commit
     std::string shown;     // the gray text of the last output ("" = none)
     std::string shown_key;  // the reading of `shown`
     bool after_space = false;  // `shown` follows a Space conversion
+    absl::Time shown_at = absl::InfinitePast();
     // The typed reading plus the gray text on screen ("" = none). While the
     // user types along it, it only gets shorter (no pause needed).
     std::string visible_upto;
@@ -812,6 +813,8 @@ class Session {
   // ordinary Space (conversion).
   bool MaybeHandleSpaceDidYouMean(commands::Command* command);
   bool MaybeShowDidYouMeanWord(commands::Command* command);
+  // Windowswotukau -> Windowsを使う, or "".
+  std::string JapaneseAfterCapitalWord();
   // What the typed letters could have been meant as, by the dictionary and,
   // when it runs, by Zenz (prediction/typo_answer.h).
   std::vector<prediction::TypoAnswer> FindTypoAnswersForComposition();
@@ -921,6 +924,7 @@ class Session {
   GetPendingLiveConversionDisplayCommitStrings() const;
   bool CommitPendingLiveConversionDisplayDirectly(
       mozc::commands::Command* command);
+  void CommitPendingLiveConversionConverted(mozc::commands::Command* command);
   bool CommitPendingLiveConversionDisplayForSubmit(
       mozc::commands::Command* command);
   bool OutputPendingLiveConversion(mozc::commands::Command* command) const;

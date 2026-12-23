@@ -94,6 +94,9 @@ bool ParseOptions(int argc, char** argv, Options* options) {
     } else if (argument == "--cache-ram") {
       if (i + 1 >= argc || std::string_view(argv[++i]) != "0") return false;
       options->cache_ram_zero = true;
+    } else if (argument == "--poll") {
+      int level = 0;
+      if (i + 1 >= argc || !ParseInteger(argv[++i], &level)) return false;
     } else if (argument.starts_with("--test-mode=")) {
       options->test_mode = std::string(argument.substr(12));
     } else {

@@ -38,6 +38,7 @@
 #include <vector>
 
 #include "absl/strings/ascii.h"
+#include "absl/strings/match.h"
 #include "absl/strings/string_view.h"
 #include "composer/table.h"
 #include "prediction/english_words.h"
@@ -52,7 +53,10 @@ namespace {
 // With the reading model: gain + kCostPerNat * (its log probability of the
 // new reading - of the typed one).
 constexpr int kCostPerNat = 500;
-constexpr int kScoredMinGain = -1500;
+// Below this the model is not asked. It hardly ever decides otherwise (1 of 400
+// slips more with -1500), and with -500 it is asked for 7% of the sentences that
+// are typed correctly, not for 40%: Space waits for each question.
+constexpr int kScoredMinGain = -500;
 constexpr int kScoredSure = 3500;
 constexpr int kScoredMaybe = 1500;
 // Without it: the gain alone.
@@ -302,6 +306,14 @@ std::vector<TypoAnswer> FindTypoAnswers(const composer::Table& table,
                                    const TypoAnswerOptions& options) {
   std::vector<TypoAnswer> answers;
   if (raw.empty() || raw.size() > options.max_raw) return answers;
+  // すごいｗ, 草www: a laugh at the end is no slip (show and now are words).
+  if (const size_t end = raw.find_last_not_of('w');
+      end != absl::string_view::npos && end > 0 && end + 1 < raw.size() &&
+      !RomajiReading(table, raw.substr(0, end + 1)).empty() &&
+      absl::StrContains("aiueon-", raw[end]) &&
+      !(options.english && EnglishLexicon::WordCost(raw) > 0)) {
+    return answers;
+  }
   TypoSearchOptions search;
   search.max_results = options.max_results;
   search.min_gain = score ? kScoredMinGain : kMaybe;
@@ -314,10 +326,16 @@ std::vector<TypoAnswer> FindTypoAnswers(const composer::Table& table,
           word.find_first_of("aiueo-,.") == absl::string_view::npos) {
         return kNoVowels;
       }
-      if (word.size() < 4) return 0;
+      // One word, not a sentence with some letters left over.
+      constexpr size_t kLongestUnknown = 16;
+      if (word.size() < 4 || word.size() > kLongestUnknown ||
+          !std::all_of(word.begin(), word.end(), absl::ascii_isalpha)) {
+        return 0;
+      }
       return EnglishLexicon::SpellingCost(word) + kUnknownEnglish;
     };
     search.written = EnglishLexicon::Written;
+    search.abbreviation = kNoVowels;
   }
   std::string text(raw);
   for (int slips = 0; slips < options.max_slips; ++slips) {

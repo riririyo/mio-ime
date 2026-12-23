@@ -695,6 +695,14 @@ class Evaluator {
         {"tab", commands::KeyEvent::TAB},
         {"down", commands::KeyEvent::DOWN},
         {"left", commands::KeyEvent::LEFT},
+        {"right", commands::KeyEvent::RIGHT},
+        {"up", commands::KeyEvent::UP},
+        {"del", commands::KeyEvent::DEL},
+        {"home", commands::KeyEvent::HOME},
+        {"end", commands::KeyEvent::END},
+        {"f6", commands::KeyEvent::F6},
+        {"f7", commands::KeyEvent::F7},
+        {"f8", commands::KeyEvent::F8},
         {"eisu", commands::KeyEvent::EISU},
         {"henkan", commands::KeyEvent::HENKAN},
         {"muhenkan", commands::KeyEvent::MUHENKAN},
@@ -740,13 +748,15 @@ class Evaluator {
           if (name == "reset") prediction::TopicMemory::Global().Clear();
           continue;
         }
-        const auto it = kKeys.find(name);
+        // "<s-left>": with Shift.
+        const bool shift = name.starts_with("s-");
+        const auto it = kKeys.find(shift ? name.substr(2) : name);
         if (it == kKeys.end()) {
           std::cout << "   unknown key " << name << "\n";
           continue;
         }
         const auto t0 = std::chrono::steady_clock::now();
-        out = SendSpecial(it->second);
+        out = SendSpecial(it->second, shift);
         // What was committed is the text before the cursor from now on.
         if (out.has_result()) field_text_ += out.result().value();
         const double ms = std::chrono::duration<double, std::milli>(
@@ -977,10 +987,15 @@ class Evaluator {
     return cmd.output();
   }
 
-  commands::Output SendSpecial(commands::KeyEvent::SpecialKey key) {
+  commands::Output SendSpecial(commands::KeyEvent::SpecialKey key,
+                               bool shift = false) {
     commands::Command cmd;
     cmd.mutable_input()->set_type(commands::Input::SEND_KEY);
     cmd.mutable_input()->mutable_key()->set_special_key(key);
+    if (shift) {
+      cmd.mutable_input()->mutable_key()->add_modifier_keys(
+          commands::KeyEvent::SHIFT);
+    }
     FillContext(&cmd);
     session_->SendKey(&cmd);
     ObserveResult(cmd);
