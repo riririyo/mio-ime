@@ -444,6 +444,7 @@ def update_windows():
 
 prepare()
 install()
+say('ui', ps('(Get-UICulture).Name; (Get-Culture).Name; [Globalization.CultureInfo]::InstalledUICulture.Name'))
 say('look', THEME, PERCENT, get_scale(), screen_size())
 try:
     {'windows': part_windows, 'settings': part_settings, 'desk': part_desk}[PART]()
