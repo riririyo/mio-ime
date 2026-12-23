@@ -186,6 +186,30 @@ def scene_typo():
         big_font(32)
 
 
+TYPO_TRIES = ['ekmaedemattrune', 'eikmaedematgerune', 'arigatougozaimsu', 'yorosikuonegaisimsu',
+              'otukaresamdesita', 'siryouwokakuninsimsu', 'mitumoriwookurimsu', 'asitanokaigu',
+              'kyounokaighiha', 'irannnabaai', 'saiyop', 'sennjituhaarigatougozaimasita',
+              'yoteiwokakuninnsitekdasai', 'mousiwakegozaimasenn', 'syouti itasimasita']
+
+
+def scene_typoprobe():
+    for i, text in enumerate(TYPO_TRIES):
+        big_font(40)
+        hw, edit, wr, er = notepad()
+        tap('enter')
+        c = Clip(f'{IME}-t{i:02d}')
+        time.sleep(0.6)
+        c.keys(text.replace(' ', ''), 0.15)
+        time.sleep(1.4)
+        shot(f'{IME}-t{i:02d}-typed', wr, full=True)
+        c.key('space', 1.4)
+        shot(f'{IME}-t{i:02d}-space', wr, full=True)
+        c.key('enter', 0.8)
+        c.done(window=wr, edit=er, text=text)
+        close(hw)
+    big_font(32)
+
+
 def scene_context():
     hw, edit, wr, er = notepad()
     tap('enter')
@@ -446,7 +470,7 @@ def main():
     set_resolution(1920, 1080)
     time.sleep(2)
     notepad_style()
-    if IME in ('mio', 'recap'):
+    if IME in ('mio', 'recap', 'typoprobe'):
         install()
     languages()
     clean_desktop()
@@ -457,6 +481,8 @@ def main():
     shot('desktop')
     if IME == 'recap':
         steps = [scene_warm, scene_memo, scene_recap]
+    elif IME == 'typoprobe':
+        steps = [scene_warm, scene_typoprobe]
     elif IME != 'mio':
         steps = [scene_warm, scene_sentences]
     else:
