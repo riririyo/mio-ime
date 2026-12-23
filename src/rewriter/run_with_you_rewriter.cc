@@ -1146,6 +1146,9 @@ void RunWithYouRewriter::Finish(const ConversionRequest& request,
     LearnTypos(request, segments);
   }
   if (!config.run_with_you_app_learning()) return;
+  // Enter on what Zenz made of the sentence is no choice of a word: 建てる in
+  // 家を建てる must not come before 立てる everywhere in this application.
+  if (request.options().external_learning) return;
   if (request.incognito_mode() || request.context().is_private_input() ||
       config.history_learning_level() == config::Config::NO_HISTORY) {
     return;

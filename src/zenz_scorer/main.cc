@@ -1121,7 +1121,9 @@ bool LaunchLlamaServer(const Options& options,
           nullptr,
           nullptr,
           FALSE,
-          CREATE_NO_WINDOW,
+          // It works for a tenth of a second at a time while someone waits for
+          // it, so it goes before what the machine does in the background.
+          CREATE_NO_WINDOW | ABOVE_NORMAL_PRIORITY_CLASS,
           nullptr,
           work_dir.c_str(),
           &startup,

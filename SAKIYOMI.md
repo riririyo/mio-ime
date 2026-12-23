@@ -2512,7 +2512,8 @@ Until 1.2.14 「もしかして」 knew 244 words and English 1,108 words, both 
   答えを待つ（`ZenzWaitForSpace`: 180ms + 1文字5ms、上限500ms。
   打ち間違いを探す分と合わせて550msまで）。画面にあったのは
   読みなので、この Space は読みに戻さず、そのまま変換になる。
-- 短い文で3回続けて間に合わなければ、1分間は待たない（`MissedZenzWaits`）。
+- 短い文で3回続けて間に合わなければ、15秒は待たない（`MissedZenzWaits`）。ほかの
+  作業でCPUが100%のときに起きる。llama-server の優先度は「通常より上」。
 - Zenz に聞くまでの時間（`zenz_live_correction_delay_msec`）の初期値を700から
   100にした。ライブ変換が出るまでの228msは別にある。設定画面が700を保存して
   いた人の分は、一度だけ直す（`run_with_you_zenz_delay_updated`）。
@@ -2522,3 +2523,8 @@ Until 1.2.14 「もしかして」 knew 244 words and English 1,108 words, both 
 - `mailの`、`testの` のように、子音が余る打ち方の中によく使う英単語（4文字以上、
   `kEverydayEnglish`）がそのまま入っていれば、日本語の打ち間違い（枚の）より先に
   出す。英語を含む案どうし（email と 絵mail）では順番を変えない。1か所まちがえた1,547文で英語に変わってしまったのは2文。
+- Zenz の文を Enter で受け入れたことは、言葉を選んだことにしない
+  （`Options::external_learning`）。前は 家を建てる を1回確定すると、そのアプリの
+  「たてる」がいつも 建てる になった。
+- `sakiyomi_eval --pass=script` は、確定した文を次の Zenz に渡す（前は渡して
+  いなかった）。`<empty>` で欄を空にする。`--script_prompts` で Zenz への文を出す。

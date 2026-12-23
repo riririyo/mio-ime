@@ -108,6 +108,10 @@ struct ConversionOptions {
   // window. Ordinary Mozc conversions leave this false.
   bool reversible_external_learning = false;
 
+  // The commit to learn from comes from outside the converter (Zenz), not from
+  // the candidate list: the user accepted a whole text, no single word.
+  bool external_learning = false;
+
   // The candidate was explicitly accepted from the full desktop suggestion
   // list. Only the legacy user-segment-history rewriter may use a separately
   // verified learning view. No other Finish hooks or result paths change.

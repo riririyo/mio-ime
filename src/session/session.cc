@@ -9235,7 +9235,8 @@ constexpr absl::Duration kMaxSpaceTime = absl::Milliseconds(550);
 // nothing about the next, short one.
 constexpr int kMaxMissedZenzWaits = 3;
 constexpr size_t kMissedZenzWaitChars = 30;
-constexpr absl::Duration kZenzWaitPause = absl::Minutes(1);
+// Short: most often the machine was only busy with something else.
+constexpr absl::Duration kZenzWaitPause = absl::Seconds(15);
 
 struct MissedZenzWaits {
   int count = 0;
@@ -9274,25 +9275,28 @@ void Session::KeepZenzForSpace(absl::Time pressed) {
       !live_conversion_active_ || !live_conversion_from_composition_) {
     return;
   }
-  if (!HasVisibleZenzLiveCorrection() && pending_zenz_live_.pending &&
-      MayWaitForZenz(Clock::GetAbslTime())) {
+  if (!HasVisibleZenzLiveCorrection() && pending_zenz_live_.pending) {
+    // Without waiting, an answer that is already there still counts.
+    const bool may_wait = MayWaitForZenz(Clock::GetAbslTime());
     if (!pending_zenz_live_.submitted) {
       AdvancePendingZenzLiveCorrection(&unused,
                                        /*refresh_output_on_submit=*/false);
     }
     if (zenz_live_corrector_ != nullptr && pending_zenz_live_.pending) {
+      const absl::Duration wait =
+          may_wait
+              ? std::min(ZenzWaitForSpace(Util::CharsLen(live_conversion_key_)),
+                         std::max(kMaxSpaceTime - (absl::Now() - pressed),
+                                  absl::Milliseconds(100)))
+              : absl::ZeroDuration();
       const std::optional<ZenzLiveResponse> response =
-          zenz_live_corrector_->WaitResult(
-              pending_zenz_live_.generation,
-              std::min(ZenzWaitForSpace(Util::CharsLen(live_conversion_key_)),
-                       std::max(kMaxSpaceTime - (absl::Now() - pressed),
-                                absl::Milliseconds(100))));
+          zenz_live_corrector_->WaitResult(pending_zenz_live_.generation, wait);
       MissedZenzWaits& missed = GetMissedZenzWaits();
       if (response.has_value()) {
         missed.count = 0;
         ApplyZenzLiveCorrectionResult(*response, &unused);
-      } else if (Util::CharsLen(live_conversion_key_) <=
-                 kMissedZenzWaitChars) {
+      } else if (may_wait && Util::CharsLen(live_conversion_key_) <=
+                                 kMissedZenzWaitChars) {
         ++missed.count;
         missed.last = Clock::GetAbslTime();
       }
