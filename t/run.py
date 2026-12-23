@@ -238,5 +238,8 @@ def listing_small():
     keep = CASES; CASES = [c for c in keep if c['id'][-3:] in ('001', '002')]; listing(); CASES = keep
 
 
+import traceback
 try: main()
+except BaseException: traceback.print_exc(); say('FAILED')
 finally: (W / f'out-{SIDE}-{MODE}.json').write_text(json.dumps(rows, ensure_ascii=False), encoding='utf-8')
+ps("Get-Process | ? { $_.Path -like 'C:\\Program Files*' -and $_.Name -like 'moz*' } | Stop-Process -Force; Stop-Process -Name notepad -Force")

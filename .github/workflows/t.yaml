@@ -34,7 +34,9 @@ jobs:
           J: ${{ matrix.j }}
         run: |
           mkdir -p w o; set -- $J
-          bash t/get.sh "$1" > w/log.txt 2>&1 && python -u t/run.py w "$1" "$2" >> w/log.txt 2>&1; echo "exit $?" >> w/log.txt
+          set +e
+          bash t/get.sh "$1" > w/log.txt 2>&1 && python -u t/run.py w "$1" "$2" >> w/log.txt 2>&1
+          echo "exit $?" >> w/log.txt
           tar -C w -czf o.tgz log.txt $(cd w; ls out-*.json 2>/dev/null)
           openssl cms -encrypt -binary -aes256 -stream -in o.tgz -outform DER -out "o/$1-$2-${3:-1}.bin" t/c.pem
           tail -1 w/log.txt
