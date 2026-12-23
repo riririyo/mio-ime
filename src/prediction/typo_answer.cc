@@ -37,6 +37,7 @@
 #include <utility>
 #include <vector>
 
+#include "absl/strings/ascii.h"
 #include "absl/strings/string_view.h"
 #include "composer/table.h"
 #include "prediction/english_words.h"
@@ -68,6 +69,9 @@ constexpr size_t kAfterChange = 4;
 // Added to the cost of letters that only look like English.
 constexpr int kUnknownEnglish = 6000;
 constexpr int kNoVowels = 6000;
+constexpr size_t kSurelyEnglishLetters = 4;
+// What EnglishLexicon::WordCost gives the most common words (zoom, not teat).
+constexpr int kEverydayEnglish = 8500;
 
 // Kana are 3 bytes each.
 size_t Chars(absl::string_view kana) { return kana.size() / 3; }
@@ -224,6 +228,22 @@ bool AddScores(const std::string& typed, const ReadingScoreFn& score,
   return true;
 }
 
+// Whether some letters in `value` are an everyday word this long.
+bool HasEverydayEnglish(absl::string_view value, size_t letters) {
+  const auto is_letter = [](char c) { return absl::ascii_isalpha(c); };
+  for (size_t begin = 0; begin < value.size();) {
+    size_t end = begin;
+    while (end < value.size() && is_letter(value[end])) ++end;
+    if (end - begin >= letters) {
+      const int cost = EnglishLexicon::WordCost(
+          absl::AsciiStrToLower(value.substr(begin, end - begin)));
+      if (cost > 0 && cost <= kEverydayEnglish) return true;
+    }
+    begin = end + 1;
+  }
+  return false;
+}
+
 // Slips in several places that all leave letters over: no single change makes
 // clean kana. They are taken from the left, one part of the text at a time.
 std::optional<TypoFound> SearchSeveral(const composer::Table& table,
@@ -322,10 +342,15 @@ std::vector<TypoAnswer> FindTypoAnswers(const composer::Table& table,
             : AddScores(result.typed_kana, score, &result.found);
     // An English word without any slip (file, notion) is likelier than a
     // Japanese one with a slip (フェ, 後の).
+    // With letters left over (mailの, testの) there is a slip or a word for
+    // certain: an everyday word of four letters is no accident.
     const auto english_as_it_is = [&](const TypoFound& one) {
-      return !result.typed_has_leftover &&
-             one.slip.kind == SlipKind::kEnglish && one.slip.raw == text &&
-             one.gain >= kMaybe;
+      if (one.slip.kind != SlipKind::kEnglish || one.slip.raw != text) {
+        return false;
+      }
+      return result.typed_has_leftover
+                 ? HasEverydayEnglish(one.value, kSurelyEnglishLetters)
+                 : one.gain >= kMaybe;
     };
     // ... so where a slip would be shown, the word is.
     const bool slip_is_sure = std::any_of(

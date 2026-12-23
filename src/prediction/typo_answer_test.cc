@@ -171,6 +171,25 @@ TEST_F(TypoAnswerTest, EnglishAsTypedComesBeforeASlip) {
   }
 }
 
+// Letters are left over, so there is a slip or an English word: an everyday
+// word as it is comes first, whatever the model says about まいの.
+TEST_F(TypoAnswerTest, EverydayEnglishBeforeJapanese) {
+  const ReadingScoreFn score = [](const std::vector<ReadingPart>& parts,
+                                  std::vector<std::vector<double>>* scores) {
+    scores->assign(parts.size(), std::vector<double>(1, 0.0));
+    return true;
+  };
+  for (const auto& [typed, value] :
+       std::vector<std::pair<std::string, std::string>>{
+           {"mailno", "mailの"}, {"testno", "testの"}}) {
+    const auto answers =
+        FindTypoAnswers(table_, typed, Cost(), score, TypoAnswerOptions());
+    ASSERT_FALSE(answers.empty()) << typed;
+    EXPECT_EQ(answers[0].value, value);
+    EXPECT_TRUE(answers[0].sure);
+  }
+}
+
 TEST_F(TypoAnswerTest, FarKeyOnlyForLeftoverLetters) {
   known_["さいよう"] = {3000, "採用", {4}};
   const auto answers =
