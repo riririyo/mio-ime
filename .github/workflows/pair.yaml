@@ -3,7 +3,7 @@ name: Pair (Windows)
 # one, typed key by key into Notepad on a test machine. Nothing is published.
 on:
   push:
-    branches: [wip/pair-keys]
+    branches: [wip/ui-pair]
 permissions:
   contents: read
   actions: read
@@ -12,19 +12,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ver: [old, 51305147824]
+        ver: ['51427882201']
         load: ['']
         settle: ['']
-        mode: ["fast normal,homo,casual,ctx,mixed", "fast bench", "fast slip", "enter normal,homo,casual,ctx,mixed", "space2 normal,homo,casual,ctx,mixed", "enter bench", "ms normal,homo,casual,mixed,slip,bench"]
-        include:
-          - {ver: old, load: '4', settle: '', mode: "fast normal,homo,ctx"}
-          - {ver: 51305147824, load: '4', settle: '', mode: "fast normal,homo,ctx"}
-          - {ver: old, load: '4', settle: '', mode: "ms normal,homo,slip"}
-          - {ver: 51305147824, load: '4', settle: '', mode: "ms normal,homo,slip"}
-          - {ver: old, load: '', settle: 'app,text,doc', mode: "long normal,homo,casual"}
-          - {ver: 51271761572, load: '', settle: 'app,text,doc', mode: "long normal,homo,casual"}
-          - {ver: 51305147824, load: '', settle: 'app,text,doc', mode: "long normal,homo,casual"}
-          - {ver: 51305147824, load: ' ', settle: '', mode: "fast normal,homo,casual,ctx,mixed"}
+        mode: ["fast normal,homo,casual,ctx,mixed", "fast bench", "fast slip", "enter normal,homo,casual,ctx,mixed"]
     runs-on: windows-2025
     timeout-minutes: 60
     steps:
