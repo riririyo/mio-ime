@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ver: [old]
+        ver: [new]
         mode:
           - fast normal,homo,casual,ctx,mixed
           - fast slip
