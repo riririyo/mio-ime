@@ -1,32 +1,38 @@
 {
 "run": "51463430166",
-"n": 4,
+"n": 5,
 "ops": [
 {
-"open": "chat.html"
+"t": "{esc*3}"
 },
 {
-"wait": 2
-},
-{
-"shot": "a"
+"click": [
+1030,
+59
+]
 },
 {
 "click": [
 400,
-650
+655
 ]
 },
 {
-"t": "{henkan}{w400}otukare{w600}"
+"t": "otukare{w600}"
 },
 {
 "shot": "b"
 },
 {
-"c": "",
+"t": "{enter}{w400}"
+},
+{
+"shot": "c"
+},
+{
+"c": "kyouhamouowariso",
 "want": [
-"お疲れ"
+"今日はもう終わりそ"
 ]
 }
 ]
