@@ -1,0 +1,1 @@
+{"n": 4, "log": [{"open": "chat.html", "title": "Translate page from Japanese?"}, {"wait": 2}, {"shot": "a"}, {"click": [400, 650], "s": 1.22}, {"t": "{henkan}{w400}otukare{w600}", "added": "", "s": 8.92}, {"shot": "b"}, {"c": "", "want": ["お疲れ"], "typed": "", "ms": 1500, "now": "", "ok": false}], "left": 0, "err": null, "text": "", "keys": 149, "busy": 52}
