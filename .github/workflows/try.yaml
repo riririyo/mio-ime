@@ -1,0 +1,44 @@
+name: Try mio (Windows)
+# Someone sits at a test machine and types with mio. Keys come from the branch
+# wip/try-in, what the screen shows goes to wip/try-out. Nothing is published.
+on:
+  push:
+    branches: [wip/try-hour]
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: try-hour
+  cancel-in-progress: true
+jobs:
+  sit:
+    runs-on: windows-2025
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Japanese Windows
+        timeout-minutes: 20
+        continue-on-error: true
+        shell: powershell
+        run: |
+          $ProgressPreference = 'SilentlyContinue'
+          Install-Language ja-JP -CopyToSettings
+          Set-SystemPreferredUILanguage ja-JP
+      - run: python -m pip install -q pillow pywinauto
+      - name: Get the installer
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eu
+          mkdir -p w/n
+          gh run download "$(cat run.txt)" --repo "$GITHUB_REPOSITORY" -n Mozc64_x64.msi -D w/n
+          mv w/n/*.msi w/app.msi
+          sha256sum w/app.msi
+      - name: Sit
+        env:
+          PYTHONUTF8: '1'
+        run: python -u tools/live.py w
