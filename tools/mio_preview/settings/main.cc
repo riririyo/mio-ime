@@ -101,6 +101,16 @@ int main(int argc, char** argv) {
     std::fflush(stdout);
     _exit(0);
   }
+  // MIO_OPEN: the window behind the button with this name.
+  if (const char* name = getenv("MIO_OPEN")) {
+    QTimer::singleShot(600, [&] {
+      if (QWidget* w = QApplication::activeModalWidget()) w->grab().save(QString("%1/open%2.png").arg(out).arg(dark ? "-dark" : ""));
+      _exit(0);
+    });
+    for (auto* b : d.findChildren<QPushButton*>()) if (b->accessibleName() == QString::fromUtf8(name) || b->text() == QString::fromUtf8(name)) { b->click(); break; }
+    std::printf("no such button\n");
+    _exit(1);
+  }
   if (const char* page = getenv("MIO_PAGE")) nav->findChildren<QAbstractButton*>()[atoi(page) - 1]->click();
   // Prints what gets the focus, for walking through with Tab.
   if (getenv("MIO_FOCUS")) QObject::connect(&app, &QApplication::focusChanged, [](QWidget*, QWidget* w) {

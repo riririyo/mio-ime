@@ -8,7 +8,6 @@ H=$(cd "$(dirname "$0")/.." && pwd); S=$H/../../src; OUT=$(realpath -m "$1"); O=
 QT=/usr/lib/qt6/libexec; [ -x $QT/uic ] || QT=$(dirname "$(command -v uic6 || command -v uic)")
 mkdir -p $O $G/gui/config_dialog $G/shim/base; cd $S
 [ -f $G/protocol/config.pb.h ] && [ ! protocol/config.proto -nt $G/protocol/config.pb.h ] || protoc -I. --cpp_out=$G protocol/*.proto
-for u in generic_table_editor keybinding_editor; do [ $G/gui/config_dialog/ui_$u.h -nt gui/config_dialog/$u.ui ] || $QT/uic gui/config_dialog/$u.ui -o $G/gui/config_dialog/ui_$u.h; done
 for m in config_dialog generic_table_editor combobox_delegate; do [ $G/moc_$m.cc -nt gui/config_dialog/$m.h ] || $QT/moc gui/config_dialog/$m.h -o $G/moc_$m.cc; done
 # Ubuntu's abseil is older than the one mio is built with.
 sed -E 's/MutexLock (\w+)\((\w+)\)/MutexLock \1(\&\2)/; s/\.lock\(\)/.Lock()/; s/\.unlock\(\)/.Unlock()/' base/thread.h > $G/t.h; cmp -s $G/t.h $G/shim/base/thread.h || cp $G/t.h $G/shim/base/thread.h
@@ -19,7 +18,7 @@ L="$H/settings/main.cc $H/settings/stand_ins.cc $H/gen/typing_history.cc $H/stub
  gui/base/util.cc gui/base/table_util.cc base/hash.cc $G/system_util.cc base/environ.cc base/file_stream.cc base/clock.cc base/small_lm_model.cc base/run_level.cc
   config/external_dictionary_config.cc
  renderer/renderer_color_theme.cc renderer/renderer_style_config.cc renderer/conversion_status_indicator.cc
- session/monthly_recap.cc composer/english_input_exceptions.cc"
+ gui/config_dialog/notice.cc session/monthly_recap.cc composer/english_input_exceptions.cc"
 [ -f $O/main.o ] && [ -n "$(find gui/config_dialog $H/preview_palette.h -name "*.h" -newer $O/main.o)" ] && CHANGED=1
 for f in $L; do [ -f $f ] || continue; o=$O/$(basename $f .cc).o; if [ ! -f $o ] || [ $f -nt $o ] || [ -n "$ALL" ] || { [ -n "$CHANGED" ] && [[ $f =~ config_dialog|main.cc|moc_ ]]; }; then echo "$f $o"; fi; done > $O/todo
 xargs -P4 -L1 bash -c 'g++ '"$F"' -c $0 -o $1 2> $1.log || { echo "FAILED $0"; grep -m3 -E "error" $1.log; }' < $O/todo

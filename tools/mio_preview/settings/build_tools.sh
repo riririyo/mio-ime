@@ -9,7 +9,7 @@ for u in $(ls gui/*/*.ui); do d=$G/$(dirname $u); mkdir -p $d; h=$d/ui_$(basenam
 MOC="gui/config_dialog/keymap_editor gui/config_dialog/roman_table_editor gui/config_dialog/keybinding_editor gui/config_dialog/keybinding_editor_delegate gui/config_dialog/command_sequence_editor_dialog gui/dictionary_tool/dictionary_tool gui/dictionary_tool/dictionary_content_table_widget gui/dictionary_tool/import_dialog gui/word_register_dialog/word_register_dialog gui/administration_dialog/administration_dialog gui/post_install_dialog/post_install_dialog gui/error_message_dialog/error_message_dialog"
 L="$H/settings/tools.cc"
 for m in $MOC; do o=$O/moc_$(basename $m).cc; [ $o -nt $m.h ] || $QT/moc $m.h -o $o; L="$L $o $m.cc"; done
-L="$L gui/config_dialog/roman_table_rules.cc gui/config_dialog/command_sequence_delegate.cc gui/base/external_dictionary_settings_dialog.cc gui/config_dialog/notice.cc session/keymap.cc composer/key_parser.cc composer/key_event_util.cc"
+L="$L gui/config_dialog/roman_table_rules.cc gui/config_dialog/command_sequence_delegate.cc gui/base/external_dictionary_settings_dialog.cc session/keymap.cc composer/key_parser.cc composer/key_event_util.cc"
 [ -n "$(find gui -name "*.h" -newer $O/tools.o 2>/dev/null)" ] && ALL=1
 # Ubuntu's abseil is older than the one mio is built with.
 sed 's/name.starts_with(\("[^"]*"\))/absl::StartsWith(name, \1)/; s/name.ends_with(\("[^"]*"\))/absl::EndsWith(name, \1)/' session/keymap.cc > $O/t.cc; cmp -s $O/t.cc $O/keymap.cc || cp $O/t.cc $O/keymap.cc

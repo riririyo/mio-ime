@@ -1080,23 +1080,21 @@ QString ToQString(absl::string_view s) {
   return QString::fromUtf8(s.data(), static_cast<int>(s.size()));
 }
 
-QString FeedbackReasonLabel(absl::string_view reason) {
-  if (reason == "feedback_preferred") {
-    return QString::fromUtf8("優先スコアあり");
+// What the record does to the correction from now on. Empty when it does
+// nothing yet.
+QString FeedbackState(const session::ZenzFeedbackEntry& entry) {
+  if (entry.hard_rejected) return QStringLiteral("使わない");
+  if (entry.reuse_excluded) return QStringLiteral("記録だけ（短いよみ）");
+  if (entry.auto_blocked) return QStringLiteral("使わない（自動）");
+  if (entry.reason == "feedback_preferred") {
+    return QStringLiteral("優先して使う");
   }
-  if (reason == "feedback_hard_rejected") {
-    return QString::fromUtf8("手動ブロック中");
+  if (entry.reason == "feedback_reject_count_dominant" ||
+      entry.reason == "feedback_rejected" ||
+      entry.reason == "feedback_downgraded") {
+    return QStringLiteral("あとの順位にする");
   }
-  if (reason == "feedback_auto_blocked") {
-    return QString::fromUtf8("自動ブロック中");
-  }
-  if (reason == "feedback_reject_count_dominant") {
-    return QString::fromUtf8("却下数優勢");
-  }
-  if (reason == "feedback_rejected" || reason == "feedback_downgraded") {
-    return QString::fromUtf8("却下スコアあり");
-  }
-  return QString::fromUtf8("中立");
+  return QString();
 }
 
 void SetTableItem(QTableWidget* table,
@@ -1106,89 +1104,6 @@ void SetTableItem(QTableWidget* table,
   QTableWidgetItem* item = new QTableWidgetItem(text);
   item->setFlags(item->flags() & ~Qt::ItemIsEditable);
   table->setItem(row, column, item);
-}
-
-void ShowJapaneseInformation(QWidget* parent,
-                             const QString& title,
-                             const QString& text) {
-  QMessageBox message_box(parent);
-  message_box.setWindowTitle(title);
-  message_box.setIcon(QMessageBox::Information);
-  message_box.setText(text);
-
-  QPushButton* ok_button =
-      message_box.addButton(QString::fromUtf8("OK"),
-                            QMessageBox::AcceptRole);
-  message_box.setDefaultButton(ok_button);
-  message_box.exec();
-}
-
-void ShowJapaneseLongInformation(QWidget* parent,
-                                 const QString& title,
-                                 const QString& text) {
-  QDialog dialog(parent);
-  dialog.setWindowTitle(title);
-  dialog.setModal(true);
-
-  QVBoxLayout* root_layout = new QVBoxLayout(&dialog);
-
-  QPlainTextEdit* text_view = new QPlainTextEdit(&dialog);
-  text_view->setPlainText(text);
-  text_view->setReadOnly(true);
-  text_view->setFrameShape(QFrame::NoFrame);
-  text_view->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-  text_view->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
-  text_view->setLineWrapMode(QPlainTextEdit::WidgetWidth);
-  root_layout->addWidget(text_view, 1);
-
-  QDialogButtonBox* button_box =
-      new QDialogButtonBox(QDialogButtonBox::Ok, &dialog);
-  if (QPushButton* ok_button = button_box->button(QDialogButtonBox::Ok)) {
-    ok_button->setText(QString::fromUtf8("OK"));
-    ok_button->setDefault(true);
-  }
-  QObject::connect(button_box, &QDialogButtonBox::accepted,
-                   &dialog, &QDialog::accept);
-  root_layout->addWidget(button_box);
-
-  int dialog_width = 960;
-  int dialog_height = 720;
-  QScreen* screen = parent != nullptr ? parent->screen() : nullptr;
-  if (screen != nullptr) {
-    const QRect available = screen->availableGeometry();
-    constexpr int kScreenMargin = 64;
-    dialog_width = std::min(
-        dialog_width, std::max(1, available.width() - kScreenMargin));
-    dialog_height = std::min(
-        dialog_height, std::max(1, available.height() - kScreenMargin));
-    dialog.setMaximumSize(
-        std::max(1, available.width() - kScreenMargin),
-        std::max(1, available.height() - kScreenMargin));
-  }
-
-  dialog.resize(dialog_width, dialog_height);
-  if (screen != nullptr) {
-    const QRect available = screen->availableGeometry();
-    dialog.move(
-        available.left() + (available.width() - dialog.width()) / 2,
-        available.top() + (available.height() - dialog.height()) / 2);
-  }
-  dialog.exec();
-}
-
-void ShowJapaneseCritical(QWidget* parent,
-                          const QString& title,
-                          const QString& text) {
-  QMessageBox message_box(parent);
-  message_box.setWindowTitle(title);
-  message_box.setIcon(QMessageBox::Critical);
-  message_box.setText(text);
-
-  QPushButton* ok_button =
-      message_box.addButton(QString::fromUtf8("OK"),
-                            QMessageBox::AcceptRole);
-  message_box.setDefaultButton(ok_button);
-  message_box.exec();
 }
 
 #ifdef _WIN32
@@ -1583,8 +1498,7 @@ std::wstring BuildRestoreDefaultImeScript() {
 void ShowZenzFeedbackManagementDialog(QWidget* parent,
                                       const config::Config& current_config) {
   QDialog dialog(parent);
-  dialog.setWindowTitle(QString::fromUtf8("Zenz フィードバック学習データの管理"));
-  dialog.resize(760, 440);
+  dialog.setWindowTitle(QStringLiteral("補正の記録"));
 
   session::ZenzFeedbackStore store;
 
@@ -1600,571 +1514,203 @@ void ShowZenzFeedbackManagementDialog(QWidget* parent,
   reuse_policy.auto_block_policy.minimum_reject_percentage =
       static_cast<int>(current_config.zenz_auto_block_minimum_reject_percentage());
 
-  QVBoxLayout* root_layout = new QVBoxLayout(&dialog);
+  auto* root = new QVBoxLayout(&dialog);
+  root->setContentsMargins(16, 16, 16, 16);
+  root->setSpacing(12);
+  auto* bar = new QHBoxLayout();
+  bar->setSpacing(8);
+  auto* block = new QPushButton(QStringLiteral("今後使わない"), &dialog);
+  auto* remove = new QPushButton(QStringLiteral("記録を消す"), &dialog);
+  auto* more = new QPushButton(QStringLiteral("記録の操作"), &dialog);
+  auto* menu = new QMenu(&dialog);
+  QAction* import_more =
+      menu->addAction(QStringLiteral("ファイルの記録を加える…"));
+  QAction* import_all =
+      menu->addAction(QStringLiteral("ファイルの記録に入れ替える…"));
+  QAction* export_file = menu->addAction(QStringLiteral("ファイルに書き出す…"));
+  menu->addSeparator();
+  QAction* clear = menu->addAction(QStringLiteral("すべて消す…"));
+  more->setMenu(menu);
+  auto* search = new QLineEdit(&dialog);
+  search->setPlaceholderText(QStringLiteral("検索"));
+  search->setAccessibleName(QStringLiteral("記録を検索"));
+  search->setClearButtonEnabled(true);
+  search->setFixedWidth(220);
+  for (QPushButton* button : {block, remove, more}) {
+    button->setAutoDefault(false);
+    bar->addWidget(button);
+  }
+  bar->addStretch(1);
+  bar->addWidget(search);
+  root->addLayout(bar);
 
-  QWidget* description_widget = new QWidget(&dialog);
-  QHBoxLayout* description_layout = new QHBoxLayout(description_widget);
-  description_layout->setContentsMargins(0, 0, 0, 0);
-  description_layout->setSpacing(8);
-
-  QLabel* description_label = new QLabel(
-      QString::fromUtf8(
-          "Zenz 補正の採用・却下・手動ブロックの記録を管理します。"
-          "記録は次回以降の候補順位や自動ブロックの判定に使われます。"
-          "通常の変換履歴とは別に保存されています。"),
-      &dialog);
-  description_label->setWordWrap(true);
-
-  QPushButton* details_button =
-      new QPushButton(QString::fromUtf8("詳しく..."), &dialog);
-  details_button->setFixedWidth(84);
-  details_button->setToolTip(QString::fromUtf8(
-      "状態ラベル、フィードバック学習の記録条件、通常の変換履歴との違いを表示します"));
-
-  description_layout->addWidget(description_label, 1);
-  description_layout->addWidget(details_button, 0, Qt::AlignTop);
-  root_layout->addWidget(description_widget);
-
-  QObject::connect(details_button, &QPushButton::clicked,
-                   &dialog, [&]() {
-                     ShowJapaneseLongInformation(
-                         &dialog, dialog.windowTitle(),
-                         QString::fromUtf8(
-                             "【この画面で扱うデータ】\n"
-                             "この画面で扱うのは、Zenz が検証・採用ポリシーを通過した"
-                             "読み全体、補正後の候補、文脈クラス、採用/却下の記録です。"
-                             "表示された Zenz 補正だけでなく、自動ブロック中に内部で"
-                             "生成された同じ補正も、最終確定との比較対象になります。\n\n"
-                             "フィードバック学習データは full-sequence 単位です。"
-                             "単語や文節ごとの学習ではなく、同じ読み全体、同じ文脈クラス、"
-                             "同じ補正結果の組み合わせごとに集計します。"
-                             "左文脈そのものは保存せず、empty / japanese_only / "
-                             "mixed_japanese_ascii / sensitive_like などの"
-                             "非可逆な文脈クラスだけを保存します。\n\n"
-                             "【いつ採用として記録されるか】\n"
-                             "Zenz 補正が表示され、その補正結果を Enter や"
-                             "句読点・記号の単打確定などでそのまま確定した場合、"
-                             "採用候補として一時保留されます。"
-                             "その後、次の実テキスト入力までに Backspace / Escape / "
-                             "Revert / Undo などで取り消されなかった場合だけ、"
-                             "採用として保存されます。"
-                             "また、表示された Zenz 補正を通常変換へ戻した後、または"
-                             "自動ブロック中の hidden Zenz 補正に対して、同じ読み全体を"
-                             "最終的に同じ値で確定した場合も採用として記録されます。"
-                             "hidden match は Zenz feedback の統計だけを更新し、通常の変換"
-                             "履歴への追加学習は行いません。\n\n"
-                             "【いつ却下として記録されるか】\n"
-                             "Zenz 補正が表示された後に Space や候補移動などで"
-                             "通常変換へ戻り、最終的に Zenz 補正とは異なる値で"
-                             "確定された場合、その Zenz 補正は却下として保存されます。"
-                             "自動ブロック中も、hidden Zenz 補正と同じ読み全体を"
-                             "異なる値で確定した場合は却下として記録されます。"
-                             "これは通常候補を削除する命令ではなく、次回以降の"
-                             "候補順位や自動ブロック判定を調整するための"
-                             "弱いマイナス信号です。\n\n"
-                             "【記録されない操作】\n"
-                             "対応する visible / hidden Zenz 観測がない通常変換、通常候補の"
-                             "選択、通常変換の確定は、この画面のフィードバック学習スコアには"
-                             "影響しません。hidden Zenz の読みより入力が伸びた場合も、"
-                             "別の full-sequence として扱い、その古い観測は数えません。"
-                             "また、Zenz が通常の変換と同じ値を返した場合、"
-                             "出力検証や採用ポリシーで不採用になった場合、"
-                             "password / privacy gate で止められた場合も、"
-                             "表示済み Zenz 補正としては扱われません。\n\n"
-                             "【状態ラベルの意味】\n"
-                             "優先スコアあり: 採用・却下を重み付きで見た結果、"
-                             "この Zenz 補正を優先候補や保存済み feedback による即時補正として"
-                             "再利用できる状態です。\n"
-                             "却下スコアあり: 却下履歴により順位を下げる信号があります。"
-                             "ただし、手動ブロックや自動ブロックではありません。\n"
-                             "却下数優勢: 同じ読み全体・同じ文脈クラス・同じ補正結果で、"
-                             "通常却下回数が採用回数を上回っています。"
-                             "この場合、auto-block が OFF でも、Zenz feedback による"
-                             "優先候補や保存済み feedback による即時補正としては使いません。"
-                             "ただし hard block ではないため、Zenz が新しく同じ補正を"
-                             "返すこと自体や、通常の候補を消すことはありません。\n"
-                             "自動ブロック中: auto-block が ON で、同じ exact 文脈クラスの"
-                             "通常却下回数が最低拒否回数以上、かつ拒否割合が最低拒否割合以上"
-                             "です。拒否割合は 通常却下 / (採用 + 通常却下) で計算します。"
-                             "TSV に hard reject を固定保存するのではなく、現在の設定と"
-                             "観測履歴から動的に判定し、hidden match が増えて割合が下がれば"
-                             "自動解除されます。\n"
-                             "手動ブロック中: この画面で明示的にブロックされた状態です。"
-                             "解除したい場合は、該当エントリを削除して必要に応じて"
-                             "再学習してください。\n"
-                             "中立: 優先にもブロックにも使うだけの有効な信号がない状態です。\n\n"
-                             "【短い読みの自動 feedback 制限】\n"
-                             "既定では7文字未満の読みは採用・却下履歴を集計しますが、"
-                             "保存済み補正の優先・即時適用・自動ブロックには使いません。"
-                             "手動ブロックだけは文字数に関係なく有効です。"
-                             "対象外かどうかは現在の設定から動的に決まります。\n\n"
-                             "【通常の変換履歴との違い】\n"
-                             "Zenz の結果を確定した場合、条件によっては通常の変換履歴にも"
-                             "反映されます。また、安全に判断できる場合は、直前の通常の"
-                             "ライブ変換文節列へ逆投影し、文節列全体を通常変換履歴に近い形で"
-                             "反映します。このとき、Zenz が実際に直した文節だけを"
-                             "強い選択履歴として扱います。\n\n"
-                             "そのため、この画面でフィードバック学習データを削除しても、"
-                             "通常の変換履歴にすでに反映された内容は削除されません。"
-                             "通常の変換履歴を消したい場合は、設定の「学習と履歴」にある"
-                             "学習履歴のクリアを使用してください。"));
-                   });
-
-  QHBoxLayout* search_layout = new QHBoxLayout;
-  QLabel* search_label = new QLabel(QString::fromUtf8("検索:"), &dialog);
-  QLineEdit* search_edit = new QLineEdit(&dialog);
-  search_edit->setPlaceholderText(
-      QString::fromUtf8("読み、候補、文脈クラスで絞り込み"));
-  search_layout->addWidget(search_label);
-  search_layout->addWidget(search_edit);
-  root_layout->addLayout(search_layout);
-
-  QTableWidget* table = new QTableWidget(&dialog);
-  table->setColumnCount(8);
-  table->setHorizontalHeaderLabels(QStringList()
-                                   << QString::fromUtf8("読み")
-                                   << QString::fromUtf8("候補")
-                                   << QString::fromUtf8("文脈クラス")
-                                   << QString::fromUtf8("採用")
-                                   << QString::fromUtf8("却下")
-                                   << QString::fromUtf8("拒否割合")
-                                   << QString::fromUtf8("状態")
-                                   << QString::fromUtf8("feedback適用"));
+  enum { kReading, kResult, kUsed, kRefused, kState, kColumns };
+  auto* table = new QTableWidget(0, kColumns, &dialog);
+  table->setAccessibleName(dialog.windowTitle());
+  table->setHorizontalHeaderLabels(
+      {QStringLiteral("よみ"), QStringLiteral("補正したあと"),
+       QStringLiteral("使った"), QStringLiteral("使わなかった"),
+       QStringLiteral("これから")});
+  table->horizontalHeaderItem(kUsed)->setToolTip(
+      QStringLiteral("補正したまま確定した回数です。"));
+  table->horizontalHeaderItem(kRefused)->setToolTip(
+      QStringLiteral("補正と違う文字で確定した回数です。"));
   table->setSelectionBehavior(QAbstractItemView::SelectRows);
   table->setSelectionMode(QAbstractItemView::SingleSelection);
   table->setEditTriggers(QAbstractItemView::NoEditTriggers);
-  table->horizontalHeader()->setStretchLastSection(true);
-  root_layout->addWidget(table);
+  auto* header = table->horizontalHeader();
+  header->setSectionResizeMode(kReading, QHeaderView::Stretch);
+  header->setSectionResizeMode(kResult, QHeaderView::Stretch);
+  table->setColumnWidth(kUsed, 76);
+  table->setColumnWidth(kRefused, 112);
+  table->setColumnWidth(kState, 176);
+  root->addWidget(table, 1);
+  auto* empty = new QLabel(table);
+  empty->setProperty("role", "sub");
+  empty->move(20, 52);
 
-  QLabel* status_label = new QLabel(&dialog);
-  root_layout->addWidget(status_label);
+  auto* close = new QDialogButtonBox(QDialogButtonBox::Close, &dialog);
+  root->addWidget(close);
+  QObject::connect(close, &QDialogButtonBox::rejected, &dialog,
+                   &QDialog::reject);
 
-  QHBoxLayout* button_layout = new QHBoxLayout;
-  QPushButton* import_button =
-      new QPushButton(QString::fromUtf8("インポート..."), &dialog);
-  QPushButton* export_button =
-      new QPushButton(QString::fromUtf8("エクスポート..."), &dialog);
-  QPushButton* block_button =
-      new QPushButton(QString::fromUtf8("この補正をブロック"), &dialog);
-  block_button->setToolTip(QString::fromUtf8(
-      "選択した Zenz 補正を今後の補正や候補順位に使われにくくします"));
-  QPushButton* delete_button =
-      new QPushButton(QString::fromUtf8("選択項目を削除"), &dialog);
-  QPushButton* clear_button =
-      new QPushButton(QString::fromUtf8("すべて削除"), &dialog);
-  QDialogButtonBox* close_buttons =
-      new QDialogButtonBox(QDialogButtonBox::Close, &dialog);
-
-  if (QPushButton* close_button =
-          close_buttons->button(QDialogButtonBox::Close)) {
-    close_button->setText(QString::fromUtf8("閉じる"));
-  }
-
-  button_layout->addWidget(import_button);
-  button_layout->addWidget(export_button);
-  button_layout->addWidget(block_button);
-  button_layout->addWidget(delete_button);
-  button_layout->addWidget(clear_button);
-  button_layout->addStretch();
-  button_layout->addWidget(close_buttons);
-  root_layout->addLayout(button_layout);
-
-  auto selected_row_is_hard_rejected = [&]() -> bool {
+  // The entries as the rows show them.
+  std::vector<session::ZenzFeedbackEntry> shown;
+  const auto chosen = [&]() -> const session::ZenzFeedbackEntry* {
     const int row = table->currentRow();
-    if (row < 0) {
-      return false;
-    }
-    QTableWidgetItem* reason_item = table->item(row, 6);
-    if (reason_item == nullptr) {
-      return false;
-    }
-    return reason_item->data(Qt::UserRole).toString() ==
-           QStringLiteral("feedback_hard_rejected");
+    return row >= 0 && row < static_cast<int>(shown.size()) ? &shown[row]
+                                                            : nullptr;
   };
-
-  auto update_selection_buttons = [&]() {
-    const bool has_selected_row = table->currentRow() >= 0;
-    delete_button->setEnabled(has_selected_row);
-
-    if (!has_selected_row) {
-      block_button->setText(QString::fromUtf8("この補正をブロック"));
-      block_button->setEnabled(false);
-      block_button->setToolTip(QString::fromUtf8(
-          "選択した Zenz 補正を今後の補正や候補順位に使われにくくします"));
-      return;
-    }
-
-    if (selected_row_is_hard_rejected()) {
-      block_button->setText(QString::fromUtf8("ブロック済み"));
-      block_button->setEnabled(false);
-      block_button->setToolTip(QString::fromUtf8(
-          "この Zenz 補正はすでにブロックされています。"
-          "解除する場合は「選択項目を削除」を使用します"));
-      return;
-    }
-
-    block_button->setText(QString::fromUtf8("この補正をブロック"));
-    block_button->setEnabled(true);
-    block_button->setToolTip(QString::fromUtf8(
-        "選択した Zenz 補正を今後の補正や候補順位に使われにくくします"));
+  const auto update_buttons = [&]() {
+    const session::ZenzFeedbackEntry* entry = chosen();
+    block->setEnabled(entry != nullptr && !entry->hard_rejected);
+    remove->setEnabled(entry != nullptr);
   };
-
-  auto reload_table = [&]() {
-    const QString filter = search_edit->text();
+  const auto reload = [&]() {
+    const QString filter = search->text().trimmed();
     const std::vector<session::ZenzFeedbackEntry> entries =
         store.ListEntries(reuse_policy);
-
-    table->setRowCount(0);
-
-    int visible_count = 0;
+    shown.clear();
     for (const session::ZenzFeedbackEntry& entry : entries) {
-      const QString key = ToQString(entry.key);
-      const QString value = ToQString(entry.value);
-      const QString context_class = ToQString(entry.context_class);
-
-      if (!filter.isEmpty() &&
-          !key.contains(filter, Qt::CaseInsensitive) &&
-          !value.contains(filter, Qt::CaseInsensitive) &&
-          !context_class.contains(filter, Qt::CaseInsensitive)) {
-        continue;
+      if (filter.isEmpty() ||
+          ToQString(entry.key).contains(filter, Qt::CaseInsensitive) ||
+          ToQString(entry.value).contains(filter, Qt::CaseInsensitive)) {
+        shown.push_back(entry);
       }
-
-      const int row = table->rowCount();
-      table->insertRow(row);
-
-      SetTableItem(table, row, 0, key);
-      SetTableItem(table, row, 1, value);
-      SetTableItem(table, row, 2, context_class);
-      SetTableItem(table, row, 3, QString::number(entry.accepted_count));
-      SetTableItem(table, row, 4, QString::number(entry.rejected_count));
-      SetTableItem(
-          table, row, 5,
-          entry.hard_rejected
-              ? QString::fromUtf8("-")
-              : QString::fromUtf8("%1 %")
-                    .arg(entry.auto_block_reject_percentage));
-      QString feedback_status = FeedbackReasonLabel(entry.reason);
-      if (entry.reuse_excluded && entry.auto_blocked) {
-        feedback_status = QString::fromUtf8("自動ブロック条件成立");
-      }
-      SetTableItem(table, row, 6, feedback_status);
-      SetTableItem(
-          table, row, 7,
-          entry.hard_rejected
-              ? QString::fromUtf8("手動ブロック有効")
-              : entry.reuse_excluded
-                    ? QString::fromUtf8("対象外（記録のみ）")
-                    : QString::fromUtf8("有効"));
-      if (entry.reuse_excluded) {
-        table->item(row, 0)->setToolTip(QString::fromUtf8(
-            "短い読みのため自動 feedback 適用対象外。記録・集計は継続します。"));
-      }
-
-      table->item(row, 0)->setData(Qt::UserRole, key);
-      table->item(row, 1)->setData(Qt::UserRole, value);
-      table->item(row, 2)->setData(Qt::UserRole, context_class);
-      table->item(row, 6)->setData(Qt::UserRole, ToQString(entry.reason));
-
-      ++visible_count;
     }
-
-    table->resizeColumnsToContents();
-
-    const QString auto_block_status =
-        reuse_policy.auto_block_policy.enabled
-            ? QString::fromUtf8(
-                  " / 自動ブロック条件 最低拒否 %1 回 / %2 %")
-                  .arg(reuse_policy.auto_block_policy.minimum_reject_count)
-                  .arg(reuse_policy.auto_block_policy.minimum_reject_percentage)
-            : QString::fromUtf8(" / 自動ブロック OFF");
-    const QString min_key_status =
-        reuse_policy.minimum_key_length_enabled
-            ? QString::fromUtf8(" / 自動feedback %1文字以上")
-                  .arg(reuse_policy.minimum_key_length)
-            : QString::fromUtf8(" / 読み文字数制限 OFF");
-    status_label->setText(
-        QString::fromUtf8("表示 %1 件 / 全 %2 件%3%4")
-            .arg(visible_count)
-            .arg(static_cast<int>(entries.size()))
-            .arg(auto_block_status)
-            .arg(min_key_status));
-
-    export_button->setEnabled(!entries.empty());
-    clear_button->setEnabled(!entries.empty());
-    update_selection_buttons();
+    table->clearSelection();
+    table->setCurrentCell(-1, -1);
+    table->setRowCount(static_cast<int>(shown.size()));
+    for (int row = 0; row < table->rowCount(); ++row) {
+      const session::ZenzFeedbackEntry& entry = shown[row];
+      SetTableItem(table, row, kReading, ToQString(entry.key));
+      SetTableItem(table, row, kResult, ToQString(entry.value));
+      SetTableItem(table, row, kUsed, QString::number(entry.accepted_count));
+      SetTableItem(table, row, kRefused,
+                   QString::number(entry.rejected_count));
+      SetTableItem(table, row, kState, FeedbackState(entry));
+    }
+    empty->setText(entries.empty() ? QStringLiteral("記録はまだありません")
+                                   : QStringLiteral("見つかりませんでした"));
+    empty->adjustSize();
+    empty->setVisible(shown.empty());
+    export_file->setEnabled(!entries.empty());
+    clear->setEnabled(!entries.empty());
+    update_buttons();
   };
+  QObject::connect(table, &QTableWidget::itemSelectionChanged, &dialog,
+                   update_buttons);
+  QObject::connect(search, &QLineEdit::textChanged, &dialog, reload);
 
-  QObject::connect(table, &QTableWidget::itemSelectionChanged,
-                   &dialog, [&]() {
-                     update_selection_buttons();
-                   });
+  const QString files =
+      QStringLiteral("TSV (*.tsv);;すべてのファイル (*)");
+  QObject::connect(export_file, &QAction::triggered, &dialog, [&]() {
+    const QString path = QFileDialog::getSaveFileName(
+        &dialog, QStringLiteral("ファイルに書き出す"),
+        QStringLiteral("zenz_feedback.tsv"), files);
+    if (!path.isEmpty() && !store.ExportToFile(path.toUtf8().toStdString())) {
+      mio::Say(&dialog, dialog.windowTitle(),
+               QStringLiteral("ファイルに書き出せませんでした。"));
+    }
+  });
+  const auto import_file = [&](session::ZenzFeedbackImportMode mode) {
+    const QString path = QFileDialog::getOpenFileName(
+        &dialog, QStringLiteral("ファイルを読み込む"), QString(), files);
+    if (path.isEmpty()) return;
+    if (mode == session::ZenzFeedbackImportMode::kReplace &&
+        !mio::Confirm(&dialog, dialog.windowTitle(),
+                      QStringLiteral("今の記録と入れ替えますか？"),
+                      QStringLiteral("今の記録は消えます。"),
+                      QStringLiteral("入れ替える"))) {
+      return;
+    }
+    if (!store.ImportFromFile(path.toUtf8().toStdString(), mode)) {
+      mio::Say(&dialog, dialog.windowTitle(),
+               QStringLiteral("ファイルを読み込めませんでした。"));
+      return;
+    }
+    reload();
+  };
+  QObject::connect(import_more, &QAction::triggered, &dialog, [&]() {
+    import_file(session::ZenzFeedbackImportMode::kAppend);
+  });
+  QObject::connect(import_all, &QAction::triggered, &dialog, [&]() {
+    import_file(session::ZenzFeedbackImportMode::kReplace);
+  });
 
-  QObject::connect(search_edit, &QLineEdit::textChanged,
-                   &dialog, [&](const QString&) {
-                     reload_table();
-                   });
+  const auto say_not_saved = [&]() {
+    mio::Say(&dialog, dialog.windowTitle(),
+             QStringLiteral("記録を保存できませんでした。"));
+  };
+  QObject::connect(block, &QPushButton::clicked, &dialog, [&]() {
+    const session::ZenzFeedbackEntry* entry = chosen();
+    if (entry == nullptr || entry->hard_rejected) return;
+    if (!mio::Confirm(&dialog, dialog.windowTitle(),
+                      QStringLiteral("「%1」への補正を今後使いませんか？")
+                          .arg(ToQString(entry->value)),
+                      QStringLiteral("記録を消すと、また使うようになります。"),
+                      QStringLiteral("使わない"))) {
+      return;
+    }
+    if (!store.RecordManualBlock(entry->key, entry->context_class,
+                                 entry->value)) {
+      say_not_saved();
+      return;
+    }
+    reload();
+  });
+  QObject::connect(remove, &QPushButton::clicked, &dialog, [&]() {
+    const session::ZenzFeedbackEntry* entry = chosen();
+    if (entry == nullptr) return;
+    if (!mio::Confirm(&dialog, dialog.windowTitle(),
+                      QStringLiteral("「%1」の記録を消しますか？")
+                          .arg(ToQString(entry->value)),
+                      QString(), QStringLiteral("消す"))) {
+      return;
+    }
+    if (!store.DeleteEntry(entry->key, entry->context_class, entry->value)) {
+      say_not_saved();
+      return;
+    }
+    reload();
+  });
+  QObject::connect(clear, &QAction::triggered, &dialog, [&]() {
+    if (!mio::Confirm(&dialog, dialog.windowTitle(),
+                      QStringLiteral("補正の記録をすべて消しますか？"),
+                      QStringLiteral("元に戻せません。変換の学習は残ります。"),
+                      QStringLiteral("すべて消す"))) {
+      return;
+    }
+    if (!store.ClearAll()) {
+      say_not_saved();
+      return;
+    }
+    reload();
+  });
 
-  QObject::connect(close_buttons, &QDialogButtonBox::rejected,
-                   &dialog, &QDialog::reject);
-
-  QObject::connect(export_button, &QPushButton::clicked,
-                   &dialog, [&]() {
-                     const QString path = QFileDialog::getSaveFileName(
-                         &dialog,
-                         QString::fromUtf8("フィードバック学習データをエクスポート"),
-                         QStringLiteral("zenz_feedback.tsv"),
-                         QString::fromUtf8(
-                             "TSV ファイル (*.tsv);;すべてのファイル (*)"));
-                     if (path.isEmpty()) {
-                       return;
-                     }
-
-                     if (!store.ExportToFile(path.toUtf8().toStdString())) {
-                       ShowJapaneseCritical(
-                           &dialog, dialog.windowTitle(),
-                           QString::fromUtf8(
-                               "フィードバック学習データをエクスポートできませんでした。"));
-                       return;
-                     }
-
-                     ShowJapaneseInformation(
-                         &dialog, dialog.windowTitle(),
-                         QString::fromUtf8(
-                             "フィードバック学習データをエクスポートしました。"));
-                   });
-
-  QObject::connect(import_button, &QPushButton::clicked,
-                   &dialog, [&]() {
-                     const QString path = QFileDialog::getOpenFileName(
-                         &dialog,
-                         QString::fromUtf8("フィードバック学習データをインポート"),
-                         QString(),
-                         QString::fromUtf8(
-                             "TSV ファイル (*.tsv);;すべてのファイル (*)"));
-                     if (path.isEmpty()) {
-                       return;
-                     }
-
-                     QMessageBox message_box(&dialog);
-                     message_box.setWindowTitle(dialog.windowTitle());
-                     message_box.setIcon(QMessageBox::Question);
-                     message_box.setText(
-                         QString::fromUtf8("フィードバック学習データをインポートします。"));
-                     message_box.setInformativeText(
-                         QString::fromUtf8(
-                             "既存のフィードバック学習データに追加しますか？\n\n"
-                             "「追加」: 既存データに追加\n"
-                             "「置き換え」: 既存データを削除してから取り込み\n"
-                             "「キャンセル」: 中止"));
-
-                     QPushButton* append_button =
-                         message_box.addButton(QString::fromUtf8("追加"),
-                                               QMessageBox::AcceptRole);
-                     QPushButton* replace_button =
-                         message_box.addButton(QString::fromUtf8("置き換え"),
-                                               QMessageBox::DestructiveRole);
-                     QPushButton* cancel_button =
-                         message_box.addButton(QString::fromUtf8("キャンセル"),
-                                               QMessageBox::RejectRole);
-
-                     message_box.setDefaultButton(append_button);
-                     message_box.exec();
-
-                     if (message_box.clickedButton() == cancel_button) {
-                       return;
-                     }
-
-                     const session::ZenzFeedbackImportMode import_mode =
-                         message_box.clickedButton() == replace_button
-                             ? session::ZenzFeedbackImportMode::kReplace
-                             : session::ZenzFeedbackImportMode::kAppend;
-
-                     if (!store.ImportFromFile(path.toUtf8().toStdString(),
-                                               import_mode)) {
-                       ShowJapaneseCritical(
-                           &dialog, dialog.windowTitle(),
-                           QString::fromUtf8(
-                               "フィードバック学習データをインポートできませんでした。\n"
-                               "ファイル形式が壊れているか、未対応の行が含まれています。"));
-                       return;
-                     }
-
-                     reload_table();
-
-                     ShowJapaneseInformation(
-                         &dialog, dialog.windowTitle(),
-                         QString::fromUtf8(
-                             "フィードバック学習データをインポートしました。"));
-                   });
-
-  QObject::connect(block_button, &QPushButton::clicked,
-                   &dialog, [&]() {
-                     const int row = table->currentRow();
-                     if (row < 0 || selected_row_is_hard_rejected()) {
-                       return;
-                     }
-
-                     QTableWidgetItem* key_item = table->item(row, 0);
-                     QTableWidgetItem* value_item = table->item(row, 1);
-                     QTableWidgetItem* context_item = table->item(row, 2);
-                     if (key_item == nullptr ||
-                         value_item == nullptr ||
-                         context_item == nullptr) {
-                       return;
-                     }
-
-                     const QString key =
-                         key_item->data(Qt::UserRole).toString();
-                     const QString value =
-                         value_item->data(Qt::UserRole).toString();
-                     const QString context_class =
-                         context_item->data(Qt::UserRole).toString();
-
-                     QMessageBox message_box(&dialog);
-                     message_box.setWindowTitle(dialog.windowTitle());
-                     message_box.setIcon(QMessageBox::Warning);
-                     message_box.setText(
-                         QString::fromUtf8("選択した Zenz 補正をブロックしますか？"));
-                     message_box.setInformativeText(
-                         QString::fromUtf8(
-                             "同じ読みと候補の組み合わせは、今後の Zenz 補正や"
-                             "候補順位に使われにくくなります。\n\n"
-                             "解除したい場合は、この学習エントリを削除してから"
-                             "必要に応じて再学習してください。\n\n"
-                             "読み: %1\n候補: %2\n文脈クラス: %3")
-                             .arg(key, value, context_class));
-
-                     QPushButton* block_confirm_button =
-                         message_box.addButton(QString::fromUtf8("ブロック"),
-                                               QMessageBox::DestructiveRole);
-                     QPushButton* cancel_button =
-                         message_box.addButton(QString::fromUtf8("キャンセル"),
-                                               QMessageBox::RejectRole);
-
-                     message_box.setDefaultButton(cancel_button);
-                     message_box.exec();
-
-                     if (message_box.clickedButton() != block_confirm_button) {
-                       return;
-                     }
-
-                     if (!store.RecordManualBlock(
-                             key.toUtf8().constData(),
-                             context_class.toUtf8().constData(),
-                             value.toUtf8().constData())) {
-                       ShowJapaneseCritical(
-                           &dialog, dialog.windowTitle(),
-                           QString::fromUtf8(
-                               "Zenz 補正のブロックを保存できませんでした。"));
-                       return;
-                     }
-
-                     reload_table();
-
-                     ShowJapaneseInformation(
-                         &dialog, dialog.windowTitle(),
-                         QString::fromUtf8(
-                             "選択した Zenz 補正をブロックしました。"));
-                   });
-
-  QObject::connect(delete_button, &QPushButton::clicked,
-                   &dialog, [&]() {
-                     const int row = table->currentRow();
-                     if (row < 0) {
-                       return;
-                     }
-
-                     QTableWidgetItem* key_item = table->item(row, 0);
-                     QTableWidgetItem* value_item = table->item(row, 1);
-                     QTableWidgetItem* context_item = table->item(row, 2);
-                     if (key_item == nullptr ||
-                         value_item == nullptr ||
-                         context_item == nullptr) {
-                       return;
-                     }
-
-                     const QString key =
-                         key_item->data(Qt::UserRole).toString();
-                     const QString value =
-                         value_item->data(Qt::UserRole).toString();
-                     const QString context_class =
-                         context_item->data(Qt::UserRole).toString();
-
-                     QMessageBox message_box(&dialog);
-                     message_box.setWindowTitle(dialog.windowTitle());
-                     message_box.setIcon(QMessageBox::Warning);
-                     message_box.setText(
-                         QString::fromUtf8("選択したフィードバック学習エントリを削除しますか？"));
-                     message_box.setInformativeText(
-                         QString::fromUtf8("読み: %1\n候補: %2\n文脈クラス: %3")
-                             .arg(key, value, context_class));
-
-                     QPushButton* delete_confirm_button =
-                         message_box.addButton(QString::fromUtf8("削除"),
-                                               QMessageBox::DestructiveRole);
-                     QPushButton* cancel_button =
-                         message_box.addButton(QString::fromUtf8("キャンセル"),
-                                               QMessageBox::RejectRole);
-
-                     message_box.setDefaultButton(cancel_button);
-                     message_box.exec();
-
-                     if (message_box.clickedButton() != delete_confirm_button) {
-                       return;
-                     }
-
-                     if (!store.DeleteEntry(
-                             key.toUtf8().constData(),
-                             context_class.toUtf8().constData(),
-                             value.toUtf8().constData())) {
-                       ShowJapaneseCritical(
-                           &dialog, dialog.windowTitle(),
-                           QString::fromUtf8(
-                               "フィードバック学習エントリを削除できませんでした。"));
-                       return;
-                     }
-
-                     reload_table();
-                   });
-
-  QObject::connect(clear_button, &QPushButton::clicked,
-                   &dialog, [&]() {
-                     QMessageBox message_box(&dialog);
-                     message_box.setWindowTitle(dialog.windowTitle());
-                     message_box.setIcon(QMessageBox::Warning);
-                     message_box.setText(
-                         QString::fromUtf8("フィードバック学習データをすべて削除しますか？"));
-                     message_box.setInformativeText(
-                         QString::fromUtf8(
-                             "この操作は元に戻せません。\n"
-                             "通常の変換履歴に追加学習した内容は削除されません。"));
-
-                     QPushButton* clear_confirm_button =
-                         message_box.addButton(QString::fromUtf8("すべて削除"),
-                                              QMessageBox::DestructiveRole);
-                     QPushButton* cancel_button =
-                         message_box.addButton(QString::fromUtf8("キャンセル"),
-                                               QMessageBox::RejectRole);
-
-                     message_box.setDefaultButton(cancel_button);
-                     message_box.exec();
-
-                     if (message_box.clickedButton() != clear_confirm_button) {
-                       return;
-                     }
-
-                     if (!store.ClearAll()) {
-                       ShowJapaneseCritical(
-                           &dialog, dialog.windowTitle(),
-                           QString::fromUtf8(
-                               "フィードバック学習データを削除できませんでした。"));
-                       return;
-                     }
-
-                     reload_table();
-                   });
-
-  reload_table();
+  mio::DressWindow(&dialog);
+  dialog.resize(780, 560);
+  reload();
   dialog.exec();
 }
 
@@ -5430,16 +4976,21 @@ namespace {
 using EnglishEntry = config::Config::EnglishInputException;
 using EnglishRules = composer::EnglishInputExceptions;
 
-// The settings table is hosted by its own QDialog, outside the parent
-// ConfigDialog's event filter.  Leave wheel input to the table's scroll area
-// instead of silently switching AUTO_ASCII / CANDIDATE_ONLY.
-class EnglishBehaviorComboBox final : public QComboBox {
- public:
-  using QComboBox::QComboBox;
+// The columns of the table of English words.
+enum { kEnglishInput, kEnglishPreferred, kEnglishMode, kEnglishEnabled };
 
- protected:
-  void wheelEvent(QWheelEvent* event) override { event->ignore(); }
-};
+QString EnglishModeText(EnglishEntry::Behavior behavior) {
+  return behavior == EnglishEntry::CANDIDATE_ONLY
+             ? QStringLiteral("候補に出す")
+             : QStringLiteral("自動で変える");
+}
+
+EnglishEntry::Behavior EnglishModeAt(const QTableWidget* table, int row) {
+  return table->item(row, kEnglishMode)->text() ==
+                 EnglishModeText(EnglishEntry::CANDIDATE_ONLY)
+             ? EnglishEntry::CANDIDATE_ONLY
+             : EnglishEntry::AUTO_ASCII;
+}
 
 // Qt::UserRole is the currently managed ID (empty for a custom row).  Keep
 // the original system specification separately so that reverting an edit
@@ -5452,74 +5003,53 @@ bool SameEnglishRuleContent(const EnglishEntry& a, const EnglishEntry& b) {
          a.behavior() == b.behavior() && a.enabled() == b.enabled();
 }
 
+// The form of the file, as words to give to an AI that writes one.
 void ShowEnglishExceptionsInfo(QWidget* parent) {
   QDialog info(parent);
-  info.setWindowTitle(QString::fromUtf8("英字表記辞書について"));
-  info.resize(780, 610);
+  info.setWindowTitle(QStringLiteral("ファイルの書き方"));
   auto* layout = new QVBoxLayout(&info);
-  auto* guidance = new QLabel(QString::fromUtf8(
-      "mio の英字表記辞書は、ローマ字入力中の特定の打鍵列を、"
-      "ユーザーが指定した英字表記に結びつける機能です。\n\n"
-      "英語と日本語のローマ字入力を完全に自動判別する機能ではありません。"
-      "人名、一般的な日本語、独自のローマ字テーブルとの衝突もあり得ます。\n\n"
-      "［自動英字化］は指定表記を優先し、［候補のみ］は候補として提示します。"
-      "短い略語や日本語の途中入力になり得る単語では［候補のみ］が無難です。\n\n"
-      "推奨語彙の自動更新を OFF にすると、バージョン更新時に管理語彙は"
-      "自動で増減しません。編集・削除したシステム語彙も勝手に元へ戻しません。\n\n"
-      "英語表記は多く登録すればよいわけではありません。"
-      "日本語のローマ字入力や独自の入力ルールと衝突すると、誤変換が増える"
-      "可能性があります。普段よく使う分野の単語を中心に登録してください。\n\n"
-      "TSV は UTF-8、4列の input / preferred / mode / enabled。"
-      "JSON は schema_version=1 と rules 配列を指定します。"
-      "インポートした規則はすべてカスタム語として管理します。"), &info);
-  guidance->setWordWrap(true);
-  guidance->setTextInteractionFlags(Qt::TextSelectableByMouse);
+  layout->setContentsMargins(16, 16, 16, 16);
+  layout->setSpacing(12);
+  auto* guidance = new QLabel(
+      QStringLiteral("ChatGPT などに次の文を渡すと、よく使う分野の言葉をまとめた"
+                     "ファイルを作れます。"),
+      &info);
   layout->addWidget(guidance);
-  auto* ai_intro = new QLabel(QString::fromUtf8(
-      "自分がよく使う分野の英語表記をまとめて登録したい場合は、"
-      "AI に辞書ファイルを作らせることもできます。"
-      "次のプロンプトをコピーして対象分野を変更し、生成された規則を"
-      "確認してからインポートしてください。"), &info);
-  ai_intro->setWordWrap(true);
-  layout->addWidget(ai_intro);
   auto* prompt = new QPlainTextEdit(&info);
-  prompt->setReadOnly(true);
-  prompt->setPlainText(QString::fromUtf8(R"MOZKEYAI(
-mio の英字表記辞書にインポートできる TSV ファイルを作成してください。
-日本語のローマ字入力と英語表記の完全な自動判定はできません。
-短い略語・日本語入力の途中と衝突する語は必ず candidate としてください。
-UTF-8 TSV、先頭行は次の4列を実際のタブで区切ってください。
+  prompt->setAccessibleName(info.windowTitle());
+  prompt->setPlainText(QString::fromUtf8(R"PROMPT(
+日本語入力ソフトに読み込む、英語の表記の一覧を TSV ファイルで作ってください。
+
+対象分野: 【よく使う分野に書き換える。例：医学、統計、ソフトウェア開発】
+30～100語。ローマ字入力の日本語と同じつづりになる語は入れない。
+
+書き方
+- 文字コードは UTF-8。先頭の行は次の4列を、タブで区切って書く。
 input	preferred	mode	enabled
-- input: 小文字 ASCII 英字 a-z、2～64文字。重複禁止。
-- preferred: 空白を含まない印字可能 ASCII、1～128文字。
-- mode: auto または candidate。迷えば candidate。
-- enabled: true または false。
-- 入力と表記は正式な綴りを確認し、捏造しない。
-- Markdown のコードブロックや説明は付けず TSV のみを出力。
-- 4096件以下。
-例（別々の行です）:
+- input: 小文字の a～z だけで 2～64 文字。同じものを2回書かない。
+- preferred: 正しい表記。空白を含まない半角の英数字と記号で 1～128 文字。
+- mode: auto（自動で変える）か candidate（候補に出す）。短い略語や、日本語の
+  入力の途中と同じになる語は candidate にする。
+- enabled: true
+- 説明やコードブロックは付けず、TSV だけを書く。
+
+例
 github	GitHub	auto	true
 ios	iOS	candidate	true
-対象分野: 【普段よく使う分野に書き換える。例：医学、統計、ソフトウェア開発】
-必要な語だけを30～100語程度。数合わせで増やさない。
-日本語のローマ字入力との衝突が大きい語は登録せず、迷う語は candidate にする。
-)MOZKEYAI"));
-  // Convert the human-readable escape sequences in the example into tabs.
-  prompt->setPlainText(prompt->toPlainText().replace(
-      QStringLiteral("\\t"), QStringLiteral("\t")));
+)PROMPT")
+                           .trimmed());
   layout->addWidget(prompt);
   auto* controls = new QDialogButtonBox(QDialogButtonBox::Close, &info);
-  auto* copy_prompt = controls->addButton(
-      QString::fromUtf8("AI用プロンプトをコピー"), QDialogButtonBox::ActionRole);
-  QObject::connect(copy_prompt, &QPushButton::clicked, &info,
-                   [prompt]() {
-    if (auto* clipboard = QGuiApplication::clipboard()) {
-      clipboard->setText(prompt->toPlainText());
-    }
+  auto* copy = controls->addButton(QStringLiteral("文をコピー"),
+                                   QDialogButtonBox::ActionRole);
+  QObject::connect(copy, &QPushButton::clicked, &info, [prompt]() {
+    QGuiApplication::clipboard()->setText(prompt->toPlainText());
   });
   QObject::connect(controls, &QDialogButtonBox::rejected,
                    &info, &QDialog::reject);
   layout->addWidget(controls);
+  mio::DressWindow(&info);
+  info.resize(640, 520);
   info.exec();
 }
 
@@ -5529,22 +5059,21 @@ ios	iOS	candidate	true
 void UpdateEnglishRowManagement(QTableWidget* table, int row) {
   if (row < 0 || row >= table->rowCount()) return;
   auto* input = table->item(row, 0);
-  auto* origin = table->item(row, 4);
-  if (!input || !origin) return;
+  if (!input) return;
   const QVariantMap original =
       input->data(kEnglishOriginalPresetRole).toMap();
   const QString original_id = original.value(QStringLiteral("id")).toString();
   if (original_id.isEmpty()) return;  // Never adopt ordinary custom rows.
   const auto* preferred = table->item(row, 1);
   const auto* enabled = table->item(row, 3);
-  const auto* mode = qobject_cast<QComboBox*>(table->cellWidget(row, 2));
-  if (!preferred || !enabled || !mode) return;
+  if (!preferred || !enabled || !table->item(row, kEnglishMode)) return;
+  const EnglishEntry::Behavior mode = EnglishModeAt(table, row);
 
   // A user may edit a field and then undo it, even after a table sort.
   const bool matches_original =
       input->text() == original.value(QStringLiteral("input")).toString() &&
       preferred->text() == original.value(QStringLiteral("preferred")).toString() &&
-      mode->currentIndex() == original.value(QStringLiteral("mode")).toInt() &&
+      mode == original.value(QStringLiteral("mode")).toInt() &&
       (enabled->checkState() == Qt::Checked) ==
           original.value(QStringLiteral("enabled")).toBool();
   bool matches_catalog = false;
@@ -5554,16 +5083,13 @@ void UpdateEnglishRowManagement(QTableWidget* table, int row) {
     matches_catalog =
         input->text().toStdString() == preset.input() &&
         preferred->text().toStdString() == preset.preferred() &&
-        (mode->currentIndex() == 1) ==
-            (preset.behavior() == EnglishEntry::CANDIDATE_ONLY) &&
+        mode == preset.behavior() &&
         (enabled->checkState() == Qt::Checked) == preset.enabled();
     break;
   }
   const bool managed = matches_original || matches_catalog;
   const QSignalBlocker blocker(table);
   input->setData(Qt::UserRole, managed ? original_id : QString());
-  origin->setText(managed ? QString::fromUtf8("システム")
-                          : QString::fromUtf8("カスタム"));
 }
 
 void InsertEnglishExceptionRow(QTableWidget* table, const EnglishEntry& rule,
@@ -5581,38 +5107,20 @@ void InsertEnglishExceptionRow(QTableWidget* table, const EnglishEntry& rule,
     original.insert(QStringLiteral("preferred"),
                     QString::fromStdString(rule.preferred()));
     original.insert(QStringLiteral("mode"),
-                    rule.behavior() == EnglishEntry::CANDIDATE_ONLY ? 1 : 0);
+                    static_cast<int>(rule.behavior()));
     original.insert(QStringLiteral("enabled"), rule.enabled());
     input_item->setData(kEnglishOriginalPresetRole, original);
   }
   table->setItem(row, 0, input_item);
   table->setItem(row, 1,
                  new QTableWidgetItem(QString::fromStdString(rule.preferred())));
-  auto* mode = new EnglishBehaviorComboBox(table);
-  mode->addItem(QString::fromUtf8("自動英字化"));
-  mode->addItem(QString::fromUtf8("候補のみ"));
-  mode->setCurrentIndex(rule.behavior() == EnglishEntry::CANDIDATE_ONLY ? 1 : 0);
-  table->setCellWidget(row, 2, mode);
-  QObject::connect(mode, QOverload<int>::of(&QComboBox::currentIndexChanged),
-                   table, [table, mode](int) {
-    for (int i = 0; i < table->rowCount(); ++i) {
-      if (table->cellWidget(i, 2) == mode) {
-        UpdateEnglishRowManagement(table, i);
-        break;
-      }
-    }
-  });
+  table->setItem(row, kEnglishMode,
+                 new QTableWidgetItem(EnglishModeText(rule.behavior())));
   auto* enabled = new QTableWidgetItem();
   enabled->setFlags(Qt::ItemIsEnabled | Qt::ItemIsSelectable |
                     Qt::ItemIsUserCheckable);
   enabled->setCheckState(rule.enabled() ? Qt::Checked : Qt::Unchecked);
   table->setItem(row, 3, enabled);
-  auto* origin = new QTableWidgetItem(
-      QString::fromUtf8(rule.has_system_preset_id() &&
-                                !rule.system_preset_id().empty()
-                            ? "システム" : "カスタム"));
-  origin->setFlags(Qt::ItemIsEnabled | Qt::ItemIsSelectable);
-  table->setItem(row, 4, origin);
 }
 
 void AddEnglishExceptionRow(QTableWidget* table, const EnglishEntry& rule) {
@@ -5624,7 +5132,7 @@ void AddEnglishExceptionRow(QTableWidget* table, const EnglishEntry& rule) {
 struct EnglishTableRowState {
   QString input;
   QString preferred;
-  int behavior = 0;
+  EnglishEntry::Behavior behavior = EnglishEntry::AUTO_ASCII;
   bool enabled = true;
   QString system_preset_id;
   QVariantMap original_system_preset;
@@ -5638,7 +5146,6 @@ std::vector<EnglishTableRowState> CaptureEnglishTableRows(
     const auto* input = table->item(row, 0);
     const auto* preferred = table->item(row, 1);
     const auto* enabled = table->item(row, 3);
-    auto* mode = qobject_cast<QComboBox*>(table->cellWidget(row, 2));
     EnglishTableRowState state;
     if (input) {
       state.input = input->text();
@@ -5647,7 +5154,9 @@ std::vector<EnglishTableRowState> CaptureEnglishTableRows(
           input->data(kEnglishOriginalPresetRole).toMap();
     }
     if (preferred) state.preferred = preferred->text();
-    if (mode) state.behavior = mode->currentIndex();
+    if (table->item(row, kEnglishMode)) {
+      state.behavior = EnglishModeAt(table, row);
+    }
     if (enabled) state.enabled = enabled->checkState() == Qt::Checked;
     rows.push_back(std::move(state));
   }
@@ -5662,8 +5171,7 @@ void RestoreEnglishTableRows(QTableWidget* table,
     EnglishEntry rule;
     rule.set_input(state.input.toStdString());
     rule.set_preferred(state.preferred.toStdString());
-    rule.set_behavior(state.behavior == 1 ? EnglishEntry::CANDIDATE_ONLY
-                                         : EnglishEntry::AUTO_ASCII);
+    rule.set_behavior(state.behavior);
     rule.set_enabled(state.enabled);
     if (!state.system_preset_id.isEmpty()) {
       rule.set_system_preset_id(state.system_preset_id.toStdString());
@@ -5692,37 +5200,35 @@ bool ReadEnglishExceptionRows(QTableWidget* table,
   out->clear();
   std::map<std::string, int> seen;
   if (table->rowCount() > 4096) {
-    *error = QString::fromUtf8("登録数の上限は4096件です。");
+    *error = QStringLiteral("登録できるのは 4096 個までです。");
     return false;
   }
   for (int row = 0; row < table->rowCount(); ++row) {
     const auto* input = table->item(row, 0);
     const auto* preferred = table->item(row, 1);
     const auto* enabled = table->item(row, 3);
-    auto* mode = qobject_cast<QComboBox*>(table->cellWidget(row, 2));
-    if (!input || !preferred || !enabled || !mode) {
-      *error = QString::fromUtf8("行%1の内容が不完全です。").arg(row + 1);
+    if (!input || !preferred || !enabled || !table->item(row, kEnglishMode)) {
+      *error = QStringLiteral("%1 行目に空いている所があります。").arg(row + 1);
       return false;
     }
     EnglishEntry rule;
     rule.set_input(input->text().trimmed().toStdString());
     rule.set_preferred(preferred->text().trimmed().toStdString());
-    rule.set_behavior(mode->currentIndex() == 1
-                          ? EnglishEntry::CANDIDATE_ONLY
-                          : EnglishEntry::AUTO_ASCII);
+    rule.set_behavior(EnglishModeAt(table, row));
     rule.set_enabled(enabled->checkState() == Qt::Checked);
     const QString preset_id = input->data(Qt::UserRole).toString();
     if (!preset_id.isEmpty()) {
       rule.set_system_preset_id(preset_id.toStdString());
     }
     if (!EnglishRules::IsValidEntry(rule)) {
-      *error = QString::fromUtf8(
-          "行%1が無効です。入力は小文字a-zの2～64文字、表記は空白を含まないASCIIの1～128文字です。")
+      *error = QStringLiteral("%1 行目を直してください。「入力」は小文字の a～z で "
+                              "2～64 文字、「表記」は空白のない半角で 128 文字"
+                              "までです。")
                    .arg(row + 1);
       return false;
     }
     if (!seen.emplace(rule.input(), row).second) {
-      *error = QString::fromUtf8("入力「%1」が重複しています。")
+      *error = QStringLiteral("「%1」が2つあります。")
                    .arg(QString::fromStdString(rule.input()));
       return false;
     }
@@ -5736,26 +5242,26 @@ bool LoadEnglishExceptionFile(const QByteArray& bytes, bool json,
                               QString* error) {
   out->clear();
   if (bytes.size() > 2 * 1024 * 1024) {
-    *error = QString::fromUtf8("ファイルが2MiBを超えています。");
+    *error = QStringLiteral("ファイルが大きすぎます（2 MB まで）。");
     return false;
   }
   if (json) {
     QJsonParseError parse_error;
     const QJsonDocument doc = QJsonDocument::fromJson(bytes, &parse_error);
     if (parse_error.error != QJsonParseError::NoError || !doc.isObject()) {
-      *error = QString::fromUtf8("JSON形式に誤りがあります。");
+      *error = QStringLiteral("JSON を読み取れません。");
       return false;
     }
     const QJsonObject root = doc.object();
     if (root.value(QStringLiteral("schema_version")).toInt(-1) != 1 ||
         !root.value(QStringLiteral("rules")).isArray()) {
-      *error = QString::fromUtf8("未対応のJSONスキーマです。");
+      *error = QStringLiteral("このファイルの形には対応していません。");
       return false;
     }
     const QJsonArray rules = root.value(QStringLiteral("rules")).toArray();
     for (const QJsonValue value : rules) {
       if (!value.isObject()) {
-        *error = QString::fromUtf8("JSONのrulesにはオブジェクトのみ指定できます。");
+        *error = QStringLiteral("JSON の rules を読み取れません。");
         return false;
       }
       const QJsonObject obj = value.toObject();
@@ -5763,13 +5269,13 @@ bool LoadEnglishExceptionFile(const QByteArray& bytes, bool json,
           !obj.value(QStringLiteral("preferred")).isString() ||
           !obj.value(QStringLiteral("mode")).isString() ||
           !obj.value(QStringLiteral("enabled")).isBool()) {
-        *error = QString::fromUtf8("JSONに必須項目がありません。");
+        *error = QStringLiteral("JSON に足りない項目があります。");
         return false;
       }
       const QString mode = obj.value(QStringLiteral("mode")).toString();
       if (mode != QStringLiteral("auto") &&
           mode != QStringLiteral("candidate")) {
-        *error = QString::fromUtf8("不明な動作モードです。");
+        *error = QStringLiteral("mode は auto か candidate にしてください。");
         return false;
       }
       EnglishEntry rule;
@@ -5787,7 +5293,8 @@ bool LoadEnglishExceptionFile(const QByteArray& bytes, bool json,
     const QStringList lines = text.split(QChar('\n'));
     if (lines.isEmpty() || lines.first().trimmed() !=
           QStringLiteral("input\tpreferred\tmode\tenabled")) {
-      *error = QString::fromUtf8("TSVの先頭行は input / preferred / mode / enabled です。");
+      *error = QStringLiteral("先頭の行を input、preferred、mode、enabled に"
+                              "してください。");
       return false;
     }
     for (int i = 1; i < lines.size(); ++i) {
@@ -5801,7 +5308,7 @@ bool LoadEnglishExceptionFile(const QByteArray& bytes, bool json,
            fields[2] != QStringLiteral("candidate")) ||
           (fields[3] != QStringLiteral("true") &&
            fields[3] != QStringLiteral("false"))) {
-        *error = QString::fromUtf8("TSVの%1行目が不正です。").arg(i + 1);
+        *error = QStringLiteral("%1 行目を読み取れません。").arg(i + 1);
         return false;
       }
       EnglishEntry rule;
@@ -5816,13 +5323,13 @@ bool LoadEnglishExceptionFile(const QByteArray& bytes, bool json,
   }
   std::map<std::string, bool> seen;
   if (out->size() > 4096) {
-    *error = QString::fromUtf8("登録数の上限は4096件です。");
+    *error = QStringLiteral("登録できるのは 4096 個までです。");
     return false;
   }
   for (const auto& rule : *out) {
     if (!EnglishRules::IsValidEntry(rule) ||
         !seen.emplace(rule.input(), true).second) {
-      *error = QString::fromUtf8("無効または重複した登録があります: %1")
+      *error = QStringLiteral("使えない行か、2つある行があります。\n%1")
                    .arg(QString::fromStdString(rule.input()));
       return false;
     }
@@ -5865,87 +5372,88 @@ QByteArray ExportEnglishExceptionFile(const std::vector<EnglishEntry>& rows,
 
 void ConfigDialog::EditEnglishInputExceptions() {
   QDialog dialog(this);
-  dialog.setWindowTitle(QString::fromUtf8("英字表記辞書の管理"));
-  dialog.resize(880, 550);
+  dialog.setWindowTitle(QStringLiteral("英語の表記"));
   auto* layout = new QVBoxLayout(&dialog);
-  auto* explanation = new QLabel(
-      QString::fromUtf8("登録した小文字の打鍵列に対して優先表記を指定します。"
-                        "新規追加は［自動英字化］です。"
-                        "後続の英字で別の単語になる場合は［候補のみ］も選べます。"
-                        "Ctrl / Shift で複数行選択、列見出しで並び替えができます。"),
-      &dialog);
-  explanation->setWordWrap(true);
-  layout->addWidget(explanation);
-  auto* help_row = new QHBoxLayout();
-  auto* save_hint = new QLabel(
-      QString::fromUtf8("設定を保存するには親画面で［適用］を押してください。"),
-      &dialog);
-  help_row->addWidget(save_hint, 1);
-  auto* details = new QPushButton(QString::fromUtf8("詳しく"), &dialog);
-  help_row->addWidget(details);
-  layout->addLayout(help_row);
-  QObject::connect(details, &QPushButton::clicked, &dialog,
-                   [&dialog]() { ShowEnglishExceptionsInfo(&dialog); });
-  auto* table = new QTableWidget(0, 5, &dialog);
-  table->setHorizontalHeaderLabels({QString::fromUtf8("入力"),
-                                    QString::fromUtf8("優先表記"),
-                                    QString::fromUtf8("動作"),
-                                    QString::fromUtf8("有効"),
-                                    QString::fromUtf8("管理区分")});
+  layout->setContentsMargins(16, 16, 16, 16);
+  layout->setSpacing(12);
+
+  auto* bar = new QHBoxLayout();
+  bar->setSpacing(8);
+  auto* add = new QPushButton(QStringLiteral("追加"), &dialog);
+  auto* remove = new QPushButton(QStringLiteral("消す"), &dialog);
+  auto* more = new QPushButton(QStringLiteral("表の操作"), &dialog);
+  auto* menu = new QMenu(&dialog);
+  QAction* recommended =
+      menu->addAction(QStringLiteral("おすすめの表記を加える"));
+  QAction* reset_system =
+      menu->addAction(QStringLiteral("おすすめの表記を最初の状態に戻す"));
+  QAction* reset_all = menu->addAction(QStringLiteral("すべて最初の状態に戻す…"));
+  menu->addSeparator();
+  QAction* import_more =
+      menu->addAction(QStringLiteral("ファイルの内容を加える…"));
+  QAction* import_all =
+      menu->addAction(QStringLiteral("ファイルの内容に入れ替える…"));
+  QAction* export_file = menu->addAction(QStringLiteral("ファイルに書き出す…"));
+  QAction* details = menu->addAction(QStringLiteral("ファイルの書き方"));
+  more->setMenu(menu);
+  auto* search = new QLineEdit(&dialog);
+  search->setPlaceholderText(QStringLiteral("検索"));
+  search->setAccessibleName(QStringLiteral("表記を検索"));
+  search->setClearButtonEnabled(true);
+  search->setFixedWidth(220);
+  for (auto* button : {add, remove, more}) {
+    button->setAutoDefault(false);
+    bar->addWidget(button);
+  }
+  bar->addStretch(1);
+  bar->addWidget(search);
+  layout->addLayout(bar);
+  connect(details, &QAction::triggered, &dialog,
+          [&dialog]() { ShowEnglishExceptionsInfo(&dialog); });
+
+  auto* table = new QTableWidget(0, 4, &dialog);
+  table->setAccessibleName(dialog.windowTitle());
+  table->setHorizontalHeaderLabels(
+      {QStringLiteral("入力"), QStringLiteral("表記"),
+       QStringLiteral("変え方"), QStringLiteral("使う")});
   table->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+  table->horizontalHeader()->setSectionResizeMode(kEnglishEnabled,
+                                                  QHeaderView::Fixed);
+  table->setColumnWidth(kEnglishEnabled, 88);
+  auto* modes = new ComboBoxDelegate(table);
+  modes->SetItemList({EnglishModeText(EnglishEntry::AUTO_ASCII),
+                      EnglishModeText(EnglishEntry::CANDIDATE_ONLY)});
+  table->setItemDelegateForColumn(kEnglishMode, modes);
   table->setSelectionBehavior(QAbstractItemView::SelectRows);
   table->setSelectionMode(QAbstractItemView::ExtendedSelection);
   table->setContextMenuPolicy(Qt::CustomContextMenu);
   for (const auto& entry : english_input_exceptions_) {
     AddEnglishExceptionRow(table, entry);
   }
-  auto* search_row = new QHBoxLayout();
-  auto* search = new QLineEdit(&dialog);
-  search->setPlaceholderText(
-      QString::fromUtf8("入力・優先表記を検索（大文字小文字を区別しません）"));
-  search->setClearButtonEnabled(true);
-  search_row->addWidget(search);
-  auto* search_count = new QLabel(&dialog);
-  search_row->addWidget(search_count);
-  layout->addLayout(search_row);
-  layout->addWidget(table);
+  layout->addWidget(table, 1);
+  auto* not_found = new QLabel(QStringLiteral("見つかりませんでした"), table);
+  not_found->setProperty("role", "sub");
+  not_found->move(20, 52);
+
   auto* auto_update = new QCheckBox(
-      QString::fromUtf8("推奨語彙をバージョン更新時に自動更新する"), &dialog);
+      QStringLiteral("mio を更新したとき、おすすめの表記も新しくする"), &dialog);
+  auto_update->setToolTip(QStringLiteral(
+      "自分で変えた表記と、消した表記はそのまま残ります。"));
   auto_update->setChecked(base_config_.auto_update_english_presets());
-  auto_update->setToolTip(QString::fromUtf8(
-      "システム管理行のみを更新します。自分で変更・削除した規則は復元しません。"));
   layout->addWidget(auto_update);
-  auto* buttons = new QHBoxLayout();
-  auto* add = new QPushButton(QString::fromUtf8("追加"), &dialog);
-  auto* recommended = new QPushButton(
-      QString::fromUtf8("推奨語彙を追加"), &dialog);
-  auto* reset_system = new QPushButton(
-      QString::fromUtf8("推奨語彙を初期状態に戻す"), &dialog);
-  auto* reset_all = new QPushButton(
-      QString::fromUtf8("英字表記辞書を完全に初期化"), &dialog);
-  auto* remove = new QPushButton(QString::fromUtf8("選択行を削除"), &dialog);
-  remove->setToolTip(QString::fromUtf8(
-      "Ctrl / Shift で複数行を選択できます。Ctrl+A で全行選択できます。"));
-  auto* import_button = new QPushButton(QString::fromUtf8("インポート"), &dialog);
-  auto* export_button = new QPushButton(QString::fromUtf8("エクスポート"), &dialog);
-  for (auto* button : {add, recommended, remove, import_button,
-                       export_button}) {
-    buttons->addWidget(button);
-  }
-  layout->addLayout(buttons);
-  auto* reset_row = new QHBoxLayout();
-  reset_row->addWidget(reset_system);
-  reset_row->addWidget(reset_all);
-  reset_row->addStretch();
-  layout->addLayout(reset_row);
   bool fully_reset = false;
   bool reset_presets = false;
   auto* confirm = new QDialogButtonBox(QDialogButtonBox::Ok |
                                         QDialogButtonBox::Cancel, &dialog);
   layout->addWidget(confirm);
+  const auto update_remove = [table, remove]() {
+    remove->setEnabled(!table->selectedItems().isEmpty());
+  };
+  connect(table, &QTableWidget::itemSelectionChanged, &dialog, update_remove);
+  update_remove();
 
   // Search only hides rows. It never removes them from export or saving.
-  const auto refresh_search = [table, search, search_count]() {
+  const auto refresh_search = [table, search, not_found]() {
     const QString query = search->text().trimmed();
     int visible = 0;
     for (int row = 0; row < table->rowCount(); ++row) {
@@ -5958,8 +5466,7 @@ void ConfigDialog::EditEnglishInputExceptions() {
       table->setRowHidden(row, !match);
       if (match) ++visible;
     }
-    search_count->setText(QString::fromUtf8("%1 / %2 件")
-                              .arg(visible).arg(table->rowCount()));
+    not_found->setVisible(visible == 0 && !query.isEmpty());
   };
   QObject::connect(search, &QLineEdit::textChanged, &dialog,
                    [table, refresh_search](const QString&) {
@@ -5968,14 +5475,11 @@ void ConfigDialog::EditEnglishInputExceptions() {
   });
   QObject::connect(table, &QTableWidget::itemChanged, &dialog,
                    [table, refresh_search](QTableWidgetItem* changed) {
-    if (changed && changed->column() != 4) {
-      UpdateEnglishRowManagement(table, changed->row());
-    }
+    if (changed) UpdateEnglishRowManagement(table, changed->row());
     refresh_search();
   });
 
-  // Sort by clicking any column heading. Snapshot and recreate complete rows
-  // so embedded mode combo boxes remain paired with their text/checkbox data.
+  // Sort by clicking any column heading.
   table->horizontalHeader()->setSectionsClickable(true);
   table->horizontalHeader()->setSortIndicatorShown(true);
   table->horizontalHeader()->setSortIndicator(-1, Qt::AscendingOrder);
@@ -5984,7 +5488,6 @@ void ConfigDialog::EditEnglishInputExceptions() {
   QObject::connect(table->horizontalHeader(), &QHeaderView::sectionClicked,
                    &dialog, [table, refresh_search, &sorted_column,
                              &sorted_order](int column) {
-    if (column < 0 || column > 4) return;
     if (sorted_column == column) {
       sorted_order = sorted_order == Qt::AscendingOrder
                          ? Qt::DescendingOrder : Qt::AscendingOrder;
@@ -6008,16 +5511,8 @@ void ConfigDialog::EditEnglishInputExceptions() {
         case 2:
           result = a.behavior - b.behavior;
           break;
-        case 3:
-          result = static_cast<int>(a.enabled) -
-                   static_cast<int>(b.enabled);
-          break;
         default:
-          result = QString::compare(
-              a.system_preset_id.isEmpty() ? QStringLiteral("カスタム")
-                                            : QStringLiteral("システム"),
-              b.system_preset_id.isEmpty() ? QStringLiteral("カスタム")
-                                            : QStringLiteral("システム"));
+          result = static_cast<int>(a.enabled) - static_cast<int>(b.enabled);
           break;
       }
       return sorted_order == Qt::AscendingOrder ? result < 0 : result > 0;
@@ -6030,8 +5525,8 @@ void ConfigDialog::EditEnglishInputExceptions() {
   const auto insert_row = [table, search, refresh_search,
                            &sorted_column, &dialog](int at) {
     if (table->rowCount() >= 4096) {
-      QMessageBox::warning(&dialog, dialog.windowTitle(),
-                           QString::fromUtf8("登録数の上限は4096件です。"));
+      mio::Say(&dialog, dialog.windowTitle(),
+                 QStringLiteral("登録できるのは 4096 個までです。"));
       return;
     }
     EnglishEntry row;
@@ -6049,14 +5544,14 @@ void ConfigDialog::EditEnglishInputExceptions() {
   };
   QObject::connect(add, &QPushButton::clicked, &dialog,
                    [table, insert_row]() { insert_row(table->rowCount()); });
-  QObject::connect(recommended, &QPushButton::clicked, &dialog,
+  QObject::connect(recommended, &QAction::triggered, &dialog,
                    [table, search, refresh_search, &dialog]() {
     // Do not replace user-defined spellings, modes, or disabled rows.
     // Commit the additions to the outer dialog only after its OK button.
     std::vector<EnglishEntry> existing;
     QString error;
     if (!ReadEnglishExceptionRows(table, &existing, &error)) {
-      QMessageBox::warning(&dialog, dialog.windowTitle(), error);
+      mio::Say(&dialog, dialog.windowTitle(), error);
       return;
     }
     int appended = 0;
@@ -6074,9 +5569,10 @@ void ConfigDialog::EditEnglishInputExceptions() {
     }
     if (!search->text().isEmpty()) search->clear();
     refresh_search();
-    QMessageBox::information(&dialog, dialog.windowTitle(),
-                             QString::fromUtf8("推奨語彙を%1件追加しました。")
-                                 .arg(appended));
+    mio::Say(&dialog, dialog.windowTitle(),
+             appended == 0
+                 ? QStringLiteral("おすすめの表記はすべて入っています。")
+                 : QStringLiteral("%1 個の表記を加えました。").arg(appended));
   });
   // A reset is intentionally explicit; the outer dialog's Apply button is
   // still required before any configuration is persisted.
@@ -6088,16 +5584,18 @@ void ConfigDialog::EditEnglishInputExceptions() {
     search->clear();
     refresh_search();
   };
-  QObject::connect(reset_system, &QPushButton::clicked, &dialog,
+  QObject::connect(reset_system, &QAction::triggered, &dialog,
                    [table, replace_rows, &dialog, &reset_presets]() {
-    if (QMessageBox::question(&dialog, dialog.windowTitle(),
-        QString::fromUtf8("システム推奨語彙を現在の標準状態に戻します。"
-                          "カスタム行は維持します。続行しますか？"),
-        QMessageBox::Yes | QMessageBox::No) != QMessageBox::Yes) return;
+    if (!mio::Confirm(&dialog, dialog.windowTitle(),
+                      QStringLiteral("おすすめの表記を最初の状態に戻しますか？"),
+                      QStringLiteral("自分で加えた表記は残ります。"),
+                      QStringLiteral("戻す"))) {
+      return;
+    }
     std::vector<EnglishEntry> existing;
     QString error;
     if (!ReadEnglishExceptionRows(table, &existing, &error)) {
-      QMessageBox::warning(&dialog, dialog.windowTitle(), error);
+      mio::Say(&dialog, dialog.windowTitle(), error);
       return;
     }
     std::vector<EnglishEntry> kept;
@@ -6115,12 +5613,14 @@ void ConfigDialog::EditEnglishInputExceptions() {
     replace_rows(kept);
     reset_presets = true;
   });
-  QObject::connect(reset_all, &QPushButton::clicked, &dialog,
+  QObject::connect(reset_all, &QAction::triggered, &dialog,
                    [replace_rows, auto_update, &dialog, &fully_reset]() {
-    if (QMessageBox::question(&dialog, dialog.windowTitle(),
-        QString::fromUtf8("カスタム行もすべて削除し、英字表記辞書を初期状態に戻します。"
-                          "必要に応じて先にエクスポートしてください。続行しますか？"),
-        QMessageBox::Yes | QMessageBox::No) != QMessageBox::Yes) return;
+    if (!mio::Confirm(&dialog, dialog.windowTitle(),
+                      QStringLiteral("すべて最初の状態に戻しますか？"),
+                      QStringLiteral("自分で加えた表記も消えます。"),
+                      QStringLiteral("戻す"))) {
+      return;
+    }
     replace_rows(config::ConfigHandler::RecommendedEnglishInputExceptions());
     auto_update->setChecked(true);
     fully_reset = true;
@@ -6128,11 +5628,11 @@ void ConfigDialog::EditEnglishInputExceptions() {
   const auto remove_selected = [table, refresh_search, &dialog]() {
     const auto rows = SelectedVisibleEnglishRows(table);
     if (rows.empty()) return;
-    if (rows.size() > 1 && QMessageBox::question(
-            &dialog, dialog.windowTitle(),
-            QString::fromUtf8("選択した%1行を削除しますか？")
-                .arg(static_cast<int>(rows.size())),
-            QMessageBox::Yes | QMessageBox::No) != QMessageBox::Yes) {
+    if (rows.size() > 1 &&
+        !mio::Confirm(&dialog, dialog.windowTitle(),
+                      QStringLiteral("選んだ %1 行を消しますか？")
+                          .arg(static_cast<int>(rows.size())),
+                      QString(), QStringLiteral("消す"))) {
       return;
     }
     {
@@ -6147,7 +5647,7 @@ void ConfigDialog::EditEnglishInputExceptions() {
     const int row = table->rowAt(pos.y());
     QMenu menu(table);
     if (row < 0) {
-      QAction* append = menu.addAction(QString::fromUtf8("末尾に追加"));
+      QAction* append = menu.addAction(QStringLiteral("追加"));
       if (menu.exec(table->viewport()->mapToGlobal(pos)) == append) {
         insert_row(table->rowCount());
       }
@@ -6160,14 +5660,14 @@ void ConfigDialog::EditEnglishInputExceptions() {
       table->selectRow(row);
       chosen_rows = SelectedVisibleEnglishRows(table);
     }
-    QAction* above = menu.addAction(QString::fromUtf8("この行の上に追加"));
-    QAction* below = menu.addAction(QString::fromUtf8("この行の下に追加"));
+    QAction* above = menu.addAction(QStringLiteral("上に行を入れる"));
+    QAction* below = menu.addAction(QStringLiteral("下に行を入れる"));
     menu.addSeparator();
     QAction* erase = menu.addAction(
         chosen_rows.size() > 1
-            ? QString::fromUtf8("選択した%1行を削除")
+            ? QStringLiteral("%1 行を消す")
                   .arg(static_cast<int>(chosen_rows.size()))
-            : QString::fromUtf8("この行を削除"));
+            : QStringLiteral("行を消す"));
     QAction* chosen = menu.exec(table->viewport()->mapToGlobal(pos));
     if (chosen == above) {
       insert_row(row);
@@ -6178,16 +5678,17 @@ void ConfigDialog::EditEnglishInputExceptions() {
     }
   });
   QObject::connect(remove, &QPushButton::clicked, &dialog, remove_selected);
-  QObject::connect(import_button, &QPushButton::clicked, &dialog,
-                   [&dialog, table, search, refresh_search]() {
+  // Adds what is in a file, or puts it in the place of the whole table.
+  const auto import_file = [&dialog, table, search,
+                            refresh_search](bool replace) {
     const QString path = QFileDialog::getOpenFileName(
-        &dialog, QString::fromUtf8("例外規則をインポート"), {},
-        QStringLiteral("JSON (*.json);;TSV (*.tsv)"));
+        &dialog, QStringLiteral("ファイルを読み込む"), {},
+        QStringLiteral("TSV、JSON (*.tsv *.json)"));
     if (path.isEmpty()) return;
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly) || file.size() > 2 * 1024 * 1024) {
-      QMessageBox::warning(&dialog, dialog.windowTitle(),
-                           QString::fromUtf8("ファイルを開けないかサイズが大きすぎます。"));
+      mio::Say(&dialog, dialog.windowTitle(),
+               QStringLiteral("ファイルを読み込めませんでした（2 MB まで）。"));
       return;
     }
     std::vector<EnglishEntry> incoming;
@@ -6196,19 +5697,13 @@ void ConfigDialog::EditEnglishInputExceptions() {
                                   path.endsWith(QStringLiteral(".json"),
                                                 Qt::CaseInsensitive),
                                   &incoming, &error)) {
-      QMessageBox::warning(&dialog, dialog.windowTitle(), error);
+      mio::Say(&dialog, dialog.windowTitle(), error);
       return;
     }
-    const auto choice = QMessageBox::question(
-        &dialog, dialog.windowTitle(),
-        QString::fromUtf8("［はい］は入力列が同じ登録を更新し、その他を追加します。"
-                          "［いいえ］は全件置換します。"),
-        QMessageBox::Yes | QMessageBox::No | QMessageBox::Cancel);
-    if (choice == QMessageBox::Cancel) return;
     std::vector<EnglishEntry> merged;
-    if (choice == QMessageBox::Yes) {
+    if (!replace) {
       if (!ReadEnglishExceptionRows(table, &merged, &error)) {
-        QMessageBox::warning(&dialog, dialog.windowTitle(), error);
+        mio::Say(&dialog, dialog.windowTitle(), error);
         return;
       }
       for (const auto& entry : incoming) {
@@ -6223,8 +5718,8 @@ void ConfigDialog::EditEnglishInputExceptions() {
       merged = std::move(incoming);
     }
     if (merged.size() > 4096) {
-      QMessageBox::warning(&dialog, dialog.windowTitle(),
-                           QString::fromUtf8("登録数の上限は4096件です。"));
+      mio::Say(&dialog, dialog.windowTitle(),
+                 QStringLiteral("登録できるのは 4096 個までです。"));
       return;
     }
     {
@@ -6234,17 +5729,21 @@ void ConfigDialog::EditEnglishInputExceptions() {
     }
     if (!search->text().isEmpty()) search->clear();
     refresh_search();
-  });
-  QObject::connect(export_button, &QPushButton::clicked, &dialog,
+  };
+  QObject::connect(import_more, &QAction::triggered, &dialog,
+                   [import_file]() { import_file(false); });
+  QObject::connect(import_all, &QAction::triggered, &dialog,
+                   [import_file]() { import_file(true); });
+  QObject::connect(export_file, &QAction::triggered, &dialog,
                    [&dialog, table]() {
     std::vector<EnglishEntry> entries;
     QString error;
     if (!ReadEnglishExceptionRows(table, &entries, &error)) {
-      QMessageBox::warning(&dialog, dialog.windowTitle(), error);
+      mio::Say(&dialog, dialog.windowTitle(), error);
       return;
     }
     const QString path = QFileDialog::getSaveFileName(
-        &dialog, QString::fromUtf8("例外規則をエクスポート"),
+        &dialog, QStringLiteral("ファイルに書き出す"),
         QStringLiteral("english_exceptions.tsv"),
         QStringLiteral("TSV (*.tsv);;JSON (*.json)"));
     if (path.isEmpty()) return;
@@ -6255,8 +5754,8 @@ void ConfigDialog::EditEnglishInputExceptions() {
     if (!file.open(QIODevice::WriteOnly) ||
         file.write(bytes) != bytes.size() || !file.commit()) {
       file.cancelWriting();
-      QMessageBox::warning(&dialog, dialog.windowTitle(),
-                           QString::fromUtf8("書き込みに失敗しました。"));
+      mio::Say(&dialog, dialog.windowTitle(),
+               QStringLiteral("ファイルに書き出せませんでした。"));
     }
   });
   QObject::connect(confirm, &QDialogButtonBox::rejected,
@@ -6267,7 +5766,7 @@ void ConfigDialog::EditEnglishInputExceptions() {
     std::vector<EnglishEntry> entries;
     QString error;
     if (!ReadEnglishExceptionRows(table, &entries, &error)) {
-      QMessageBox::warning(&dialog, dialog.windowTitle(), error);
+      mio::Say(&dialog, dialog.windowTitle(), error);
       return;
     }
     std::map<std::string, EnglishEntry> originals;
@@ -6341,6 +5840,8 @@ void ConfigDialog::EditEnglishInputExceptions() {
     EnableApplyButton();
   });
   refresh_search();
+  mio::DressWindow(&dialog, QStringLiteral("決定"));
+  dialog.resize(760, 600);
   dialog.exec();
 }
 

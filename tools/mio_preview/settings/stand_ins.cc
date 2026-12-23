@@ -56,3 +56,27 @@ absl::Status FileUtil::CreateDirectory(absl::string_view) { return absl::OkStatu
 absl::Status FileUtil::DirectoryExists(absl::string_view) { return absl::OkStatus(); }
 namespace config { const std::vector<Config::EnglishInputException>& ConfigHandler::RecommendedEnglishInputExceptions() { static const auto* v = new std::vector<Config::EnglishInputException>; return *v; } }
 }
+// The records of corrections: in memory, with a few to look at.
+#include "session/zenz_feedback_store.h"
+namespace mozc::session {
+namespace {
+std::vector<ZenzFeedbackEntry>& Records() {
+  const auto e = [](const char* k, const char* v, int a, int r, const char* why, bool hard, bool blocked, bool off) {
+    ZenzFeedbackEntry x; x.key = k; x.value = v; x.accepted_count = a; x.rejected_count = r; x.reason = why; x.hard_rejected = hard; x.auto_blocked = blocked; x.reuse_excluded = off; return x; };
+  static auto* all = new std::vector<ZenzFeedbackEntry>{
+      e("きょうのかいぎはさんじからです", "今日の会議は3時からです", 6, 0, "feedback_preferred", false, false, false),
+      e("しりょうをついかしました", "資料を追加しました", 3, 1, "feedback_preferred", false, false, false),
+      e("きしゃがきしゃできしゃした", "記者が汽車で帰社した", 1, 4, "feedback_reject_count_dominant", false, false, false),
+      e("こうえんでこうえんをきく", "公園で講演を聞く", 0, 5, "feedback_auto_blocked", false, true, false),
+      e("はしをわたるまえにかくにん", "箸を渡る前に確認", 0, 1, "feedback_hard_rejected", true, false, false),
+      e("かいとう", "解凍", 2, 0, "feedback_neutral", false, false, true)};
+  return *all;
+}
+}  // namespace
+std::vector<ZenzFeedbackEntry> ZenzFeedbackStore::ListEntries(const ZenzFeedbackReusePolicy&) const { return getenv("MIO_EMPTY") ? std::vector<ZenzFeedbackEntry>() : Records(); }
+bool ZenzFeedbackStore::ExportToFile(absl::string_view) const { return true; }
+bool ZenzFeedbackStore::ImportFromFile(absl::string_view, ZenzFeedbackImportMode) { return true; }
+bool ZenzFeedbackStore::DeleteEntry(absl::string_view k, absl::string_view, absl::string_view) { std::erase_if(Records(), [&](auto& e) { return e.key == k; }); return true; }
+bool ZenzFeedbackStore::ClearAll() { Records().clear(); return true; }
+bool ZenzFeedbackStore::RecordManualBlock(absl::string_view k, absl::string_view, absl::string_view) { for (auto& e : Records()) if (e.key == k) e.hard_rejected = true; return true; }
+}  // namespace mozc::session
