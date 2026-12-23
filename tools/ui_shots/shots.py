@@ -554,22 +554,22 @@ def part_keys():
         if go('単語を追加', 20):
             tap('enter'); time.sleep(0.6)
             paste('みおてすと'); tap('tab'); time.sleep(0.4)
-            paste('澪テスト'); tap('enter'); time.sleep(0.4)
+            paste('試験用の語'); tap('enter'); time.sleep(0.4)
             picture('keys-added', w[0])
         user32.PostMessageW(w[0], 0x0010, 0, 0); time.sleep(1.5)
         say('window gone', not user32.IsWindowVisible(w[0]))
-        say('in the dictionary', db.exists() and '澪テスト'.encode() in db.read_bytes())
+        say('in the dictionary', db.exists() and '試験用の語'.encode() in db.read_bytes())
     close_tools()
     w = tool('keys-word', '--mode=word_register_dialog', '--quick=true', wait=2, keep=True)
     if w:
         focus(w[0]); time.sleep(0.4)
         if go('単語', 8):
-            paste('澪の家')
+            paste('札幌本店')
         if go('よみ（ひらがな）', 8):
             paste('みおのいえ')
         picture('keys-word-filled', w[0])
         tap('enter'); time.sleep(1.2)
-        say('registered', db.exists() and '澪の家'.encode() in db.read_bytes(), 'closed', not user32.IsWindowVisible(w[0]))
+        say('registered', db.exists() and '札幌本店'.encode() in db.read_bytes(), 'closed', not user32.IsWindowVisible(w[0]))
     close_tools()
     results['added word'] = typed('miotesuto ', 'word-1')
     results['registered word'] = typed('mionoie ', 'word-2')
