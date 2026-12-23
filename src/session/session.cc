@@ -9219,16 +9219,18 @@ bool Session::MaybeHandleShiftEnterCommitReading(commands::Command* command) {
 namespace {
 
 // How long Space waits for what Zenz makes of a reading of so many characters:
-// about 120 msec for a short sentence and 350 for 80 characters is what a
-// slow machine with four cores needs. Space itself never takes longer.
+// about 120 msec for a short sentence and 350 to 450 for 80 characters is what
+// a slow machine with four cores needs, the more with text before it.
 absl::Duration ZenzWaitForSpace(size_t chars) {
-  return absl::Milliseconds(std::min<size_t>(150 + 4 * chars, 400));
+  return absl::Milliseconds(std::min<size_t>(180 + 5 * chars, 500));
 }
 
 // A machine that is too slow for that: after so many waits in vain in a row
-// Space goes on at once, and tries again after a while.
+// Space goes on at once, and tries again after a while. A long text says
+// nothing about the next, short one.
 constexpr int kMaxMissedZenzWaits = 3;
-constexpr absl::Duration kZenzWaitPause = absl::Minutes(3);
+constexpr size_t kMissedZenzWaitChars = 30;
+constexpr absl::Duration kZenzWaitPause = absl::Minutes(1);
 
 struct MissedZenzWaits {
   int count = 0;
@@ -9282,7 +9284,8 @@ void Session::KeepZenzForSpace() {
       if (response.has_value()) {
         missed.count = 0;
         ApplyZenzLiveCorrectionResult(*response, &unused);
-      } else {
+      } else if (Util::CharsLen(live_conversion_key_) <=
+                 kMissedZenzWaitChars) {
         ++missed.count;
         missed.last = Clock::GetAbslTime();
       }
