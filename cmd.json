@@ -1,60 +1,33 @@
 {
 "run": "51463430166",
-"n": 3,
+"n": 4,
 "ops": [
 {
-"t": "{esc*3}{enter*3}"
+"open": "chat.html"
 },
 {
-"t": "kyouhaasakaraameda{w800}"
+"wait": 2
 },
 {
 "shot": "a"
 },
 {
-"t": " {w700}"
+"click": [
+400,
+650
+]
+},
+{
+"t": "{henkan}{w400}otukare{w600}"
 },
 {
 "shot": "b"
 },
 {
-"t": " {w700}"
-},
-{
-"shot": "c"
-},
-{
-"t": "{enter}"
-},
-{
-"t": "nanodedensyadekaisyanikita{w100}"
-},
-{
-"shot": "d"
-},
-{
-"t": " {w600}"
-},
-{
-"shot": "e"
-},
-{
-"t": "{enter}{w300}"
-},
-{
-"t": "ohirugohannhaudonnwotabeta{w900}"
-},
-{
-"shot": "f"
-},
-{
-"t": " {w600}"
-},
-{
-"shot": "g"
-},
-{
-"t": "{enter}{w300}"
+"c": "",
+"want": [
+"お疲れ"
+]
 }
 ]
 }
