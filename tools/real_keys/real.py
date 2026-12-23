@@ -267,11 +267,12 @@ def cold():
         if lead:
             subprocess.Popen([str(DIR / 'mozc_broker.exe'), '--mode=prelaunch_processes'])
             time.sleep(lead)
+            say('before typing', ps(f"Get-Process | ? {{ $_.Path -like '{DIR}*' }} | % {{ $_.Name + ':' + [int]($_.WorkingSet64/1MB) + 'MB' }}").split())
         # Slips that are put right only with Zenz; another three each time.
         for k in (1, 2, 3):
             slip, want = need.pop(0)
             case(f'cold{lead}-{k}', 'need', slip + '{s}{e}', want)
-        say('running', ps(f"Get-Process | ? {{ $_.Path -like '{DIR}*' }} | % {{ $_.Name }}").split())
+        say('running', ps(f"Get-Process | ? {{ $_.Path -like '{DIR}*' }} | % {{ $_.Name + ':' + [int]($_.WorkingSet64/1MB) + 'MB' }}").split())
 
 
 def english():
