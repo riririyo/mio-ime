@@ -12,19 +12,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ver: [old, 51305147824]
+        ver: [51305147824, 51423121727]
         load: ['']
         settle: ['']
-        mode: ["fast normal,homo,casual,ctx,mixed", "fast bench", "fast slip", "enter normal,homo,casual,ctx,mixed", "space2 normal,homo,casual,ctx,mixed", "enter bench", "ms normal,homo,casual,mixed,slip,bench"]
+        mode: ["fast night", "enter night", "fast normal,homo,casual,ctx,mixed", "fast bench", "fast slip", "enter normal,homo,casual,ctx,mixed", "ms normal,homo,casual,mixed,slip,bench"]
         include:
-          - {ver: old, load: '4', settle: '', mode: "fast normal,homo,ctx"}
+          - {ver: old, load: '', settle: '', mode: "fast night"}
           - {ver: 51305147824, load: '4', settle: '', mode: "fast normal,homo,ctx"}
-          - {ver: old, load: '4', settle: '', mode: "ms normal,homo,slip"}
-          - {ver: 51305147824, load: '4', settle: '', mode: "ms normal,homo,slip"}
-          - {ver: old, load: '', settle: 'app,text,doc', mode: "long normal,homo,casual"}
-          - {ver: 51271761572, load: '', settle: 'app,text,doc', mode: "long normal,homo,casual"}
-          - {ver: 51305147824, load: '', settle: 'app,text,doc', mode: "long normal,homo,casual"}
-          - {ver: 51305147824, load: ' ', settle: '', mode: "fast normal,homo,casual,ctx,mixed"}
+          - {ver: 51423121727, load: '4', settle: '', mode: "fast normal,homo,ctx"}
     runs-on: windows-2025
     timeout-minutes: 60
     steps:
