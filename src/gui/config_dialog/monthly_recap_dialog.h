@@ -55,6 +55,8 @@ class MonthlyRecapDialog : public QDialog {
                             std::vector<Place>* places = nullptr);
   // The newest month in a wide picture (an example while there is none).
   static void PaintBanner(QPainter* p, const QRectF& rect);
+  // The same with an example number and no words.
+  static void PaintSample(QPainter* p, const QRectF& rect);
 
  private:
   class Picture;

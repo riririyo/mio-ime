@@ -23,6 +23,8 @@
 
 #include "absl/time/clock.h"
 #include "gui/config_dialog/monthly_recap_dialog.h"
+#include "base/sakiyomi_update.h"
+#include "gui/config_dialog/notice.h"
 #include "gui/config_dialog/typing_history_dialog.h"
 #include "gui/config_dialog/welcome_dialog.h"
 #include "preview_palette.h"
@@ -122,8 +124,28 @@ int main(int c, char** v) {
     gui::MonthlyRecapDialog::RenderImage(Month("2026-10", 0.004, false), {}, nullptr).save(out + "/image-small.png");
     gui::MonthlyRecapDialog::RenderImage(session::RecapData::Parse("month\t2026-10\nchars\t12\napp\tnotepad.exe\t12\n"), {}, nullptr).save(out + "/image-none.png");
   }
+  if (mode == "update") {  // Every step of the update, and 標準変換.
+    using gui::mio::Notice;
+    namespace upd = mozc::sakiyomi_update;
+    const auto q = [](const std::string& t) { return QString::fromStdString(t); };
+    const auto none = [] {};
+    Notice n(nullptr, Qt::Window); n.show();
+    n.Show("更新があるか確認しています…", "", Notice::kBusy, {{"閉じる", none}}); Shot(&n, "update-1checking");
+    n.Show("最新の版です", q(upd::BuildIdForPeople("20261223-0024-daa5ba0", 540)), Notice::kNoBar, {{"閉じる", none, true}}); Shot(&n, "update-2latest");
+    n.Show("新しい版があります", q(upd::VersionChangeText("20261223-0024-daa5ba0", "build-20261224-0310-abcdef0", 540)) + "\n\n開いている mio の画面は、更新のときに閉じます。", Notice::kNoBar, {{"ダウンロードして更新", none, true}, {"あとで", none}}, "current 20261223-0024 / latest 20261224-0310"); Shot(&n, "update-3found");
+    n.Show(q(upd::DownloadProgressText(42, 100)), "ほかの作業を続けられます。", 42, {{"やめる", none}}); Shot(&n, "update-4downloading");
+    n.Show("ダウンロードできました", "次に出る Windows の確認画面で「はい」を押してください。", Notice::kNoBar, {{"インストールを始める", none, true}, {"閉じる", none}}); Shot(&n, "update-5ready");
+    const auto f = upd::CheckFailedMessage(false);
+    n.Show(q(f.title), q(f.body), Notice::kNoBar, {{"もう一度試す", none, true}, {"ブラウザで開く", none}, {"閉じる", none}}, "WinHttpSendRequest 12007"); Shot(&n, "update-6failed");
+    for (auto* b : n.findChildren<QPushButton*>()) if (b->text().startsWith("詳しく")) b->click();
+    Shot(&n, "update-7detail");
+    const auto done = upd::InstallMessage(upd::InstallOutcome::kDone);
+    n.Show(q(done.title), q(done.body), Notice::kNoBar, {{"閉じる", none, true}}); Shot(&n, "update-8done");
+    Notice p(nullptr, Qt::Tool | Qt::FramelessWindowHint); p.show();
+    p.Show("標準変換にしました", "予測、グレーの文字、文脈に合わせた補正を止めています。もう一度選ぶと戻ります。", Notice::kNoBar, {}); Shot(&p, "update-9plain");
+  }
   if (mode == "toast") {
-    QTimer::singleShot(300, [&] { for (auto* w : QApplication::topLevelWidgets()) if (w->isVisible() && w->objectName() == "toast") Shot(w, "toast"); std::_Exit(0); });
+    QTimer::singleShot(300, [&] { for (auto* w : QApplication::topLevelWidgets()) if (w->isVisible() && w->objectName() == "notice") Shot(w, "toast"); std::_Exit(0); });
     gui::RunMonthlyRecapToast(nullptr);
   }
   return 0;

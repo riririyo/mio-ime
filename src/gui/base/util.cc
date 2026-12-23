@@ -74,6 +74,10 @@ void InstallEventFilter() {
 #endif  // MOZC_SHOW_BUILD_NUMBER_ON_TITLE
 }
 
+// mio is written in Japanese; the parts that came with Mozc follow, whatever
+// the language of Windows is.
+const QLocale kLanguage(QLocale::Japanese, QLocale::Japan);
+
 void InstallDefaultTranslator() {
   // qApplication must be loaded first
   CHECK(qApp);
@@ -81,7 +85,7 @@ void InstallDefaultTranslator() {
 
   // Load "<translation_path>/qt_<lang>.qm" from a qrc file.
   bool loaded = translator->load(
-      QLocale::system(), QLatin1String("qt"), QLatin1String("_"),
+      kLanguage, QLatin1String("qt"), QLatin1String("_"),
       QLibraryInfo::path(QLibraryInfo::TranslationsPath),
       QLatin1String(".qm"));
   if (loaded) {
@@ -134,7 +138,7 @@ void GuiUtil::InstallTranslator(absl::string_view resource_name) {
 
   // Load ":/<resource_name>_<lang>.qm" from a qrc file.
   if (translator->load(
-          QLocale::system(),
+          kLanguage,
           QLatin1String(resource_name.data(), resource_name.size()),
           QLatin1String("_"), QLatin1String(":/"), QLatin1String(".qm"))) {
     qApp->installTranslator(translator.get());

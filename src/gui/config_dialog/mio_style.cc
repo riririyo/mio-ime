@@ -590,8 +590,8 @@ void DrawKey(QPainter* painter, const QRectF& rect, const QString& text,
   painter->setRenderHint(QPainter::Antialiasing, true);
   painter->setPen(Qt::NoPen);
   // The side of the key, darker than both the key and the ground.
-  painter->setBrush(t.dark ? QColor(0x12, 0x15, 0x1A) : QColor(0xA9, 0xB8, 0xE2));
-  painter->drawRoundedRect(rect.translated(0, 2.5), 6, 6);
+  painter->setBrush(t.dark ? QColor(0x12, 0x15, 0x1A) : QColor(0xB4, 0xC1, 0xE8));
+  painter->drawRoundedRect(rect.translated(0, 2), 6, 6);
   const QRectF face = rect.translated(0, 2 * pressed);
   painter->setPen(QPen(
       mix(t.dark ? t.line : QColor(0xC9, 0xD3, 0xEF), t.accent_fill), 1));

@@ -77,6 +77,7 @@
 #include "client/client_interface.h"
 #include "gui/config_dialog/mio_style.h"
 #include "gui/config_dialog/mio_widgets.h"
+#include "gui/config_dialog/notice.h"
 #include "gui/config_dialog/welcome_dialog.h"
 #include "protocol/commands.pb.h"
 #include "protocol/config.pb.h"
@@ -236,6 +237,25 @@ std::vector<RecapData::Counted> Shown(
     if (!hidden.count(w.first)) out.push_back(w);
   }
   return out;
+}
+
+// The number with the river under it, in a wide picture.
+void PaintWide(QPainter* p, const QRectF& rect, int64_t chars,
+               const std::vector<Stream>& streams) {
+  p->save();
+  p->scale(0.5, 0.5);
+  DrawRiver(p, QRectF(0, 2 * 66, rect.width() * 2, 2 * 82), streams);
+  p->restore();
+  const QString number = Number(chars);
+  const QFont font = mio::Font(52, QFont::Bold);
+  const QFontMetricsF m(font);
+  p->setPen(Qt::white);
+  p->setFont(font);
+  const double x = 22 - m.leftBearing(number.at(0));
+  p->drawText(QPointF(x, 62), number);
+  p->setFont(mio::Font(18, QFont::DemiBold));
+  p->drawText(QPointF(x + m.horizontalAdvance(number) + 6, 62),
+              QStringLiteral("字"));
 }
 
 }  // namespace
@@ -399,34 +419,24 @@ QImage MonthlyRecapDialog::RenderImage(const RecapData& data,
 }
 
 // static
+void MonthlyRecapDialog::PaintSample(QPainter* p, const QRectF& rect) {
+  PaintWide(p, rect, 84213,
+            {{QString(), 0.46, QColor(0xFF, 0xFF, 0xFF)},
+             {QString(), 0.26, QColor(0xBC, 0xCC, 0xFF)},
+             {QString(), 0.15, QColor(0x8E, 0xA8, 0xFF)},
+             {QString(), 0.13, QColor(0x4A, 0x70, 0xEF)}});
+}
+
+// static
 void MonthlyRecapDialog::PaintBanner(QPainter* p, const QRectF& rect) {
   const std::vector<RecapData> months = MonthlyRecap::StoredMonths();
   const bool own = !months.empty() && months.front().chars() > 0;
-  std::vector<Stream> streams;
   if (own) {
-    streams = Streams(months.front());
+    PaintWide(p, rect, months.front().chars(), Streams(months.front()));
   } else {
-    streams = {{QString(), 0.46, QColor(0xFF, 0xFF, 0xFF)},
-               {QString(), 0.26, QColor(0xBC, 0xCC, 0xFF)},
-               {QString(), 0.15, QColor(0x8E, 0xA8, 0xFF)},
-               {QString(), 0.13, QColor(0x4A, 0x70, 0xEF)}};
+    PaintSample(p, rect);
   }
-  // As in the picture itself: the number, the river under it.
-  p->save();
-  p->scale(0.5, 0.5);
-  DrawRiver(p, QRectF(0, 2 * 66, rect.width() * 2, 2 * 82), streams);
-  p->restore();
-  const QString number =
-      Number(own ? months.front().chars() : int64_t{84213});
-  const QFont font = mio::Font(52, QFont::Bold);
-  const QFontMetricsF m(font);
   p->setPen(Qt::white);
-  p->setFont(font);
-  const double x = 22 - m.leftBearing(number.at(0));
-  p->drawText(QPointF(x, 62), number);
-  p->setFont(mio::Font(18, QFont::DemiBold));
-  p->drawText(QPointF(x + m.horizontalAdvance(number) + 6, 62),
-              QStringLiteral("字"));
   p->setFont(mio::Font(14, QFont::DemiBold));
   p->drawText(QRectF(24, 40, rect.width() - 48, 26),
               Qt::AlignRight | Qt::AlignVCenter,
@@ -972,63 +982,26 @@ void MonthlyRecapDialog::SaveImage() {
 // full-screen app is in front.
 
 int RunMonthlyRecapToast(QWidget* parent) {
-  auto* toast = new QWidget(
+  auto* toast = new mio::Notice(
       parent, Qt::Tool | Qt::WindowStaysOnTopHint | Qt::FramelessWindowHint);
   toast->setAttribute(Qt::WA_ShowWithoutActivating, true);
-  toast->setAttribute(Qt::WA_DeleteOnClose, false);
-  toast->setObjectName(QStringLiteral("toast"));
-  // The border is painted by the frame inside; the window itself has no
-  // rounded corners of its own to leave black.
-  toast->setAttribute(Qt::WA_StyledBackground, true);
-  mio::FollowTheme(toast, [toast]() {
-    const mio::Theme& t = mio::CurrentTheme();
-    toast->setStyleSheet(mio::WindowStyle() +
-                         QStringLiteral("QWidget#toast { background:%1; "
-                                        "border:1px solid %2; }")
-                             .arg(t.card.name(), t.line.name()));
-  });
-  auto* layout = new QVBoxLayout(toast);
-  layout->setContentsMargins(20, 18, 20, 18);
-  layout->setSpacing(4);
-  auto* title =
-      new QLabel(QStringLiteral("先月のまとめができました"), toast);
-  title->setProperty("role", "heading");
-  auto* sub = new QLabel(
-      QStringLiteral("打った文字の数と、よく使った言葉を見られます。"), toast);
-  sub->setProperty("role", "sub");
-  sub->setWordWrap(true);
-  layout->addWidget(title);
-  layout->addWidget(sub);
-  layout->addSpacing(10);
-  auto* row = new QHBoxLayout();
-  row->setSpacing(8);
-  auto* open = new QPushButton(QStringLiteral("見る"), toast);
-  mio::SetKind(open, mio::Kind::kPrimary);
-  auto* later = new QPushButton(QStringLiteral("あとで"), toast);
-  mio::SetKind(later, mio::Kind::kPlain);
-  for (QPushButton* b : {open, later}) {
-    b->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-    row->addWidget(b);
-  }
-  layout->addLayout(row);
-  toast->setFixedWidth(340);
-  toast->adjustSize();
-  if (QScreen* screen = QGuiApplication::primaryScreen()) {
-    const QRect area = screen->availableGeometry();
-    toast->move(area.right() - toast->width() - 16,
-                area.bottom() - toast->height() - 16);
-  }
   bool open_clicked = false;
   bool closed = false;
-  QObject::connect(open, &QPushButton::clicked, toast, [&]() {
-    open_clicked = true;
-    closed = true;
-    QApplication::quit();
-  });
-  QObject::connect(later, &QPushButton::clicked, toast, [&closed]() {
-    closed = true;
-    QApplication::quit();
-  });
+  toast->Show(
+      QStringLiteral("先月のまとめができました"),
+      QStringLiteral("打った文字の数と、よく使った言葉を見られます。"),
+      mio::Notice::kNoBar,
+      {{QStringLiteral("見る"),
+        [&]() {
+          open_clicked = true;
+          closed = true;
+          QApplication::quit();
+        },
+        true},
+       {QStringLiteral("あとで"), [&closed]() {
+          closed = true;
+          QApplication::quit();
+        }}});
   // Shown for 30 seconds in all. While a full-screen app is in front the
   // toast stays hidden and the time does not run; after waiting 2 hours it
   // gives up (the recap can still be opened from the settings).

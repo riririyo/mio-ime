@@ -380,7 +380,7 @@ int RunMozcTool(int argc, char *argv[]) {
     return mozc::gui::RunSmallLmToggle();
   }
   if (absl::GetFlag(FLAGS_mode) == "plain_mode_toggle") {
-    return mozc::gui::RunPlainModeToggle();
+    return mozc::gui::RunPlainModeToggle(argc, argv);
   }
 
   if (absl::GetFlag(FLAGS_mode) == "config_dialog") {
