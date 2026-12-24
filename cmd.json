@@ -1,36 +1,19 @@
 {
 "run": "51495926164",
-"n": 43,
+"n": 44,
 "ops": [
 {
-"open": "notepad"
+"t": "satousannhanoukiwokinisiteita{w900}"
 },
 {
-"click": [
-400,
-300
+"film": "{bs}{bs}{bs}{bs}{bs}",
+"last": 5,
+"box": [
+60,
+150,
+560,
+230
 ]
-},
-{
-"t": "{zen}{w500}"
-},
-{
-"t": "syuuhou{w500}{enter}{enter}"
-},
-{
-"t": "konnsyuunojisseki{w450}{enter}{enter}"
-},
-{
-"t": "sinnki3kenntoyonnde{bs*5}yobidekennsuuha8kenndatta{w450}{enter}.{enter}{enter}"
-},
-{
-"t": "yamadakougyouhameisitotirasinomitumoriwoteisyutuzumi{w500}{enter}.{enter}{enter}"
-},
-{
-"t": "satouyou{bs*3}sannhanoukiwokinisiteita{w450}{enter}node,{w200}{enter}nennnaihamuzukasiitotutaeta{w500}{enter}.{enter}{enter}"
-},
-{
-"shot": "n1"
 }
 ]
 }
