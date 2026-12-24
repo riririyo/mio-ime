@@ -1,51 +1,42 @@
 {
 "run": "51495926164",
-"n": 106,
+"n": 107,
 "ops": [
 {
-"front": "Notepad"
-},
-{
-"t": "{esc}{esc}"
+"open": "mail.html"
 },
 {
 "click": [
 400,
-600
+185
 ]
 },
 {
-"t": "{c-end}{enter}"
+"t": "kyuujinnnobosyuuyoukou{w450}{enter}{tab}"
 },
 {
-"t": "kennkousinndannnokekka{w450}{enter}{enter}"
+"t": "aobainnsatudehaissyonihatarakunakamawobosyuusiteimasu{w500}{enter}.{enter}{enter}"
 },
 {
-"t": "taijuuhakyonennyori2kirofuetesimatta{w500}{enter}.{enter}{enter}"
+"t": "sigotonaiyouhatennpohennohaisoutokenntoudesu{w500}{enter}.{enter}{enter}"
 },
 {
-"t": "unndoubusokutoiwaretanodehitoekimaedeoriteruku{w500}{enter}.{enter}{enter}"
+"t": "kinnmujikannhagozenn8jihannkaragogo5jimade,jitudou7jikannhann{w550}{enter}.{enter}{enter}"
 },
 {
-"t": "aruku{w400}{enter}{enter}"
+"t": "yasumihadonitisyukujitutonennmatunennsi{w500}{enter}.{enter}{enter}"
 },
 {
-"t": "siryokuhamigiga0.7dehidariga0.9datta{w550}{enter}.{enter}{enter}"
+"t": "kyuuyohagesseki21mannennijyou,syouyoha{w200}{bs*2}{w200}{enter}nenn2kai{w400}{enter}.{enter}{enter}"
 },
 {
-"t": "ha nokennsinnhamadananodekonngetutyuuniyoyakusuru{w500}{enter}.{enter}{enter}"
+"t": "futuujidousyamennkyogaarukatawoyuuguusimasu{w500}{enter}.{enter}{enter}"
 },
 {
-"t": "yorutwosokusukositenerumaenosumahowoyameru{w500}{enter}.{enter}{enter}"
+"t": "mikeikennnokatademosennpaigateineiniosiemasu{w500}{enter}.{enter}{enter}"
 },
 {
-"t": "amaimonohasyuumatudake,jyuusuhaotyanisuru{w500}{enter}.{enter}{w900}"
-},
-{
-"shot": "y1"
-},
-{
-"t": "{enter}kikaigaareba yogamohajimetemitai{w500}{enter}.{enter}{enter}"
+"t": "oubosyarirekisyowoyuubinnmatahame-rudeookurikudasai{w550}{enter}.{enter}{enter}"
 }
 ]
 }
