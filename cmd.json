@@ -1,9 +1,56 @@
 {
 "run": "51495926164",
-"n": 37,
+"n": 38,
 "ops": [
 {
-"reload": 1
+"t": "{enter*2}"
+},
+{
+"c": "tuisinn",
+"want": [
+"追伸"
+]
+},
+{
+"t": "{enter}"
+},
+{
+"c": "konoaitahaoisiiokasiwogotisousamadesita",
+"want": [
+"この間は美味しいお菓子をご馳走様でした",
+"この間はおいしいお菓子をごちそうさまでした",
+"この間は美味しいお菓子をごちそうさまでした",
+"この間はおいしいお菓子をご馳走様でした"
+]
+},
+{
+"c": ".",
+"want": [
+"。"
+]
+},
+{
+"c": "sixyainnminnnadeitadakimasita.",
+"want": [
+"社員みんなでいただきました。",
+"社員皆でいただきました。",
+"社員みんなで頂きました。"
+]
+},
+{
+"t": "{enter}"
+},
+{
+"c": "nennmatunenshiha12gatu29nitikara",
+"want": [
+"年末年始は12月29日から"
+]
+},
+{
+"c": "1gatu3kamadeoyasumiwoitadakimasu.",
+"want": [
+"1月3日までお休みをいただきます。"
+]
 }
 ]
 }
