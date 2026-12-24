@@ -1,42 +1,15 @@
 {
 "run": "51495926164",
-"n": 107,
+"n": 108,
 "ops": [
 {
-"open": "mail.html"
+"t": "{enter}kyouno{bs*3}{w200}asitanoyotei{w450}{enter}{enter}"
 },
 {
-"click": [
-400,
-185
-]
+"t": "asaitidekouzaniyottehurikomiwosuru{w500}{enter}.{enter}{enter}"
 },
 {
-"t": "kyuujinnnobosyuuyoukou{w450}{enter}{tab}"
-},
-{
-"t": "aobainnsatudehaissyonihatarakunakamawobosyuusiteimasu{w500}{enter}.{enter}{enter}"
-},
-{
-"t": "sigotonaiyouhatennpohennohaisoutokenntoudesu{w500}{enter}.{enter}{enter}"
-},
-{
-"t": "kinnmujikannhagozenn8jihannkaragogo5jimade,jitudou7jikannhann{w550}{enter}.{enter}{enter}"
-},
-{
-"t": "yasumihadonitisyukujitutonennmatunennsi{w500}{enter}.{enter}{enter}"
-},
-{
-"t": "kyuuyohagesseki21mannennijyou,syouyoha{w200}{bs*2}{w200}{enter}nenn2kai{w400}{enter}.{enter}{enter}"
-},
-{
-"t": "futuujidousyamennkyogaarukatawoyuuguusimasu{w500}{enter}.{enter}{enter}"
-},
-{
-"t": "mikeikennnokatademosennpaigateineiniosiemasu{w500}{enter}.{enter}{enter}"
-},
-{
-"t": "oubosyarirekisyowoyuubinnmatahame-rudeookurikudasai{w550}{enter}.{enter}{enter}"
+"t": "10jikaraA{w200}{bs}{enter}{w100}{t}"
 }
 ]
 }
