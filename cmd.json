@@ -1,52 +1,24 @@
 {
 "run": "51467749099",
-"n": 1,
+"n": 2,
 "ops": [
 {
-"who": 1
-},
-{
-"open": "chat.html"
-},
-{
-"wait": 1
-},
-{
-"click": [
-400,
-655
-]
-},
-{
-"t": "{henkan}{w300}"
+"t": "{enter}{w2500}"
 },
 {
 "who": 1
 },
 {
-"c": "otukare-",
+"c": "yakinikutokadoudesuka?",
 "want": [
-"おつかれー"
+"焼肉とかどうですか？",
+"焼き肉とかどうですか？"
 ],
-"sp": 0
+"sp": 0,
+"look": 0.8
 },
 {
-"c": "kyouhamouowarisou",
-"want": [
-"今日はもう終わりそう"
-],
-"sp": 0
-},
-{
-"c": "gohannhaikimasyou",
-"want": [
-"ごはんは行きましょう",
-"ご飯は行きましょう"
-],
-"sp": 1
-},
-{
-"who": 1
+"shot": "b"
 }
 ]
 }
