@@ -1,39 +1,18 @@
 {
 "run": "51495926164",
-"n": 4,
+"n": 5,
 "ops": [
 {
-"t": "{left*6}{bs}ni{w300}{enter}{end}{w300}"
+"t": "{home}{right*4}{s-right*2}{henkan}{w900}"
 },
 {
-"t": "{enter}"
+"shot": "r1"
 },
 {
-"c": "meisi200maihattyuu",
-"want": [
-"名刺200枚発注"
-],
-"sp": 0
+"t": "{henkan}{w700}"
 },
 {
-"t": "{enter}"
-},
-{
-"c": "tirasinosyokougatodoitaratyekku",
-"want": [
-"チラシの初校が届いたらチェック"
-],
-"sp": 0
-},
-{
-"t": "{enter}"
-},
-{
-"c": "yuukarafuna-dokkanikennnotodokekakunin",
-"want": [
-"夕方船便の届け確認"
-],
-"sp": 0
+"shot": "r2"
 }
 ]
 }
