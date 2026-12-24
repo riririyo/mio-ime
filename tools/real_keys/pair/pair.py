@@ -272,6 +272,8 @@ def main():
     elif MODE == 'cold': cold(d, broker)
     elif MODE == 'ms': quick()
     elif MODE == 'next': next_word()
+    elif MODE == 'fix': fix_check()
+    elif MODE == 'gray': gray_check()
     elif MODE == 'long': long_use()
     else:
         for i in range(int(os.environ.get('REP') or 1)):
@@ -327,6 +329,74 @@ def next_word():
     for k in P + P:
         convert(k, 'enter'); time.sleep(0.9); base = text(); w = lists(); combo('ctrl', '1'); time.sleep(0.5)
         say('NEXT on', k, '|', base[-14:], '|', text()[len(base):], '| windows', w)
+
+
+def edge(name='edge'):
+    # a page with one big box in the browser
+    p = W / 'box.html'; p.write_text('<meta charset=utf-8><title>box</title><style>textarea{width:95%;height:300px;font-size:26px}</style><textarea autofocus oninput="document.title=\'box \'+this.value"></textarea>', 'utf-8')
+    exe = [x for x in (r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe', r'C:\Program Files\Microsoft\Edge\Application\msedge.exe') if os.path.exists(x)][0]
+    subprocess.Popen([exe, '--no-first-run', '--no-default-browser-check', '--disable-features=msEdgeSidebarV2', '--user-data-dir=' + str(W / name), '--app=' + p.as_uri()])
+    h = find(lambda w: w[2] == 'Chrome_WidgetWin_1' and 'box' in w[1], 40)[0]; time.sleep(4)
+    place(h, 60, 60, 900, 420); focus(h); time.sleep(1); click(300, 220); time.sleep(1)
+    user32.PostMessageW(h, 0x0050, 0, user32.LoadKeyboardLayoutW('00000411', 1)); time.sleep(1)
+    return h
+
+
+def gray_here(tag, box=(60, 60, 960, 480)):
+    for k in ('kyouha', 'asitanokaigino', 'arigatou'):
+        letters(k); time.sleep(1.2); tap('space'); time.sleep(0.8); tap('space'); time.sleep(1.2)
+        shot(f'{tag}-{k}', box); leave(); leave()
+        combo('ctrl', 'a'); time.sleep(0.1); tap('backspace'); time.sleep(0.3)
+
+
+def gray_check():
+    # the gray word after Space: in the old edit control with each kind of attribute, then in the browser
+    global edit, hw
+    gray_here('note-as-is')
+    for attr in range(0, 8):
+        ps(f"New-Item -Force HKCU:\\Software\\MioTry | Out-Null; Set-ItemProperty HKCU:\\Software\\MioTry attr {attr}")
+        ps('Stop-Process -Name notepad -Force'); time.sleep(1); notepad(); gray_here(f'note-attr{attr}')
+    ps("Remove-Item HKCU:\\Software\\MioTry -Recurse"); ps('Stop-Process -Name notepad -Force'); time.sleep(1)
+    try: h = edge()
+    except BaseException: traceback.print_exc(); shot('edge-none', full=True); return
+    title = lambda: [w[1] for w in windows() if w[0] == h]
+    for code in (0, 0x19, 0xF4, 0xF3, 0x16):
+        if code: tap_code(code); time.sleep(0.5)
+        letters('tesuto'); time.sleep(0.8); t = title(); say('EDGE', hex(code), t); shot(f'edge-first-{code}', full=True)
+        tap('enter'); time.sleep(0.3); combo('ctrl', 'a'); time.sleep(0.1); tap('backspace'); time.sleep(0.3)
+        if t and any('ぁ' <= ch <= 'ヺ' for ch in t[0]): break
+    gray_here('edge', (60, 60, 960, 480))
+
+
+def fix_check():
+    c = Conv(); cp = c.cp
+    def on(): 
+        i = cp.Input(); i.type = cp.Input.SET_REQUEST; i.request.zero_query_suggestion = True
+        o = cp.Output(); o.ParseFromString(c.raw(i.SerializeToString()))
+    SKIP = ('Shell_TrayWnd', 'Progman', 'WorkerW', 'Notepad', '#32770', 'DummyDWMListenerWindow', 'EdgeUiInputTopWndClass', 'PseudoConsoleWindow', 'CASCADIA_HOSTING_WINDOW_CLASS')
+    def lists(): return [(w[2], w[1][:20], w[3]) for w in windows() if w[2] not in SKIP]
+    # the chosen word
+    clear(); letters('mazidayo.yunohananoyadottetokorogakininatteru'); time.sleep(1.5); say('FIX live', text())
+    for k in ('space', 'space', 'right', 'right', 'space', 'space', 'up'): tap(k); time.sleep(0.5)
+    say('FIX chosen', text()); shot('fix-chosen')
+    for n in range(4):
+        if '湯の花' in text(): break
+        tap('space'); time.sleep(0.4); say('FIX more', text())
+    tap('enter'); time.sleep(0.5); say('FIX entered', text())
+    for k in ('yunohananoyadohaku-ponnmoarurasii', 'yunohananoyadoniikitai', 'asitahayunohananoyadonitomaru', 'yunohanagasuki'):
+        clear(); letters(k); time.sleep(0.5); a = text(); time.sleep(1.8); b = text(); tap('enter'); time.sleep(0.3); say('FIX word', k, '|', a, '|', b, '|', text()); leave()
+    on()
+    for k in ('osewaninatteorimasu.', 'asitahayasumidesu.', 'mazidayo.'):
+        clear(); letters(k); time.sleep(1.2); tap('enter'); time.sleep(0.9); say('FIX dot', text(), lists())
+        tap('left'); time.sleep(0.2)
+    # the list and the keys that go to the application
+    for key in (None, ('left',), ('home',), ('ctrl', 'c'), ('backspace',), ('delete',), ('ctrl',), ('shift',)):
+        on(); clear(); letters('asitanokaiginosiryouwo'); time.sleep(1.2); tap('enter'); time.sleep(0.9); a = lists()
+        if key: (combo(*key) if len(key) > 1 else tap(key[0]))
+        time.sleep(0.7); b = lists()
+        if key is None: shot('fix-list')
+        base = text(); combo('ctrl', '1'); time.sleep(0.5); say('FIX key', key, '| before', a, '| after', b, '| ctrl+1', repr(base), repr(text()), lists())
+        tap('left'); time.sleep(0.2)
 
 
 def quick():

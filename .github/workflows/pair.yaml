@@ -12,10 +12,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ver: [old, 51471638333]
+        ver: [51471638333]
         load: ['']
         settle: ['']
-        mode: ["next"]
+        mode: ["gray", "fix"]
     runs-on: windows-2025
     timeout-minutes: 60
     steps:
