@@ -304,6 +304,18 @@ def next_word():
             say('NEXT direct', repr(app), repr(pre), k, '|', o.result.value, '| list', [x.value for x in o.candidate_window.candidate], 'callback', str(o.callback).replace('\n', ' ')[:200])
             c.pump(0.5); c.reset()
     os.environ['SETTLE'] = ''
+    cfg = str(c.ask(cp.Input.GET_CONFIG).config).split('\n'); say('NEXT rwy', [x for x in cfg if 'run_with' in x or 'suggest' in x or 'incog' in x or 'history' in x])
+    say('NEXT files', ps("Get-ChildItem -Recurse $env:LOCALAPPDATA/../LocalLow -Filter *.tsv | % { $_.FullName + ' ' + $_.Length }").split('\n'))
+    def probe(tag, keys):
+        c.type(keys); c.pump(0.9); o = c.key(special=5); say('NEXT', tag, keys, str(o).replace('\n', ' ')[:900]); c.reset()
+    probe('plain', 'asitanokaiginosiryouwo')
+    for k in ('mazidayo.yunohananoyado', 'osewaninatteorimasu.'): probe('dot', k)
+    i = cp.Input(); i.type = cp.Input.SET_REQUEST; i.request.zero_query_suggestion = True
+    o = cp.Output(); o.ParseFromString(c.raw(i.SerializeToString())); say('NEXT set_request', str(o)[:300])
+    probe('set', 'asitanokaiginosiryouwo'); probe('set', 'osewaninatteorimasu.')
+    c.id = None; c.id = c.ask(cp.Input.CREATE_SESSION).id; c.key(special=2); c.reset()
+    probe('new', 'asitanokaiginosiryouwo'); probe('new', 'ryokounoyotei'); probe('new', 'osewaninatteorimasu.')
+    c.type('asitanokaigi'); c.pump(0.9); c.key(special=4); c.key(special=4); o = c.key(special=5); say('NEXT space', str(o).replace('\n', ' ')[:900]); c.reset()
     P = ['asitanokaiginosiryouwo', 'sakka-nosiai', 'ryokounoyotei', 'resutorannwo']
     for how in ('enter',):
         for n, k in enumerate(P):
