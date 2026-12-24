@@ -645,6 +645,51 @@ def start_limited(cmd, limits):
     return q
 
 
+def integrity(pid=None):
+    a, k = ctypes.windll.advapi32, ctypes.windll.kernel32
+    k.OpenProcess.restype = ctypes.c_void_p
+    h = ctypes.c_void_p(k.OpenProcess(0x1000, 0, pid or os.getpid()))
+    t = ctypes.c_void_p()
+    if not a.OpenProcessToken(h, 8, ctypes.byref(t)):
+        return 'no token'
+    buf, n = ctypes.create_string_buffer(200), wintypes.DWORD()
+    a.GetTokenInformation(t, 25, buf, 200, ctypes.byref(n))
+    sid = ctypes.cast(buf, ctypes.POINTER(ctypes.c_void_p))[0]
+    a.GetSidSubAuthority.restype = ctypes.POINTER(wintypes.DWORD)
+    return hex(a.GetSidSubAuthority(ctypes.c_void_p(sid), 0)[0])
+
+
+def start_ordinary(cmd):
+    """Starts a program as an ordinary user would: medium integrity. (On the
+    test machine everything runs elevated.)"""
+    a, k = ctypes.windll.advapi32, ctypes.windll.kernel32
+    k.GetCurrentProcess.restype = ctypes.c_void_p
+    t, u = ctypes.c_void_p(), ctypes.c_void_p()
+    ok = [a.OpenProcessToken(ctypes.c_void_p(k.GetCurrentProcess()), 0xF01FF, ctypes.byref(t))]
+    ok.append(a.DuplicateTokenEx(t, 0x02000000, None, 2, 1, ctypes.byref(u)))
+    sid = ctypes.c_void_p()
+    ok.append(a.ConvertStringSidToSidW('S-1-16-8192', ctypes.byref(sid)))
+
+    class LABEL(ctypes.Structure):
+        _fields_ = [('sid', ctypes.c_void_p), ('attr', wintypes.DWORD)]
+    lab = LABEL(sid.value, 0x20)
+    ok.append(a.SetTokenInformation(u, 25, ctypes.byref(lab), ctypes.sizeof(lab) + a.GetLengthSid(sid)))
+
+    class SI(ctypes.Structure):
+        _fields_ = [('cb', wintypes.DWORD), ('r', wintypes.LPWSTR), ('desktop', wintypes.LPWSTR), ('title', wintypes.LPWSTR)] + \
+            [(f'd{i}', wintypes.DWORD) for i in range(8)] + [('w', wintypes.WORD), ('c', wintypes.WORD)] + \
+            [(f'p{i}', ctypes.c_void_p) for i in range(4)]
+
+    class PI(ctypes.Structure):
+        _fields_ = [('p', ctypes.c_void_p), ('t', ctypes.c_void_p), ('pid', wintypes.DWORD), ('tid', wintypes.DWORD)]
+    si, pi = SI(), PI()
+    si.cb = ctypes.sizeof(si)
+    ok.append(a.CreateProcessWithTokenW(u, 0, None, ctypes.create_unicode_buffer(cmd), 0, None, None,
+                                        ctypes.byref(si), ctypes.byref(pi)))
+    say('ordinary start', cmd, ok, k.GetLastError(), 'pid', pi.pid, 'integrity', pi.pid and integrity(pi.pid), 'mine', integrity())
+    return pi.pid
+
+
 def tool_state(pid):
     import psutil
     out = []
@@ -690,7 +735,7 @@ def part_first():
                     say('REAL', what, p.pid, repr(e)[:80])
         say('REAL', what, 'marker', mark.exists(), 'foreground', user32.GetForegroundWindow())
         shot('first-' + what)
-    subprocess.Popen(['notepad.exe']); time.sleep(3)
+    start_ordinary('notepad.exe'); time.sleep(3)
     w = find(lambda w: w[2] == 'Notepad', 20)
     place(w[0], 100, 80, 700, 330); focus(w[0])
     edit = child_edit(w[0])
@@ -699,6 +744,8 @@ def part_first():
     ime_open(edit, True); time.sleep(1)
     front = user32.GetForegroundWindow()
     type_keys('kyou', 0.2); time.sleep(5)
+    pid = wintypes.DWORD(); user32.GetWindowThreadProcessId(wintypes.HWND(front), ctypes.byref(pid))
+    say('REAL notepad integrity', integrity(pid.value))
     say('REAL still typing in notepad', user32.GetForegroundWindow() == front)
     look('after-first-keys')
     type_keys('ha', 0.2); time.sleep(4)
