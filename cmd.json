@@ -1,55 +1,40 @@
 {
 "run": "51495926164",
-"n": 11,
+"n": 12,
 "ops": [
 {
 "t": "{enter}{w2600}"
 },
 {
-"c": "honnto?jaa19jinihutaride",
+"c": "raigetunoryokouhaginnzannonnsenngaiikana",
 "want": [
-"ほんと？じゃあ19時に2人で",
-"ほんと？じゃあ19時に二人で",
-"本当？じゃあ19時に2人で",
-"本当？じゃあ19時に二人で"
+"来月の旅行は銀山温泉がいいかな"
+],
+"sp": 1
+},
+{
+"t": "{enter}{w2600}"
+},
+{
+"c": "yosannhahitori2mannennkuraikana",
+"want": [
+"予算は1人2万円くらいかな",
+"予算は一人2万円くらいかな",
+"予算はひとり2万円くらいかな",
+"予算は1人2万円ぐらいかな"
 ],
 "sp": 0
 },
 {
-"c": "yoyakusitoku",
+"c": "koutuuhikomidene",
 "want": [
-"予約しとく",
-"予約しとくね"
+"交通費込みでね",
+"交通費込でね"
 ],
 "sp": 0
 },
 {
-"t": "ne-{enter}{w300}{enter}{w2600}"
-},
-{
-"c": "tabunnninnkidakara",
-"want": [
-"多分人気だから",
-"たぶん人気だから"
-],
-"sp": 0
-},
-{
-"c": ",",
-"want": [
-"、"
-],
-"sp": 0
-},
-{
-"c": "tukemonotokaumakattayo",
-"want": [
-"漬物とか美味かったよ",
-"漬物とかうまかったよ",
-"漬物とか旨かったよ",
-"漬け物とかうまかったよ"
-],
-"sp": 0
+"t": "{enter}{w2600}"
 }
 ]
 }
