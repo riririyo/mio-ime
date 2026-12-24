@@ -55,15 +55,7 @@
 #include <functional>
 #include <utility>
 
-#ifdef _WIN32
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif  // NOMINMAX
-#include <windows.h>
-#include <shellapi.h>
-#pragma comment(lib, "shell32.lib")
-#endif  // _WIN32
-
+#include "gui/config_dialog/full_screen.h"
 #include "gui/config_dialog/mio_style.h"
 #include "gui/config_dialog/mio_widgets.h"
 #include "gui/config_dialog/monthly_recap_dialog.h"
@@ -672,17 +664,6 @@ QString Sub(const QString& text) {
 }
 
 }  // namespace
-
-bool SakiyomiFullScreenAppActive() {
-#ifdef _WIN32
-  QUERY_USER_NOTIFICATION_STATE state = QUNS_ACCEPTS_NOTIFICATIONS;
-  if (FAILED(::SHQueryUserNotificationState(&state))) return false;
-  return state == QUNS_BUSY || state == QUNS_RUNNING_D3D_FULL_SCREEN ||
-         state == QUNS_PRESENTATION_MODE;
-#else   // _WIN32
-  return false;
-#endif  // _WIN32
-}
 
 WelcomeDialog::WelcomeDialog(QWidget* parent) : QDialog(parent) {
   setWindowTitle(QStringLiteral("mio はじめに"));

@@ -2594,3 +2594,7 @@ too). A waiting tour also kept "はじめに" in the menu from opening.
 - `monthly_recap_prev.dat` keeps `notified 0` until the notice was asked for,
   so a month that ended just before the PC was turned off is announced later.
 - Do not start a window with `Process::SpawnMozcProcess` from the server.
+- `gui/config_dialog/full_screen.cc`: `QUNS_BUSY` counts only when the window
+  in front really covers its screen. Windows also answers `QUNS_BUSY` to a
+  program that may not look into the shell (an elevated Explorer, a restarted
+  one).
