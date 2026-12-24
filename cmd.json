@@ -1,80 +1,12 @@
 {
 "run": "51495926164",
-"n": 60,
+"n": 61,
 "ops": [
 {
-"open": "mail.html"
+"t": "{w100}"
 },
 {
-"click": [
-400,
-185
-]
-},
-{
-"c": "onnsenryokounokeikaku",
-"want": [
-"温泉旅行の計画"
-]
-},
-{
-"t": "{tab}"
-},
-{
-"c": "sendaiekiwoasa8jihannnideru",
-"want": [
-"仙台駅を朝8時半に出る",
-"仙台駅を朝８時半に出る"
-]
-},
-{
-"t": "{enter}"
-},
-{
-"c": "yamagatasinnkannsendeooisidaekimadeiku",
-"want": [
-"山形新幹線で大石田駅まで行く"
-]
-},
-{
-"t": "{enter}"
-},
-{
-"c": "sokokarabasude40punnkurai",
-"want": [
-"そこからバスで40分くらい",
-"そこからバスで40分ぐらい"
-]
-},
-{
-"t": "{enter}"
-},
-{
-"c": "yukigafuttetaranagagututokairowomotteiku",
-"want": [
-"雪が降ってたら長靴とカイロを持っていく",
-"雪が降ってたら長靴とカイロを持って行く"
-]
-},
-{
-"t": "{enter}"
-},
-{
-"c": "ohiruhasobagaiina",
-"want": [
-"お昼はそばがいいな",
-"お昼は蕎麦がいいな"
-]
-},
-{
-"t": "{enter}"
-},
-{
-"c": "karepannmoyuumeirasii",
-"want": [
-"カレーパンも有名らしい",
-"カレパンも有名らしい"
-]
+"shot": "n1"
 }
 ]
 }
