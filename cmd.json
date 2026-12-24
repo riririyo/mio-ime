@@ -1,24 +1,27 @@
 {
 "run": "51495926164",
-"n": 77,
+"n": 78,
 "ops": [
-{
-"open": "edge"
-},
 {
 "t": "{c-l}{w300}{zen}{w300}"
 },
 {
-"t": "ginzannonnsenyado{w700}{enter}{w300}"
+"t": "ginzannonnsenn osusumenoyado{w700}"
 },
 {
 "shot": "n1"
 },
 {
-"t": " osusume{w700}{enter}{w400}{enter}{w3500}"
+"t": "{enter}{w400}"
 },
 {
 "shot": "n2"
+},
+{
+"t": "{enter}{w3500}"
+},
+{
+"shot": "n3"
 },
 {
 "t": "{c-l}{w300}"
@@ -27,13 +30,16 @@
 "t": "sendaikaraoooisidadennsyajikan{w800}"
 },
 {
-"shot": "n3"
+"shot": "n4"
 },
 {
 "t": "{enter}{w400}{enter}{w3500}"
 },
 {
-"shot": "n4"
+"shot": "n5"
+},
+{
+"t": "{c-l}{w300}yamagatasinnkannsenyoyaku{w500}{enter}{enter}{w3000}"
 }
 ]
 }
