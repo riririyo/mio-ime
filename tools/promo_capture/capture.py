@@ -480,6 +480,28 @@ def changed_cluster(a, b, x_from):
     return int(xs[m].mean()), int(ys[m].mean())
 
 
+def copy_mark(base, now, width):
+    """Where コピー is in the row: a gray mark drawn on the row, or the accent-colored
+    word that shows under the pointer. Returns (x, y) in the band, or None."""
+    import numpy as np
+    def first_cluster(m):
+        ys, xs = np.nonzero(m)
+        if not len(xs):
+            return None
+        left = xs.min(); k = xs < left + 60
+        return int(xs[k].mean()), int(ys[k].mean())
+    lo, hi = int(width * 0.78), width - 30
+    for img in (now, base):
+        acc = (img[:, :, 2] > 170) & (img[:, :, 0] < 120) & (img[:, :, 1] < 170)
+        acc[:, :lo] = False; acc[:, hi:] = False
+        if acc.sum() > 20:
+            return first_cluster(acc)
+    bg = np.median(base.reshape(-1, 3), axis=0)
+    gray = np.abs(base - bg).sum(axis=2) > 90
+    gray[:, :lo] = False; gray[:, hi:] = False
+    return first_cluster(gray) if gray.sum() > 15 else None
+
+
 def scene_lost():
     """A reply is typed, then wiped out by mistake (Ctrl+A, Delete); モジレコ, opened
     from the あ menu, still has it: コピー, and Ctrl+V puts it back."""
@@ -488,11 +510,9 @@ def scene_lost():
     hw, edit, wr, er = notepad(150, 110, 1500, 560)
     c = Clip(f'{IME}-lost')
     time.sleep(0.8)
-    c.keys('raisyuunomokuyouhagogokaraaiteimasu.')
-    time.sleep(1.0)
-    c.key('enter', 0.4)
-    c.keys('siryouhazennjitumadeniookurisimasu.')
+    c.keys('raisyuunomokuyouhagogokaraaiteimasu.', 0.14)
     time.sleep(1.2)
+    c.key('enter', 1.2)
     c.ev('select'); combo('ctrl', 'a'); time.sleep(0.7)
     c.ev('delete'); tap('del'); time.sleep(1.6)
     proc_, hh = host_window()
@@ -515,34 +535,29 @@ def scene_lost():
     if win:
         x0, y0, x1, y1 = win[3]
         im = np.asarray(ImageGrab.grab(bbox=win[3], all_screens=True).convert('RGB')).astype(int)
-        red = (im[:, :, 0] > 150) & (im[:, :, 1] < 90) & (im[:, :, 2] < 90)
-        rows = np.nonzero(red.sum(axis=1) > 3)[0]
-        say('lost red rows', rows[:3], rows[-3:] if len(rows) else None)
-        if len(rows):
-            # the deleted entry is struck out in red; the first line of it is the one to copy
-            ry = int(rows[0]) + 10
-            tx = x0 + int(220 * S)
+        # the last line of text in the list is the reply just typed
+        dark = (im.sum(axis=2) < 250)[:, int(130 * S / 1.75 * 1.75 * 0 + 140):int((x1 - x0) * 0.6)]
+        rows = [y for y in range(int(250 * S / 1.75), int((y1 - y0) * 0.86)) if dark[y].sum() > 2]
+        say('lost rows', rows[:2], rows[-2:] if rows else None)
+        if rows:
+            last = [rows[-1]]
+            for y in reversed(rows[:-1]):
+                if last[-1] - y > 3:
+                    break
+                last.append(y)
+            ry = (last[0] + last[-1]) // 2
+            tx = x0 + int(320 * S / 1.75)
+            base = im[ry - 22: ry + 22]
             c.ev('hover'); glide(tx, y0 + ry, 0.7)
-            time.sleep(0.6)
-            band = (x0, y0 + ry - int(14 * S), x1, y0 + ry + int(14 * S))
-            g1 = ImageGrab.grab(bbox=band, all_screens=True).convert('RGB')
-            mouse_move(tx + 2, y0 + ry + 1)
-            time.sleep(0.25)
-            g2 = ImageGrab.grab(bbox=band, all_screens=True).convert('RGB')
-            say('lost band', band)
-            # the words at the right end of the row (コピー 消す) are drawn only under the pointer
-            # so compare with the row before it was hovered: grab the window again without the pointer
-            pick = None
-            import numpy as np_
-            full = np_.asarray(ImageGrab.grab(bbox=band, all_screens=True).convert('RGB')).astype(int)
-            base = im[ry - int(14 * S): ry + int(14 * S)]
-            if base.shape == full.shape:
-                pick = changed_cluster(base, full, int((x1 - x0) * 0.6))
+            time.sleep(0.7)
+            band = (x0, y0 + ry - 22, x1, y0 + ry + 22)
+            now = np.asarray(ImageGrab.grab(bbox=band, all_screens=True).convert('RGB')).astype(int)
+            pick = copy_mark(base, now, x1 - x0)
             say('lost pick', pick)
             if pick:
                 px, py = x0 + pick[0], band[1] + pick[1]
             else:
-                px, py = x1 - int(80 * S), y0 + ry
+                px, py = x0 + 1096, y0 + ry
             c.ev('move-copy'); glide(px, py, 0.6)
             time.sleep(0.35)
             c.ev('copy'); left_click()
