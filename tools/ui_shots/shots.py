@@ -721,6 +721,8 @@ def clip():
 def part_records():
     """モジレコ worked with the real mouse."""
     made_up_data()
+    config(bytes([0xB0, 0x44, 0x01]))
+    run('taskkill', '/f', '/im', 'mozc_server.exe')
 
     def items(h):
         return {c.window_text(): c.rectangle() for c in uia(h).descendants()
@@ -731,7 +733,7 @@ def part_records():
         return b[0] if b else None
     w = tool('records', '--mode=typing_history', keep=True)
     h = w[0]; focus(h)
-    a, b, c = '設定画面の余白をそろえる', '今日の夜、新しい版を出すよ', 'ありがとう！'
+    a, b, c = '設定画面の余白をそろえる', '明日の会議は', '3時からです。'
     say('RECORDS tree', [(x.element_info.control_type, ascii(x.window_text())[:40]) for x in uia(h).descendants()][:60])
     say('RECORDS lines', len(items(h)), a in items(h), b in items(h), c in items(h))
     good = lambda ok, what: say('RECORDS', 'good' if ok else 'WRONG', what)
