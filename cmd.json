@@ -1,63 +1,36 @@
 {
 "run": "51495926164",
-"n": 86,
+"n": 87,
 "ops": [
 {
-"front": "Documents"
-},
-{
-"click": [
-600,
-500
-]
-},
-{
-"t": "{c-s-n}{w1200}"
-},
-{
-"t": "{henkan}{w300}mitumorisyo2026{w800}"
+"t": "{up*2}{home}{right*5}{s-right*2}{w200}mlwo {w600}"
 },
 {
 "shot": "n1"
 },
 {
-"t": "{enter}{w400}{enter}{w800}"
+"t": "{enter}{c-end}{enter}{w200}"
 },
 {
-"t": "{c-s-n}{w1200}"
+"t": "hikkosinomemo{w450}{enter}{enter}"
 },
 {
-"t": "yamadakougyousama{w700}{enter}{w300}{enter}{w900}"
+"t": "imanoheyahaekikaratoikuteyatinngatakainode,haruniharakkositai{w500}{enter}.{enter}{enter}"
 },
 {
-"shot": "n2"
+"t": "jyoukennhatihou10punninai,2kaiijyou,huro toirebetu{w500}{enter}.{enter}{enter}"
 },
 {
-"front": "メール"
+"t": "yosannhakyouekihikomide7mannennmade{w500}{enter}.{enter}{enter}"
 },
 {
-"click": [
-500,
-560
-]
+"t": "petottokanodatosanousasukaru,neko1pikigaiiyatinngaagaruyo{w500}{enter}.{enter}{enter}"
 },
 {
-"t": "{c-end}{enter}{enter}"
+"t": "hudousannyasannhadoyoubinogogoniyoyakusita{w500}{enter}.{enter}{enter}"
 },
 {
-"t": "syuumatunitukuritairyouri{w450}{enter}{enter}"
-},
-{
-"t": "torinikuwoyogurutotokare-konaniitijikanntukeru{w500}{enter}.{enter}{enter}"
-},
-{
-"t": "tamanegihausukiriniitameteameirokuninattaratomatowoireru{w500}{enter}.{enter}{enter}"
-},
-{
-"t": "mizu300mlwokuwaete20punnnikonndarasiokosyoudetotonoeru{w500}{enter}.{enter}{enter}"
-},
-{
-"t": "nannmoiikedokyouhagohannnosutokkugaarukaraotakumedenokosu{w500}{enter}.{enter}{enter}"
+"t": "naikennnotokihasunnpouwohakarutamenimejya-womotteiku{w500}{enter}.{enter}{enter}"
 }
 ]
 }
