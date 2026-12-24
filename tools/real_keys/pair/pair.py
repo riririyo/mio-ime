@@ -274,6 +274,7 @@ def main():
     elif MODE == 'next': next_word()
     elif MODE == 'fix': fix_check()
     elif MODE == 'gray': gray_check()
+    elif MODE == 'last': space_check(); gray_seen()
     elif MODE == 'long': long_use()
     else:
         for i in range(int(os.environ.get('REP') or 1)):
@@ -366,6 +367,83 @@ def gray_check():
         tap('enter'); time.sleep(0.3); combo('ctrl', 'a'); time.sleep(0.1); tap('back'); time.sleep(0.3)
         if t and any('ぁ' <= ch <= 'ヺ' for ch in t[0]): break
     gray_here('edge', (60, 60, 960, 480))
+
+
+def grab(box):
+    from PIL import ImageGrab
+    return ImageGrab.grab(bbox=box, all_screens=True).convert('RGB')
+def layer(): return [w[3] for w in windows() if w[2] == 'MioGrayTextWindow']
+def darkest(im, dark=False):
+    # the color of the strokes: the pixels farthest from what is behind
+    p = sorted(im.getdata(), key=sum, reverse=dark); return p[:3]
+def candidates(): return [w[3] for w in windows() if w[2] == 'MozcCandidateWindow']
+
+
+def space_check():
+    # Space on what is shown converted; slow and fast; the ways back; words with a slip; short English
+    def step(tag, keys, *rest, wait=1.2):
+        clear(); letters(keys); time.sleep(wait); out = [text()]
+        for k in rest: (combo(*k) if isinstance(k, tuple) else tap(k)); time.sleep(0.5); out.append(text() + (' [list]' if candidates() else ''))
+        say('SPACE', tag, '|', ' | '.join(out))
+        return out
+    for k in ('asitanokaigi', 'kyouhaiitennkidesune', 'raigetunoryokouhaginnzannonnsenngaiikana', 'watasinonamaehatanakadesu', 'kisyagakisyadekisyasita'):
+        step('slow', k, 'space', 'space'); shot('space-' + k[:12]); leave()
+        step('slow-enter', k, 'space', 'enter'); leave()
+        step('fast', k, 'space', 'enter', wait=0.05); leave()
+    step('esc', 'asitanokaigi', 'space', 'esc', 'enter'); leave()
+    step('f6', 'asitanokaigi', 'space', 'f6', 'enter'); leave()
+    step('f6-live', 'asitanokaigi', 'f6', 'enter'); leave()
+    step('shift-enter', 'asitanokaigi', 'space', ('shift', 'enter')); leave()
+    step('typo', 'irannnabaaide', 'space', 'space', 'space', 'enter'); leave()
+    step('typo-fast', 'irannnabaaide', 'space', 'enter', wait=0.05); leave()
+    for k in ('ssdnoyouryou', 'chromedehiraku', 'onedriveniireteoku', 'zoomnourlwookurimasu', 'usbwosasu', 'htmlnotagu', 'ntthasugoi', 'cpunosiyouritu', 'pdfwotenpu', 'mazidayo.yunohananoyadottetokoro'):
+        step('english', k, 'space', 'enter'); leave()
+
+
+def gray_seen(name='edge'):
+    # the gray word: its color in the applications that do not draw it, when it comes and when it goes
+    def look(tag, box, dark=False, keys=('kyouha', 'asitanokaigino', 'arigatou')):
+        for k in keys:
+            letters(k); time.sleep(1.2); tap('space'); time.sleep(1.5)
+            r = layer(); shot(f'{tag}-{k}', box)
+            say('GRAY', tag, k, 'layer', r, 'strokes', [darkest(grab(x), dark) for x in r])
+            if r:
+                x = r[0]
+                # accept it: how long the layer stays
+                t = time.perf_counter(); tap('enter' if k != 'asitanokaigino' else 'n', 0.005); gone = seen = None; frames = []
+                while time.perf_counter() - t < 0.6:
+                    if gone is None and not layer(): gone = round((time.perf_counter() - t) * 1000)
+                    frames.append((round((time.perf_counter() - t) * 1000), darkest(grab(x), dark)[0]))
+                say('GRAY', tag, k, 'gone after', gone, 'ms', frames[::max(1, len(frames) // 12)])
+                shot(f'{tag}-{k}-after', box)
+            leave(); combo('ctrl', 'a'); time.sleep(0.1); tap('back'); time.sleep(0.4); say('GRAY', tag, 'left', layer())
+    look('note', (60, 60, 1010, 420))
+    ps('Stop-Process -Name notepad -Force'); time.sleep(1)
+    for style, dark in (('light', False), ('dark', True), ('narrow', False)):
+        css = {'light': 'textarea{width:95%;height:300px;font-size:26px}', 'dark': 'body{background:#111}textarea{width:95%;height:300px;font-size:18px;background:#1e1e1e;color:#eee}',
+               'narrow': 'textarea{width:150px;height:300px;font-size:26px}'}[style]
+        p = W / f'box{style}.html'
+        p.write_text(f'<meta charset=utf-8><title>box</title><style>{css}</style><textarea autofocus oninput="document.title=\'box \'+this.value"></textarea>', 'utf-8')
+        exe = [x for x in (r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe', r'C:\Program Files\Microsoft\Edge\Application\msedge.exe') if os.path.exists(x)][0]
+        subprocess.Popen([exe, '--no-first-run', '--no-default-browser-check', '--disable-features=msEdgeSidebarV2', '--user-data-dir=' + str(W / name), '--app=' + p.as_uri()])
+        try: h = find(lambda w: w[2] == 'Chrome_WidgetWin_1' and 'box' in w[1], 40)[0]
+        except BaseException: traceback.print_exc(); shot('edge-none', full=True); return
+        time.sleep(4); place(h, 60, 60, 900, 420); focus(h); time.sleep(1); click(130, 220); time.sleep(1)
+        user32.PostMessageW(h, 0x0050, 0, user32.LoadKeyboardLayoutW('00000411', 1)); time.sleep(1)
+        title = lambda: [w[1] for w in windows() if w[0] == h]
+        for code in (0, 0x19, 0xF4, 0xF3, 0x16):
+            if code: tap_code(code); time.sleep(0.5)
+            letters('tesuto'); time.sleep(0.8); t = title(); say('EDGE', style, hex(code), t)
+            tap('enter'); time.sleep(0.3); combo('ctrl', 'a'); time.sleep(0.1); tap('back'); time.sleep(0.3)
+            if t and any('ぁ' <= ch <= 'ヺ' for ch in t[0]): break
+        look(style, (60, 60, 960, 480), dark)
+        # moving the window takes the layer along, another window in front takes it away
+        letters('kyouha'); time.sleep(1.2); tap('space'); time.sleep(1.2); a = layer()
+        user32.SetWindowPos(h, 0, 200, 160, 0, 0, 0x0001 | 0x0004 | 0x0010); time.sleep(0.8); say('GRAY', style, 'moved', a, layer()); shot(f'{style}-moved', full=True)
+        for w in windows():
+            if w[2] == 'Shell_TrayWnd': user32.SetForegroundWindow(w[0])
+        time.sleep(0.6); say('GRAY', style, 'other window', layer())
+        user32.PostMessageW(h, 0x0010, 0, 0); time.sleep(2)
 
 
 def fix_check():
