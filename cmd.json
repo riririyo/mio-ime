@@ -1,36 +1,35 @@
 {
 "run": "51495926164",
-"n": 13,
+"n": 14,
 "ops": [
 {
-"t": " {w500}"
-},
-{
-"shot": "d1"
-},
-{
-"t": "{enter}{w300}{enter}{w2600}"
-},
-{
-"c": "yosannhahitori2mannennkuraikana",
+"c": "majidayo.yunohananoyadottetokorogakininatteru",
 "want": [
-"予算は1人2万円くらいかな",
-"予算は一人2万円くらいかな",
-"予算はひとり2万円くらいかな",
-"予算は1人2万円ぐらいかな"
-],
-"sp": 0
-},
-{
-"c": "koutuuhikomidene",
-"want": [
-"交通費込みでね",
-"交通費込でね"
+"まじだよ。湯の花の宿ってところが気になってる",
+"マジだよ。湯の花の宿ってところが気になってる",
+"まじだよ。湯の花の宿って所が気になってる"
 ],
 "sp": 0
 },
 {
 "t": "{enter}{w2600}"
+},
+{
+"c": "1gatu23nitinodoyoubidedou?",
+"want": [
+"1月23日の土曜日でどう？"
+],
+"sp": 0
+},
+{
+"t": "{enter}{w2600}"
+},
+{
+"c": "yukinijyuunidaijoubu?",
+"want": [
+"雪に十分大丈夫？"
+],
+"sp": 0
 }
 ]
 }
