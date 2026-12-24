@@ -1,31 +1,33 @@
 {
 "run": "51495926164",
-"n": 65,
+"n": 66,
 "ops": [
-{
-"t": "{w500}"
-},
-{
-"shot": "n1"
-},
 {
 "t": "{esc}{esc}{w200}"
 },
 {
-"c": "kasikirirotennburogaaruyadonisitai",
-"want": [
-"貸切露天風呂がある宿にしたい",
-"貸し切り露天風呂がある宿にしたい"
-]
+"t": "kaeriniatarasiiomiyageyadeofisuyounookasiwokau{w600}{enter}{enter}"
 },
 {
-"t": "{enter}"
+"t": "{enter}kyounonikki{w450}{enter}{enter}"
 },
 {
-"c": "kaeriniaratamareetotodeofisuyounookasiwokau",
-"want": [
-"帰りに改まれえととでオフィス用のお菓子を買う"
-]
+"t": "asaokitarayukigasukositumotteite,densyaga10punnokuretekita{w500}{enter}.{enter}{enter}"
+},
+{
+"t": "kaisyanituitarabutyougamoukiteite,kaiginosiryouwosugudasuyouniiwareta{w500}{enter}.{enter}{enter}"
+},
+{
+"t": "kinounoutinituskuttoiteyokattato{w200}{bs*2}{w200}{enter}omou{w300}{enter}.{enter}{enter}"
+},
+{
+"t": "gozenntyuuhazuttodennwagananarippanasideatamagaitakunatta{w500}{enter}.{enter}{enter}"
+},
+{
+"t": "hiruyasumihatikakunoteisyokuyadesabanomisoniwotabeta{w500}{enter}.{enter}{enter}"
+},
+{
+"t": "800ennnagarasukuniryougaookutemannpukuninatta{w500}{enter}.{enter}{enter}"
 }
 ]
 }
