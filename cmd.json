@@ -1,42 +1,39 @@
 {
 "run": "51495926164",
-"n": 81,
+"n": 82,
 "ops": [
 {
-"t": "{zen}{w300}"
+"pace": 0.115
 },
 {
-"t": "gomennroomajidattawarai{w350}{enter}{enter}{w1000}"
+"open": "mail.html"
 },
 {
-"t": "imakaigiowattatoko{w350}{enter}{enter}{w1000}"
+"click": [
+400,
+185
+]
 },
 {
-"t": "butyounohanasinagasugitesinndoi{w350}{enter}{enter}{w1000}"
+"t": "nouhinnokurenoowabi{w400}{enter}{tab}"
 },
 {
-"t": "ashitahayakukaerutumori{w350}{enter}{enter}{w1000}"
+"t": "itumotaihennosewaninatteorimasu.aobainnsatunomiuradegozaimasu.{w500}{enter}{enter}"
 },
 {
-"t": "yoyakuha19jidetoretayo{w350}{enter}{enter}{w1000}"
+"t": "kononabihagotyuumonnitadaitapannfurettono,nouhinngaokuretesimaimakotonimousiwakegozaimasenn.{w600}{enter}{enter}"
 },
 {
-"t": "misenonamaehaokonomiyakinoyamasann{w350}{enter}{enter}{w1000}"
+"t": "gennninntositemasiteha,innsatukinokosyouniyorisagyougatomattetaminidegozaimasu.{w600}{enter}{enter}"
 },
 {
-"shot": "n1"
+"t": "genzaihafukkyuusite,asunogozenntyuunihahassoudekirumikomidesu.{w600}{enter}{enter}"
 },
 {
-"t": "ekinonisigutikaraaruite5funnkurai{w350}{enter}{enter}{w1000}"
+"t": "saihatuwofusegutame,tennkennnokaisuuwofuyasitemairimasu.{w600}{enter}{enter}"
 },
 {
-"t": "samuikaraattakaikakkoudekitene{w350}{enter}{enter}{w1000}"
-},
-{
-"t": "mendoinaratakusi-demoiiyo{w350}{enter}{enter}{w1000}"
-},
-{
-"t": "douseketugyoukaidasi{w350}{enter}{enter}{w1000}"
+"t": "gomeiwakuwookakesimasuga,nanitozogoryousyouitadakemasuyouonegaimousiagemasu.{w600}{enter}"
 }
 ]
 }
