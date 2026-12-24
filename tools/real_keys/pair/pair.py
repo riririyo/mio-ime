@@ -271,6 +271,7 @@ def main():
         listing_small()
     elif MODE == 'cold': cold(d, broker)
     elif MODE == 'ms': quick()
+    elif MODE == 'next': next_word()
     elif MODE == 'long': long_use()
     else:
         for i in range(int(os.environ.get('REP') or 1)):
@@ -289,6 +290,27 @@ def main():
     for r in rows:
         a = g.setdefault((r.get('tag', ''), r['g']), [0, 0]); a[1] += 1; a[0] += bool(r.get('ok', r.get('rank') is not None))
     for k, (a, b) in g.items(): say('TOTAL', SIDE, MODE, *k, f'{a}/{b}')
+
+
+def next_word():
+    # Ctrl+1 on the "next word" list after a commit: is the list there, does the word go in, is it counted
+    def lists(): return [(w[2], w[3]) for w in windows() if 'andidate' in w[2] or 'uggest' in w[2]]
+    P = ['asitanokaiginosiryouwo', 'sakka-nosiai', 'ryokounoyotei', 'resutorannwo', 'eigawo', 'jugyounokadai', 'mensetuno', 'konsa-tono', 'hikoukino', 'byouinnde']
+    for how in ('enter', 'space1'):
+        for n, k in enumerate(P):
+            clear(); convert(k, how); time.sleep(0.9); base = text(); w = lists()
+            if n < 2: shot(f'next-{how}-{n}', (90, 60, 1010, 560))
+            combo('ctrl', '2' if n % 3 == 2 else '1'); time.sleep(0.5); got = text()
+            say('NEXT', how, k, '|', base, '|', got[len(base):] if got.startswith(base) else repr(got), '| list', w); leave()
+    # Ctrl alone, then the key: slower fingers
+    for k in P[:4]:
+        clear(); convert(k, 'enter'); time.sleep(0.9); base = text(); a = lists()
+        _send(0x11); time.sleep(0.4); b = lists(); tap('1'); time.sleep(0.1); _send(0x11, True); time.sleep(0.4)
+        say('NEXT', 'slow', k, '|', base, '|', text()[len(base):], '| list', a, 'with Ctrl down', b); leave()
+    time.sleep(35); clear(); convert('tesutodesu', 'enter'); time.sleep(3)
+    for f in LOW.rglob('*recap*'):
+        d = f.read_bytes(); say('RECAP', f.name, len(d))
+        for l in d.decode('utf-8', 'replace').splitlines()[:12]: say('  ', l[:120])
 
 
 def quick():
