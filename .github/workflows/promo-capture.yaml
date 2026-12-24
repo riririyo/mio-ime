@@ -7,14 +7,17 @@ on:
     branches: [wip/promo-capture]
 permissions:
   contents: read
+  actions: read
 jobs:
   capture:
     strategy:
       fail-fast: false
       matrix:
-        ime: [menus]
+        include:
+          - ime: ui
+            msi_run: '51447081113'
     runs-on: windows-2025
-    timeout-minutes: 45
+    timeout-minutes: 110
     steps:
       - uses: actions/checkout@v6
         with:
@@ -26,14 +29,23 @@ jobs:
         run: python -m pip install -q pillow imageio-ffmpeg pywinauto
       - name: Get mio
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # a build that is not released yet (CI for Windows run); empty = the latest release
+          MSI_RUN: ${{ matrix.msi_run }}
         run: |
           set -eu
           mkdir -p w
-          curl -fsSL -o w/mio.msi https://github.com/riririyo/mio-ime/releases/latest/download/mio.msi
+          if [ -n "$MSI_RUN" ]; then
+            gh run download "$MSI_RUN" -R "${{ github.repository }}" -n Mozc64_x64.msi -D w/a
+            mv "$(find w/a -name '*.msi' | head -1)" w/mio.msi
+          else
+            curl -fsSL -o w/mio.msi https://github.com/riririyo/mio-ime/releases/latest/download/mio.msi
+          fi
           ls -l w; sha256sum w/mio.msi
       - name: Capture
         env:
           PYTHONUTF8: '1'
           PROMO_IME: ${{ matrix.ime }}
-          PROMO_MEMO_MINUTES: '80'
+          PROMO_MEMO_MINUTES: '60'
         run: python -u tools/promo_capture/capture.py w

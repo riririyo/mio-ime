@@ -162,7 +162,7 @@ def scene_auto():
     time.sleep(0.8)
     c.keys('kyouhaame', 0.125)
     time.sleep(1.4)
-    if IME != 'mio':
+    if IME == 'msime':
         c.key('space', 1.2)
     c.key('enter', 1.2)
     c.done(window=wr, edit=er)
@@ -230,7 +230,7 @@ def scene_context():
     time.sleep(0.8)
     c.keys('opusyonnwominaosita.', 0.2)
     time.sleep(1.0)
-    if IME != 'mio':
+    if IME == 'msime':
         c.key('space', 1.0)
     c.key('enter', 0.5)
     c.key('enter', 0.8)
@@ -258,7 +258,7 @@ def scene_sentences():
         time.sleep(0.8)
         c.keys(text, gap)
         time.sleep(1.6)
-        if IME != 'mio':
+        if IME == 'msime':
             c.key('space', 1.4)
         c.key('enter', 1.0)
         c.done(window=wr, edit=er, text=text)
@@ -282,7 +282,7 @@ def scene_long():
     time.sleep(0.8)
     c.keys('kaiginosiryouwomiyasukusimasita.', 0.28)
     time.sleep(1.6)
-    if IME != 'mio':
+    if IME == 'msime':
         c.key('space', 1.2)
     c.key('enter', 1.2)
     c.done(window=wr, edit=er)
@@ -621,12 +621,24 @@ def after_settings(c, win):
 def scene_menus():
     open_from_menu(f'{IME}-menu-history', ('モジレコ', 'Typing history'), after_history)
     open_from_menu(f'{IME}-menu-settings', ('の設定', 'Settings'), after_settings)
+    open_from_menu(f'{IME}-menu-shelf', ('コピー棚', 'Copy shelf'), after_still)
+
+
+def after_still(c, win):
+    time.sleep(3.0)
+
+
+def scene_menu_recap():
+    # after the long typing, so the window has this month's numbers
+    open_from_menu(f'{IME}-menu-recap', ('月末まとめ', 'Monthly recap'), after_still)
 
 
 def scene_toast():
     """The small window mio shows when a month ends, then 見る. Started here by hand
     (the converter starts it the same way at the end of the month)."""
-    hw, edit, wr, er = notepad(150, 110, 1500, 560)
+    proc_, hw = host_window()
+    r_ = wintypes.RECT(); user32.GetWindowRect(hw, ctypes.byref(r_))
+    wr = (r_.left, r_.top, r_.right, r_.bottom)
     time.sleep(0.6)
     before = {x_[0] for x_ in windows()}
     c = Clip(f'{IME}-toast')
@@ -648,13 +660,14 @@ def scene_toast():
         win = find(lambda w_: w_[0] not in before2 and w_[1] and w_[2] not in ('Notepad',)
                    and w_[3][2] - w_[3][0] > 500, 20)
         c.ev('opened')
-        time.sleep(2.5)
+        time.sleep(3.5)
     c.done(window=wr, toast=t[3] if t else None, opened=win[3] if win else None)
     if win:
         shot(f'{IME}-toast-window', win[3], full=True)
         user32.PostMessageW(win[0], 0x0010, 0, 0)
     time.sleep(1)
-    close(hw)
+    proc_.kill()
+    time.sleep(0.8)
 
 
 def button_left_of_pair(box):
@@ -678,7 +691,7 @@ def main():
     set_resolution(1920, 1080)
     time.sleep(2)
     notepad_style()
-    if IME in ('mio', 'recap', 'typoprobe', 'menus'):
+    if IME != 'msime':
         install()
     languages()
     clean_desktop()
@@ -693,7 +706,11 @@ def main():
         steps = [scene_warm, scene_typoprobe]
     elif IME == 'menus':
         steps = [scene_warm, scene_auto, scene_sentences, scene_history, scene_menus]
-    elif IME != 'mio':
+    elif IME == 'ui':
+        steps = [scene_warm, scene_sentences, scene_history, scene_shelf, scene_menus, scene_windows]
+    elif IME == 'uirecap':
+        steps = [scene_warm, scene_memo, scene_toast, scene_menu_recap, scene_recap]
+    elif IME == 'msime':
         steps = [scene_warm, scene_sentences]
     else:
         steps = [scene_warm, scene_auto, scene_typo, scene_sentences,
