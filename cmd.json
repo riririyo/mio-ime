@@ -1,39 +1,36 @@
 {
 "run": "51495926164",
-"n": 82,
+"n": 83,
 "ops": [
 {
-"pace": 0.115
+"t": "{up*4}{home}{right*2}{s-right*3}{w200}tabiha{w600}{enter}"
 },
 {
-"open": "mail.html"
+"t": "{down}{home}{s-end}{del}gennninntosimasiteha,{bs*12}gennintosimasiteha,{w600}{enter}"
 },
 {
-"click": [
-400,
-185
-]
+"shot": "n1"
 },
 {
-"t": "nouhinnokurenoowabi{w400}{enter}{tab}"
+"t": "innsatukinokosyouniyorisagyougatomatteorimasita{w600}{enter}.{enter}{w200}"
 },
 {
-"t": "itumotaihennosewaninatteorimasu.aobainnsatunomiuradegozaimasu.{w500}{enter}{enter}"
+"shot": "n2"
 },
 {
-"t": "kononabihagotyuumonnitadaitapannfurettono,nouhinngaokuretesimaimakotonimousiwakegozaimasenn.{w600}{enter}{enter}"
+"t": "{c-end}{enter}{enter}"
 },
 {
-"t": "gennninntositemasiteha,innsatukinokosyouniyorisagyougatomattetaminidegozaimasu.{w600}{enter}{enter}"
+"t": "mata,tuginoyouniodennwadenogorennrakumouketukemasu{w600}{enter}.{enter}{enter}"
 },
 {
-"t": "genzaihafukkyuusite,asunogozenntyuunihahassoudekirumikomidesu.{w600}{enter}{enter}"
+"t": "uketukejikann:heijitu9ji~18ji{w600}{enter}{enter}"
 },
 {
-"t": "saihatuwofusegutame,tennkennnokaisuuwofuyasitemairimasu.{w600}{enter}{enter}"
+"t": "tanntousya:miuramataha,eigyoubunotakahasi{w600}{enter}{enter}"
 },
 {
-"t": "gomeiwakuwookakesimasuga,nanitozogoryousyouitadakemasuyouonegaimousiagemasu.{w600}{enter}"
+"shot": "n3"
 }
 ]
 }
