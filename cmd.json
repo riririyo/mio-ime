@@ -1,42 +1,36 @@
 {
 "run": "51495926164",
-"n": 98,
+"n": 99,
 "ops": [
 {
-"open": "mail.html"
+"t": "{enter}raigetunosagyouyotei{w450}{enter}{enter}"
 },
 {
-"click": [
-400,
-185
-]
+"t": "1syuumehahankagainokannbannnokoukann{w500}{enter}.{enter}{enter}"
 },
 {
-"t": "sutekinakissatenn{w450}{enter}{tab}"
+"t": "2syuumehakyuujinnhyounosasikaetosyainnrisutonokousinn{w500}{enter}.{enter}{enter}"
 },
 {
-"t": "senndaiekinohigasigutikaraaruite7funn,semaikaidannwoagattanikainiarumise{w550}{enter}.{enter}{enter}"
+"t": "3syuumehazaikonotanaorosi,watanabesanntokobayasisanngatetudattekureru{w550}{enter}.{enter}{enter}"
 },
 {
-"t": "doawoakerutoko-hi-nokaorigasite,jazuganagareteiru{w500}{enter}.{enter}{enter}"
+"t": "4syuumehakakusyubunnsyonoseiritokijittukannri{w500}{enter}.{enter}{enter}"
 },
 {
-"t": "masuta-hakutikazudasukunaihitodakedo,annzyuunomanndarinnwosusumetekureta{w550}{enter}.{enter}{enter}"
+"t": "saitousannnosaihamuzukasiihounosaidattake{w500}{enter}?{enter}{enter}"
 },
 {
-"t": "ke-kihatezukuride,kyouhaappurupaitotukimotinotaruto{w500}{enter}.{enter}{enter}"
+"t": "kantousitennnotakahasisannnituukinnteatenokennwokiku{w500}{enter}.{enter}{enter}"
 },
 {
-"t": "madogiwanosekikarahasyoutenngainoyanegamieru{w500}{enter}.{enter}{enter}"
+"t": "isikawasannhayuukyuudenenmatumadeinai{w500}{enter}.{enter}{enter}"
 },
 {
-"t": "honwoyominagara2jikannkuraisugositesimatta{w500}{enter}.{enter}{enter}"
+"t": "itousannnoseikyuusyonoateshahakabusikigaisyawomaenitukeru{w550}{enter}.{enter}{enter}"
 },
 {
-"t": "zasseki{bs*4}{w200}{bs*3}sekihazennbude12seki,heijitunogogohasuiteiru{w500}{enter}.{enter}{enter}"
-},
-{
-"t": "kaikeihagennkinnnomidakaratyuui{w500}{enter}.{enter}{enter}"
+"t": "kisyoudaigakukaranoirainofuutouhakeityouyouno{w300}{enter}hyousi{w400}{enter}{enter}"
 }
 ]
 }
