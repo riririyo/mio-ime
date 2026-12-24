@@ -502,6 +502,19 @@ TF_DISPLAYATTRIBUTE CreateInlineCompletionAttribute() {
   attr.fBoldLine = FALSE;
   attr.crLine = NoColor();
   attr.bAttr = TF_ATTR_INPUT;
+  // Throwaway: which kinds the old edit control draws in its own way.
+  DWORD kind = 0, size = sizeof(kind);
+  if (::RegGetValueW(HKEY_CURRENT_USER, L"Software\\MioTry", L"attr",
+                     RRF_RT_REG_DWORD, nullptr, &kind,
+                     &size) == ERROR_SUCCESS) {
+    attr.bAttr = static_cast<TF_DA_ATTR_INFO>(static_cast<int>(kind) - 1);
+  }
+  size = sizeof(kind);
+  if (::RegGetValueW(HKEY_CURRENT_USER, L"Software\\MioTry", L"line",
+                     RRF_RT_REG_DWORD, nullptr, &kind,
+                     &size) == ERROR_SUCCESS) {
+    attr.lsStyle = static_cast<TF_DA_LINESTYLE>(kind);
+  }
   ApplyGeckoDisplayCompatibilityBackground(&attr);
   return attr;
 }
