@@ -1,37 +1,24 @@
 {
 "run": "51495926164",
-"n": 25,
+"n": 26,
 "ops": [
 {
-"c": "/meisiryoumennkara-200mai",
-"want": [
-"・名刺両面カラー200枚",
-"・名刺　両面カラー　200枚"
-],
-"sp": 0
+"t": " {w500}"
 },
 {
-"t": " {w200}"
+"shot": "p1"
 },
 {
-"c": "5500ennzeikomi",
-"want": [
-"5500円税込",
-"5500円税込み",
-"5,500円税込",
-"5500円税込"
-],
-"sp": 0
+"t": "{esc}{w200}{esc}{w300}"
 },
 {
-"t": "{enter}"
+"shot": "p2"
 },
 {
-"c": "/A4tirasimituorikoutosi110kg1000bu",
-"want": [
-"・A4チラシ三つ折りコート紙110kg1000部"
-],
-"sp": 0
+"t": "/a4tirasimituorikoutosi110kg1000bu{w700}"
+},
+{
+"shot": "p3"
 }
 ]
 }
