@@ -1,24 +1,16 @@
 {
 "run": "51495926164",
-"n": 26,
+"n": 27,
 "ops": [
 {
-"t": " {w500}"
+"t": "{esc}{w200}{esc}{w300}/{enter}A4{enter}{w300}"
 },
 {
-"shot": "p1"
-},
-{
-"t": "{esc}{w200}{esc}{w300}"
-},
-{
-"shot": "p2"
-},
-{
-"t": "/a4tirasimituorikoutosi110kg1000bu{w700}"
-},
-{
-"shot": "p3"
+"c": "tirasimituorido-tosi110kgde1000bu",
+"want": [
+"チラシ三つ折り同都市110kgで1000部"
+],
+"sp": 0
 }
 ]
 }
