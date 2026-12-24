@@ -1,14 +1,15 @@
 {
 "run": "51495926164",
-"n": 33,
+"n": 34,
 "ops": [
 {
-"t": "{enter}{w200}{enter*2}"
+"t": "{esc}{w250}{esc}{w200}"
 },
 {
-"c": "nouhinnhakoucyougo5eigyoubiwoyoteisiteorimasu.",
+"c": "nouhinnhakouryougo5eigyoubiwoyoteisiteorimasu.",
 "want": [
-"納品は校了後5営業日を予定しております。"
+"納品は校了後5営業日を予定しております。",
+"納品は校了後５営業日を予定しております。"
 ],
 "sp": 0
 },
