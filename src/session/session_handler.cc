@@ -860,6 +860,9 @@ void SessionHandler::ObserveTypingHistory(SessionID id,
 void SessionHandler::RecordTypingHistoryFromClient(
     const commands::Command& command) {
   const commands::SessionCommand& cmd = command.input().command();
+  // First of all, so that a server that has just started has read the stored
+  // history: a line cannot be deleted from a history that is not there yet.
+  const bool record = ApplyTypingHistoryConfig();
   if (cmd.typing_history_clear()) {
     session::TypingHistory::Clear();
     return;
@@ -872,7 +875,7 @@ void SessionHandler::RecordTypingHistoryFromClient(
     session::TypingHistory::DeleteEntry(cmd.typing_history_delete_start_ms());
     return;
   }
-  if (!ApplyTypingHistoryConfig() || cmd.text().empty()) return;
+  if (!record || cmd.text().empty()) return;
   const commands::Context& context = command.input().context();
   std::string app = context.application_exe_name();
   if (app.empty()) {

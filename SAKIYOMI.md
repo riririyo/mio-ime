@@ -2641,3 +2641,13 @@ and IMM32 applications. There the renderer lays the color behind the text over
 it, thin enough to leave the gray of the system
 (`renderer/win32/gray_text_window.cc`). The text service sends where the gray
 text is (`RendererCommand.gray_text_rectangles`), only for those applications.
+
+### モジレコ: copy and delete
+
+"コピー" stands where the copy mark is, "消す" left of it, so a press on the
+mark always copies (also with a finger or a quick click). "消す" counts only
+after it has been on the line for 300 ms. A deleted line disappears at once
+and leaves the record 6 seconds later, or when the window closes; until then
+「元に戻す」 (Ctrl+Z) brings it back. The server reads the stored
+history before it deletes, so this works right after the PC starts too. `tools/mio_preview` mode `press` works
+the lines with the mouse and says what is wrong.
