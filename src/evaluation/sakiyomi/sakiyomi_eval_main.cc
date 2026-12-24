@@ -708,9 +708,48 @@ class Evaluator {
         {"muhenkan", commands::KeyEvent::MUHENKAN},
         {"f9", commands::KeyEvent::F9},
         {"f10", commands::KeyEvent::F10}};
+    if (getenv("HANDLER")) {
+      commands::Command c;
+      c.mutable_input()->set_type(commands::Input::SET_REQUEST);
+      c.mutable_input()->mutable_request()->set_zero_query_suggestion(true);
+      std::cout << "req " << handler_->EvalCommand(&c) << "\n";
+      c.Clear();
+      c.mutable_input()->set_type(commands::Input::CREATE_SESSION);
+      c.mutable_input()->mutable_capability()->set_text_deletion(
+          commands::Capability::DELETE_PRECEDING_TEXT);
+      std::cout << "new " << handler_->EvalCommand(&c) << "\n";
+      const uint64_t id = c.output().id();
+      std::string keys = std::string(1, 1) + getenv("HANDLER") + std::string(1, 2);
+      commands::SessionCommand cb; bool has = false;
+      for (char ch : keys) {
+        c.Clear();
+        c.mutable_input()->set_type(commands::Input::SEND_KEY);
+        c.mutable_input()->set_id(id);
+        if (ch == 1) c.mutable_input()->mutable_key()->set_special_key(commands::KeyEvent::ON);
+        else if (ch == 2) {
+          for (int i = 0; i < 20 && has; ++i) {
+            absl::SleepFor(absl::Milliseconds(150));
+            commands::Command d;
+            d.mutable_input()->set_type(commands::Input::SEND_COMMAND);
+            d.mutable_input()->set_id(id);
+            *d.mutable_input()->mutable_command() = cb;
+            handler_->EvalCommand(&d);
+            has = d.output().has_callback();
+            if (has) cb = d.output().callback().session_command();
+            PrintOutput("cb", d.output());
+          }
+          c.mutable_input()->mutable_key()->set_special_key(commands::KeyEvent::ENTER);
+        } else c.mutable_input()->mutable_key()->set_key_code(ch);
+        handler_->EvalCommand(&c);
+        has = c.output().has_callback();
+        if (has) cb = c.output().callback().session_command();
+        PrintOutput(std::string(1, ch), c.output());
+      }
+      return;
+    }
     std::ifstream in(path);
     std::string line;
-    app_ = "claude.exe";
+    app_ = getenv("EVAL_APP") ? getenv("EVAL_APP") : "claude.exe";
     while (std::getline(in, line)) {
       if (line.empty() || line[0] == '#') continue;
       std::cout << "== " << line << "\n";
@@ -746,6 +785,26 @@ class Evaluator {
           SetupSession();
           if (name != "new") field_text_.clear();
           if (name == "reset") prediction::TopicMemory::Global().Clear();
+          continue;
+        }
+        // "<c-1>": Ctrl and a character.
+        if ((name.size() == 3 && name.starts_with("c-")) || name == "ctrl") {
+          commands::Command cmd;
+          cmd.mutable_input()->set_type(commands::Input::SEND_KEY);
+          if (name != "ctrl") {
+            cmd.mutable_input()->mutable_key()->set_key_code(name[2]);
+          }
+          cmd.mutable_input()->mutable_key()->add_modifier_keys(
+              commands::KeyEvent::CTRL);
+          FillContext(&cmd);
+          session_->SendKey(&cmd);
+          ObserveResult(cmd);
+          if (cmd.output().has_result()) {
+            field_text_ += cmd.output().result().value();
+          }
+          PrintOutput(absl::StrCat("<", name, ">",
+                                   cmd.output().consumed() ? "" : " passed on"),
+                      cmd.output());
           continue;
         }
         // "<s-left>": with Shift.

@@ -1,0 +1,38 @@
+name: Win unit
+on:
+  push:
+    branches: [wip/win-unit]
+permissions:
+  contents: read
+jobs:
+  t:
+    runs-on: windows-2025
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/cache@v5
+        with:
+          path: src/third_party_cache
+          key: update_deps-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src/build_tools/update_deps.py') }}
+      - shell: cmd
+        working-directory: src
+        run: python build_tools/update_deps.py --noqt --nowix --nondk
+      - shell: cmd
+        working-directory: src
+        env:
+          ANDROID_NDK_HOME: ""
+        run: |
+          call bazelisk test --config release_build --test_output=all --test_filter=*Probe* //prediction:continuation_decoder_test > ..\t.log 2>&1
+          type ..\t.log
+      - shell: cmd
+        working-directory: src
+        env:
+          ANDROID_NDK_HOME: ""
+        run: |
+          call bazelisk build --config release_build //evaluation/sakiyomi:sakiyomi_eval > ..\e.log 2>&1
+          type ..\e.log
+          set HANDLER=ryokounoyotei
+          echo x> s.txt
+          bazel-bin\evaluation\sakiyomi\sakiyomi_eval.exe --pass=script --config=all --script=s.txt --profile=prof

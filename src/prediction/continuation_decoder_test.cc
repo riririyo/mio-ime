@@ -33,6 +33,7 @@
 #include <cstdint>
 #include <memory>
 #include <set>
+#include <iostream>
 #include <string>
 #include <utility>
 #include <vector>
@@ -1221,6 +1222,21 @@ TEST_F(ContinuationDecoderTest, NothingIsLearnedInIncognitoOrPrivateFields) {
 }
 
 }  // namespace
+
+TEST(WinProbe, Print) {
+  const std::string text = "明日の会議の資料を";
+  std::cout << "PROBE strip " << ContinuationDecoder::StripTrailingParticles(text) << "\n";
+  for (const auto& w : TopicMemory::ExtractWords(text)) std::cout << "PROBE word " << w << "\n";
+  for (const char* k : {"資料", "会議", "予定", "映画"}) {
+    std::cout << "PROBE assoc " << k << " " << LookupAssoc(k).size() << " flow " << LookupFlow(k).size() << "\n";
+  }
+  TopicMemory memory;
+  ContinuationDecoder d(&memory);
+  std::string anchor;
+  const auto r = d.Suggest(text, 1000, ContinuationContext(), &anchor);
+  std::cout << "PROBE anchor " << anchor << " results " << r.size() << "\n";
+  for (const auto& [w, x] : r) std::cout << "PROBE   " << w << " " << x << "\n";
+}
 }  // namespace mozc::prediction
 
 namespace mozc {
