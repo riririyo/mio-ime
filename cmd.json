@@ -1,24 +1,60 @@
 {
 "run": "51495926164",
-"n": 20,
+"n": 21,
 "ops": [
 {
-"t": " {w700}"
+"t": "{henkan}{w800}"
 },
 {
 "shot": "m1"
 },
 {
-"t": "{enter}{w300}{tab}{w300}"
+"click": [
+400,
+144
+]
 },
 {
-"shot": "m2"
+"t": "{c-a}{del}{w300}"
 },
 {
-"t": "{henkan}{w800}"
+"c": "yamadakougyousatousama",
+"want": [
+"山田工業佐藤様"
+],
+"sp": 0
 },
 {
-"shot": "m3"
+"t": "{tab}"
+},
+{
+"c": "meisitotirasinomitumorinituite",
+"want": [
+"名刺とチラシの見積もりについて",
+"名刺とチラシの見積について"
+],
+"sp": 0
+},
+{
+"t": "{tab}"
+},
+{
+"c": "itumoosewaninatteorimasu.",
+"want": [
+"いつもお世話になっております。"
+],
+"sp": 0
+},
+{
+"t": "{enter}"
+},
+{
+"c": "aobainnsatunomiuradesu.",
+"want": [
+"青葉印刷の三浦です。",
+"あおば印刷の三浦です。"
+],
+"sp": 0
 }
 ]
 }
