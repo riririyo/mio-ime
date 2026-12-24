@@ -1,27 +1,30 @@
 {
 "run": "51495926164",
-"n": 96,
+"n": 97,
 "ops": [
 {
-"t": "kyouha{w600}  {w900}"
+"t": "{esc}{w500}"
 },
 {
-"shot": "g1"
+"click": [
+400,
+560
+]
 },
 {
-"t": "{esc*4}{w300}"
+"shot": "g0"
 },
 {
-"front": "Notepad"
-},
-{
-"t": "{c-end}{enter}{w300}kyouha{w600}  {w900}"
+"t": "{c-end}kyouha{w600}  {w900}"
 },
 {
 "shot": "g2"
 },
 {
-"t": "{esc*4}{w300}"
+"t": "{enter}{w500}"
+},
+{
+"shot": "g3"
 }
 ]
 }
