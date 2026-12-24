@@ -1,30 +1,63 @@
 {
 "run": "51495926164",
-"n": 68,
+"n": 69,
 "ops": [
 {
-"t": "{end}{left*7}{bs}{up*3}{end}{left*4}{bs}{w200}{c-end}"
+"t": "excel{w900}"
 },
 {
-"t": "gogohaexcelnohyouwonaositezoomdeuriagenosoudannwosita{w600}{enter}.{enter}{enter}"
+"shot": "n1"
 },
 {
-"t": "kaigisitunowifigaosokutegamenngatomattasi,{w500}{enter}"
+"t": " {w500}"
 },
 {
-"t": "pasuwa-domowasurete3kaimosippaisita{w500}{enter}.{enter}{enter}"
+"shot": "n2"
 },
 {
-"t": "usbmemorinihaittetapdfwotonarinosekinohitoniokutta{w600}{enter}.{enter}{enter}"
+"t": " {w500}"
 },
 {
-"t": "googledekennsakusitarasugunidetekita{w500}{enter}.{enter}{enter}"
+"shot": "n3"
 },
 {
-"t": "linenotuutigatamattete,yukakaramoresu{bs*2}hennjigakiteta{w500}{enter}.{enter}{enter}"
+"t": "{esc}{esc}{esc}"
 },
 {
-"t": "yorugohannhanikujagawotukurou{w500}{enter}.{enter}{enter}"
+"t": "excelnohyou{w900}"
+},
+{
+"shot": "n4"
+},
+{
+"t": " {w500}"
+},
+{
+"shot": "n5"
+},
+{
+"t": " {w500}"
+},
+{
+"shot": "n6"
+},
+{
+"t": "{esc}{esc}{esc}{w300}"
+},
+{
+"t": "zoomde{w900}"
+},
+{
+"shot": "n7"
+},
+{
+"t": " {w500}"
+},
+{
+"shot": "n8"
+},
+{
+"t": "{esc}{esc}{esc}{w300}"
 }
 ]
 }
