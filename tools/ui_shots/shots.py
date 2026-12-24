@@ -616,6 +616,89 @@ def part_open():
         time.sleep(1)
 
 
+STATE = r"""
+import ctypes, sys
+u = ctypes.windll.user32
+s = ctypes.c_int(-1)
+r = ctypes.windll.shell32.SHQueryUserNotificationState(ctypes.byref(s))
+f = u.GetForegroundWindow()
+rc = (ctypes.c_long * 4)()
+print('hr', hex(r & 0xffffffff), 'state', s.value, 'foreground', f, 'rect ok', u.GetWindowRect(f, rc), list(rc),
+      'shell', u.GetShellWindow(), 'desktop', u.GetDesktopWindow())
+"""
+
+
+def start_limited(cmd, limits):
+    """Starts a program inside a job with these UI limits (None: no job)."""
+    k = ctypes.windll.kernel32
+    k.OpenProcess.restype = k.CreateJobObjectW.restype = ctypes.c_void_p
+    out = open(W / 'child.txt', 'w+b')
+    q = subprocess.Popen(cmd, creationflags=4, stdout=out, stderr=subprocess.STDOUT)  # suspended
+    if limits is not None:
+        job = k.CreateJobObjectW(None, None)
+        v = wintypes.DWORD(limits)
+        a = k.SetInformationJobObject(ctypes.c_void_p(job), 4, ctypes.byref(v), 4)
+        b = k.AssignProcessToJobObject(ctypes.c_void_p(job), ctypes.c_void_p(int(q._handle)))
+        if not (a and b):
+            say('job failed', a, b, ctypes.GetLastError())
+    ctypes.windll.ntdll.NtResumeProcess(ctypes.c_void_p(int(q._handle)))
+    return q
+
+
+def tool_state(pid):
+    import psutil
+    out = []
+    ENUM = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+
+    def each(h, _):
+        p = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(wintypes.HWND(h), ctypes.byref(p))
+        if p.value == pid:
+            t = ctypes.create_unicode_buffer(80); user32.GetWindowTextW(wintypes.HWND(h), t, 80)
+            c = ctypes.create_unicode_buffer(80); user32.GetClassNameW(wintypes.HWND(h), c, 80)
+            out.append((t.value, c.value, bool(user32.IsWindowVisible(wintypes.HWND(h)))))
+        return True
+    user32.EnumWindows(ENUM(each), 0)
+    return out
+
+
+def part_first():
+    """The tour that the IME opens by itself after the install."""
+    psutil = __import__('psutil')
+    mark = PROFILE / 'welcome_shown.txt'
+    made_up_data()
+    mark.unlink(missing_ok=True)
+    say('state here', subprocess.run([sys.executable, '-c', STATE], capture_output=True, text=True).stdout)
+    names = {None: 'no job', 0: 'job', 1: 'HANDLES', 2: 'READCLIP', 4: 'WRITECLIP', 8: 'SYSPARAMS', 0x10: 'DISPLAY',
+             0x20: 'GLOBALATOMS', 0x40: 'DESKTOP', 0x80: 'EXIT', 0xff: 'all', 0xfe: 'all but HANDLES'}
+    for limits in (None, 0, 1, 0xfe, 0xff):
+        q = start_limited([sys.executable, '-c', STATE], limits); q.wait(20)
+        say('STATE', names[limits], (W / 'child.txt').read_text())
+        for mode in ('welcome_first_run', 'monthly_recap_toast'):
+            mark.unlink(missing_ok=True)
+            q = start_limited([TOOL, '--mode=' + mode], limits)
+            time.sleep(8)
+            say('LIMIT', names[limits], mode, 'alive', q.poll() is None, 'marked', mark.exists(), tool_state(q.pid))
+            q.kill(); time.sleep(0.5)
+    mark.unlink(missing_ok=True)
+    subprocess.Popen([str(DIR / 'mozc_broker.exe'), '--mode=prelaunch_processes'])
+    time.sleep(6)
+    ps("$l = New-WinUserLanguageList ja-JP; $l[0].InputMethodTips.Clear(); "
+       f"$l[0].InputMethodTips.Add('{MIO_TIP}'); Set-WinUserLanguageList $l -Force; "
+       f"Set-WinDefaultInputMethodOverride -InputTip '{MIO_TIP}'")
+    time.sleep(2)
+    typed('a,', 'warm')
+    for i in range(4):
+        time.sleep(5)
+        for p in psutil.process_iter():
+            if p.name() == 'mozc_tool.exe':
+                try:
+                    say('REAL', i, p.cmdline(), 'marked', mark.exists(), tool_state(p.pid))
+                except Exception as e:
+                    say('REAL', i, p.pid, repr(e)[:80], 'marked', mark.exists(), tool_state(p.pid))
+    shot('first-real')
+
+
 def _cpu(p):
     try:
         return sum(p.cpu_times()[:2])
@@ -628,7 +711,7 @@ install()
 say('ui', ps('(Get-UICulture).Name; (Get-Culture).Name; [Globalization.CultureInfo]::InstalledUICulture.Name'))
 say('look', THEME, PERCENT, get_scale(), screen_size())
 try:
-    {'windows': part_windows, 'settings': part_settings, 'desk': part_desk, 'keys': part_keys, 'open': part_open}[PART]()
+    {'windows': part_windows, 'settings': part_settings, 'desk': part_desk, 'keys': part_keys, 'open': part_open, 'first': part_first}[PART]()
 except Exception:
     import traceback
     traceback.print_exc()

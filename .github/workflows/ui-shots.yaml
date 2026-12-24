@@ -12,14 +12,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        look: [light-100]
-        part: [open]
-        build: [release, "51447081113"]
-        go: [1, 2, 3, 4]
         include:
-          - {look: light-100, part: windows, build: release, go: 5}
-          - {look: dark-100, part: windows, build: "51447081113", go: 6}
-          - {look: dark-100, part: keys, build: "51447081113", go: 7}
+          - {look: light-100, part: first, build: release}
+          - {look: light-100, part: first, build: "51447081113"}
+          - {look: light-100, part: windows, build: release}
+          - {look: dark-100, part: windows, build: "51447081113"}
+          - {look: dark-100, part: keys, build: "51447081113"}
     runs-on: windows-2025
     timeout-minutes: 30
     steps:
