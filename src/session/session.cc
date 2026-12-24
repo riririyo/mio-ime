@@ -13399,6 +13399,9 @@ void Session::CommitWithInlineCompletion(commands::Command* command) {
   const bool zero_query = context_->GetRequest().zero_query_suggestion();
   CommitInternal(command, /*trigger_zero_query_suggest=*/false);
   if (!command->output().has_result()) return;
+  // Whether a correction was right is told by what was converted, not by the
+  // gray text after it.
+  ObservePendingZenzFeedbackCommittedResult(*command, "before_gray_text");
   std::string committed = command->output().result().value();
   std::string committed_key = command->output().result().key();
   committed += gray;
