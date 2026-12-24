@@ -1,41 +1,63 @@
 {
 "run": "51467749099",
-"n": 7,
+"n": 8,
 "ops": [
 {
-"open": "explorer"
+"open": "notepad"
 },
 {
-"wait": 1
+"wait": 3
+},
+{
+"t": "a{w500}"
+},
+{
+"t": "b{w500}c{w500}"
+},
+{
+"t": "{henkan}{w1000}"
+},
+{
+"t": "d{w500}"
 },
 {
 "shot": "a"
 },
 {
-"open": "edge"
+"t": "e{w500}{enter}"
 },
 {
-"t": "{c-l}{henkan}{w300}"
+"open": "notepad"
 },
 {
-"c": "ginzannonnsenn",
-"want": [
-"銀山温泉"
-],
-"look": 1.0
+"wait": 3
+},
+{
+"t": "{henkan}{w1000}"
 },
 {
 "shot": "b"
 },
 {
-"film": "{bs*4}asitanotenki ",
-"last": 8,
-"box": [
-60,
-30,
-700,
-330
-]
+"t": "kaki{w600}{enter}"
+},
+{
+"open": "notepad"
+},
+{
+"wait": 3
+},
+{
+"t": "{zen}{w1000}"
+},
+{
+"t": "kaki{w600}{enter}"
+},
+{
+"t": "{zen}{w1000}"
+},
+{
+"t": "kaki{w600}{enter}"
 }
 ]
 }
