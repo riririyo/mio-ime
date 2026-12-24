@@ -1,9 +1,34 @@
 {
 "run": "51495926164",
-"n": 32,
+"n": 33,
 "ops": [
 {
-"reload": 1
+"t": "{enter}{w200}{enter*2}"
+},
+{
+"c": "nouhinnhakoucyougo5eigyoubiwoyoteisiteorimasu.",
+"want": [
+"納品は校了後5営業日を予定しております。"
+],
+"sp": 0
+},
+{
+"t": "{enter}"
+},
+{
+"c": "gofumeinatennnadogozaimasitara",
+"want": [
+"ご不明な点などございましたら"
+],
+"sp": 0
+},
+{
+"c": "okigarunigorennrakukudasai.",
+"want": [
+"お気軽にご連絡ください。",
+"お気軽にご連絡下さい。"
+],
+"sp": 0
 }
 ]
 }
