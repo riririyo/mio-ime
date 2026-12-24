@@ -1,63 +1,49 @@
 {
 "run": "51467749099",
-"n": 8,
+"n": 9,
 "ops": [
 {
 "open": "notepad"
 },
 {
-"wait": 3
+"click": [
+400,
+300
+]
 },
 {
-"t": "a{w500}"
+"t": "{henkan}{w300}"
 },
 {
-"t": "b{w500}c{w500}"
+"c": "syuuhouwokaku",
+"want": [
+"週報を書く"
+]
 },
 {
-"t": "{henkan}{w1000}"
+"t": "{enter}"
 },
 {
-"t": "d{w500}"
+"c": "raisyuunoyotei",
+"want": [
+"来週の予定"
+],
+"sp": 1,
+"blind": 1
 },
 {
-"shot": "a"
+"t": "{enter}"
 },
 {
-"t": "e{w500}{enter}"
+"c": "mitumorinosyuusei",
+"want": [
+"見積もりの修正",
+"見積の修正"
+],
+"sp": 2
 },
 {
-"open": "notepad"
-},
-{
-"wait": 3
-},
-{
-"t": "{henkan}{w1000}"
-},
-{
-"shot": "b"
-},
-{
-"t": "kaki{w600}{enter}"
-},
-{
-"open": "notepad"
-},
-{
-"wait": 3
-},
-{
-"t": "{zen}{w1000}"
-},
-{
-"t": "kaki{w600}{enter}"
-},
-{
-"t": "{zen}{w1000}"
-},
-{
-"t": "kaki{w600}{enter}"
+"quit": 1
 }
 ]
 }
