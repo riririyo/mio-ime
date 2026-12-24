@@ -1,14 +1,29 @@
 {
 "run": "51495926164",
-"n": 17,
+"n": 18,
 "ops": [
 {
-"t": "{up}{w200}{enter}{w300}{enter}{w2600}"
+"t": "{w500}"
 },
 {
-"c": "1gatu23nitinodoyoubidedou?",
+"shot": "d1"
+},
+{
+"t": "{enter}{w300}{enter}{w2600}"
+},
+{
+"c": "zyaayoyakutottara",
 "want": [
-"1月23日の土曜日でどう？"
+"じゃあ予約取ったら",
+"じゃあ予約とったら"
+],
+"sp": 0
+},
+{
+"c": "rainnsurune",
+"want": [
+"LINEするね",
+"ラインするね"
 ],
 "sp": 0
 },
@@ -16,12 +31,14 @@
 "t": "{enter}{w2600}"
 },
 {
-"c": "yunohananoyadohaniku-ponnmoarurasii",
+"c": "oyasuminasai",
 "want": [
-"湯の花の宿は肉クーポンもあるらしい",
-"湯の花の宿はクーポンもあるらしい"
+"おやすみなさい"
 ],
 "sp": 0
+},
+{
+"t": "{enter}{w1500}"
 }
 ]
 }
