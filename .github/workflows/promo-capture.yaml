@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - ime: ui
+          - ime: uimenus
             msi_run: '51447081113'
     runs-on: windows-2025
     timeout-minutes: 110

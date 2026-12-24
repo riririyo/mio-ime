@@ -708,6 +708,8 @@ def main():
         steps = [scene_warm, scene_auto, scene_sentences, scene_history, scene_menus]
     elif IME == 'ui':
         steps = [scene_warm, scene_sentences, scene_history, scene_shelf, scene_menus, scene_windows]
+    elif IME == 'uimenus':
+        steps = [scene_warm, scene_sentences, scene_history, scene_menus]
     elif IME == 'uirecap':
         steps = [scene_warm, scene_memo, scene_toast, scene_menu_recap, scene_recap]
     elif IME == 'msime':
