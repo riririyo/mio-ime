@@ -618,14 +618,20 @@ def part_open():
 
 STATE = r"""
 import ctypes, sys
+from ctypes import wintypes
 u = ctypes.windll.user32
 s = ctypes.c_int(-1)
 r = ctypes.windll.shell32.SHQueryUserNotificationState(ctypes.byref(s))
 f = u.GetForegroundWindow()
 rc = (ctypes.c_long * 4)()
-print('hr', hex(r & 0xffffffff), 'state', s.value, 'foreground', f, 'rect ok', u.GetWindowRect(f, rc), list(rc),
-      'shell', u.GetShellWindow(), 'desktop', u.GetDesktopWindow())
+ok = u.GetWindowRect(f, rc)
+pid = wintypes.DWORD(); u.GetWindowThreadProcessId(f, ctypes.byref(pid))
+sh = wintypes.DWORD(); u.GetWindowThreadProcessId(u.GetShellWindow(), ctypes.byref(sh))
+k = ctypes.windll.kernel32
+o = [bool(k.OpenProcess(x, 0, sh.value)) for x in (0x1000, 0x400, 0x410)]
+open(sys.argv[1], 'w').write(f'hr {r & 0xffffffff:x} state {s.value} foreground {f} pid {pid.value} rect {ok} {list(rc)} shell pid {sh.value} open {o}')
 """
+
 
 
 def start_limited(cmd, limits):
@@ -707,6 +713,47 @@ def tool_state(pid):
     return out
 
 
+def part_state():
+    """What a program is told about full-screen applications, by how it runs."""
+    psutil = __import__('psutil')
+    code = pathlib.Path(r'C:\Users\Public\state.py'); code.write_text(STATE)
+
+    def ask(what, start):
+        out = pathlib.Path(r'C:\Users\Public') / f'state-{time.time_ns()}.txt'
+        start(f'"{sys.executable}" {code} {out}'); time.sleep(3)
+        say('STATE', what, out.read_text() if out.exists() else 'no answer')
+
+    def shell():
+        return [(p.pid, integrity(p.pid)) for p in psutil.process_iter() if p.name() == 'explorer.exe']
+
+    def tour(what):
+        mark = PROFILE / 'welcome_shown.txt'; mark.unlink(missing_ok=True)
+        pid = start_ordinary(f'"{TOOL}" --mode=welcome_first_run'); time.sleep(7)
+        say('TOUR', what, 'marked', mark.exists(), ascii(tool_state(pid)))
+        shot('state-' + what); run('taskkill', '/f', '/pid', str(pid)); time.sleep(1)
+    subprocess.Popen(['notepad.exe']); time.sleep(3)
+    w = find(lambda w: w[2] == 'Notepad', 20); place(w[0], 100, 80, 700, 330); focus(w[0])
+    say('explorer', shell())
+    ask('elevated, elevated shell', lambda c: subprocess.Popen(c))
+    ask('ordinary, elevated shell', start_ordinary)
+    tour('elevated-shell')
+    # As on a real PC: the shell is an ordinary program too.
+    run('taskkill', '/f', '/im', 'explorer.exe'); time.sleep(2)
+    if not shell():
+        start_ordinary('explorer.exe')
+    time.sleep(10)
+    say('explorer', shell())
+    if [x for x in shell() if x[1] != '0x2000']:
+        ps("Set-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon' AutoRestartShell 0")
+        run('taskkill', '/f', '/im', 'explorer.exe'); time.sleep(3)
+        start_ordinary('explorer.exe'); time.sleep(10)
+        say('explorer', shell())
+    focus(w[0]); time.sleep(1)
+    ask('elevated, ordinary shell', lambda c: subprocess.Popen(c))
+    ask('ordinary, ordinary shell', start_ordinary)
+    tour('ordinary-shell')
+
+
 def part_first():
     """The tour that the IME opens by itself after the install."""
     psutil = __import__('psutil')
@@ -769,7 +816,7 @@ install()
 say('ui', ps('(Get-UICulture).Name; (Get-Culture).Name; [Globalization.CultureInfo]::InstalledUICulture.Name'))
 say('look', THEME, PERCENT, get_scale(), screen_size())
 try:
-    {'windows': part_windows, 'settings': part_settings, 'desk': part_desk, 'keys': part_keys, 'open': part_open, 'first': part_first}[PART]()
+    {'windows': part_windows, 'settings': part_settings, 'desk': part_desk, 'keys': part_keys, 'open': part_open, 'first': part_first, 'state': part_state}[PART]()
 except Exception:
     import traceback
     traceback.print_exc()

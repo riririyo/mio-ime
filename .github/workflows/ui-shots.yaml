@@ -13,8 +13,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {look: light-100, part: first, build: "51471638333"}
-          - {look: dark-100, part: first, build: "51471638333"}
+          - {look: light-100, part: state, build: "51471638333"}
     runs-on: windows-2025
     timeout-minutes: 30
     steps:
