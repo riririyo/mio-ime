@@ -1,36 +1,39 @@
 {
 "run": "51495926164",
-"n": 89,
+"n": 90,
 "ops": [
 {
-"t": "{up*10}{home}{s-end}{del}imanoheyahaekikaratoikute{w350} {w400}{enter}yatinngatakainode,{w400}{enter}haruniharahikkosisitai{w500}{enter}.{enter}"
+"open": "mail.html"
 },
 {
-"shot": "n1"
+"click": [
+400,
+185
+]
 },
 {
-"t": "{down}{home}{s-end}{del}jyoukennhatoho10punninai,2kaiijyou,{w500}{enter}huro toirebetu{w500}{enter}.{enter}"
+"t": "sinnjinnmukenomanyuaru{w450}{enter}{tab}"
 },
 {
-"t": "{down*2}{home}{s-end}{del}pettokanodatosarnieureii{w400} {w500}"
+"t": "dennwagakakattekitara,mazukaisyameitonamaewotutaemasu{w500}{enter}.{enter}{enter}"
 },
 {
-"shot": "n2"
+"t": "aitenonamaetokaisyawokiitara,kanarazumemowotottekudasai{w500}{enter}.{enter}{enter}"
 },
 {
-"t": "{enter}.{enter}neko1pikigakaitaikara{w500}{enter}.{enter}"
+"t": "tanntousyagaseiwohazusiteirubaaiha,orikaesinodennwawosurukadoukakakuninnsimasu{w500}{enter}.{enter}{enter}"
 },
 {
-"t": "{c-end}{enter}{enter}yonndahonnnokannsou{w450}{enter}{enter}"
+"t": "kikitorenakattatokiha,osoreirimasugamouitidoonegaidekimasudesyoukatotutaemasu{w500}{enter}.{enter}{enter}"
 },
 {
-"t": "tosyokanndekaritamisuterisyousetuwo2kadeyomikitta{w500}{enter}.{enter}{enter}"
+"t": "dennwanoatohasugunitanntousyanotukueni{w300}{enter}memowookuka,tyattodesirasemasu{w500}{enter}.{enter}{enter}"
 },
 {
-"t": "hannninnhasaigomadewakaranakutekuyasii{w500}{enter}.{enter}{enter}"
+"t": "okyakusamagakiratanowokakuninnsitekara,sizukanijyuwakiwookimasyou{w500}{enter}.{enter}{enter}"
 },
 {
-"t": "totyuudenanndomosyujinnkouniiraira-siteita{w500}{enter}.{enter}{enter}"
+"t": "nareruadehadaremokinntyousuruno{w300}{enter}de,awatenakutedaijoubudesu{w500}{enter}.{enter}{enter}"
 }
 ]
 }
