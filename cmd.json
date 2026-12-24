@@ -1,27 +1,30 @@
 {
 "run": "51495926164",
-"n": 67,
+"n": 68,
 "ops": [
 {
-"t": "{up*4}{home}{s-right*2}{henkan}{w600}"
+"t": "{end}{left*7}{bs}{up*3}{end}{left*4}{bs}{w200}{c-end}"
 },
 {
-"shot": "n1"
+"t": "gogohaexcelnohyouwonaositezoomdeuriagenosoudannwosita{w600}{enter}.{enter}{enter}"
 },
 {
-"t": "{henkan}{w400}"
+"t": "kaigisitunowifigaosokutegamenngatomattasi,{w500}{enter}"
 },
 {
-"shot": "n2"
+"t": "pasuwa-domowasurete3kaimosippaisita{w500}{enter}.{enter}{enter}"
 },
 {
-"t": "{enter}{w200}{right*4}{s-right*9}{w200}tukuttoiteyokattato{w600}{enter}{w200}"
+"t": "usbmemorinihaittetapdfwotonarinosekinohitoniokutta{w600}{enter}.{enter}{enter}"
 },
 {
-"t": "{down*3}{home}{right*4}{s-right*9}{w200}nanoniryougaookute{w600}{enter}{w300}"
+"t": "googledekennsakusitarasugunidetekita{w500}{enter}.{enter}{enter}"
 },
 {
-"shot": "n3"
+"t": "linenotuutigatamattete,yukakaramoresu{bs*2}hennjigakiteta{w500}{enter}.{enter}{enter}"
+},
+{
+"t": "yorugohannhanikujagawotukurou{w500}{enter}.{enter}{enter}"
 }
 ]
 }
