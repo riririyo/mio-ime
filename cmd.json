@@ -1,56 +1,21 @@
 {
 "run": "51495926164",
-"n": 38,
+"n": 39,
 "ops": [
 {
-"t": "{enter*2}"
+"shot": "q0"
 },
 {
-"c": "tuisinn",
-"want": [
-"追伸"
-]
+"t": "  {w500}"
 },
 {
-"t": "{enter}"
+"shot": "q1"
 },
 {
-"c": "konoaitahaoisiiokasiwogotisousamadesita",
-"want": [
-"この間は美味しいお菓子をご馳走様でした",
-"この間はおいしいお菓子をごちそうさまでした",
-"この間は美味しいお菓子をごちそうさまでした",
-"この間はおいしいお菓子をご馳走様でした"
-]
+"t": " {w400}"
 },
 {
-"c": ".",
-"want": [
-"。"
-]
-},
-{
-"c": "sixyainnminnnadeitadakimasita.",
-"want": [
-"社員みんなでいただきました。",
-"社員皆でいただきました。",
-"社員みんなで頂きました。"
-]
-},
-{
-"t": "{enter}"
-},
-{
-"c": "nennmatunenshiha12gatu29nitikara",
-"want": [
-"年末年始は12月29日から"
-]
-},
-{
-"c": "1gatu3kamadeoyasumiwoitadakimasu.",
-"want": [
-"1月3日までお休みをいただきます。"
-]
+"shot": "q2"
 }
 ]
 }
