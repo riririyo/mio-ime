@@ -1,42 +1,78 @@
 {
 "run": "51495926164",
-"n": 93,
+"n": 94,
 "ops": [
 {
-"front": "メール"
+"t": "{enter}chrome{w800}"
 },
 {
-"click": [
-500,
-600
-]
+"shot": "e1"
 },
 {
-"t": "{c-end}{enter}{enter}pasokonnnosetteimemo{w450}{enter}{enter}"
+"t": " {w500}"
 },
 {
-"t": "windowsnokousinngaowattarasaikidousuru {w500}{enter}.{enter}{enter}"
+"shot": "e2"
 },
 {
-"t": "chromenokakutyoukinouhahituyounamonodakeireru {w500}{enter}.{enter}{enter}"
+"t": " {w500}"
 },
 {
-"t": "gmailnopasuwa-dowohenkousita {w500}{enter}.{enter}{enter}"
+"shot": "e3"
 },
 {
-"t": "bluetoothnomausugatukaenaitokiha,usbkaradenngenwotoru {w600}{enter}.{enter}{enter}"
+"t": " {w500}"
 },
 {
-"t": "excelfairuhacsvdehozonnsiteokutobennri {w600}{enter}.{enter}{enter}"
+"shot": "e4"
 },
 {
-"t": "zoomnourlwocopysitetyattoniharitukeru {w600}{enter}.{enter}{enter}"
+"t": " {w500}"
 },
 {
-"t": "ssddenoyouryougatarinaitokihaonedrivenidasu {w600}{enter}.{enter}{enter}"
+"shot": "e5"
 },
 {
-"t": "aipadhajyuudennkenndogabakaninaru {w600}{enter}.{enter}{enter}"
+"t": "{esc*4}{w300}"
+},
+{
+"t": "ssdnoyouryou{w800}"
+},
+{
+"shot": "e6"
+},
+{
+"t": " {w500}"
+},
+{
+"shot": "e7"
+},
+{
+"t": " {w500}"
+},
+{
+"shot": "e8"
+},
+{
+"t": "{esc*4}{w300}"
+},
+{
+"t": "url{w800}"
+},
+{
+"shot": "e9"
+},
+{
+"t": " {w500}"
+},
+{
+"shot": "e10"
+},
+{
+"t": "{esc*4}{w300}"
+},
+{
+"t": "SSD{enter}{w200}noyouryou{w400}{enter}{enter}"
 }
 ]
 }
