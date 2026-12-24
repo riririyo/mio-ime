@@ -47,7 +47,6 @@
 #include "absl/time/time.h"
 #include "base/clock.h"
 #include "base/clock_mock.h"
-#include "base/file_util.h"
 #include "base/port.h"
 #include "config/config_handler.h"
 #include "data_manager/data_manager.h"
@@ -59,7 +58,6 @@
 #include "protocol/commands.pb.h"
 #include "protocol/config.pb.h"
 #include "protocol/engine_builder.pb.h"
-#include "session/first_run_welcome.h"
 #include "session/keymap.h"
 #include "session/session_handler.h"
 #include "session/session_handler_test_util.h"
@@ -335,30 +333,6 @@ TEST_F(SessionHandlerTest, CreateSession_ConfigTest) {
     EXPECT_EQ(command.output().launch_tool_mode(),
               commands::Output::WORD_REGISTER_DIALOG);
   }
-}
-
-// sakiyomi: the tour after installing is opened by the application that sent
-// the key, once, and only by one that may open windows.
-TEST_F(SessionHandlerTest, FirstRunWelcomeIsAskedOfTheApplication) {
-  FileUtil::UnlinkIfExists(session::FirstRunWelcome::MarkerPath())
-      .IgnoreError();
-  session::FirstRunWelcome::ResetForTest();
-  SessionHandler handler(CreateMockDataEngine());
-  uint64_t session_id = 0;
-  ASSERT_TRUE(CreateSession(handler, &session_id));
-  const auto type_a = [&](bool can_open_windows) {
-    commands::Command command;
-    commands::Input* input = command.mutable_input();
-    input->set_id(session_id);
-    input->set_type(commands::Input::SEND_KEY);
-    input->mutable_key()->set_key_code('a');
-    input->mutable_context()->set_can_open_windows(can_open_windows);
-    EXPECT_TRUE(handler.EvalCommand(&command));
-    return command.output().launch_tool_mode();
-  };
-  EXPECT_EQ(type_a(false), commands::Output::NO_TOOL);
-  EXPECT_EQ(type_a(true), commands::Output::WELCOME_FIRST_RUN);
-  EXPECT_EQ(type_a(true), commands::Output::NO_TOOL);
 }
 
 TEST_F(SessionHandlerTest, CreateSessionMinIntervalTest) {

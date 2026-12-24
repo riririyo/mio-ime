@@ -70,6 +70,7 @@ jobs:
             //session:typing_history_test \
             //session:first_run_welcome_test \
             //session:monthly_recap_test \
+            //session:session_handler_window_test \
             //win32/copy_shelf:copy_shelf_model_test \
             //engine:live_confidence_test \
             2>&1 | tee ../bazel.log || {
@@ -87,13 +88,6 @@ jobs:
               python3 -I ../.github/scripts/annotate_log.py ../bazel_keys.log
               exit 1
             }
-
-      # The windows that open by themselves (the tour, the recap notice).
-      - name: bazel test (waiting windows)
-        working-directory: ./src
-        run: |
-          bazelisk test -c dbg --test_output=errors //session:session_handler_test \
-            --test_arg=--gtest_filter='*FirstRunWelcome*'
 
       # Round 17b: English words typed key by key (positions as notices).
       - name: English words typed as romaji

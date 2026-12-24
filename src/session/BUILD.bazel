@@ -853,6 +853,26 @@ mozc_cc_test(
     ],
 )
 
+# sakiyomi: only the mock data, so that the Linux CI can build it.
+mozc_cc_test(
+    name = "session_handler_window_test",
+    size = "small",
+    srcs = ["session_handler_window_test.cc"],
+    deps = [
+        ":first_run_welcome",
+        ":monthly_recap",
+        ":session_handler",
+        ":session_handler_test_util",
+        "//base:file_util",
+        "//config:config_handler",
+        "//engine:mock_data_engine_factory",
+        "//protocol:commands_cc_proto",
+        "//protocol:config_cc_proto",
+        "//testing:gunit_main",
+        "//testing:mozctest",
+    ],
+)
+
 mozc_cc_test(
     name = "session_handler_test",
     size = "small",
@@ -866,13 +886,11 @@ mozc_cc_test(
         "//data_manager/testing:mock_mozc.data",
     ],
     deps = [
-        ":first_run_welcome",
         ":keymap",
         ":session_handler",
         ":session_handler_test_util",
         "//base:clock",
         "//base:clock_mock",
-        "//base:file_util",
         "//base:port",
         "//composer:query",
         "//config:config_handler",
