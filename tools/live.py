@@ -182,6 +182,12 @@ def do(op, log, d):
             r['ms'] = round((time.monotonic() - t1) * 1000); b = added(a, text())
         if not op.get('blind'): time.sleep(op.get('look') or random.uniform(0.3, 0.6))
         r['now'] = added(a, text()); ok = r['now'] in op['want']
+        if not ok and not blindapp and not op.get('blind'):
+            # it looks wrong: the eyes stay on it for a moment, and it may put itself right
+            t1 = time.monotonic(); r['first'] = r['now']
+            while not ok and time.monotonic() - t1 < op.get('stare', 1.0):
+                time.sleep(0.04); r['now'] = added(a, text()); ok = r['now'] in op['want']
+            r['fixed'] = round((time.monotonic() - t1) * 1000) if ok else None
         if op.get('blind') or blindapp or ok:
             press(0x0D); time.sleep(0.12); r['done'] = added(a, text()); ok = r['done'].rstrip('\n') in op['want']; gap()
         r['ok'] = ok
