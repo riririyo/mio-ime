@@ -147,7 +147,7 @@ def close_tools():
 def tool(name, *args, wait=2.0, keep=False):
     before = now()
     subprocess.Popen([TOOL, *args])
-    w = new_window(before)
+    w = new_window(before, 60)
     if not w:
         say('NO WINDOW', name, args)
         return None
@@ -601,7 +601,7 @@ def part_open():
         before, t = now(), time.time()
         q = subprocess.Popen([TOOL, '--mode=' + mode])
         w = None
-        while not w and time.time() - t < 90:
+        while not w and time.time() - t < 60:
             w = next((x for x in windows() if x[0] not in before and x[2].startswith('Qt') and x[3][2] - x[3][0] > 80), None)
             time.sleep(0.05)
         took = time.time() - t

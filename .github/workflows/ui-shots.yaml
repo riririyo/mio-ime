@@ -12,10 +12,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        look: [light-100, dark-100]
+        look: [light-100]
         part: [open]
         build: [release, "51447081113"]
-        go: [1, 2, 3]
+        go: [1, 2, 3, 4]
+        include:
+          - {look: light-100, part: windows, build: release, go: 5}
+          - {look: dark-100, part: windows, build: "51447081113", go: 6}
+          - {look: dark-100, part: keys, build: "51447081113", go: 7}
     runs-on: windows-2025
     timeout-minutes: 30
     steps:
@@ -25,15 +29,6 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - name: Japanese Windows
-        timeout-minutes: 20
-        continue-on-error: true
-        shell: powershell
-        run: |
-          $ProgressPreference = 'SilentlyContinue'
-          Install-Language ja-JP -CopyToSettings
-          Set-SystemPreferredUILanguage ja-JP
-          Get-InstalledLanguage
       - run: python -m pip install -q pillow pywinauto cryptography psutil
       - name: Get the installer
         shell: bash
