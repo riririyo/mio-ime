@@ -51,15 +51,16 @@ bool FrontWindowCoversItsScreen() {
 bool SakiyomiFullScreenAppActive() {
 #ifdef _WIN32
   QUERY_USER_NOTIFICATION_STATE state = QUNS_ACCEPTS_NOTIFICATIONS;
-  if (FAILED(::SHQueryUserNotificationState(&state))) return false;
-  if (state == QUNS_RUNNING_D3D_FULL_SCREEN ||
-      state == QUNS_PRESENTATION_MODE) {
+  if (SUCCEEDED(::SHQueryUserNotificationState(&state)) &&
+      (state == QUNS_RUNNING_D3D_FULL_SCREEN ||
+       state == QUNS_PRESENTATION_MODE)) {
     return true;
   }
-  // QUNS_BUSY alone is not enough: it is also the answer when this process may
-  // not look into the shell (it runs elevated, or was restarted), and a window
-  // that believed it would wait for ever.
-  return state == QUNS_BUSY && FrontWindowCoversItsScreen();
+  // The other answers are not relied on. QUNS_BUSY is also given when this
+  // process may not look into the shell (it runs elevated, or was restarted),
+  // and a window that believed it would wait for ever; and during the first
+  // hour of a new account (QUNS_QUIET_TIME) nothing is said about full screen.
+  return FrontWindowCoversItsScreen();
 #else   // _WIN32
   return false;
 #endif  // _WIN32
