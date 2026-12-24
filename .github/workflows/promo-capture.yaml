@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - ime: uistory
+          - ime: uirecap
             msi_run: '51447081113'
     runs-on: windows-2025
     timeout-minutes: 110
@@ -47,5 +47,5 @@ jobs:
         env:
           PYTHONUTF8: '1'
           PROMO_IME: ${{ matrix.ime }}
-          PROMO_MEMO_MINUTES: '60'
+          PROMO_MEMO_MINUTES: '40'
         run: python -u tools/promo_capture/capture.py w
