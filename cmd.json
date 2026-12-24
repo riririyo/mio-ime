@@ -1,48 +1,54 @@
 {
 "run": "51495926164",
-"n": 104,
+"n": 105,
 "ops": [
 {
-"t": "{enter}saiseisi{w900}"
+"open": "chat.html"
 },
 {
-"shot": "v1"
+"click": [
+400,
+650
+]
 },
 {
-"t": "  {w500}"
+"t": "imaotayorinonaiyouwokakunindekimasita{w450}{enter}{enter}{w600}"
 },
 {
-"shot": "v2"
+"t": "syuuseigawogozenntyuuniokurimasune{w450}{enter}{enter}{w600}"
 },
 {
-"t": " {w500}"
+"t": "irokousuukosiakamegaiikamo{w450}{enter}{enter}{w600}"
 },
 {
-"shot": "v3"
+"t": "rogonoitiwohidarini5mirizurasitekudasai{w450}{enter}{enter}{w600}"
 },
 {
-"t": "{enter}{enter}"
+"t": "fonntohagosikkutaidebold,saizuha12pt{w450}{enter}{enter}{w600}"
 },
 {
-"t": "saiseisiwotukaimasu{w700}"
+"t": "kodomomukenanodekannjihasukunamede{w450}{enter}{enter}{w600}"
 },
 {
-"t": "{enter}{enter}"
+"t": "kyoukasuukasyogojigaarimasita{w450}{enter}{enter}{w600}"
 },
 {
-"t": "kankyounihairyositasaiseisiwosiyou{w900}"
+"t": "3pe-jimenosyasinnnomukigagyakudesu{w450}{enter}{enter}{w600}"
 },
 {
-"shot": "v4"
+"shot": "x1"
 },
 {
-"t": "{enter}{enter}"
+"t": "insatugaowattarasuguhassousimasu{w450}{enter}{enter}{w600}"
 },
 {
-"t": "zennennhi12%zou{w900}{enter}{enter}"
+"t": "naosiowarimasitanodesaidogokakuninnonegaisimasu{w500}{enter}{enter}{w600}"
 },
 {
-"t": "uriagegazennnennyori12%fueta{w900}{enter}{enter}"
+"t": "syorihakannryousimasita.otukaresamadesu{w450}{enter}{enter}{w600}"
+},
+{
+"shot": "x2"
 }
 ]
 }
