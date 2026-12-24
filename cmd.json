@@ -1,45 +1,30 @@
 {
 "run": "51495926164",
-"n": 70,
+"n": 71,
 "ops": [
 {
-"t": "{up*6}{home}{s-end}{del}{w200}"
+"t": "{home}{s-end}{del}kaigisitunoWi-Fi{enter}{w200}gaosokutegamenngatomattasi,{w500}{enter}{down*3}{home}{s-right}{del}LINE{enter}{w300}"
 },
 {
-"t": "gogohaexcelnohyouwonaosite{w300} {w500}"
+"shot": "n0"
+},
+{
+"click": [
+1180,
+744
+],
+"b": "right",
+"look": 1.0
+},
+{
+"click": [
+1236,
+633
+],
+"look": 3
 },
 {
 "shot": "n1"
-},
-{
-"t": "{enter}{w200}"
-},
-{
-"t": "zoomdeuriagenosoudannwosita{w300} {w500}"
-},
-{
-"shot": "n2"
-},
-{
-"t": "{enter}.{enter}{down}{home}{s-end}{del}{w200}"
-},
-{
-"t": "kaigisitunowi-fi{w400} {w500}"
-},
-{
-"shot": "n3"
-},
-{
-"t": "{enter}{w200}gaosokutegamenngatomattasi,{w500}{enter}"
-},
-{
-"t": "{down}{home}{s-right*5}{del}usbmemori{w400} {w500}"
-},
-{
-"shot": "n4"
-},
-{
-"t": "{enter}{w300}"
 }
 ]
 }
