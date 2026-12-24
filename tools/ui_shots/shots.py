@@ -713,6 +713,56 @@ def tool_state(pid):
     return out
 
 
+def clip():
+    r = ps('Get-Clipboard -Raw')
+    return r.strip()
+
+
+def part_records():
+    """モジレコ worked with the real mouse."""
+    made_up_data()
+
+    def items(h):
+        return {c.window_text(): c.rectangle() for c in uia(h).descendants(control_type='ListItem')}
+
+    def undo(h):
+        b = [c for c in uia(h).descendants(control_type='Button') if c.window_text() == '元に戻す']
+        return b[0] if b else None
+    w = tool('records', '--mode=typing_history', keep=True)
+    h = w[0]; focus(h)
+    a, b, c = '設定画面の余白をそろえる', '今日の夜、新しい版を出すよ', 'ありがとう！'
+    say('RECORDS lines', len(items(h)), a in items(h), b in items(h), c in items(h))
+    good = lambda ok, what: say('RECORDS', 'good' if ok else 'WRONG', what)
+    mark, kill = S * 25, S * 94
+
+    def at(name, off):
+        r = items(h)[name]
+        return int(r.right - off), int(r.top + 14 * S)
+    ps("Set-Clipboard 'none'")
+    mouse_move(*at(a, 300)); x, y = at(a, mark); mouse_move(x, y); click(x, y); time.sleep(0.5)
+    good(a in items(h) and clip().encode('ascii', 'replace') != b'none', 'a quick click on the mark copies and keeps the line')
+    x, y = at(b, mark); mouse_move(x, y); time.sleep(1); picture('records-over', h); click(x, y); time.sleep(0.5)
+    good(b in items(h), 'a click on the mark after a second keeps the line')
+    ps("Set-Clipboard 'none'"); time.sleep(3)
+    x, y = at(c, kill); mouse_move(x, y); click(x, y); time.sleep(0.5)
+    good(c in items(h), 'a quick click where delete comes keeps the line')
+    time.sleep(3)
+    x, y = at(a, kill); mouse_move(x - 60, y); mouse_move(x, y); time.sleep(0.8); click(x, y); time.sleep(0.6)
+    picture('records-deleted', h)
+    good(a not in items(h) and undo(h) is not None, 'delete takes the line away and offers to undo')
+    u = undo(h)
+    if u:
+        r = u.rectangle(); click((r.left + r.right) // 2, (r.top + r.bottom) // 2); time.sleep(0.6)
+    good(a in items(h), 'undo brings it back')
+    mouse_move(x - 60, y - 60); x, y = at(a, kill); mouse_move(x, y); time.sleep(0.8); click(x, y); time.sleep(7)
+    good(a not in items(h) and undo(h) is None, 'after seven seconds it is gone')
+    x, y = at(c, kill); mouse_move(x, y); time.sleep(0.8); click(x, y); time.sleep(0.4)
+    tap('esc'); time.sleep(1.5)
+    w = tool('records-again', '--mode=typing_history', keep=True); h = w[0]
+    good(a not in items(h) and c not in items(h) and b in items(h), 'opened again: only the two deleted lines are missing')
+    close_tools()
+
+
 def part_state():
     """mio's own answer about full-screen programs, in several situations."""
     here = pathlib.Path(__file__).parent / 'probe'
@@ -807,7 +857,7 @@ install()
 say('ui', ps('(Get-UICulture).Name; (Get-Culture).Name; [Globalization.CultureInfo]::InstalledUICulture.Name'))
 say('look', THEME, PERCENT, get_scale(), screen_size())
 try:
-    {'windows': part_windows, 'settings': part_settings, 'desk': part_desk, 'keys': part_keys, 'open': part_open, 'first': part_first, 'state': part_state}[PART]()
+    {'windows': part_windows, 'settings': part_settings, 'desk': part_desk, 'keys': part_keys, 'open': part_open, 'first': part_first, 'state': part_state, 'records': part_records}[PART]()
 except Exception:
     import traceback
     traceback.print_exc()
