@@ -2623,6 +2623,9 @@ bool Session::SendKey(commands::Command* command) {
     AttachLearnedNotice(command);
     return true;
   }
+  if (!IsPureModifierKeyEvent(command->input().key())) {
+    list_opened_by_space_ = false;
+  }
   if (MaybeHandleInlineCompletionKey(command)) {
     DecorateInlineCompletion(command, /*from_key=*/true);
     return true;
@@ -3225,6 +3228,8 @@ bool Session::ExecuteConversionCommand(
                  : DoNothing(command);
     case keymap::ConversionState::REVERT_LIVE_CONVERSION_TO_KANA:
       return RevertLiveConversionToKana(command);
+    case keymap::ConversionState::OPEN_LIVE_CONVERSION_CANDIDATES:
+      return OpenLiveConversionCandidates(command);
     case keymap::ConversionState::BLOCK_VISIBLE_ZENZ_CORRECTION:
       return BlockVisibleZenzCorrection(command);
     case keymap::ConversionState::BACKSPACE:
@@ -3596,6 +3601,10 @@ bool Session::SendKeyConversionState(commands::Command* command) {
   if (key_command ==
       keymap::ConversionState::REVERT_LIVE_CONVERSION_TO_KANA) {
     return RevertLiveConversionToKana(command);
+  }
+  if (key_command ==
+      keymap::ConversionState::OPEN_LIVE_CONVERSION_CANDIDATES) {
+    return OpenLiveConversionCandidates(command);
   }
 
   // A standalone manual Zenz correction is not a candidate-navigation action.
@@ -9151,6 +9160,7 @@ bool Session::MaybeHandleSpaceDidYouMean(commands::Command* command) {
       typo_searched_raw_.clear();
       space_zenz_key_.clear();
       space_zenz_value_.clear();
+      space_zenz_shown_ = false;
     }
     if (space_cycle_.has_value() && space_cycle_->step == 1 &&
         key.special_key() == commands::KeyEvent::ENTER && !other_modifier &&
@@ -9457,6 +9467,7 @@ void Session::KeepZenzForSpace(absl::Time pressed) {
   if (HasVisibleZenzLiveCorrection()) {
     space_zenz_key_ = zenz_live_key_;
     space_zenz_value_ = zenz_live_value_;
+    space_zenz_shown_ = false;
   }
   if (started_here) {
     ClearPendingRerankedPreeditCommitAfterConvertCancel();
@@ -9508,6 +9519,35 @@ bool Session::RevertLiveConversionToKana(commands::Command* command) {
   context_->mutable_converter()->Cancel();
   OutputComposition(command);
   return true;
+}
+
+// mio (owner's decision of 2026-12-24, instead of the one above): Space while a
+// conversion is shown as the user types opens its candidates. The text stays
+// what it is: the ordinary conversion starts from what is shown.
+bool Session::OpenLiveConversionCandidates(commands::Command* command) {
+  const bool typing_live = live_conversion_active_ &&
+                           live_conversion_from_composition_ &&
+                           context_->state() == ImeContext::CONVERSION;
+  const bool zenz_visible = HasVisibleZenzLiveCorrection();
+  const std::string reading = context_->composer().GetStringForPreedit();
+  const std::string shown =
+      zenz_visible ? zenz_live_value_ : live_conversion_value_;
+  if (!typing_live || (!zenz_visible && (shown.empty() || shown == reading))) {
+    return RevertLiveConversionToKana(command);  // nothing converted is shown
+  }
+  manual_zenz_commit_on_next_input_ = false;
+  if (zenz_visible) {
+    // What is committed in the end tells whether it was right.
+    SetPendingZenzFeedbackRejected("space_opens_candidates");
+  }
+  ClearPendingRerankedPreeditCommitAfterConvertCancel();
+  ClearLiveConversionState();
+  SetSessionState(ImeContext::COMPOSITION, context_.get());
+  context_->mutable_converter()->Cancel();
+  space_zenz_key_ = context_->composer().GetQueryForConversion();
+  space_zenz_value_ = shown;
+  space_zenz_shown_ = true;
+  return Convert(command);
 }
 
 bool Session::CommitZenzLiveCorrectionResult(commands::Command* command) {
@@ -12096,6 +12136,10 @@ bool Session::Convert(commands::Command* command) {
       context_->state() == ImeContext::COMPOSITION &&
       ((context_->GetConfig().show_candidate_window_on_initial_conversion() &&
         !context_->GetConfig().use_live_conversion()) ||
+       // Space opens it, whether the conversion was already on the screen or
+       // the key came before it.
+       (context_->GetConfig().use_live_conversion() &&
+        command->input().key().special_key() == commands::KeyEvent::SPACE) ||
        (context_->GetConfig().use_live_conversion() &&
         context_->GetConfig().use_zip_code_conversion() &&
         (composition.size() == 7 || composition.size() == 8) &&
@@ -12143,7 +12187,8 @@ bool Session::Convert(commands::Command* command) {
   explicit_preferences.prefer_zipcode_literal_top =
       context_->GetConfig().use_live_conversion();
   if (!space_zenz_value_.empty() && space_zenz_key_ == composition) {
-    PreferredConversion::Set(space_zenz_key_, space_zenz_value_);
+    PreferredConversion::Set(space_zenz_key_, space_zenz_value_,
+                             space_zenz_shown_);
   }
   const bool converted = context_->mutable_converter()->Convert(
       context_->composer(), context_->client_context(), explicit_preferences);
@@ -12159,6 +12204,7 @@ bool Session::Convert(commands::Command* command) {
   SetSessionState(ImeContext::CONVERSION, context_.get());
   if (should_show_candidate_window_on_initial_conversion) {
     context_->mutable_converter()->SetCandidateListVisible(true);
+    list_opened_by_space_ = true;
   }
   Output(command);
   return true;
@@ -13378,7 +13424,8 @@ void Session::CommitWithInlineCompletion(commands::Command* command) {
 void Session::ShowInlineCompletionAfterConversion(commands::Output* output) {
   if (output->has_candidate_window() &&
       output->candidate_window().category() == commands::CONVERSION &&
-      output->candidate_window().candidate_size() > 0) {
+      output->candidate_window().candidate_size() > 0 &&
+      !list_opened_by_space_) {
     VLOG(1) << "[sakiyomi-gray] candidate list open";
     return;  // The user is choosing from the conversion list.
   }

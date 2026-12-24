@@ -390,6 +390,7 @@ bool KeyMapManager::AddCommand(const std::string& state_name,
     // SendKeyConversionState's special-case dispatch.
     if ((command == "RevertZenzToMozc" ||
          command == "RevertLiveConversionToKana" ||
+         command == "OpenLiveConversionCandidates" ||
          command == "BlockVisibleZenzCorrection") &&
         command_sequence.size() != 1) {
       return false;
@@ -828,6 +829,8 @@ void KeyMapManager::InitCommandData() {
                             ConversionState::REVERT_ZENZ_TO_MOZC);
   RegisterConversionCommand("RevertLiveConversionToKana",
                             ConversionState::REVERT_LIVE_CONVERSION_TO_KANA);
+  RegisterConversionCommand("OpenLiveConversionCandidates",
+                            ConversionState::OPEN_LIVE_CONVERSION_CANDIDATES);
   RegisterConversionCommand("BlockVisibleZenzCorrection",
                             ConversionState::BLOCK_VISIBLE_ZENZ_CORRECTION);
   RegisterConversionCommand("Backspace", ConversionState::BACKSPACE);

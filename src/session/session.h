@@ -842,6 +842,10 @@ class Session {
   // Space starts prefers it.
   std::string space_zenz_key_;
   std::string space_zenz_value_;
+  // It is on the screen: the conversion has to begin with it.
+  bool space_zenz_shown_ = false;
+  // The list was opened by the Space that converted; nothing is chosen yet.
+  bool list_opened_by_space_ = false;
   std::string zenz_read_;  // the last prompt of LetZenzReadAhead
   // Keeps the Zenz result of the live conversion for that (waits a moment for
   // one that is on its way).
@@ -995,6 +999,7 @@ class Session {
       absl::string_view value,
       mozc::commands::Command* command);
   bool RevertLiveConversionToKana(commands::Command* command);
+  bool OpenLiveConversionCandidates(commands::Command* command);
   bool RevertZenzLiveCorrectionToNormalConversion(
       mozc::commands::Command* command, bool record_rejection = true);
   bool BlockVisibleZenzCorrection(mozc::commands::Command* command);
