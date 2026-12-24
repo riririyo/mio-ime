@@ -1,39 +1,53 @@
 {
 "run": "51495926164",
-"n": 10,
+"n": 11,
 "ops": [
 {
-"t": "{bs*3}risou{w600}"
+"t": "{enter}{w2600}"
 },
 {
-"shot": "c1"
-},
-{
-"t": "{enter}{w300}"
-},
-{
-"c": "gohanntyanntoikiteruyo-",
+"c": "honnto?jaa19jinihutaride",
 "want": [
-"ごはんちゃんと生きてるよー",
-"ご飯ちゃんと生きてるよー"
+"ほんと？じゃあ19時に2人で",
+"ほんと？じゃあ19時に二人で",
+"本当？じゃあ19時に2人で",
+"本当？じゃあ19時に二人で"
 ],
 "sp": 0
 },
 {
-"t": "{enter}{w2500}"
-},
-{
-"c": "ekimaeniatarasikudekitaizakayatte",
+"c": "yoyakusitoku",
 "want": [
-"駅前に新しくできた居酒屋って"
+"予約しとく",
+"予約しとくね"
 ],
-"sp": 1
+"sp": 0
 },
 {
-"c": "moutabemitta?",
+"t": "ne-{enter}{w300}{enter}{w2600}"
+},
+{
+"c": "tabunnninnkidakara",
 "want": [
-"もう食べ行った？",
-"もう食べみった？"
+"多分人気だから",
+"たぶん人気だから"
+],
+"sp": 0
+},
+{
+"c": ",",
+"want": [
+"、"
+],
+"sp": 0
+},
+{
+"c": "tukemonotokaumakattayo",
+"want": [
+"漬物とか美味かったよ",
+"漬物とかうまかったよ",
+"漬物とか旨かったよ",
+"漬け物とかうまかったよ"
 ],
 "sp": 0
 }
