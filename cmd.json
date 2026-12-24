@@ -1,33 +1,48 @@
 {
 "run": "51495926164",
-"n": 103,
+"n": 104,
 "ops": [
 {
-"t": "{enter}kaigideiwaretakoto{w450}{enter}{enter}"
+"t": "{enter}saiseisi{w900}"
 },
 {
-"t": "kokyakumannzokudowoagerutamenihahennjinohayasagadaiji{w550}{enter}.{enter}{enter}"
+"shot": "v1"
 },
 {
-"t": "kure-munohanntubunhakonnpounofubigagenninndatta{w550}{enter}.{enter}{enter}"
+"t": "  {w500}"
 },
 {
-"t": "taisakutositesyukkamaenotyekkurisutowotukuru{w550}{enter}.{enter}{enter}"
+"shot": "v2"
 },
 {
-"t": "uriagehazennnennhi12%zou,riekihayokobai{w550}{enter}.{enter}{enter}"
+"t": " {w500}"
 },
 {
-"t": "konnkinomokuhyouha3okuennwokoerukoto{w550}{enter}.{enter}{enter}"
+"shot": "v3"
 },
 {
-"t": "sinnkikaitakutokizonnkyakunobarannsugaharukarakadaininaru{w550}{enter}.{enter}{enter}"
+"t": "{enter}{enter}"
 },
 {
-"t": "watasihasyuukeitosiryousakuseiwotannjouainoutanntou{w550}{enter}.{enter}{enter}"
+"t": "saiseisiwotukaimasu{w700}"
 },
 {
-"t": "simekirihaninennmae,jyanakutekinnyoubino17ji{w550}{enter}.{enter}{enter}"
+"t": "{enter}{enter}"
+},
+{
+"t": "kankyounihairyositasaiseisiwosiyou{w900}"
+},
+{
+"shot": "v4"
+},
+{
+"t": "{enter}{enter}"
+},
+{
+"t": "zennennhi12%zou{w900}{enter}{enter}"
+},
+{
+"t": "uriagegazennnennyori12%fueta{w900}{enter}{enter}"
 }
 ]
 }
