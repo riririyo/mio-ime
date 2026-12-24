@@ -1,30 +1,42 @@
 {
 "run": "51495926164",
-"n": 97,
+"n": 98,
 "ops": [
 {
-"t": "{esc}{w500}"
+"open": "mail.html"
 },
 {
 "click": [
 400,
-560
+185
 ]
 },
 {
-"shot": "g0"
+"t": "sutekinakissatenn{w450}{enter}{tab}"
 },
 {
-"t": "{c-end}kyouha{w600}  {w900}"
+"t": "senndaiekinohigasigutikaraaruite7funn,semaikaidannwoagattanikainiarumise{w550}{enter}.{enter}{enter}"
 },
 {
-"shot": "g2"
+"t": "doawoakerutoko-hi-nokaorigasite,jazuganagareteiru{w500}{enter}.{enter}{enter}"
 },
 {
-"t": "{enter}{w500}"
+"t": "masuta-hakutikazudasukunaihitodakedo,annzyuunomanndarinnwosusumetekureta{w550}{enter}.{enter}{enter}"
 },
 {
-"shot": "g3"
+"t": "ke-kihatezukuride,kyouhaappurupaitotukimotinotaruto{w500}{enter}.{enter}{enter}"
+},
+{
+"t": "madogiwanosekikarahasyoutenngainoyanegamieru{w500}{enter}.{enter}{enter}"
+},
+{
+"t": "honwoyominagara2jikannkuraisugositesimatta{w500}{enter}.{enter}{enter}"
+},
+{
+"t": "zasseki{bs*4}{w200}{bs*3}sekihazennbude12seki,heijitunogogohasuiteiru{w500}{enter}.{enter}{enter}"
+},
+{
+"t": "kaikeihagennkinnnomidakaratyuui{w500}{enter}.{enter}{enter}"
 }
 ]
 }
