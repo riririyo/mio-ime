@@ -1,18 +1,45 @@
 {
 "run": "51495926164",
-"n": 35,
+"n": 36,
 "ops": [
 {
-"t": "{w500}"
+"t": " {w500}"
 },
 {
 "shot": "q1"
 },
 {
-"t": " {w500}"
+"t": "{enter}{w300}{enter}"
 },
 {
-"shot": "q2"
+"c": "gofumeinatennnadogozaimasitara",
+"want": [
+"ご不明な点などございましたら"
+],
+"sp": 0,
+"look": 0.9
+},
+{
+"c": "okigarunigorennrakukudasai.",
+"want": [
+"お気軽にご連絡ください。",
+"お気軽にご連絡下さい。"
+],
+"sp": 0,
+"look": 0.9
+},
+{
+"t": "{enter}"
+},
+{
+"c": "douzoyorosikuonegaiitasimasu.",
+"want": [
+"どうぞよろしくお願いいたします。",
+"どうぞ宜しくお願いいたします。",
+"どうぞよろしくお願い致します。"
+],
+"sp": 0,
+"look": 0.9
 }
 ]
 }
