@@ -1,80 +1,63 @@
 {
 "run": "51495926164",
-"n": 85,
+"n": 86,
 "ops": [
 {
-"shot": "i1",
-"box": [
-1160,
-730,
-1200,
-760
-]
-},
-{
-"click": [
-1180,
-744
-],
-"b": "right",
-"look": 1.0
-},
-{
-"click": [
-1194,
-655
-],
-"look": 1.2
-},
-{
-"shot": "n1"
-},
-{
-"shot": "i2",
-"box": [
-1160,
-730,
-1200,
-760
-]
-},
-{
-"click": [
-1180,
-744
-],
-"b": "right",
-"look": 1.0
-},
-{
-"click": [
-1194,
-611
-],
-"look": 4
-},
-{
-"shot": "n2"
-},
-{
-"t": "{esc}{w500}"
-},
-{
-"open": "explorer"
+"front": "Documents"
 },
 {
 "click": [
 600,
 500
-],
-"b": "right",
-"look": 1.5
+]
 },
 {
-"shot": "n3"
+"t": "{c-s-n}{w1200}"
 },
 {
-"t": "{esc}"
+"t": "{henkan}{w300}mitumorisyo2026{w800}"
+},
+{
+"shot": "n1"
+},
+{
+"t": "{enter}{w400}{enter}{w800}"
+},
+{
+"t": "{c-s-n}{w1200}"
+},
+{
+"t": "yamadakougyousama{w700}{enter}{w300}{enter}{w900}"
+},
+{
+"shot": "n2"
+},
+{
+"front": "メール"
+},
+{
+"click": [
+500,
+560
+]
+},
+{
+"t": "{c-end}{enter}{enter}"
+},
+{
+"t": "syuumatunitukuritairyouri{w450}{enter}{enter}"
+},
+{
+"t": "torinikuwoyogurutotokare-konaniitijikanntukeru{w500}{enter}.{enter}{enter}"
+},
+{
+"t": "tamanegihausukiriniitameteameirokuninattaratomatowoireru{w500}{enter}.{enter}{enter}"
+},
+{
+"t": "mizu300mlwokuwaete20punnnikonndarasiokosyoudetotonoeru{w500}{enter}.{enter}{enter}"
+},
+{
+"t": "nannmoiikedokyouhagohannnosutokkugaarukaraotakumedenokosu{w500}{enter}.{enter}{enter}"
 }
 ]
 }
