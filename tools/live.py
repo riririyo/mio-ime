@@ -206,6 +206,7 @@ def do(op, log, d):
     elif 'drag' in op: drag(*op['drag']); time.sleep(0.5)
     elif 'move' in op: move_abs(*op['move']); time.sleep(op.get('look', 0.6))
     elif 'wheel' in op: wheel(op['wheel']); time.sleep(0.5)
+    elif 'shelf' in op: subprocess.Popen([str(DIR / 'mozc_broker.exe'), '--mode=copy_shelf']); time.sleep(4); return
     elif 'tool' in op: subprocess.Popen([str(DIR / 'mozc_tool.exe'), '--mode=' + op['tool']]); time.sleep(3); return
     elif 'who' in op:
         q = ctypes.c_int(); ctypes.windll.shell32.SHQueryUserNotificationState(ctypes.byref(q))
