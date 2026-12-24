@@ -294,23 +294,27 @@ def main():
 
 def next_word():
     # Ctrl+1 on the "next word" list after a commit: is the list there, does the word go in, is it counted
-    def lists(): return [(w[2], w[3]) for w in windows() if 'andidate' in w[2] or 'uggest' in w[2]]
-    P = ['asitanokaiginosiryouwo', 'sakka-nosiai', 'ryokounoyotei', 'resutorannwo', 'eigawo', 'jugyounokadai', 'mensetuno', 'konsa-tono', 'hikoukino', 'byouinnde']
-    for how in ('enter', 'space1'):
+    def lists(): return [(w[2], w[1][:20], w[3]) for w in windows() if w[2] not in ('Shell_TrayWnd', 'Progman', 'WorkerW', 'Notepad')]
+    c = Conv(); cp = c.cp
+    say('NEXT config', str(c.ask(cp.Input.GET_CONFIG).config).replace('\n', ' ')[:3000] if hasattr(cp.Input, 'GET_CONFIG') else '')
+    for app, pre in (('', None), ('notepad.exe', ''), ('notepad.exe', 'x')):
+        for k in ('asitanokaiginosiryouwo', 'ryokounoyotei'):
+            os.environ['SETTLE'] = ('app' if app else '') + (' text' if pre is not None else ''); c.field = pre or ''
+            c.type(k); c.pump(0.9); o = c.key(special=5)
+            say('NEXT direct', repr(app), repr(pre), k, '|', o.result.value, '| list', [x.value for x in o.candidate_window.candidate], 'callback', str(o.callback).replace('\n', ' ')[:200])
+            c.pump(0.5); c.reset()
+    os.environ['SETTLE'] = ''
+    P = ['asitanokaiginosiryouwo', 'sakka-nosiai', 'ryokounoyotei', 'resutorannwo']
+    for how in ('enter',):
         for n, k in enumerate(P):
-            clear(); convert(k, how); time.sleep(0.9); base = text(); w = lists()
-            if n < 2: shot(f'next-{how}-{n}', (90, 60, 1010, 560))
-            combo('ctrl', '2' if n % 3 == 2 else '1'); time.sleep(0.5); got = text()
-            say('NEXT', how, k, '|', base, '|', got[len(base):] if got.startswith(base) else repr(got), '| list', w); leave()
-    # Ctrl alone, then the key: slower fingers
-    for k in P[:4]:
-        clear(); convert(k, 'enter'); time.sleep(0.9); base = text(); a = lists()
-        _send(0x11); time.sleep(0.4); b = lists(); tap('1'); time.sleep(0.1); _send(0x11, True); time.sleep(0.4)
-        say('NEXT', 'slow', k, '|', base, '|', text()[len(base):], '| list', a, 'with Ctrl down', b); leave()
-    time.sleep(35); clear(); convert('tesutodesu', 'enter'); time.sleep(3)
-    for f in LOW.rglob('*recap*'):
-        d = f.read_bytes(); say('RECAP', f.name, len(d))
-        for l in d.decode('utf-8', 'replace').splitlines()[:12]: say('  ', l[:120])
+            clear(); convert(k, how); w0 = lists(); time.sleep(0.9); base = text(); w = lists()
+            combo('ctrl', '1'); time.sleep(0.5); got = text()
+            say('NEXT', how, k, '|', base, '|', got[len(base):] if got.startswith(base) else repr(got), '| windows', w0, w); leave()
+    # without the esc of leave() and the emptied field: just typing on
+    clear()
+    for k in P + P:
+        convert(k, 'enter'); time.sleep(0.9); base = text(); w = lists(); combo('ctrl', '1'); time.sleep(0.5)
+        say('NEXT on', k, '|', base[-14:], '|', text()[len(base):], '| windows', w)
 
 
 def quick():

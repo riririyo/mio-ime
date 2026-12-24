@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ver: [old, 51459219904, 51471638333]
+        ver: [old, 51471638333]
         load: ['']
         settle: ['']
         mode: ["next"]
