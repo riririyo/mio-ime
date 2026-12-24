@@ -1,48 +1,39 @@
 {
 "run": "51495926164",
-"n": 3,
+"n": 4,
 "ops": [
 {
-"click": [
-400,
-300
-]
-},
-{
-"t": "{zen}{w600}"
-},
-{
-"c": "12gatu24nitimokuyoubi",
-"want": [
-"12月24日木曜日"
-],
-"sp": 0
-},
-{
-"shot": "n1"
-},
-{
-"t": "{enter}{w400}"
-},
-{
-"c": "kyouyarukoto",
-"want": [
-"今日やること"
-],
-"sp": 1,
-"look": 0.5
+"t": "{left*6}{bs}ni{w300}{enter}{end}{w300}"
 },
 {
 "t": "{enter}"
 },
 {
-"c": "yamadakougyouninnmitumoriwookuru",
+"c": "meisi200maihattyuu",
 "want": [
-"山田工業に見積もりを送る",
-"山田興業に見積もりを送る",
-"山田工業に見積を送る"
+"名刺200枚発注"
 ],
-"sp": 1
+"sp": 0
+},
+{
+"t": "{enter}"
+},
+{
+"c": "tirasinosyokougatodoitaratyekku",
+"want": [
+"チラシの初校が届いたらチェック"
+],
+"sp": 0
+},
+{
+"t": "{enter}"
+},
+{
+"c": "yuukarafuna-dokkanikennnotodokekakunin",
+"want": [
+"夕方船便の届け確認"
+],
+"sp": 0
 }
 ]
 }
