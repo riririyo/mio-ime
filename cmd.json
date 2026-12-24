@@ -1,51 +1,42 @@
 {
 "run": "51495926164",
-"n": 92,
+"n": 93,
 "ops": [
 {
-"open": "chat.html"
+"front": "メール"
 },
 {
 "click": [
-400,
-650
+500,
+600
 ]
 },
 {
-"t": "oisogasiitokorosumimasenn{w400}{enter}{enter}{w900}"
+"t": "{c-end}{enter}{enter}pasokonnnosetteimemo{w450}{enter}{enter}"
 },
 {
-"t": "senzitunomitumorinokenndesuga{w400}{enter}{enter}{w900}"
+"t": "windowsnokousinngaowattarasaikidousuru {w500}{enter}.{enter}{enter}"
 },
 {
-"t": "yamadakougyousannkarahennjigakimasita{w400}{enter}{enter}{w900}"
+"t": "chromenokakutyoukinouhahituyounamonodakeireru {w500}{enter}.{enter}{enter}"
 },
 {
-"t": "nebikihamuzukasiikatosoudannsaretemasu{w400}{enter}{enter}{w900}"
+"t": "gmailnopasuwa-dowohenkousita {w500}{enter}.{enter}{enter}"
 },
 {
-"t": "5%kurainaradekisoudesuga,gohanndannonegaidekimasuka?{w500}{enter}{enter}{w900}"
+"t": "bluetoothnomausugatukaenaitokiha,usbkaradenngenwotoru {w600}{enter}.{enter}{enter}"
 },
 {
-"t": "nouhinnhaasuno15jidemonndainaidesu{w400}{enter}{enter}{w900}"
+"t": "excelfairuhacsvdehozonnsiteokutobennri {w600}{enter}.{enter}{enter}"
 },
 {
-"t": "ryoukaidesu,sonoyouniokyakusamanitutaemasu{w400}{enter}{enter}{w900}"
+"t": "zoomnourlwocopysitetyattoniharitukeru {w600}{enter}.{enter}{enter}"
 },
 {
-"t": "atodeseikyuusyomookuttookimasu{w400}{enter}{enter}{w900}"
+"t": "ssddenoyouryougatarinaitokihaonedrivenidasu {w600}{enter}.{enter}{enter}"
 },
 {
-"t": "innkannhakyouhennniitadakitaidesu{w400}{enter}{enter}{w900}"
-},
-{
-"t": "arigatougozaimasu!tasukarimasu{w400}{enter}{enter}{w900}"
-},
-{
-"shot": "bz1"
-},
-{
-"t": "osakinisiturei{w300}simasu{w400}{enter}{enter}{w900}"
+"t": "aipadhajyuudennkenndogabakaninaru {w600}{enter}.{enter}{enter}"
 }
 ]
 }
