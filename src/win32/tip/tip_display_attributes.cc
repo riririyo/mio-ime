@@ -490,10 +490,13 @@ const GUID& TipDisplayAttributePendingRoman::guid() {
 }
 
 namespace {
-// Gray text, no underline: it is not typed yet.
+// Gray text, no underline: it is not typed yet. The gray of the system goes as
+// its value: Chromium (Chrome, Edge, the applications made with it) reads the
+// color without looking at its type, so COLOR_GRAYTEXT (17) became RGB(17,0,0),
+// black to the eye.
 TF_DISPLAYATTRIBUTE CreateInlineCompletionAttribute() {
   TF_DISPLAYATTRIBUTE attr = kInputAttribute;
-  attr.crText = SystemColor(COLOR_GRAYTEXT);
+  attr.crText = ColorRefColor(::GetSysColor(COLOR_GRAYTEXT));
   attr.crBk = NoColor();
   attr.lsStyle = TF_LS_NONE;
   attr.fBoldLine = FALSE;
