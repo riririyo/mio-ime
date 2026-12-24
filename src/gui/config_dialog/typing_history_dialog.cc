@@ -288,6 +288,11 @@ class RecordDelegate : public QStyledItemDelegate {
     return Part::kNone;
   }
 
+  // Only its length was recorded: there is nothing to copy.
+  static bool IsPassword(const QString& text) {
+    return !text.isEmpty() && text.count(QChar(0xFF0A)) == text.size();
+  }
+
   // "コピーしました" on the entry that began at |start_ms| (0: none).
   void SetCopied(int64_t start_ms) { copied_ = start_ms; }
 
@@ -297,10 +302,6 @@ class RecordDelegate : public QStyledItemDelegate {
   }
   static QRect CopyRect(const QRect& r) {
     return DeleteRect(r).translated(-56, 0).adjusted(0, 0, 8, 0);
-  }
-
-  static bool IsPassword(const QString& text) {
-    return !text.isEmpty() && text.count(QChar(0xFF0A)) == text.size();
   }
 
   // Breaks |text| into lines; returns how many are drawn.
@@ -364,12 +365,15 @@ class RecordDelegate : public QStyledItemDelegate {
                                static_cast<int>(line.width())));
     }
     if (!over && !chosen && !copied) {
-      if (lines == 1 && IsPassword(text)) {
-        p->setFont(mio::Font(12));
-        p->setPen(t.sub);
-        p->drawText(QPointF(at.x() + layout.lineAt(0).naturalTextWidth() + 12,
-                            at.y() + m.ascent()),
-                    QStringLiteral("パスワード"));
+      if (IsPassword(text)) {
+        if (lines == 1) {
+          p->setFont(mio::Font(12));
+          p->setPen(t.sub);
+          p->drawText(QPointF(at.x() + layout.lineAt(0).naturalTextWidth() + 12,
+                              at.y() + m.ascent()),
+                      QStringLiteral("パスワード"));
+        }
+        return;
       }
       // A press on the line copies it.
       const QPointF mark(r.right() - kListSide - 9, r.top() + 9);
@@ -387,7 +391,8 @@ class RecordDelegate : public QStyledItemDelegate {
     const QString done = QStringLiteral("コピーしました");
     const int from = copied ? r.right() - kListSide -
                                   p->fontMetrics().horizontalAdvance(done)
-                            : copy.left();
+                     : IsPassword(text) ? del.left()
+                                        : copy.left();
     QLinearGradient fade(from - 28, 0, from - 4, 0);
     QColor clear = ground;
     clear.setAlpha(0);
@@ -412,7 +417,7 @@ class RecordDelegate : public QStyledItemDelegate {
       p->setPen(color);
       p->drawText(where, Qt::AlignCenter, s);
     };
-    word(copy, QStringLiteral("コピー"), t.accent);
+    if (!IsPassword(text)) word(copy, QStringLiteral("コピー"), t.accent);
     word(del, QStringLiteral("消す"), t.danger);
   }
 
@@ -846,6 +851,7 @@ bool TypingHistoryDialog::eventFilter(QObject* object, QEvent* event) {
 }
 
 void TypingHistoryDialog::Copy(QListWidgetItem* item) {
+  if (RecordDelegate::IsPassword(item->data(kTextRole).toString())) return;
   QGuiApplication::clipboard()->setText(item->data(kTextRole).toString());
   static_cast<RecordDelegate*>(list_->itemDelegate())
       ->SetCopied(item->data(kStartRole).toLongLong());
