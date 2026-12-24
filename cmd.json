@@ -1,36 +1,54 @@
 {
 "run": "51495926164",
-"n": 46,
+"n": 47,
 "ops": [
 {
-"t": "{up*3}{home}{s-end}{del}{w200}suiyouhaokyakusamahenonennmatunogoaisatu{w500}{enter}.{enter}{down*2}{home}"
+"shot": "n4",
+"box": [
+1100,
+725,
+1366,
+768
+]
 },
 {
-"t": "{up*4}{end}{left*6}{w200}{s-left*2}tennkenn{w500}{enter}{c-end}{w300}"
+"move": [
+760,
+400
+]
 },
 {
-"shot": "n1"
+"wheel": 5
+},
+{
+"shot": "n5"
+},
+{
+"wheel": 8
+},
+{
+"shot": "n6"
 },
 {
 "click": [
-1180,
-744
-],
-"b": "right",
-"look": 1.0
+266,
+252
+]
 },
 {
-"shot": "n2"
+"shot": "n7"
 },
 {
-"click": [
-1199,
-686
-],
-"look": 3
+"move": [
+760,
+400
+]
 },
 {
-"shot": "n3"
+"wheel": 8
+},
+{
+"shot": "n8"
 }
 ]
 }
