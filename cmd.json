@@ -1,41 +1,38 @@
 {
 "run": "51495926164",
-"n": 41,
+"n": 42,
 "ops": [
 {
-"t": "{esc}{w200}{esc}{w300}"
+"t": "{enter*2}"
 },
 {
-"c": "konoaidahaoisiiokasiwogotisousamadesita.",
+"c": "aobainnsatukabusikigaisya",
 "want": [
-"この間は美味しいお菓子をご馳走様でした。",
-"この間はおいしいお菓子をごちそうさまでした。",
-"この間は美味しいお菓子をごちそうさまでした。",
-"この間はおいしいお菓子をご馳走様でした。"
-]
-},
-{
-"c": "sixyainnminnnadeitadakimasita.",
-"want": [
-"社員みんなでいただきました。",
-"社員皆でいただきました。",
-"社員みんなで頂きました。"
+"青葉印刷株式会社"
 ]
 },
 {
 "t": "{enter}"
 },
 {
-"c": "nennmatunenshiha12gatu29nitikara",
+"c": "eigyoubumiuramakoto",
 "want": [
-"年末年始は12月29日から"
+"営業部三浦誠",
+"営業部三浦真",
+"営業部三浦真琴"
 ]
 },
 {
-"c": "1gatu3kamadeoyasumiwoitadakimasu.",
-"want": [
-"1月3日までお休みをいただきます。"
-]
+"t": "{enter}"
+},
+{
+"t": "TEL022-000-1234{w400}"
+},
+{
+"shot": "s1"
+},
+{
+"t": "{enter}{w300}"
 }
 ]
 }
