@@ -1,43 +1,48 @@
 {
 "run": "51495926164",
-"n": 2,
+"n": 3,
 "ops": [
 {
 "click": [
-914,
-560
+400,
+300
+]
+},
+{
+"t": "{zen}{w600}"
+},
+{
+"c": "12gatu24nitimokuyoubi",
+"want": [
+"12月24日木曜日"
 ],
-"look": 2.5
+"sp": 0
 },
 {
-"shot": "w2"
+"shot": "n1"
 },
 {
-"click": [
-914,
-560
+"t": "{enter}{w400}"
+},
+{
+"c": "kyouyarukoto",
+"want": [
+"今日やること"
 ],
-"look": 2.5
+"sp": 1,
+"look": 0.5
 },
 {
-"shot": "w3"
+"t": "{enter}"
 },
 {
-"click": [
-914,
-560
+"c": "yamadakougyouninnmitumoriwookuru",
+"want": [
+"山田工業に見積もりを送る",
+"山田興業に見積もりを送る",
+"山田工業に見積を送る"
 ],
-"look": 2.5
-},
-{
-"shot": "w4"
-},
-{
-"click": [
-914,
-560
-],
-"look": 1.5
+"sp": 1
 }
 ]
 }
