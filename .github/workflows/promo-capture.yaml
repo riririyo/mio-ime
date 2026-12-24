@@ -14,12 +14,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - ime: uirecap
+          - ime: uimonth
             msi_run: '51471638333'
-          - ime: uistory
+            minutes: '6'
+          - ime: uimonth
             msi_run: '51471638333'
+            minutes: '270'
     runs-on: windows-2025
-    timeout-minutes: 110
+    timeout-minutes: 330
     steps:
       - uses: actions/checkout@v6
         with:
@@ -49,5 +51,5 @@ jobs:
         env:
           PYTHONUTF8: '1'
           PROMO_IME: ${{ matrix.ime }}
-          PROMO_MEMO_MINUTES: '40'
+          PROMO_MEMO_MINUTES: ${{ matrix.minutes }}
         run: python -u tools/promo_capture/capture.py w

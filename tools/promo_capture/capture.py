@@ -321,6 +321,85 @@ def scene_memo():
     say('memo done', n, 'lines')
 
 
+def chrome_note(title='ノート'):
+    page = W / 'note2.html'
+    page.write_text('<!doctype html><meta charset=utf-8><title>' + title + '</title>'
+                    '<style>html,body{margin:0;height:100%;background:#fff}'
+                    'textarea{box-sizing:border-box;width:100%;height:100%;border:0;outline:0;'
+                    'padding:12px 14px;font:30px "Yu Gothic UI",sans-serif;color:#1d2125;resize:none}</style>'
+                    '<textarea autofocus></textarea>', encoding='utf-8')
+    chrome = r'C:\Program Files\Google\Chrome\Application\chrome.exe'
+    before = {x_[0] for x_ in windows()}
+    subprocess.Popen([chrome, f'--app={page.as_uri()}', '--no-first-run', '--no-default-browser-check',
+                      '--disable-features=Translate', f'--user-data-dir={W / "chrome3"}',
+                      '--window-position=150,110', '--window-size=1500,560'])
+    cw = find(lambda w_: w_[0] not in before and title in w_[1], 30)
+    time.sleep(2.0)
+    if cw:
+        focus(cw[0])
+        click(800, 400)
+        time.sleep(0.4)
+        hkl = user32.LoadKeyboardLayoutW('00000411', 1)
+        user32.PostMessageW(cw[0], 0x0050, 0, hkl)
+        time.sleep(0.6)
+        mouse_move(1915, 560)
+    return cw
+
+
+def scene_month():
+    """A month of ordinary typing, as fast as a quick typist, in two applications:
+    chat-like lines, plans, errands, study and work. Most pieces are typed whole and
+    committed with Enter after the live conversion; some are typed in part and
+    converted with Space at once, so the gray text from earlier typing can finish
+    them (Enter takes it); after some commits the first word of the next-word list
+    is taken with Ctrl+1. These are the two things that 減らせたキー入力 counts."""
+    rows = (pathlib.Path(__file__).resolve().parent / 'month.txt').read_text(encoding='utf-8').splitlines()
+    minutes = float(os.environ.get('PROMO_MEMO_MINUTES', '3'))
+    end = time.monotonic() + minutes * 60
+    n = k = 0
+    stats = {'whole': 0, 'part': 0, 'next': 0}
+    while time.monotonic() < end and n < len(rows):
+        use_chrome = (n // 60) % 3 == 2
+        if use_chrome:
+            cw = chrome_note()
+            hw = None
+        else:
+            hw, edit, wr, er = notepad()
+            cw = None
+        for _ in range(60):
+            if time.monotonic() > end or n >= len(rows):
+                break
+            for pc in rows[n].split(' | '):
+                full, _, part = pc.partition('\t')
+                k += 1
+                if part and k % 4 == 0:
+                    type_keys(part, 0.05)
+                    time.sleep(0.12)
+                    tap('space'); time.sleep(0.85)
+                    tap('enter'); time.sleep(0.35)
+                    stats['part'] += 1
+                else:
+                    type_keys(full, 0.05)
+                    time.sleep(0.9)
+                    tap('enter'); time.sleep(0.3)
+                    stats['whole'] += 1
+                if k % 7 == 0:
+                    time.sleep(0.5)
+                    combo('ctrl', '1'); time.sleep(0.45)
+                    stats['next'] += 1
+            tap('enter'); time.sleep(0.2)
+            n += 1
+            if n % 100 == 0:
+                say('month', n, 'lines', stats)
+                shot(f'month-{n}')
+        if hw:
+            close(hw)
+        if cw:
+            run('taskkill', '/f', '/im', 'chrome.exe')
+            time.sleep(1)
+    say('month done', n, 'lines', stats)
+
+
 def scene_history():
     hw, edit, wr, er = notepad()
     tap('enter')
@@ -877,6 +956,8 @@ def main():
         steps = [scene_warm, scene_auto, scene_sentences, scene_history, scene_menus]
     elif IME == 'ui':
         steps = [scene_warm, scene_sentences, scene_history, scene_shelf, scene_menus, scene_windows]
+    elif IME == 'uimonth':
+        steps = [scene_warm, scene_month, scene_toast, scene_menu_recap, scene_recap]
     elif IME == 'uistory':
         steps = [scene_warm, scene_lost, scene_report]
     elif IME == 'uimenus':
