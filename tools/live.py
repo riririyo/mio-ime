@@ -154,7 +154,7 @@ def openapp(what):
     else: raise ValueError(what)
     if what == 'edge' or what.endswith('.html'): time.sleep(4)
     w = find(lambda w: w[0] not in before and w[1] and ('Edge' in w[1] or 'Notepad' in w[1] or what == 'explorer') and w[3][2] - w[3][0] > 200 and w[2] != 'ConsoleWindowClass', 25)
-    if w: place(w[0], 60, 30, 1000, 660); focus(w[0]); time.sleep(1.5)
+    if w: place(w[0], 60, 30, 1000, 660); focus(w[0]); tap('esc'); time.sleep(1.5)
     return w and w[1]
 
 

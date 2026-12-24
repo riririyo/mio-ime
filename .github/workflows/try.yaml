@@ -20,13 +20,6 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - name: Japanese letters
-        timeout-minutes: 6
-        continue-on-error: true
-        shell: powershell
-        run: |
-          $ProgressPreference = 'SilentlyContinue'
-          Add-WindowsCapability -Online -Name Language.Fonts.Jpan~~~und-JPAN~0.0.1.0
       - run: python -m pip install -q pillow pywinauto
       - name: Get the installer
         shell: bash
