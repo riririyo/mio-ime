@@ -1,35 +1,18 @@
 {
 "run": "51495926164",
-"n": 34,
+"n": 35,
 "ops": [
 {
-"t": "{esc}{w250}{esc}{w200}"
+"t": "{w500}"
 },
 {
-"c": "nouhinnhakouryougo5eigyoubiwoyoteisiteorimasu.",
-"want": [
-"納品は校了後5営業日を予定しております。",
-"納品は校了後５営業日を予定しております。"
-],
-"sp": 0
+"shot": "q1"
 },
 {
-"t": "{enter}"
+"t": " {w500}"
 },
 {
-"c": "gofumeinatennnadogozaimasitara",
-"want": [
-"ご不明な点などございましたら"
-],
-"sp": 0
-},
-{
-"c": "okigarunigorennrakukudasai.",
-"want": [
-"お気軽にご連絡ください。",
-"お気軽にご連絡下さい。"
-],
-"sp": 0
+"shot": "q2"
 }
 ]
 }
