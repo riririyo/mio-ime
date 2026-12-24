@@ -1,18 +1,42 @@
 {
 "run": "51495926164",
-"n": 58,
+"n": 59,
 "ops": [
 {
-"t": "{up*2}{w300}"
+"t": "{up*4}{home}"
 },
 {
-"shot": "n1"
+"c": "sofutonituite",
+"want": [
+"ソフトについて"
+]
 },
 {
-"t": "{esc*4}{w300}"
+"t": "{c-a}{end}{enter}"
 },
 {
-"shot": "n2"
+"c": "tenpudefairuwookurimasu.",
+"want": [
+"添付でファイルを送ります。",
+"添付でファイルをおくります。"
+]
+},
+{
+"c": "PDF{enter}deookurisitahougayorosiidesyouka?",
+"want": [
+"PDFでお送りした方がよろしいでしょうか？",
+"でお送りしたほうがよろしいでしょうか？",
+"でお送りした方がよろしいでしょうか？"
+]
+},
+{
+"t": "{enter}"
+},
+{
+"c": "moumousikomihakanryousiteimasu",
+"want": [
+"もう申し込みは完了しています"
+]
 }
 ]
 }
