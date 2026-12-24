@@ -1,19 +1,30 @@
 {
 "run": "51495926164",
-"n": 44,
+"n": 45,
 "ops": [
 {
-"t": "satousannhanoukiwokinisiteita{w900}"
+"t": "{esc}{w200}{esc}{w200}{up}{home}{del}satou{w500}{enter}"
 },
 {
-"film": "{bs}{bs}{bs}{bs}{bs}",
-"last": 5,
-"box": [
-60,
-150,
-560,
-230
-]
+"t": "{up*2}{home}{right*3}{del*3}kennwokuwaete{w500}{enter}{c-end}{w300}"
+},
+{
+"t": "raisyuunoyotei{w450}{enter}{enter}"
+},
+{
+"t": "getuyouhaasaitidekaiginosiryouwotukuru{w500}{enter}.{enter}{enter}"
+},
+{
+"t": "kayounogogohainnsatukinotenngenngaaru{w350}{enter}.{enter}{enter}"
+},
+{
+"t": "suiyouhaomatunomaekara{bs*4}noookurimonowohaitatuni{bs*2}{w400}{enter}{enter}"
+},
+{
+"t": "komattakoto{w300}{enter}{enter}"
+},
+{
+"t": "purinnta-nokamidumarigafuete,syuurinihi1nitikakatta{w500}{enter}.{enter}{enter}"
 }
 ]
 }
