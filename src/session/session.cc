@@ -7464,10 +7464,14 @@ bool Session::MaybeApplyZenzFeedbackLiveCorrection(
   ZenzStrictReadingCache strict_reading_cache;
   for (const ZenzFeedbackCandidate& feedback_candidate :
        feedback_candidates) {
-    const std::string feedback_value =
+    const std::string feedback_value = KeepChosenWords(
+        live_conversion_value_,
         ZenzOutputValidator::RepairUserControlledSymbols(
             feedback_symbol_style_source, live_conversion_value_,
-            feedback_candidate.value);
+            feedback_candidate.value),
+        WordsChosenByUser(BuildZenzAdoptionBaselineSegments(
+            live_conversion_preedit_output_, live_conversion_key_,
+            live_conversion_value_)));
 
     if (feedback_value != feedback_candidate.value) {
       ZenzDebugOutput(absl::StrCat(
@@ -8415,6 +8419,9 @@ bool Session::ApplyZenzLiveCorrectionResult(
   const std::string zenz_value_before_symbol_repair = zenz_value;
   zenz_value = ZenzOutputValidator::RepairUserControlledSymbols(
       zenz_symbol_style_source, pending_zenz_live_.mozc_value, zenz_value);
+  zenz_value = KeepChosenWords(
+      pending_zenz_live_.mozc_value, zenz_value,
+      WordsChosenByUser(pending_zenz_live_.baseline_segments));
 
   const std::string zenz_display_key =
       ZenzOutputValidator::RestoreUserVisibleSymbolStyle(
@@ -13617,6 +13624,39 @@ void Session::MarkZenzNamesKnownToUser(
     }
     span.known_to_user = known;
   }
+}
+
+std::vector<ZenzBaselineSegment> Session::WordsChosenByUser(
+    const std::vector<ZenzBaselineSegment>& segments) const {
+  std::vector<ZenzBaselineSegment> words;
+  const std::string app = prediction::AppTone::AppKey(
+      context_->client_context().application_exe_name(),
+      context_->client_context().foreground_window_title());
+  if (app.empty()) return words;
+  const prediction::AppConversionMemory& memory =
+      prediction::AppConversionMemory::Global();
+  constexpr size_t kMinKana = 3;  // かた is also a part of かたい
+  for (const ZenzBaselineSegment& segment : segments) {
+    absl::string_view key = segment.key;
+    absl::string_view value = segment.value;
+    // 湯の花の -> 湯の花: the particles both end with are not the word.
+    constexpr size_t kKanaBytes = 3;
+    while (value.size() > kKanaBytes) {
+      const absl::string_view last = value.substr(value.size() - kKanaBytes);
+      if (!Util::IsScriptType(last, Util::HIRAGANA) || !key.ends_with(last)) {
+        break;
+      }
+      key.remove_suffix(kKanaBytes);
+      value.remove_suffix(kKanaBytes);
+    }
+    if (Util::CharsLen(key) < kMinKana ||
+        !Util::ContainsScriptType(value, Util::KANJI) ||
+        !memory.ChoseWord(app, key, value)) {
+      continue;
+    }
+    words.push_back({std::string(key), std::string(value)});
+  }
+  return words;
 }
 
 // sakiyomi: a "覚えました" notice prepared while this command committed

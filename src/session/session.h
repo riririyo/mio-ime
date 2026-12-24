@@ -855,6 +855,10 @@ class Session {
   void MarkZenzNamesKnownToUser(
       absl::string_view left_context, absl::string_view right_context,
       std::vector<ProtectedConversionSpan>* spans) const;
+  // sakiyomi: the words among `segments` that the user chose before in this
+  // application (see KeepChosenWords).
+  std::vector<ZenzBaselineSegment> WordsChosenByUser(
+      const std::vector<ZenzBaselineSegment>& segments) const;
   std::string ZenzTopicFromMemory(absl::string_view left_context) const;
   // sakiyomi: whether text kept by モジレコ (prediction::RecentTypedText)
   // may go to Zenz in this field (see ZenzTopicFromMemory for the rules).
