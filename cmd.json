@@ -1,36 +1,92 @@
 {
 "run": "51495926164",
-"n": 83,
+"n": 84,
 "ops": [
 {
-"t": "{up*4}{home}{right*2}{s-right*3}{w200}tabiha{w600}{enter}"
+"click": [
+1180,
+744
+],
+"b": "right",
+"look": 1.0
 },
 {
-"t": "{down}{home}{s-end}{del}gennninntosimasiteha,{bs*12}gennintosimasiteha,{w600}{enter}"
+"click": [
+1194,
+655
+],
+"look": 0.8
 },
 {
 "shot": "n1"
 },
 {
-"t": "innsatukinokosyouniyorisagyougatomatteorimasita{w600}{enter}.{enter}{w200}"
+"front": "メール"
+},
+{
+"click": [
+500,
+560
+]
+},
+{
+"t": "{c-end}{enter}"
+},
+{
+"t": "kyouhaasakaraamedattanode{w500}"
 },
 {
 "shot": "n2"
 },
 {
-"t": "{c-end}{enter}{enter}"
-},
-{
-"t": "mata,tuginoyouniodennwadenogorennrakumouketukemasu{w600}{enter}.{enter}{enter}"
-},
-{
-"t": "uketukejikann:heijitu9ji~18ji{w600}{enter}{enter}"
-},
-{
-"t": "tanntousya:miuramataha,eigyoubunotakahasi{w600}{enter}{enter}"
+"t": " {w500}"
 },
 {
 "shot": "n3"
+},
+{
+"t": "{enter}"
+},
+{
+"t": "kasawomottedekaketa {w450}{enter}.{enter}{enter}"
+},
+{
+"t": "excelnosiryouwotukutta {w500}"
+},
+{
+"shot": "n4"
+},
+{
+"t": "{enter}{enter}"
+},
+{
+"t": "kaigihagogo3jikarada {w500}{enter}{enter}"
+},
+{
+"t": "nouhinngaokuretesimaimousiwakearimasenn {w500}{enter}{enter}"
+},
+{
+"t": "kisyanokisyagakisyadekisyasita {w600}"
+},
+{
+"shot": "n5"
+},
+{
+"t": "{enter}{enter}"
+},
+{
+"click": [
+1180,
+744
+],
+"b": "right",
+"look": 1.2
+},
+{
+"shot": "n6"
+},
+{
+"t": "{esc}"
 }
 ]
 }
