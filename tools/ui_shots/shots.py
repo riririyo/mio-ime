@@ -668,35 +668,46 @@ def part_first():
     mark = PROFILE / 'welcome_shown.txt'
     made_up_data()
     mark.unlink(missing_ok=True)
-    say('state here', subprocess.run([sys.executable, '-c', STATE], capture_output=True, text=True).stdout)
-    names = {None: 'no job', 0: 'job', 1: 'HANDLES', 2: 'READCLIP', 4: 'WRITECLIP', 8: 'SYSPARAMS', 0x10: 'DISPLAY',
-             0x20: 'GLOBALATOMS', 0x40: 'DESKTOP', 0x80: 'EXIT', 0xff: 'all', 0xfe: 'all but HANDLES'}
-    for limits in (None, 0, 1, 0xfe, 0xff):
-        q = start_limited([sys.executable, '-c', STATE], limits); q.wait(20)
-        say('STATE', names[limits], (W / 'child.txt').read_text())
-        for mode in ('welcome_first_run', 'monthly_recap_toast'):
-            mark.unlink(missing_ok=True)
-            q = start_limited([TOOL, '--mode=' + mode], limits)
-            time.sleep(8)
-            say('LIMIT', names[limits], mode, 'alive', q.poll() is None, 'marked', mark.exists(), tool_state(q.pid))
-            q.kill(); time.sleep(0.5)
-    mark.unlink(missing_ok=True)
+    # A finished month whose notice is still to come.
+    last = (datetime.date.today().replace(day=1) - datetime.timedelta(days=1)).strftime('%Y-%m')
+    for f in ('monthly_recap.dat', 'monthly_recap_prev.dat', 'monthly_recap_archive.dat'):
+        (PROFILE / f).unlink(missing_ok=True)
+    (PROFILE / 'monthly_recap.dat').write_bytes(seal(month(last, 1.0, True).replace('notified\t1', 'notified\t0')))
     subprocess.Popen([str(DIR / 'mozc_broker.exe'), '--mode=prelaunch_processes'])
     time.sleep(6)
     ps("$l = New-WinUserLanguageList ja-JP; $l[0].InputMethodTips.Clear(); "
        f"$l[0].InputMethodTips.Add('{MIO_TIP}'); Set-WinUserLanguageList $l -Force; "
        f"Set-WinDefaultInputMethodOverride -InputTip '{MIO_TIP}'")
     time.sleep(2)
-    typed('a,', 'warm')
-    for i in range(4):
-        time.sleep(5)
+
+    def look(what):
         for p in psutil.process_iter():
             if p.name() == 'mozc_tool.exe':
                 try:
-                    say('REAL', i, p.cmdline(), 'marked', mark.exists(), tool_state(p.pid))
+                    say('REAL', what, p.cmdline()[1:], 'parent', p.parent() and p.parent().name(), 'marked', mark.exists(),
+                        ascii(tool_state(p.pid)))
                 except Exception as e:
-                    say('REAL', i, p.pid, repr(e)[:80], 'marked', mark.exists(), tool_state(p.pid))
-    shot('first-real')
+                    say('REAL', what, p.pid, repr(e)[:80])
+        say('REAL', what, 'marker', mark.exists(), 'foreground', user32.GetForegroundWindow())
+        shot('first-' + what)
+    subprocess.Popen(['notepad.exe']); time.sleep(3)
+    w = find(lambda w: w[2] == 'Notepad', 20)
+    place(w[0], 100, 80, 700, 330); focus(w[0])
+    edit = child_edit(w[0])
+    user32.PostMessageW(w[0], 0x0050, 0, user32.LoadKeyboardLayoutW('00000411', 1))
+    time.sleep(1); click(300, 240); time.sleep(0.3)
+    ime_open(edit, True); time.sleep(1)
+    front = user32.GetForegroundWindow()
+    type_keys('kyou', 0.2); time.sleep(5)
+    say('REAL still typing in notepad', user32.GetForegroundWindow() == front)
+    look('after-first-keys')
+    type_keys('ha', 0.2); time.sleep(4)
+    look('after-more-keys')
+    tap('enter'); time.sleep(1)
+    # The next start of the server says nothing any more.
+    run('taskkill', '/f', '/im', 'mozc_tool.exe'); run('taskkill', '/f', '/im', 'mozc_server.exe'); time.sleep(2)
+    type_keys('ame', 0.2); time.sleep(5); type_keys('da', 0.2); time.sleep(4)
+    look('after-restart')
 
 
 def _cpu(p):
