@@ -1,7 +1,16 @@
 {
 "run": "51495926164",
-"n": 84,
+"n": 85,
 "ops": [
+{
+"shot": "i1",
+"box": [
+1160,
+730,
+1200,
+760
+]
+},
 {
 "click": [
 1180,
@@ -15,64 +24,19 @@
 1194,
 655
 ],
-"look": 0.8
+"look": 1.2
 },
 {
 "shot": "n1"
 },
 {
-"front": "メール"
-},
-{
-"click": [
-500,
-560
+"shot": "i2",
+"box": [
+1160,
+730,
+1200,
+760
 ]
-},
-{
-"t": "{c-end}{enter}"
-},
-{
-"t": "kyouhaasakaraamedattanode{w500}"
-},
-{
-"shot": "n2"
-},
-{
-"t": " {w500}"
-},
-{
-"shot": "n3"
-},
-{
-"t": "{enter}"
-},
-{
-"t": "kasawomottedekaketa {w450}{enter}.{enter}{enter}"
-},
-{
-"t": "excelnosiryouwotukutta {w500}"
-},
-{
-"shot": "n4"
-},
-{
-"t": "{enter}{enter}"
-},
-{
-"t": "kaigihagogo3jikarada {w500}{enter}{enter}"
-},
-{
-"t": "nouhinngaokuretesimaimousiwakearimasenn {w500}{enter}{enter}"
-},
-{
-"t": "kisyanokisyagakisyadekisyasita {w600}"
-},
-{
-"shot": "n5"
-},
-{
-"t": "{enter}{enter}"
 },
 {
 "click": [
@@ -80,10 +44,34 @@
 744
 ],
 "b": "right",
-"look": 1.2
+"look": 1.0
 },
 {
-"shot": "n6"
+"click": [
+1194,
+611
+],
+"look": 4
+},
+{
+"shot": "n2"
+},
+{
+"t": "{esc}{w500}"
+},
+{
+"open": "explorer"
+},
+{
+"click": [
+600,
+500
+],
+"b": "right",
+"look": 1.5
+},
+{
+"shot": "n3"
 },
 {
 "t": "{esc}"
