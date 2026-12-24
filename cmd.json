@@ -1,41 +1,79 @@
 {
 "run": "51495926164",
-"n": 59,
+"n": 60,
 "ops": [
 {
-"t": "{up*4}{home}"
+"open": "mail.html"
 },
 {
-"c": "sofutonituite",
-"want": [
-"ソフトについて"
+"click": [
+400,
+185
 ]
 },
 {
-"t": "{c-a}{end}{enter}"
-},
-{
-"c": "tenpudefairuwookurimasu.",
+"c": "onnsenryokounokeikaku",
 "want": [
-"添付でファイルを送ります。",
-"添付でファイルをおくります。"
+"温泉旅行の計画"
 ]
 },
 {
-"c": "PDF{enter}deookurisitahougayorosiidesyouka?",
+"t": "{tab}"
+},
+{
+"c": "sendaiekiwoasa8jihannnideru",
 "want": [
-"PDFでお送りした方がよろしいでしょうか？",
-"でお送りしたほうがよろしいでしょうか？",
-"でお送りした方がよろしいでしょうか？"
+"仙台駅を朝8時半に出る",
+"仙台駅を朝８時半に出る"
 ]
 },
 {
 "t": "{enter}"
 },
 {
-"c": "moumousikomihakanryousiteimasu",
+"c": "yamagatasinnkannsendeooisidaekimadeiku",
 "want": [
-"もう申し込みは完了しています"
+"山形新幹線で大石田駅まで行く"
+]
+},
+{
+"t": "{enter}"
+},
+{
+"c": "sokokarabasude40punnkurai",
+"want": [
+"そこからバスで40分くらい",
+"そこからバスで40分ぐらい"
+]
+},
+{
+"t": "{enter}"
+},
+{
+"c": "yukigafuttetaranagagututokairowomotteiku",
+"want": [
+"雪が降ってたら長靴とカイロを持っていく",
+"雪が降ってたら長靴とカイロを持って行く"
+]
+},
+{
+"t": "{enter}"
+},
+{
+"c": "ohiruhasobagaiina",
+"want": [
+"お昼はそばがいいな",
+"お昼は蕎麦がいいな"
+]
+},
+{
+"t": "{enter}"
+},
+{
+"c": "karepannmoyuumeirasii",
+"want": [
+"カレーパンも有名らしい",
+"カレパンも有名らしい"
 ]
 }
 ]
