@@ -1,54 +1,51 @@
 {
 "run": "51495926164",
-"n": 105,
+"n": 106,
 "ops": [
 {
-"open": "chat.html"
+"front": "Notepad"
+},
+{
+"t": "{esc}{esc}"
 },
 {
 "click": [
 400,
-650
+600
 ]
 },
 {
-"t": "imaotayorinonaiyouwokakunindekimasita{w450}{enter}{enter}{w600}"
+"t": "{c-end}{enter}"
 },
 {
-"t": "syuuseigawogozenntyuuniokurimasune{w450}{enter}{enter}{w600}"
+"t": "kennkousinndannnokekka{w450}{enter}{enter}"
 },
 {
-"t": "irokousuukosiakamegaiikamo{w450}{enter}{enter}{w600}"
+"t": "taijuuhakyonennyori2kirofuetesimatta{w500}{enter}.{enter}{enter}"
 },
 {
-"t": "rogonoitiwohidarini5mirizurasitekudasai{w450}{enter}{enter}{w600}"
+"t": "unndoubusokutoiwaretanodehitoekimaedeoriteruku{w500}{enter}.{enter}{enter}"
 },
 {
-"t": "fonntohagosikkutaidebold,saizuha12pt{w450}{enter}{enter}{w600}"
+"t": "aruku{w400}{enter}{enter}"
 },
 {
-"t": "kodomomukenanodekannjihasukunamede{w450}{enter}{enter}{w600}"
+"t": "siryokuhamigiga0.7dehidariga0.9datta{w550}{enter}.{enter}{enter}"
 },
 {
-"t": "kyoukasuukasyogojigaarimasita{w450}{enter}{enter}{w600}"
+"t": "ha nokennsinnhamadananodekonngetutyuuniyoyakusuru{w500}{enter}.{enter}{enter}"
 },
 {
-"t": "3pe-jimenosyasinnnomukigagyakudesu{w450}{enter}{enter}{w600}"
+"t": "yorutwosokusukositenerumaenosumahowoyameru{w500}{enter}.{enter}{enter}"
 },
 {
-"shot": "x1"
+"t": "amaimonohasyuumatudake,jyuusuhaotyanisuru{w500}{enter}.{enter}{w900}"
 },
 {
-"t": "insatugaowattarasuguhassousimasu{w450}{enter}{enter}{w600}"
+"shot": "y1"
 },
 {
-"t": "naosiowarimasitanodesaidogokakuninnonegaisimasu{w500}{enter}{enter}{w600}"
-},
-{
-"t": "syorihakannryousimasita.otukaresamadesu{w450}{enter}{enter}{w600}"
-},
-{
-"shot": "x2"
+"t": "{enter}kikaigaareba yogamohajimetemitai{w500}{enter}.{enter}{enter}"
 }
 ]
 }
