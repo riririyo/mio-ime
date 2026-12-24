@@ -320,7 +320,7 @@ mozc_cc_library(
     target_compatible_with = ["@platforms//os:windows"],
     deps = [
         ":win32_renderer_util",
-        "//base/win32:win_util",
+        "//base:system_util",
         "//bazel/win32:gdi32",
         "//bazel/win32:user32",
         "//protocol:renderer_cc_proto",
