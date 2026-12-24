@@ -15,7 +15,9 @@ jobs:
       matrix:
         include:
           - ime: uirecap
-            msi_run: '51447081113'
+            msi_run: '51471638333'
+          - ime: uistory
+            msi_run: '51471638333'
     runs-on: windows-2025
     timeout-minutes: 110
     steps:
