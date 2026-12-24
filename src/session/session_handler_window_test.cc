@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "base/file_util.h"
 #include "config/config_handler.h"
@@ -16,6 +17,7 @@
 #include "session/monthly_recap.h"
 #include "session/session_handler.h"
 #include "session/session_handler_test_util.h"
+#include "session/typing_history.h"
 #include "testing/gunit.h"
 
 namespace mozc {
@@ -23,6 +25,9 @@ namespace {
 
 using ::mozc::session::FirstRunWelcome;
 using ::mozc::session::MonthlyRecap;
+using ::mozc::session::TypingHistory;
+using ::mozc::session::TypingHistoryEntry;
+using ::mozc::session::TypingHistoryLog;
 
 class SessionHandlerWindowTest
     : public session::testing::SessionHandlerTestBase {
@@ -83,6 +88,42 @@ TEST_F(SessionHandlerWindowTest, TheRecapOfAFinishedMonth) {
   EXPECT_EQ(TypeA(false), commands::Output::NO_TOOL);
   EXPECT_EQ(TypeA(true), commands::Output::MONTHLY_RECAP_TOAST);
   EXPECT_EQ(TypeA(true), commands::Output::NO_TOOL);
+}
+
+// モジレコ is opened and a line deleted before anything has been typed since the
+// server started.
+TEST_F(SessionHandlerWindowTest, DeleteALineRightAfterTheStart) {
+  config::Config config = config::ConfigHandler::GetCopiedConfig();
+  config.set_run_with_you_typing_history(true);
+  config.set_run_with_you_typing_history_minutes(60);
+  config::ConfigHandler::SetConfig(config);
+  handler_ = std::make_unique<SessionHandler>(
+      MockDataEngineFactory::Create().value());
+  TypingHistory::ResetForTest();
+  TypingHistory::Apply(true, 60);
+  TypingHistory::RecordTyped("消す行", "a.exe", false);
+  TypingHistory::RecordTyped("残す行", "b.exe", false);
+  TypingHistory::FlushForTest();
+  std::string stored;
+  ASSERT_TRUE(TypingHistory::ReadStored(&stored));
+  const std::vector<TypingHistoryEntry> lines = TypingHistoryLog::Parse(stored);
+  ASSERT_EQ(lines.size(), 2);
+
+  TypingHistory::ResetForTest();
+  commands::Command command;
+  command.mutable_input()->set_type(commands::Input::SEND_COMMAND);
+  commands::SessionCommand* session_command =
+      command.mutable_input()->mutable_command();
+  session_command->set_type(commands::SessionCommand::RECORD_TYPING_HISTORY);
+  session_command->set_typing_history_delete_start_ms(lines[0].start_ms);
+  handler_->EvalCommand(&command);
+  TypingHistory::FlushForTest();
+  ASSERT_TRUE(TypingHistory::ReadStored(&stored));
+  EXPECT_EQ(stored.find("消す行"), std::string::npos);
+  EXPECT_NE(stored.find("残す行"), std::string::npos);
+  TypingHistory::Clear();
+  TypingHistory::FlushForTest();
+  TypingHistory::ResetForTest();
 }
 
 }  // namespace

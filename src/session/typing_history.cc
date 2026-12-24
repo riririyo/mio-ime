@@ -552,9 +552,9 @@ void ApplyLocked(State& s, bool enabled, uint32_t retention_minutes,
     bool from_legacy = false;
     if (ReadStoredFile(&contents, &from_legacy)) {
       s.log.Load(contents, NowMs());
-      s.log.RemoveExcluded(s.exclude_apps);
-      if (from_legacy) {
-        // Convert the old plain file: the writer thread writes the sealed
+      if (s.log.RemoveExcluded(s.exclude_apps) || from_legacy) {
+        // An app was put on the list while the server was not running, or
+        // convert the old plain file: the writer thread writes the sealed
         // file, which also wipes and deletes the plain one.
         s.dirty = true;
         WakeWriterLocked(s);
@@ -652,6 +652,18 @@ void TypingHistory::DeleteEntry(int64_t start_ms) {
     WakeWriterLocked(s);
     PublishLocked(s);
   }
+}
+
+// static
+void TypingHistory::ResetForTest() {
+  State& s = S();
+  std::lock_guard<std::mutex> lock(s.mu);
+  s.log.Clear();
+  s.enabled = false;
+  s.applied_once = false;
+  s.dirty = false;
+  s.delete_file = false;
+  s.exclude_apps.clear();
 }
 
 // static
