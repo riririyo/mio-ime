@@ -149,6 +149,11 @@ bool NeedsRendererUpdateOnLayoutChange(TipTextService* text_service,
     return true;
   }
 
+  // The renderer makes this gray where the application does not.
+  if (!output.inline_completion().empty()) {
+    return true;
+  }
+
   TipThreadContext* thread_context = text_service->GetThreadContext();
   if (thread_context == nullptr) {
     return false;

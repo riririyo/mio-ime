@@ -49,6 +49,7 @@ namespace win32 {
 
 // This class is the controller of the candidate windows.
 class ConversionStatusWindow;
+class GrayTextWindow;
 
 class WindowManager {
  public:
@@ -80,6 +81,7 @@ class WindowManager {
   std::unique_ptr<InfolistWindow> infolist_window_;
   std::unique_ptr<RubyWindow> ruby_window_;
   std::unique_ptr<ConversionStatusWindow> conversion_status_window_;
+  std::unique_ptr<GrayTextWindow> gray_text_window_;
   // sakiyomi: "覚えました" notice.
   std::unique_ptr<NoticeWindow> notice_window_;
   std::unique_ptr<LayoutManager> layout_manager_;

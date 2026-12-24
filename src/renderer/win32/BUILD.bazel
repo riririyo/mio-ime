@@ -313,6 +313,21 @@ mozc_cc_library(
 )
 
 mozc_cc_library(
+    name = "gray_text_window",
+    srcs = ["gray_text_window.cc"],
+    hdrs = ["gray_text_window.h"],
+    tags = MOZC_TAGS.WIN_ONLY,
+    target_compatible_with = ["@platforms//os:windows"],
+    deps = [
+        ":win32_renderer_util",
+        "//base/win32:win_util",
+        "//bazel/win32:gdi32",
+        "//bazel/win32:user32",
+        "//protocol:renderer_cc_proto",
+    ],
+)
+
+mozc_cc_library(
     name = "ruby_window",
     srcs = ["ruby_window.cc"],
     hdrs = ["ruby_window.h"],
@@ -374,6 +389,7 @@ mozc_cc_library(
         ":candidate_window",
         ":cascading_window_layout",
         ":conversion_status_window",
+        ":gray_text_window",
         ":indicator_window",
         ":infolist_window",
         ":notice_window",

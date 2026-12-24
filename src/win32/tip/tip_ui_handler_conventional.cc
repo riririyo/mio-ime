@@ -33,9 +33,14 @@
 #include <wil/com.h>
 #include <windows.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
+#include <string>
+#include <string_view>
 #include <utility>
+#include <vector>
 
 #include "absl/log/check.h"
 #include "base/win32/com.h"
@@ -304,6 +309,95 @@ bool FillVisibility(ITfUIElementMgr* ui_element_manager,
   app_info->set_ui_visibilities(visibility);
 
   return true;
+}
+
+// mio: whether the application draws the text color of a display attribute.
+// Chromium (Chrome, Edge and what is made with it) does not on Windows, and
+// neither do edit controls and what is written for IMM32 (that is what a
+// transitory context is): no color reaches them.
+bool DrawsColorOfAttribute(ITfContext* context, HWND window) {
+  wchar_t name[128] = {};
+  if (window != nullptr &&
+      ::GetClassNameW(window, name, std::size(name)) > 0) {
+    const std::wstring_view class_name(name);
+    if (class_name.starts_with(L"Chrome_") || class_name == L"Edit") {
+      return false;
+    }
+  }
+  TF_STATUS status = {};
+  return FAILED(context->GetStatus(&status)) ||
+         (status.dwStaticFlags & TF_SS_TRANSITORY) == 0;
+}
+
+// mio: where the gray text is, one rectangle for each line. Nothing when the
+// application has not laid it out yet (OnLayoutChange comes then).
+void FillGrayTextRectangles(ITfContextView* context_view,
+                            TfEditCookie read_cookie,
+                            ITfRange* composition_range,
+                            const std::wstring_view gray_text,
+                            RendererCommand* command) {
+  command->clear_gray_text_rectangles();
+  constexpr size_t kMaxLength = 64;
+  if (gray_text.empty() || gray_text.size() > kMaxLength) {
+    return;
+  }
+  std::wstring text;
+  if (FAILED(TipRangeUtil::GetText(composition_range, read_cookie, &text)) ||
+      !std::wstring_view(text).ends_with(gray_text)) {
+    return;
+  }
+  std::vector<RECT> lines;
+  for (size_t i = 0; i < gray_text.size();) {
+    const size_t length =
+        IS_HIGH_SURROGATE(gray_text[i]) && i + 1 < gray_text.size() ? 2 : 1;
+    wil::com_ptr_nothrow<ITfRange> one;
+    LONG shifted = 0;
+    if (FAILED(composition_range->Clone(&one)) || !one ||
+        FAILED(one->Collapse(read_cookie, TF_ANCHOR_END)) ||
+        FAILED(one->ShiftStart(
+            read_cookie, -static_cast<LONG>(gray_text.size() - i), &shifted,
+            nullptr)) ||
+        FAILED(one->ShiftEnd(
+            read_cookie, -static_cast<LONG>(gray_text.size() - i - length),
+            &shifted, nullptr))) {
+      return;
+    }
+    i += length;
+    RECT rect = {};
+    bool clipped = false;
+    if (FAILED(TipRangeUtil::GetTextExt(context_view, read_cookie, one.get(),
+                                        &rect, &clipped)) ||
+        clipped || rect.right <= rect.left || rect.bottom <= rect.top) {
+      return;
+    }
+    if (!lines.empty()) {
+      RECT& last = lines.back();
+      // The next letter of the same line (or column).
+      if (last.top == rect.top && last.bottom == rect.bottom &&
+          rect.left >= last.left) {
+        last.right = std::max(last.right, rect.right);
+        continue;
+      }
+      if (last.left == rect.left && last.right == rect.right &&
+          rect.top >= last.top && rect.top <= last.bottom + 1 &&
+          rect.bottom - rect.top <= last.right - last.left + 1 &&
+          command->application_info()
+              .composition_target()
+              .vertical_writing()) {
+        last.bottom = std::max(last.bottom, rect.bottom);
+        continue;
+      }
+    }
+    lines.push_back(rect);
+  }
+  for (const RECT& line : lines) {
+    RendererCommand::Rectangle* rectangle =
+        command->add_gray_text_rectangles();
+    rectangle->set_left(line.left);
+    rectangle->set_top(line.top);
+    rectangle->set_right(line.right);
+    rectangle->set_bottom(line.bottom);
+  }
 }
 
 bool FillWindowHandle(ITfContext* context, ApplicationInfo* app_info) {
@@ -589,6 +683,15 @@ bool FillCharPosition(TipPrivateContext* private_context, ITfContext* context,
   area->set_top(document_rect.top);
   area->set_right(document_rect.right);
   area->set_bottom(document_rect.bottom);
+
+  if (has_composition && !output.inline_completion().empty() &&
+      !DrawsColorOfAttribute(context, target_window)) {
+    FillGrayTextRectangles(context_view.get(), read_cookie, range.get(),
+                           Utf8ToWide(output.inline_completion()), command);
+    if (command->gray_text_rectangles_size() > 0) {
+      command->set_visible(true);
+    }
+  }
 
   if ((output.live_conversion() || output.pre_live_conversion_reading()) &&
       output.has_preedit()) {

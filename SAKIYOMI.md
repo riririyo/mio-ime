@@ -2203,6 +2203,9 @@ Everything in this round (gray text display after Space, the menu, settings).
 
 ## Round 11 (2026-12-16): Space goes back to the reading first
 
+> Changed on 2026-12-24 (see "Space opens the candidates" at the end): Space on
+> a shown conversion opens its candidates. 「もしかして」 still comes first.
+
 Owner's decision: while typing, if what is shown is already converted (live
 conversion, with or without a Zenz result), the first Space goes back to the
 plain reading, with nothing converted. The second Space starts the ordinary
@@ -2597,3 +2600,44 @@ too). A waiting tour also kept "はじめに" in the menu from opening.
 - `gui/config_dialog/full_screen.cc`: a full-screen program is one whose window
   in front covers its screen. `QUNS_BUSY` is not used: Windows answers it also
   to a program that may not look into the shell.
+
+## 2026-12-24: Space opens the candidates, short English, the gray text
+
+### Space opens the candidates
+
+Owner's decision after typing for an hour (instead of round 11): when what is
+typed is already shown converted, Space opens the candidates at once. The text
+stays; the next Space is the second candidate.
+
+- New command `OpenLiveConversionCandidates`
+  (`Session::OpenLiveConversionCandidates`), bound to Space in `ZenzConversion`
+  and `LiveConversion` in all built-in keymaps. `RevertLiveConversionToKana`
+  stays for custom keymaps.
+- The ordinary conversion starts from what is shown
+  (`PreferredConversion::Set(..., shown)`): it is applied once more after the
+  choices kept for each application, so the text does not change.
+- With live conversion on, a Space pressed before the conversion shows opens
+  the list, too: fast or slow, the same.
+- The word of 「もしかして」 still comes first (word, reading as typed,
+  conversion), with the list on the third Space.
+- Back to the reading: Esc, F6, Shift+Enter.
+- The gray text still shows after this first Space, and goes with the next one.
+
+### Short English in a sentence
+
+- Letters left over before a particle, up to four, are also asked about by their
+  spoken reading (USBを: ゆーえすびーを) in the one request that is made
+  anyway. No word list: the dictionary's own names, and the model.
+- Letters that are no known word are written in capitals (SSD, HTML).
+- `tha` is は after such letters (NTTは), not てゃ.
+- Well-known names of five letters and more (Chrome) come before Japanese with
+  a slip.
+
+### The gray text
+
+Chrome, Edge and what is made with them do not draw the color a display
+attribute asks for on Windows (only the underline), and neither do edit controls
+and IMM32 applications. There the renderer lays the color behind the text over
+it, thin enough to leave the gray of the system
+(`renderer/win32/gray_text_window.cc`). The text service sends where the gray
+text is (`RendererCommand.gray_text_rectangles`), only for those applications.

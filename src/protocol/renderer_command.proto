@@ -79,6 +79,11 @@ message RendererCommand {
   // Uses the same host coordinate system as preedit_rectangle.
   optional Rectangle conversion_status_preedit_bounds = 1002;
 
+  // mio extension (Windows): where the gray text (Output.inline_completion) is
+  // on the screen, one for each line. Only for applications that do not draw
+  // the color it asks for; the renderer makes it gray there.
+  repeated Rectangle gray_text_rectangles = 1003;
+
   // An equivalent to IMECHARPOSITION in IMM32. (For Windows only)
   // TODO(yukawa): make a common candidate form format for all platforms.
   message CharacterPosition {
