@@ -1,12 +1,54 @@
 {
 "run": "51495926164",
-"n": 63,
+"n": 64,
 "ops": [
 {
-"t": "{up}{right}{w200} {w500}"
+"t": " {w300}{enter}{enter}"
 },
 {
-"shot": "n1"
+"c": "ohiruhasobagaiina",
+"want": [
+"お昼はそばがいいな",
+"お昼は蕎麦がいいな"
+]
+},
+{
+"t": "{enter}"
+},
+{
+"c": "kare-pannmoyuumeirasii",
+"want": [
+"カレーパンも有名らしい"
+]
+},
+{
+"t": "{enter}"
+},
+{
+"c": "yoruhagasutounotentougakireirasiikaramitai",
+"want": [
+"夜はガス灯の点灯が綺麗らしいから見たい",
+"夜はガス灯の点灯がきれいらしいから見たい"
+]
+},
+{
+"t": "{enter}"
+},
+{
+"c": "kamerahasumahodeiikana",
+"want": [
+"カメラはスマホでいいかな"
+]
+},
+{
+"t": "{enter}"
+},
+{
+"c": "kasikirirotennburogaaruyadoninisitai",
+"want": [
+"貸切露天風呂がある宿にしたい",
+"貸し切り露天風呂がある宿にしたい"
+]
 }
 ]
 }
