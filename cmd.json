@@ -1,36 +1,51 @@
 {
 "run": "51495926164",
-"n": 91,
+"n": 92,
 "ops": [
 {
-"t": "{enter}kongetunokakeibo{w450}{enter}{enter}"
+"open": "chat.html"
 },
 {
-"t": "yatinn65000enn{w400}{enter}{enter}"
+"click": [
+400,
+650
+]
 },
 {
-"t": "dennkidai8240enn,gasudai6130enn,suidou3300enn{w500}{enter}{enter}"
+"t": "oisogasiitokorosumimasenn{w400}{enter}{enter}{w900}"
 },
 {
-"t": "syokuhiha32000ennkurai{w450}{enter}{enter}"
+"t": "senzitunomitumorinokenndesuga{w400}{enter}{enter}{w900}"
 },
 {
-"t": "senngetuyori5%fueta{w450}{enter}{enter}"
+"t": "yamadakougyousannkarahennjigakimasita{w400}{enter}{enter}{w900}"
 },
 {
-"t": "gaisyokugaooikattakararaigetuhaobenntouwosyuu3kaitukuru{w500}{enter}.{enter}{enter}"
+"t": "nebikihamuzukasiikatosoudannsaretemasu{w400}{enter}{enter}{w900}"
 },
 {
-"t": "sumahoha2980ennnopurannnikaetara1500ennyasukunatta{w500}{enter}.{enter}{enter}"
+"t": "5%kurainaradekisoudesuga,gohanndannonegaidekimasuka?{w500}{enter}{enter}{w900}"
 },
 {
-"t": "tyokinnhamokuhyouno30mannennmadeatosukosi{w500}{enter}.{enter}{enter}"
+"t": "nouhinnhaasuno15jidemonndainaidesu{w400}{enter}{enter}{w900}"
 },
 {
-"t": "bo-nasugadetararyokouhitoreizoukowokaikaeru{w500}{enter}.{enter}{enter}"
+"t": "ryoukaidesu,sonoyouniokyakusamanitutaemasu{w400}{enter}{enter}{w900}"
 },
 {
-"t": "kiniitteirukutunosu-rugaherittekitanodesyuurinidasu{w500}{enter}.{enter}{enter}"
+"t": "atodeseikyuusyomookuttookimasu{w400}{enter}{enter}{w900}"
+},
+{
+"t": "innkannhakyouhennniitadakitaidesu{w400}{enter}{enter}{w900}"
+},
+{
+"t": "arigatougozaimasu!tasukarimasu{w400}{enter}{enter}{w900}"
+},
+{
+"shot": "bz1"
+},
+{
+"t": "osakinisiturei{w300}simasu{w400}{enter}{enter}{w900}"
 }
 ]
 }
