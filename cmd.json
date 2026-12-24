@@ -1,43 +1,7 @@
 {
 "run": "51495926164",
-"n": 49,
+"n": 50,
 "ops": [
-{
-"click": [
-1180,
-744
-],
-"b": "right",
-"look": 1.0
-},
-{
-"click": [
-1199,
-686
-],
-"look": 3
-},
-{
-"move": [
-760,
-400
-]
-},
-{
-"wheel": 15
-},
-{
-"shot": "n5"
-},
-{
-"click": [
-1071,
-535
-]
-},
-{
-"shot": "n6"
-},
 {
 "click": [
 258,
@@ -45,16 +9,47 @@
 ]
 },
 {
-"shot": "n7"
-},
-{
 "click": [
-266,
-135
+1071,
+269
 ]
 },
 {
-"shot": "n8"
+"shot": "n1"
+},
+{
+"click": [
+841,
+650
+],
+"look": 1.5
+},
+{
+"click": [
+500,
+400
+]
+},
+{
+"t": "{c-end}"
+},
+{
+"t": "minasanhe{w300}{enter}{enter}"
+},
+{
+"t": "sinnsyahakaigisitunituika1daiokimasita{w500}{enter}.{enter}{enter}"
+},
+{
+"t": "hituyounahitohagoji5zimadeniiltutekudasai{w500}{enter}.{enter}{enter}"
+},
+{
+"t": "touzitusyussekisuruhitoha,3meiizyounobaaihasitunaini{w500}{enter}"
+},
+{
+"t": "narannde{w300}{enter}itadakimasu{w300}{enter}.{enter}{enter}"
+},
+{
+"shot": "n2"
 }
 ]
 }
