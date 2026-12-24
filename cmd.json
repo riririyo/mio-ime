@@ -1,33 +1,42 @@
 {
 "run": "51467749099",
-"n": 5,
+"n": 6,
 "ops": [
-{
-"hid": 1
-},
-{
-"ls": 1
-},
 {
 "kill": 1
 },
 {
-"wait": 1
+"open": "notepad"
 },
 {
-"tool": "welcome_first_run"
+"t": "{henkan}{w300}"
 },
 {
-"wait": 5
+"c": "syuuhouwokaku",
+"want": [
+"週報を書く"
+]
 },
 {
-"hid": 1
+"t": "{enter}"
 },
 {
-"who": 1
+"c": "raisyuunoyotei",
+"want": [
+"来週の予定"
+],
+"sp": 1
 },
 {
-"shot": "b"
+"t": "{enter}"
+},
+{
+"c": "mitumorinosyuusei",
+"want": [
+"見積もりの修正",
+"見積の修正"
+],
+"sp": 2
 }
 ]
 }
