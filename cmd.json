@@ -1,35 +1,24 @@
 {
 "run": "51495926164",
-"n": 14,
+"n": 15,
 "ops": [
 {
-"c": "majidayo.yunohananoyadottetokorogakininatteru",
-"want": [
-"まじだよ。湯の花の宿ってところが気になってる",
-"マジだよ。湯の花の宿ってところが気になってる",
-"まじだよ。湯の花の宿って所が気になってる"
-],
-"sp": 0
+"t": "  {w500}"
 },
 {
-"t": "{enter}{w2600}"
+"shot": "d1"
 },
 {
-"c": "1gatu23nitinodoyoubidedou?",
-"want": [
-"1月23日の土曜日でどう？"
-],
-"sp": 0
+"t": "{right}{w400}"
 },
 {
-"t": "{enter}{w2600}"
+"shot": "d2"
 },
 {
-"c": "yukinijyuunidaijoubu?",
-"want": [
-"雪に十分大丈夫？"
-],
-"sp": 0
+"t": " {w500}"
+},
+{
+"shot": "d3"
 }
 ]
 }
