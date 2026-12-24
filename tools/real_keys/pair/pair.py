@@ -346,7 +346,7 @@ def gray_here(tag, box=(60, 60, 960, 480)):
     for k in ('kyouha', 'asitanokaigino', 'arigatou'):
         letters(k); time.sleep(1.2); tap('space'); time.sleep(0.8); tap('space'); time.sleep(1.2)
         shot(f'{tag}-{k}', box); leave(); leave()
-        combo('ctrl', 'a'); time.sleep(0.1); tap('backspace'); time.sleep(0.3)
+        combo('ctrl', 'a'); time.sleep(0.1); tap('back'); time.sleep(0.3)
 
 
 def gray_check():
@@ -363,7 +363,7 @@ def gray_check():
     for code in (0, 0x19, 0xF4, 0xF3, 0x16):
         if code: tap_code(code); time.sleep(0.5)
         letters('tesuto'); time.sleep(0.8); t = title(); say('EDGE', hex(code), t); shot(f'edge-first-{code}', full=True)
-        tap('enter'); time.sleep(0.3); combo('ctrl', 'a'); time.sleep(0.1); tap('backspace'); time.sleep(0.3)
+        tap('enter'); time.sleep(0.3); combo('ctrl', 'a'); time.sleep(0.1); tap('back'); time.sleep(0.3)
         if t and any('ぁ' <= ch <= 'ヺ' for ch in t[0]): break
     gray_here('edge', (60, 60, 960, 480))
 
@@ -379,18 +379,15 @@ def fix_check():
     clear(); letters('mazidayo.yunohananoyadottetokorogakininatteru'); time.sleep(1.5); say('FIX live', text())
     for k in ('space', 'space', 'right', 'right', 'space', 'space', 'up'): tap(k); time.sleep(0.5)
     say('FIX chosen', text()); shot('fix-chosen')
-    for n in range(4):
-        if '湯の花' in text(): break
-        tap('space'); time.sleep(0.4); say('FIX more', text())
     tap('enter'); time.sleep(0.5); say('FIX entered', text())
     for k in ('yunohananoyadohaku-ponnmoarurasii', 'yunohananoyadoniikitai', 'asitahayunohananoyadonitomaru', 'yunohanagasuki'):
-        clear(); letters(k); time.sleep(0.5); a = text(); time.sleep(1.8); b = text(); tap('enter'); time.sleep(0.3); say('FIX word', k, '|', a, '|', b, '|', text()); leave()
+        clear(); letters(k); time.sleep(0.5); a = text(); time.sleep(1.8); b = ''; shot('word-' + k[:14], (100, 80, 1000, 380)); tap('enter'); time.sleep(0.3); say('FIX word', k, '|', a, '|', b, '|', text()); leave()
     on()
     for k in ('osewaninatteorimasu.', 'asitahayasumidesu.', 'mazidayo.'):
         clear(); letters(k); time.sleep(1.2); tap('enter'); time.sleep(0.9); say('FIX dot', text(), lists())
         tap('left'); time.sleep(0.2)
     # the list and the keys that go to the application
-    for key in (None, ('left',), ('home',), ('ctrl', 'c'), ('backspace',), ('delete',), ('ctrl',), ('shift',)):
+    for key in (None, ('left',), ('home',), ('ctrl', 'c'), ('back',), ('del',), ('ctrl',), ('shift',)):
         on(); clear(); letters('asitanokaiginosiryouwo'); time.sleep(1.2); tap('enter'); time.sleep(0.9); a = lists()
         if key: (combo(*key) if len(key) > 1 else tap(key[0]))
         time.sleep(0.7); b = lists()
