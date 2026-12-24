@@ -569,7 +569,7 @@ def scene_lost():
 def scene_report():
     """Three lines copied for a report; the first of them, now the oldest on the shelf,
     is dragged into the report."""
-    text = '4月の売上は、前の年より12%増えました。\r\n新しい店は6月に開きます。\r\nアンケートの回答は320件でした。'
+    text = '売上は12%増えました。\r\n新しい店は6月に開きます。\r\n回答は320件でした。'
     subprocess.Popen([str(DIR / 'mozc_broker.exe'), '--mode=copy_shelf'])
     time.sleep(3)
     hw, edit, wr, er = notepad(80, 90, 1250, 440, text)
