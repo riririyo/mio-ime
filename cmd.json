@@ -1,37 +1,15 @@
 {
 "run": "51495926164",
-"n": 23,
+"n": 24,
 "ops": [
 {
-"t": "{w300}{bs*20}"
+"t": "{enter*2}"
 },
 {
-"c": "utiawasenoojikanwoitadakiarigatougozaimasita.",
+"c": "・",
 "want": [
-"打ち合わせのお時間をいただきありがとうございました。",
-"打ち合わせのお時間を頂きありがとうございました。"
-],
-"sp": 0
-},
-{
-"t": "{enter}"
-},
-{
-"c": "goiraiitadaitakennnitukimasite,",
-"want": [
-"ご依頼いただいた件につきまして、",
-"ご依頼頂いた件につきまして、"
-],
-"sp": 0
-},
-{
-"c": "ikanotoorimitumorimasitanodegokakuninnkudasai.",
-"want": [
-"以下の通り見積もりましたのでご確認ください。",
-"以下のとおり見積もりましたのでご確認ください。",
-"以下の通り見積もりましたのでご確認下さい。"
-],
-"sp": 0
+"・"
+]
 }
 ]
 }
