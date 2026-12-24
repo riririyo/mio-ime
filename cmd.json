@@ -1,39 +1,36 @@
 {
 "run": "51495926164",
-"n": 90,
+"n": 91,
 "ops": [
 {
-"open": "mail.html"
+"t": "{enter}kongetunokakeibo{w450}{enter}{enter}"
 },
 {
-"click": [
-400,
-185
-]
+"t": "yatinn65000enn{w400}{enter}{enter}"
 },
 {
-"t": "sinnjinnmukenomanyuaru{w450}{enter}{tab}"
+"t": "dennkidai8240enn,gasudai6130enn,suidou3300enn{w500}{enter}{enter}"
 },
 {
-"t": "dennwagakakattekitara,mazukaisyameitonamaewotutaemasu{w500}{enter}.{enter}{enter}"
+"t": "syokuhiha32000ennkurai{w450}{enter}{enter}"
 },
 {
-"t": "aitenonamaetokaisyawokiitara,kanarazumemowotottekudasai{w500}{enter}.{enter}{enter}"
+"t": "senngetuyori5%fueta{w450}{enter}{enter}"
 },
 {
-"t": "tanntousyagaseiwohazusiteirubaaiha,orikaesinodennwawosurukadoukakakuninnsimasu{w500}{enter}.{enter}{enter}"
+"t": "gaisyokugaooikattakararaigetuhaobenntouwosyuu3kaitukuru{w500}{enter}.{enter}{enter}"
 },
 {
-"t": "kikitorenakattatokiha,osoreirimasugamouitidoonegaidekimasudesyoukatotutaemasu{w500}{enter}.{enter}{enter}"
+"t": "sumahoha2980ennnopurannnikaetara1500ennyasukunatta{w500}{enter}.{enter}{enter}"
 },
 {
-"t": "dennwanoatohasugunitanntousyanotukueni{w300}{enter}memowookuka,tyattodesirasemasu{w500}{enter}.{enter}{enter}"
+"t": "tyokinnhamokuhyouno30mannennmadeatosukosi{w500}{enter}.{enter}{enter}"
 },
 {
-"t": "okyakusamagakiratanowokakuninnsitekara,sizukanijyuwakiwookimasyou{w500}{enter}.{enter}{enter}"
+"t": "bo-nasugadetararyokouhitoreizoukowokaikaeru{w500}{enter}.{enter}{enter}"
 },
 {
-"t": "nareruadehadaremokinntyousuruno{w300}{enter}de,awatenakutedaijoubudesu{w500}{enter}.{enter}{enter}"
+"t": "kiniitteirukutunosu-rugaherittekitanodesyuurinidasu{w500}{enter}.{enter}{enter}"
 }
 ]
 }
