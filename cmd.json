@@ -1,36 +1,41 @@
 {
 "run": "51495926164",
-"n": 9,
+"n": 10,
 "ops": [
 {
-"open": "chat.html"
+"t": "{bs*3}risou{w600}"
 },
 {
-"click": [
-400,
-650
-]
+"shot": "c1"
 },
 {
-"t": "{henkan}{w400}"
+"t": "{enter}{w300}"
 },
 {
-"c": "otukare!",
+"c": "gohanntyanntoikiteruyo-",
 "want": [
-"お疲れ！",
-"おつかれ！",
-"お疲れ!",
-"おつかれ!"
+"ごはんちゃんと生きてるよー",
+"ご飯ちゃんと生きてるよー"
 ],
 "sp": 0
 },
 {
-"c": "kyouha18jigoronihaowarusou",
+"t": "{enter}{w2500}"
+},
+{
+"c": "ekimaeniatarasikudekitaizakayatte",
 "want": [
-"今日は18時ごろには終わりそう",
-"今日は18時頃には終わりそう"
+"駅前に新しくできた居酒屋って"
 ],
 "sp": 1
+},
+{
+"c": "moutabemitta?",
+"want": [
+"もう食べ行った？",
+"もう食べみった？"
+],
+"sp": 0
 }
 ]
 }
