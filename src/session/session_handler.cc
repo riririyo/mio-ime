@@ -499,7 +499,15 @@ bool SessionHandler::SetRequest(commands::Command* command) {
     return false;
   }
   auto request =
-      std::make_unique<const commands::Request>(command->input().request());
+      std::make_unique<commands::Request>(command->input().request());
+#ifdef _WIN32
+  // The Windows client only tells which characters it can draw. The list after
+  // a commit follows the setting here too (see the constructor); without this
+  // line every new application switched it off for all of them.
+  request->set_zero_query_suggestion(
+      PlainModeConfig(config::ConfigHandler::GetSharedConfig())
+          ->run_with_you_continuation());
+#endif  // _WIN32
   UpdateSessions(std::move(request));
   return true;
 }
