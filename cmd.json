@@ -1,7 +1,10 @@
 {
-"run": "51467749099",
-"n": 9,
+"run": "51495926164",
+"n": 1,
 "ops": [
+{
+"who": 1
+},
 {
 "open": "notepad"
 },
@@ -12,38 +15,10 @@
 ]
 },
 {
-"t": "{henkan}{w300}"
+"tool": "welcome"
 },
 {
-"c": "syuuhouwokaku",
-"want": [
-"週報を書く"
-]
-},
-{
-"t": "{enter}"
-},
-{
-"c": "raisyuunoyotei",
-"want": [
-"来週の予定"
-],
-"sp": 1,
-"blind": 1
-},
-{
-"t": "{enter}"
-},
-{
-"c": "mitumorinosyuusei",
-"want": [
-"見積もりの修正",
-"見積の修正"
-],
-"sp": 2
-},
-{
-"quit": 1
+"wait": 2
 }
 ]
 }
