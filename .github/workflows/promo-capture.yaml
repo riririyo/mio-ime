@@ -16,9 +16,6 @@ jobs:
         include:
           - ime: uimonth
             msi_run: '51471638333'
-            minutes: '6'
-          - ime: uimonth
-            msi_run: '51471638333'
             minutes: '270'
     runs-on: windows-2025
     timeout-minutes: 330

@@ -384,7 +384,7 @@ def scene_month():
                     tap('enter'); time.sleep(0.3)
                     stats['whole'] += 1
                 if k % 7 == 0:
-                    time.sleep(0.5)
+                    time.sleep(0.9)
                     combo('ctrl', '1'); time.sleep(0.45)
                     stats['next'] += 1
             tap('enter'); time.sleep(0.2)
