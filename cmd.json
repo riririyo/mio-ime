@@ -1,24 +1,27 @@
 {
 "run": "51495926164",
-"n": 7,
+"n": 8,
 "ops": [
 {
-"t": " {w600}"
+"t": "{enter}{w300}{right}{del}{w400}{c-end}{enter}"
 },
 {
-"shot": "r5"
+"c": "goji",
+"want": [
+"5時",
+"五時"
+],
+"sp": 0
 },
 {
-"t": " {w600}"
+"t": "{bs*2}"
 },
 {
-"shot": "r6"
-},
-{
-"t": " {w600}"
-},
-{
-"shot": "r7"
+"c": "15jimadenikouzasannnitodokewodasu",
+"want": [
+"15時までに小沢さんに届けを出す"
+],
+"sp": 0
 }
 ]
 }
