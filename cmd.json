@@ -1,60 +1,51 @@
 {
 "run": "51495926164",
-"n": 101,
+"n": 102,
 "ops": [
 {
-"open": "chat.html"
+"pace": 0.12
+},
+{
+"open": "mail.html"
 },
 {
 "click": [
 400,
-650
+185
 ]
 },
 {
-"t": "okitaraameyanndeta{w350}{enter}{enter}{w700}"
+"t": "sinnsyouhinnnosyoukaibunn{w450}{enter}{tab}"
 },
 {
-"t": "imadennsyanonaka{w350}{enter}{enter}{w700}"
+"t": "kakukakunosennsaisaga,tewoyogosazunituduku{w500}{enter}.{enter}{w800}"
 },
 {
-"t": "meccyakonnderunndakedo{w350}{enter}{enter}{w700}"
+"shot": "u1"
 },
 {
-"t": "tonarinohitoga zuttonetetekatagaomoi{w350}{enter}{enter}{w700}"
+"t": "{c-a}{del}{w200}"
 },
 {
-"t": "sousou,kinounodoramamita?{w350}{enter}{enter}{w700}"
+"t": "aobainnsatuga15nennkaketetukuttakamihasawarigokotigatigaimasu{w550}{enter}.{enter}{enter}"
 },
 {
-"t": "saigonotokoroyabakunakatta?{w350}{enter}{enter}{w700}"
+"t": "hyoumennhasarasaradenannodomotukaimawasitakunaru{w550}{enter}.{enter}{enter}"
 },
 {
-"t": "arehazettaiuragirumonodato omottetanoni{w350}{enter}{enter}{w700}"
+"t": "innkunoniziminikuku,ryoumenninnsatudemourautusinikuitokutyouga arimasu{w600}{enter}.{enter}{enter}"
 },
 {
-"t": "syuyakunoengigaumasugitenaita{w350}{enter}{enter}{w700}"
+"t": "kannkyounihairyosita saiseisiwo70%siyou{w550}{enter}.{enter}{enter}"
 },
 {
-"shot": "t2"
+"t": "meisi,pannhuretto,syoutaijounado,habahirokuotukaiitadakemasu{w600}{enter}.{enter}{enter}"
 },
 {
-"t": "raisyuusaisyuukaidakara,isssyonimiyou{w350}{enter}{enter}{w700}"
+"t": "muryousannpuruhasiryouseikyuufo-mukaraomousikomikudasai{w600}{enter}.{enter}{enter}"
 },
 {
-"t": "pizatoretyupurinnkattteikune{w350}{enter}{enter}{w700}"
-},
-{
-"t": "tyottomatte,joushikarada{w350}{enter}{enter}{w700}"
-},
-{
-"t": "mendoiyo-({w200}{bs}{w350}{enter}{enter}{w700}"
-},
-{
-"t": "mataatodene{w350}{enter}{enter}{w700}"
-},
-{
-"shot": "t3"
+"t": "100mainomosikomihatou samyou mademuryoudeookurisimasu{w550}{enter}.{enter}{enter}"
 }
 ]
 }
