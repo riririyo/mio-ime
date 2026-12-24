@@ -1,42 +1,41 @@
 {
 "run": "51467749099",
-"n": 6,
+"n": 7,
 "ops": [
 {
-"kill": 1
+"open": "explorer"
 },
 {
-"open": "notepad"
+"wait": 1
 },
 {
-"t": "{henkan}{w300}"
+"shot": "a"
 },
 {
-"c": "syuuhouwokaku",
+"open": "edge"
+},
+{
+"t": "{c-l}{henkan}{w300}"
+},
+{
+"c": "ginzannonnsenn",
 "want": [
-"週報を書く"
+"銀山温泉"
+],
+"look": 1.0
+},
+{
+"shot": "b"
+},
+{
+"film": "{bs*4}asitanotenki ",
+"last": 8,
+"box": [
+60,
+30,
+700,
+330
 ]
-},
-{
-"t": "{enter}"
-},
-{
-"c": "raisyuunoyotei",
-"want": [
-"来週の予定"
-],
-"sp": 1
-},
-{
-"t": "{enter}"
-},
-{
-"c": "mitumorinosyuusei",
-"want": [
-"見積もりの修正",
-"見積の修正"
-],
-"sp": 2
 }
 ]
 }
