@@ -1588,8 +1588,8 @@ Owner request (2026-12-15), Spotify-Wrapped style. Only aggregates are kept.
   (`RecapData` is pure and tested: `//session:monthly_recap_test`, Linux CI).
 - Month end: the first commit (or the first server start) in a new month moves
   the old month to the prev file (round 12: whenever it has anything; it was
-at least 200 characters) and the
-  server starts `mozc_tool --mode=monthly_recap_toast` once: a small
+  at least 200 characters) and `mozc_tool --mode=monthly_recap_toast` is
+  started once (see "Windows that open by themselves"): a small
   always-on-top window at the bottom right, "先月のまとめができました" (round 9;
   was "今月の…"), buttons 見る / あとで (closes by itself after 30 s of being
   shown; it never takes focus and waits while a full-screen app is in front). 見る opens the recap
@@ -1610,9 +1610,9 @@ at least 200 characters) and the
   four pages (gray text / Ctrl+1-9 / Tab; 出さない and F6; paste your past
   text, with a button that opens the paste-learning window; privacy, 更新を確認,
   コピー棚, モジレコ and 月末まとめ). Skip on every page, 44 px buttons, key
-  points bold and blue. Shown once after installing: the server calls
-  `session::FirstRunWelcome::MaybeShow()` on the first key, which starts
-  `mozc_tool --mode=welcome_first_run`; the tour window writes
+  points bold and blue. Shown once after installing, with the first key
+  (`mozc_tool --mode=welcome_first_run`, see "Windows that open by
+  themselves"); the tour window writes
   `welcome_shown.txt` in the profile folder only once it is on the screen
   (round 9; an existing install shows it once too). Language bar menu:
   "はじめに" (`kWelcome`, `IDS_WELCOME`).
