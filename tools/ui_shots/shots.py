@@ -714,44 +714,35 @@ def tool_state(pid):
 
 
 def part_state():
-    """What a program is told about full-screen applications, by how it runs."""
-    psutil = __import__('psutil')
-    code = pathlib.Path(r'C:\Users\Public\state.py'); code.write_text(STATE)
+    """mio's own answer about full-screen programs, in several situations."""
+    here = pathlib.Path(__file__).parent / 'probe'
+    exe = pathlib.Path(r'C:\Users\Public\probe.exe')
+    r = run('g++', '-std=c++20', '-static', '-mwindows', f'-I{here}', '-o', str(exe), str(here / 'probe.cc'), '-lshell32', '-luser32')
+    say('compiled', r.returncode, r.stderr[-300:])
 
-    def ask(what, start):
-        out = pathlib.Path(r'C:\Users\Public') / f'state-{time.time_ns()}.txt'
-        start(f'"{sys.executable}" {code} {out}'); time.sleep(3)
-        say('STATE', what, out.read_text() if out.exists() else 'no answer')
+    def ask(what, want):
+        time.sleep(1.5)
+        for who, start in (('ordinary', start_ordinary), ('elevated', lambda c: subprocess.Popen(c))):
+            out = pathlib.Path(r'C:\Users\Public') / f'probe-{time.time_ns()}.txt'
+            start(f'"{exe}" {out}'); time.sleep(1.5)
+            t = out.read_text(errors='replace') if out.exists() else 'no answer'
+            say('PROBE', 'good' if f'full screen: {want}' in t else 'WRONG', what, '|', who, '|', t)
+        q = start_limited([str(exe), str(exe) + '.txt'], 0xff); time.sleep(1.5); q.kill()
+        t = pathlib.Path(str(exe) + '.txt'); say('PROBE in the job |', what, '|', t.read_text(errors='replace') if t.exists() else 'no answer')
+        shot('state-' + what.replace(' ', '-'))
 
-    def shell():
-        return [(p.pid, integrity(p.pid)) for p in psutil.process_iter() if p.name() == 'explorer.exe']
-
-    def tour(what):
-        mark = PROFILE / 'welcome_shown.txt'; mark.unlink(missing_ok=True)
-        pid = start_ordinary(f'"{TOOL}" --mode=welcome_first_run'); time.sleep(7)
-        say('TOUR', what, 'marked', mark.exists(), ascii(tool_state(pid)))
-        shot('state-' + what); run('taskkill', '/f', '/pid', str(pid)); time.sleep(1)
+    ask('desktop', 'no')
     subprocess.Popen(['notepad.exe']); time.sleep(3)
     w = find(lambda w: w[2] == 'Notepad', 20); place(w[0], 100, 80, 700, 330); focus(w[0])
-    say('explorer', shell())
-    ask('elevated, elevated shell', lambda c: subprocess.Popen(c))
-    ask('ordinary, elevated shell', start_ordinary)
-    tour('elevated-shell')
-    # As on a real PC: the shell is an ordinary program too.
-    run('taskkill', '/f', '/im', 'explorer.exe'); time.sleep(2)
-    if not shell():
-        start_ordinary('explorer.exe')
-    time.sleep(10)
-    say('explorer', shell())
-    if [x for x in shell() if x[1] != '0x2000']:
-        ps("Set-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon' AutoRestartShell 0")
-        run('taskkill', '/f', '/im', 'explorer.exe'); time.sleep(3)
-        start_ordinary('explorer.exe'); time.sleep(10)
-        say('explorer', shell())
-    focus(w[0]); time.sleep(1)
-    ask('elevated, ordinary shell', lambda c: subprocess.Popen(c))
-    ask('ordinary, ordinary shell', start_ordinary)
-    tour('ordinary-shell')
+    ask('small window', 'no')
+    user32.ShowWindow(w[0], 3); focus(w[0])
+    ask('maximized window', 'no')
+    user32.ShowWindow(w[0], 9)
+    before = now()
+    subprocess.Popen([r'C:\Program Files\Google\Chrome\Application\chrome.exe', '--no-first-run', '--no-default-browser-check',
+                      r'--user-data-dir=C:\Users\Public\cr', '--start-fullscreen', 'data:text/html,<body style=background:black>'])
+    time.sleep(8)
+    ask('full-screen browser', 'YES')
 
 
 def part_first():
