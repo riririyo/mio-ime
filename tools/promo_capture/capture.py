@@ -466,6 +466,160 @@ def scene_recap():
             time.sleep(1)
 
 
+# ---- the stories: a text lost and brought back from モジレコ; a report and an older copy ----
+def changed_cluster(a, b, x_from):
+    """Center of what changed between two grabs of one band, left of x_from excluded."""
+    import numpy as np
+    d = np.abs(np.asarray(a, dtype=int) - np.asarray(b, dtype=int)).sum(axis=2) > 60
+    d[:, :x_from] = False
+    ys, xs = np.nonzero(d)
+    if not len(xs):
+        return None
+    left = xs.min()
+    m = xs < left + 70            # the first word (コピー is left of 消す)
+    return int(xs[m].mean()), int(ys[m].mean())
+
+
+def scene_lost():
+    """A reply is typed, then wiped out by mistake (Ctrl+A, Delete); モジレコ, opened
+    from the あ menu, still has it: コピー, and Ctrl+V puts it back."""
+    from PIL import ImageGrab
+    import numpy as np
+    hw, edit, wr, er = notepad(150, 110, 1500, 560)
+    c = Clip(f'{IME}-lost')
+    time.sleep(0.8)
+    c.keys('raisyuunomokuyouhagogokaraaiteimasu.')
+    time.sleep(1.0)
+    c.key('enter', 0.4)
+    c.keys('siryouhazennjitumadeniookurisimasu.')
+    time.sleep(1.2)
+    c.ev('select'); combo('ctrl', 'a'); time.sleep(0.7)
+    c.ev('delete'); tap('del'); time.sleep(1.6)
+    proc_, hh = host_window()
+    ix, iy = tray_indicator()
+    before = {x_[0] for x_ in windows()}
+    c.ev('move'); glide(ix, iy, 1.0)
+    time.sleep(0.35)
+    c.ev('right-click'); right_click()
+    item, mrect, names = menu_item(('モジレコ', 'Typing history'))
+    time.sleep(0.6)
+    win = None
+    pick = None
+    if item:
+        c.ev('move-item'); glide((item[0] + item[2]) // 2, (item[1] + item[3]) // 2, 0.6)
+        time.sleep(0.35)
+        c.ev('click'); left_click()
+        win = find(lambda w_: w_[0] not in before and w_[1] and w_[2] not in ('Notepad', '#32768', 'MioPromoHost'), 20)
+        c.ev('opened')
+        time.sleep(1.6)
+    if win:
+        x0, y0, x1, y1 = win[3]
+        im = np.asarray(ImageGrab.grab(bbox=win[3], all_screens=True).convert('RGB')).astype(int)
+        red = (im[:, :, 0] > 150) & (im[:, :, 1] < 90) & (im[:, :, 2] < 90)
+        rows = np.nonzero(red.sum(axis=1) > 3)[0]
+        say('lost red rows', rows[:3], rows[-3:] if len(rows) else None)
+        if len(rows):
+            # the deleted entry is struck out in red; the first line of it is the one to copy
+            ry = int(rows[0]) + 10
+            tx = x0 + int(220 * S)
+            c.ev('hover'); glide(tx, y0 + ry, 0.7)
+            time.sleep(0.6)
+            band = (x0, y0 + ry - int(14 * S), x1, y0 + ry + int(14 * S))
+            g1 = ImageGrab.grab(bbox=band, all_screens=True).convert('RGB')
+            mouse_move(tx + 2, y0 + ry + 1)
+            time.sleep(0.25)
+            g2 = ImageGrab.grab(bbox=band, all_screens=True).convert('RGB')
+            say('lost band', band)
+            # the words at the right end of the row (コピー 消す) are drawn only under the pointer
+            # so compare with the row before it was hovered: grab the window again without the pointer
+            pick = None
+            import numpy as np_
+            full = np_.asarray(ImageGrab.grab(bbox=band, all_screens=True).convert('RGB')).astype(int)
+            base = im[ry - int(14 * S): ry + int(14 * S)]
+            if base.shape == full.shape:
+                pick = changed_cluster(base, full, int((x1 - x0) * 0.6))
+            say('lost pick', pick)
+            if pick:
+                px, py = x0 + pick[0], band[1] + pick[1]
+            else:
+                px, py = x1 - int(80 * S), y0 + ry
+            c.ev('move-copy'); glide(px, py, 0.6)
+            time.sleep(0.35)
+            c.ev('copy'); left_click()
+            time.sleep(1.6)
+            shot(f'{IME}-lost-copied', win[3], full=True)
+        user32.PostMessageW(win[0], 0x0010, 0, 0)
+        c.ev('closed')
+        time.sleep(0.6)
+    proc_.kill()
+    time.sleep(0.6)
+    focus(hw)
+    time.sleep(0.4)
+    click(er[0] + 300, er[1] + 60)
+    time.sleep(0.3)
+    mouse_move(1915, 560)
+    time.sleep(0.6)
+    c.ev('paste'); combo('ctrl', 'v')
+    time.sleep(2.5)
+    c.done(window=wr, edit=er, menu=mrect, item=item, names=names, opened=win[3] if win else None)
+    shot(f'{IME}-lost-after', wr, full=True)
+    close(hw)
+
+
+def scene_report():
+    """Three lines copied for a report; the first of them, now the oldest on the shelf,
+    is dragged into the report."""
+    text = '4月の売上は、前の年より12%増えました。\r\n新しい店は6月に開きます。\r\nアンケートの回答は320件でした。'
+    subprocess.Popen([str(DIR / 'mozc_broker.exe'), '--mode=copy_shelf'])
+    time.sleep(3)
+    hw, edit, wr, er = notepad(80, 90, 1250, 440, text)
+    page = W / 'report.html'
+    page.write_text('<!doctype html><meta charset=utf-8><title>報告書</title>'
+                    '<style>html,body{margin:0;height:100%;background:#fff}'
+                    'textarea{box-sizing:border-box;width:100%;height:100%;border:0;outline:0;'
+                    'padding:12px 14px;font:36px "Yu Gothic UI",sans-serif;color:#1d2125;resize:none}</style>'
+                    '<textarea autofocus>4月のまとめ\n</textarea>', encoding='utf-8')
+    chrome = r'C:\Program Files\Google\Chrome\Application\chrome.exe'
+    before = {x_[0] for x_ in windows()}
+    subprocess.Popen([chrome, f'--app={page.as_uri()}', '--no-first-run', '--no-default-browser-check',
+                      '--disable-features=Translate', f'--user-data-dir={W / "chrome2"}',
+                      '--window-position=46,330', '--window-size=572,220'])
+    cw = find(lambda w_: w_[0] not in before and '報告書' in w_[1], 30)
+    time.sleep(2)
+    if cw:
+        place(cw[0], 80, 580, 1100, 390)
+        time.sleep(0.5)
+        cw = find(lambda w_: w_[0] == cw[0], 5) or cw
+    wr2 = cw[3] if cw else (80, 580, 1180, 970)
+    focus(hw)
+    c = Clip(f'{IME}-report')
+    time.sleep(0.8)
+    for line in range(3):
+        a, b = line_range(edit, line)
+        user32.SendMessageW(edit, 0x00B1, a, b)
+        time.sleep(0.5)
+        c.ev('copy'); combo('ctrl', 'c')
+        time.sleep(1.6)
+    time.sleep(1.0)
+    wins = windows()
+    panel = [w_ for w_ in wins if w_[2] == 'SakiyomiCopyShelfPanel']
+    if panel:
+        x0, y0, x1, y1 = panel[0][3]
+        # the newest card is on top; the third one down is the first line copied
+        shot(f'{IME}-report-shelf', panel[0][3], full=True)
+        c.ev('drag')
+        drag(x0 + int(38 * S), y0 + int(101 * S) + int(112 * S), 420, wr2[1] + 200, 1.6)
+        time.sleep(1.5)
+        shot(f'{IME}-report-after-drag')
+    c.done(window=wr, window2=wr2, panel=panel[0][3] if panel else None)
+    close(hw)
+    run('taskkill', '/f', '/im', 'chrome.exe')
+    for _, title, cls, _r in windows():
+        if cls.startswith('SakiyomiCopyShelf'):
+            user32.PostMessageW(user32.FindWindowW(cls, None), 0x0010, 0, 0)
+    time.sleep(1)
+
+
 # ---- opening the windows the way a user does: the あ in the taskbar, right click ----
 def glide(x1, y1, seconds=0.7, steps=40):
     pt = wintypes.POINT(); user32.GetCursorPos(ctypes.byref(pt))
@@ -708,6 +862,8 @@ def main():
         steps = [scene_warm, scene_auto, scene_sentences, scene_history, scene_menus]
     elif IME == 'ui':
         steps = [scene_warm, scene_sentences, scene_history, scene_shelf, scene_menus, scene_windows]
+    elif IME == 'uistory':
+        steps = [scene_warm, scene_lost, scene_report]
     elif IME == 'uimenus':
         steps = [scene_warm, scene_sentences, scene_history, scene_menus]
     elif IME == 'uirecap':
