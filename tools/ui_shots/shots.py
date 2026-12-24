@@ -723,7 +723,8 @@ def part_records():
     made_up_data()
 
     def items(h):
-        return {c.window_text(): c.rectangle() for c in uia(h).descendants(control_type='ListItem')}
+        return {c.window_text(): c.rectangle() for c in uia(h).descendants()
+                if c.element_info.control_type not in ('Window', 'Button', 'Text', 'Edit', 'ComboBox')}
 
     def undo(h):
         b = [c for c in uia(h).descendants(control_type='Button') if c.window_text() == '元に戻す']
@@ -731,6 +732,7 @@ def part_records():
     w = tool('records', '--mode=typing_history', keep=True)
     h = w[0]; focus(h)
     a, b, c = '設定画面の余白をそろえる', '今日の夜、新しい版を出すよ', 'ありがとう！'
+    say('RECORDS tree', [(x.element_info.control_type, ascii(x.window_text())[:40]) for x in uia(h).descendants()][:60])
     say('RECORDS lines', len(items(h)), a in items(h), b in items(h), c in items(h))
     good = lambda ok, what: say('RECORDS', 'good' if ok else 'WRONG', what)
     mark, kill = S * 25, S * 94
