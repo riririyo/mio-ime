@@ -1,44 +1,39 @@
 {
 "run": "51495926164",
-"n": 18,
+"n": 19,
 "ops": [
 {
-"t": "{w500}"
+"open": "mail.html"
 },
 {
-"shot": "d1"
+"click": [
+400,
+138
+]
 },
 {
-"t": "{enter}{w300}{enter}{w2600}"
+"t": "{henkan}{w400}"
 },
 {
-"c": "zyaayoyakutottara",
+"c": "yamadakougyousatousama",
 "want": [
-"じゃあ予約取ったら",
-"じゃあ予約とったら"
+"山田工業佐藤様"
 ],
 "sp": 0
 },
 {
-"c": "rainnsurune",
+"t": "{tab}"
+},
+{
+"c": "meisitotirasinomitumorinituite",
 "want": [
-"LINEするね",
-"ラインするね"
+"名刺とチラシの見積もりについて",
+"名刺とチラシの見積について"
 ],
 "sp": 0
 },
 {
-"t": "{enter}{w2600}"
-},
-{
-"c": "oyasuminasai",
-"want": [
-"おやすみなさい"
-],
-"sp": 0
-},
-{
-"t": "{enter}{w1500}"
+"shot": "m1"
 }
 ]
 }
