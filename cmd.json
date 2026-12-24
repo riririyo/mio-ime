@@ -1,54 +1,42 @@
 {
 "run": "51495926164",
-"n": 80,
+"n": 81,
 "ops": [
 {
-"t": "{up*4}{home}{s-end}{c-c}{w800}"
+"t": "{zen}{w300}"
+},
+{
+"t": "gomennroomajidattawarai{w350}{enter}{enter}{w1000}"
+},
+{
+"t": "imakaigiowattatoko{w350}{enter}{enter}{w1000}"
+},
+{
+"t": "butyounohanasinagasugitesinndoi{w350}{enter}{enter}{w1000}"
+},
+{
+"t": "ashitahayakukaerutumori{w350}{enter}{enter}{w1000}"
+},
+{
+"t": "yoyakuha19jidetoretayo{w350}{enter}{enter}{w1000}"
+},
+{
+"t": "misenonamaehaokonomiyakinoyamasann{w350}{enter}{enter}{w1000}"
 },
 {
 "shot": "n1"
 },
 {
-"open": "chat.html"
+"t": "ekinonisigutikaraaruite5funnkurai{w350}{enter}{enter}{w1000}"
 },
 {
-"click": [
-400,
-650
-]
+"t": "samuikaraattakaikakkoudekitene{w350}{enter}{enter}{w1000}"
 },
 {
-"pace": 0.09
+"t": "mendoinaratakusi-demoiiyo{w350}{enter}{enter}{w1000}"
 },
 {
-"t": "{zen}{w300}"
-},
-{
-"shot": "n2"
-},
-{
-"t": "gomennosokunatta{w350}{enter}{enter}{w1500}"
-},
-{
-"t": "imakaigiowattatoko{w350}{enter}{enter}{w1500}"
-},
-{
-"t": "butyounohanasinagasugitesinndoi{w350}{enter}{enter}{w1500}"
-},
-{
-"t": "ashitahayakukaerutumori{w350}{enter}{enter}{w1500}"
-},
-{
-"t": "yoyakuha19jidettotonattayo{w350}{enter}{enter}{w1500}"
-},
-{
-"t": "misenonamaehaokonomiyakinoyamasann{w350}{enter}{enter}{w1500}"
-},
-{
-"t": "ekinonisiguxtikarahattefunnkurai{w350}{enter}{enter}{w1500}"
-},
-{
-"t": "samuikaraattakaikakkoudekitene{w350}{enter}{enter}{w1500}"
+"t": "douseketugyoukaidasi{w350}{enter}{enter}{w1000}"
 }
 ]
 }
