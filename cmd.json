@@ -1,21 +1,18 @@
 {
 "run": "51495926164",
-"n": 39,
+"n": 40,
 "ops": [
 {
-"shot": "q0"
+"t": "{esc}{w200}{esc}{w300}"
 },
 {
-"t": "  {w500}"
+"t": "konoaitahaoisiiokasiwogotisousamadesita{w900}"
+},
+{
+"t": " {w600}"
 },
 {
 "shot": "q1"
-},
-{
-"t": " {w400}"
-},
-{
-"shot": "q2"
 }
 ]
 }
