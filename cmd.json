@@ -1,58 +1,22 @@
 {
 "run": "51495926164",
-"n": 21,
+"n": 22,
 "ops": [
 {
-"t": "{henkan}{w800}"
+"t": "{enter*2}"
 },
 {
-"shot": "m1"
-},
-{
-"click": [
-400,
-144
-]
-},
-{
-"t": "{c-a}{del}{w300}"
-},
-{
-"c": "yamadakougyousatousama",
+"c": "senzituhaoisogasiinaka,",
 "want": [
-"山田工業佐藤様"
+"先日はお忙しい中、",
+"先日はお忙しいなか、"
 ],
 "sp": 0
 },
 {
-"t": "{tab}"
-},
-{
-"c": "meisitotirasinomitumorinituite",
+"c": "utiawasenookurumawoitadaki",
 "want": [
-"名刺とチラシの見積もりについて",
-"名刺とチラシの見積について"
-],
-"sp": 0
-},
-{
-"t": "{tab}"
-},
-{
-"c": "itumoosewaninatteorimasu.",
-"want": [
-"いつもお世話になっております。"
-],
-"sp": 0
-},
-{
-"t": "{enter}"
-},
-{
-"c": "aobainnsatunomiuradesu.",
-"want": [
-"青葉印刷の三浦です。",
-"あおば印刷の三浦です。"
+"打ち合わせのお車をいただき"
 ],
 "sp": 0
 }
