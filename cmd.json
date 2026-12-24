@@ -1,55 +1,39 @@
 {
 "run": "51495926164",
-"n": 76,
+"n": 77,
 "ops": [
 {
-"click": [
-1180,
-744
-],
-"b": "right",
-"look": 1.0
+"open": "edge"
 },
 {
-"click": [
-1236,
-633
-],
-"look": 3
+"t": "{c-l}{w300}{zen}{w300}"
 },
 {
-"move": [
-600,
-250
-]
+"t": "ginzannonnsenyado{w700}{enter}{w300}"
 },
 {
-"shot": "mj1"
+"shot": "n1"
 },
 {
-"move": [
-952,
-431
-]
+"t": " osusume{w700}{enter}{w400}{enter}{w3500}"
 },
 {
-"shot": "mj2"
+"shot": "n2"
 },
 {
-"click": [
-952,
-431
-],
-"look": 1.0
+"t": "{c-l}{w300}"
 },
 {
-"shot": "mj3"
+"t": "sendaikaraoooisidadennsyajikan{w800}"
 },
 {
-"click": [
-998,
-15
-]
+"shot": "n3"
+},
+{
+"t": "{enter}{w400}{enter}{w3500}"
+},
+{
+"shot": "n4"
 }
 ]
 }
