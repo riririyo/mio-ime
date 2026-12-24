@@ -5530,7 +5530,7 @@ TEST_F(SessionTest, PostalFirstSpaceShowsCandidateWindowInLiveMode) {
   }
 }
 
-TEST_F(SessionTest, ZipcodeDisabledDoesNotForceInitialLiveCandidateWindow) {
+TEST_F(SessionTest, SpaceOpensTheCandidatesWithLiveConversion) {
   MockEngine engine;
   std::shared_ptr<MockConverter> backend = CreateEngineConverterMock(&engine);
   Session session(engine);
@@ -5562,7 +5562,8 @@ TEST_F(SessionTest, ZipcodeDisabledDoesNotForceInitialLiveCandidateWindow) {
   command.Clear();
   ASSERT_TRUE(SendSpecialKey(commands::KeyEvent::SPACE, &session, &command));
   EXPECT_EQ(session.context().state(), ImeContext::CONVERSION);
-  EXPECT_FALSE(command.output().has_candidate_window());
+  // mio: with live conversion on, Space always opens the list.
+  EXPECT_TRUE(command.output().has_candidate_window());
 }
 
 TEST_F(SessionTest, PostalLiveSentenceKeepsZipCandidatesWithoutReconversion) {
@@ -13627,7 +13628,7 @@ TEST_F(SessionTest,
   config::ConfigHandler::GetDefaultConfig(&config);
   config.set_session_keymap(config::Config::MSIME);
   config.set_use_live_conversion(true);
-  config.set_show_candidate_window_on_initial_conversion(true);
+  config.set_show_candidate_window_on_initial_conversion(false);
   session.SetConfig(config);
   session.SetKeyMapManager(std::make_shared<keymap::KeyMapManager>(config));
 
@@ -13646,7 +13647,8 @@ TEST_F(SessionTest,
   EXPECT_TRUE(command.output().consumed());
   EXPECT_EQ(session.context().state(), ImeContext::CONVERSION);
   EXPECT_SINGLE_SEGMENT("あいうえお", command);
-  EXPECT_FALSE(command.output().has_candidate_window());
+  // mio: with live conversion on, Space opens the list whatever this is.
+  EXPECT_TRUE(command.output().has_candidate_window());
 }
 
 TEST_F(SessionTest, SegmentWidthShrink) {

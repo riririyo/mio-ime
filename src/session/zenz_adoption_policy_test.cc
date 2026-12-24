@@ -1628,6 +1628,22 @@ TEST(ZenzAdoptionPolicyTest, KeepsTheKanjiOfOneWord) {
   EXPECT_EQ(DecideSegments({{"きしゃ", "汽車"}}, "記者").value, "記者");
 }
 
+TEST(ZenzAdoptionPolicyTest, KeepsAChosenWordInKanji) {
+  const std::vector<ZenzBaselineSegment> chosen = {{"ゆのはな", "湯の花"}};
+  EXPECT_EQ(KeepChosenWords("湯の花の宿は", "ゆのはなの宿は", chosen),
+            "湯の花の宿は");
+  EXPECT_EQ(KeepChosenWords("湯の花の宿は", "ユノハナの宿は", chosen),
+            "湯の花の宿は");
+  // The rest of the correction stays.
+  EXPECT_EQ(KeepChosenWords("湯の花の宿を立てる", "ゆのはなの宿を建てる", chosen),
+            "湯の花の宿を建てる");
+  EXPECT_EQ(KeepChosenWords("湯の花の宿", "湯の華の宿", chosen), "湯の華の宿");
+  EXPECT_EQ(KeepChosenWords("湯の花の宿", "ゆのはなの宿", {}), "ゆのはなの宿");
+  // Typed in kana somewhere else in the text: not clear which is which.
+  EXPECT_EQ(KeepChosenWords("湯の花とゆのはな", "ユノハナとゆのはな", chosen),
+            "ユノハナとゆのはな");
+}
+
 TEST(ZenzAdoptionPolicyTest, KeepsTheKanjiOfKata) {
   EXPECT_EQ(DecideSegments({{"つかいかたを", "使い方を"}, {"みる", "見る"}},
                            "使いかたを見る")

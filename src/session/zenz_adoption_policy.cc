@@ -1166,6 +1166,33 @@ bool ShouldProtectSelectedSystemProperNoun(
   return ShouldProtectSystemProperNounReadings(token_readings);
 }
 
+std::string KeepChosenWords(
+    absl::string_view mozc_value, absl::string_view zenz_value,
+    const std::vector<ZenzBaselineSegment>& chosen_words) {
+  const auto count = [](absl::string_view text, absl::string_view word) {
+    size_t n = 0;
+    for (size_t at = text.find(word); at != absl::string_view::npos;
+         at = text.find(word, at + word.size())) {
+      ++n;
+    }
+    return n;
+  };
+  std::string kept(zenz_value);
+  for (const ZenzBaselineSegment& word : chosen_words) {
+    if (word.key.empty() || word.value.empty()) continue;
+    const size_t shown = count(mozc_value, word.value);
+    const size_t left = count(kept, word.value);
+    if (left >= shown) continue;
+    const std::string katakana = HiraganaToKatakana(word.key);
+    // Only when each kana is one of the missing words, never a part of
+    // something else.
+    if (count(kept, word.key) + count(kept, katakana) != shown - left) continue;
+    kept = absl::StrReplaceAll(
+        kept, {{word.key, word.value}, {katakana, word.value}});
+  }
+  return kept;
+}
+
 ZenzProtectedPromptResult ZenzAdoptionPolicy::ProtectPromptKey(
     const ZenzProtectedPromptInput& input) const {
   ZenzProtectedPromptResult result;

@@ -37,6 +37,7 @@
 #include <QComboBox>
 #include <QCursor>
 #include <QDialog>
+#include <QElapsedTimer>
 #include <QEvent>
 #include <QFont>
 #include <QFontMetrics>
@@ -57,6 +58,7 @@
 #include <QScreen>
 #include <QScrollBar>
 #include <QSignalBlocker>
+#include <QSizePolicy>
 #include <QStackedWidget>
 #include <QString>
 #include <QStyle>
@@ -295,13 +297,16 @@ class RecordDelegate : public QStyledItemDelegate {
 
   // "コピーしました" on the entry that began at |start_ms| (0: none).
   void SetCopied(int64_t start_ms) { copied_ = start_ms; }
+  int64_t copied() const { return copied_; }
 
  private:
-  static QRect DeleteRect(const QRect& r) {
-    return QRect(r.right() - kListSide - 40, r.top() + 2, 44, 24);
-  }
+  // "コピー" stands where the copy mark is while the mouse is elsewhere: a
+  // press on the mark copies, also a quick one. "消す" is left of it.
   static QRect CopyRect(const QRect& r) {
-    return DeleteRect(r).translated(-56, 0).adjusted(0, 0, 8, 0);
+    return QRect(r.right() - kListSide - 48, r.top() + 2, 52, 24);
+  }
+  static QRect DeleteRect(const QRect& r) {
+    return QRect(CopyRect(r).left() - 52, r.top() + 2, 44, 24);
   }
 
   // Breaks |text| into lines; returns how many are drawn.
@@ -391,8 +396,7 @@ class RecordDelegate : public QStyledItemDelegate {
     const QString done = QStringLiteral("コピーしました");
     const int from = copied ? r.right() - kListSide -
                                   p->fontMetrics().horizontalAdvance(done)
-                     : IsPassword(text) ? del.left()
-                                        : copy.left();
+                            : del.left();
     QLinearGradient fade(from - 28, 0, from - 4, 0);
     QColor clear = ground;
     clear.setAlpha(0);
@@ -466,15 +470,27 @@ TypingHistoryDialog::TypingHistoryDialog(QWidget* parent)
   tell_ = new QLabel(this);
   tell_->setProperty("role", "sub");
   buttons->addWidget(clear_button_);
-  buttons->addWidget(tell_, 1);
+  buttons->addWidget(tell_);
+  // For a line that was just deleted. The line leaves the record when this
+  // button goes, or when the window closes.
+  undo_ = new QPushButton(QStringLiteral("元に戻す"), this);
+  mio::SetKind(undo_, mio::Kind::kPlain);
+  QSizePolicy keep = undo_->sizePolicy();
+  keep.setRetainSizeWhenHidden(true);
+  undo_->setSizePolicy(keep);
+  undo_->hide();
+  buttons->addWidget(undo_);
+  buttons->addStretch(1);
+  QObject::connect(undo_, &QPushButton::clicked, this,
+                   [this]() { UndoDelete(); });
   layout->addLayout(buttons);
   QObject::connect(clear_button_, &QPushButton::clicked, this,
                    [this]() { ClearHistory(); });
   tell_timer_ = new QTimer(this);
   tell_timer_->setSingleShot(true);
-  tell_timer_->setInterval(2500);
   QObject::connect(tell_timer_, &QTimer::timeout, this, [this]() {
     tell_->clear();
+    FinishDelete();
     static_cast<RecordDelegate*>(list_->itemDelegate())->SetCopied(0);
     list_->viewport()->update();
   });
@@ -489,7 +505,7 @@ TypingHistoryDialog::TypingHistoryDialog(QWidget* parent)
   Refresh(true);
 }
 
-TypingHistoryDialog::~TypingHistoryDialog() = default;
+TypingHistoryDialog::~TypingHistoryDialog() { FinishDelete(); }
 
 QWidget* TypingHistoryDialog::BuildRecords() {
   auto* page = new QWidget(this);
@@ -602,9 +618,9 @@ void TypingHistoryDialog::Run(QWidget* parent) {
   dialog.exec();
 }
 
-void TypingHistoryDialog::Tell(const QString& text) {
+void TypingHistoryDialog::Tell(const QString& text, int ms) {
   tell_->setText(text);
-  tell_timer_->start();
+  tell_timer_->start(ms);
 }
 
 void TypingHistoryDialog::Refresh(bool force) {
@@ -805,19 +821,52 @@ bool TypingHistoryDialog::eventFilter(QObject* object, QEvent* event) {
       list_->viewport()->setCursor(entry ? Qt::PointingHandCursor
                                          : Qt::ArrowCursor);
       if (entry) list_->viewport()->update(list_->visualItemRect(item));
-    } else if (event->type() == QEvent::MouseButtonRelease) {
+      const int64_t start_ms =
+          entry ? item->data(kStartRole).toLongLong() : 0;
+      if (start_ms != over_start_) {
+        over_start_ = start_ms;
+        over_since_.start();
+      }
+    } else if (event->type() == QEvent::Leave) {
+      over_start_ = 0;
+    } else if (event->type() == QEvent::MouseButtonPress ||
+               event->type() == QEvent::MouseButtonDblClick) {
       const auto* mouse = static_cast<QMouseEvent*>(event);
+      pressed_start_ = 0;
       const QPoint pos = mouse->position().toPoint();
-      QListWidgetItem* item = list_->itemAt(pos);
+      const QListWidgetItem* item = list_->itemAt(pos);
+      // The second click of a double click on "消す" is on the next line.
+      again_ = deleted_since_.isValid() && deleted_since_.elapsed() < kAgainMs;
+      if (again_) return true;
       if (mouse->button() == Qt::LeftButton && item != nullptr &&
           item->data(kKindRole).toInt() == kEntry) {
         const auto* look = static_cast<RecordDelegate*>(list_->itemDelegate());
-        if (look->At(list_->visualItemRect(item), pos) ==
-            RecordDelegate::Part::kDelete) {
-          Delete(item);
-          return true;  // the item is gone
+        pressed_start_ = item->data(kStartRole).toLongLong();
+        pressed_delete_ = CanSeeDelete(item) &&
+                          look->At(list_->visualItemRect(item), pos) ==
+                              RecordDelegate::Part::kDelete;
+      }
+    } else if (event->type() == QEvent::MouseButtonRelease) {
+      if (std::exchange(again_, false)) return true;
+      const auto* mouse = static_cast<QMouseEvent*>(event);
+      const QPoint pos = mouse->position().toPoint();
+      QListWidgetItem* item = list_->itemAt(pos);
+      // Let go on another line: nothing.
+      if (mouse->button() == Qt::LeftButton && item != nullptr &&
+          item->data(kKindRole).toInt() == kEntry &&
+          item->data(kStartRole).toLongLong() ==
+              std::exchange(pressed_start_, 0)) {
+        if (!pressed_delete_) {
+          Copy(item);
+        } else {
+          const auto* look =
+              static_cast<RecordDelegate*>(list_->itemDelegate());
+          if (look->At(list_->visualItemRect(item), pos) ==
+              RecordDelegate::Part::kDelete) {
+            Delete(item);
+            return true;  // the item is gone
+          }
         }
-        Copy(item);
       }
     }
   } else if (object == list_ && event->type() == QEvent::KeyPress) {
@@ -846,22 +895,66 @@ bool TypingHistoryDialog::eventFilter(QObject* object, QEvent* event) {
         return true;
       }
     }
+    if (key->matches(QKeySequence::Undo) && waiting_delete_ != 0) {
+      UndoDelete();
+      return true;
+    }
   }
   return QDialog::eventFilter(object, event);
 }
 
+bool TypingHistoryDialog::CanSeeDelete(const QListWidgetItem* item) const {
+  if (item->data(kKindRole).toInt() != kEntry) return false;
+  const int64_t start_ms = item->data(kStartRole).toLongLong();
+  // "コピーしました" stands there now.
+  if (static_cast<RecordDelegate*>(list_->itemDelegate())->copied() ==
+      start_ms) {
+    return false;
+  }
+  // The words come with the mouse, or stay on the chosen line. A finger and a
+  // quick click come before them, and a line that moved up under the mouse is
+  // not the one that was meant.
+  return item == list_->currentItem() ||
+         (over_start_ == start_ms && over_since_.isValid() &&
+          over_since_.elapsed() >= kSeenMs);
+}
+
 void TypingHistoryDialog::Copy(QListWidgetItem* item) {
   if (RecordDelegate::IsPassword(item->data(kTextRole).toString())) return;
+  FinishDelete();
   QGuiApplication::clipboard()->setText(item->data(kTextRole).toString());
   static_cast<RecordDelegate*>(list_->itemDelegate())
       ->SetCopied(item->data(kStartRole).toLongLong());
   list_->viewport()->update();
   tell_->clear();
-  tell_timer_->start();
+  tell_timer_->start(kTellMs);
 }
 
 void TypingHistoryDialog::Delete(QListWidgetItem* item) {
-  const int64_t start_ms = item->data(kStartRole).toLongLong();
+  FinishDelete();
+  waiting_delete_ = item->data(kStartRole).toLongLong();
+  deleted_starts_.insert(waiting_delete_);
+  static_cast<RecordDelegate*>(list_->itemDelegate())->SetCopied(0);
+  over_start_ = 0;
+  deleted_since_.start();
+  Rebuild();
+  Tell(QStringLiteral("1件消しました"), kUndoMs);
+  undo_->show();
+}
+
+void TypingHistoryDialog::UndoDelete() {
+  deleted_starts_.erase(std::exchange(waiting_delete_, 0));
+  undo_->hide();
+  tell_->clear();
+  tell_timer_->stop();
+  Rebuild();
+  list_->setFocus();
+}
+
+void TypingHistoryDialog::FinishDelete() {
+  const int64_t start_ms = std::exchange(waiting_delete_, 0);
+  undo_->hide();
+  if (start_ms == 0) return;
   commands::SessionCommand command;
   command.set_type(commands::SessionCommand::RECORD_TYPING_HISTORY);
   command.set_typing_history_delete_start_ms(start_ms);
@@ -870,10 +963,6 @@ void TypingHistoryDialog::Delete(QListWidgetItem* item) {
     // The server is not running: the file is the only copy.
     TypingHistory::DeleteEntryInFile(start_ms);
   }
-  deleted_starts_.insert(start_ms);
-  static_cast<RecordDelegate*>(list_->itemDelegate())->SetCopied(0);
-  Rebuild();
-  Tell(QStringLiteral("1件消しました"));
 }
 
 void TypingHistoryDialog::ClearHistory() {
@@ -891,6 +980,8 @@ void TypingHistoryDialog::ClearHistory() {
     // The server is not running: the file is the only copy.
     TypingHistory::DeleteFiles();
   }
+  waiting_delete_ = 0;
+  undo_->hide();
   last_data_.clear();
   deleted_starts_.clear();
   Rebuild();

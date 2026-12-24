@@ -65,6 +65,19 @@ TEST(AppConversionMemoryTest, AppliesAfterTwoChoicesPerApplication) {
   EXPECT_EQ(memory.Preferred("", "いとう"), "");
 }
 
+TEST(AppConversionMemoryTest, KnowsTheWordOfAChoiceWithAParticle) {
+  AppConversionMemory memory;
+  memory.Record("a.exe", "ゆのはなの", "湯の花の", true, 1);
+  EXPECT_TRUE(memory.ChoseWord("a.exe", "ゆのはな", "湯の花"));
+  EXPECT_TRUE(memory.ChoseWord("a.exe", "ゆのはなの", "湯の花の"));
+  EXPECT_FALSE(memory.ChoseWord("a.exe", "ゆのはな", "湯の華"));
+  EXPECT_FALSE(memory.ChoseWord("a.exe", "ゆのはなが", "湯の花が"));
+  EXPECT_FALSE(memory.ChoseWord("b.exe", "ゆのはな", "湯の花"));
+  // Something else later: the old choice is over.
+  memory.Record("a.exe", "ゆのはなの", "ゆのはなの", true, 2);
+  EXPECT_FALSE(memory.ChoseWord("a.exe", "ゆのはな", "湯の花"));
+}
+
 TEST(AppConversionMemoryTest, ReportsOnlyTheMomentOfLearning) {
   AppConversionMemory memory;
   EXPECT_FALSE(memory.Record("a.exe", "かのじょ", "かのじょ", false, 1));

@@ -161,6 +161,12 @@ struct ZenzAdoptionResult {
   std::string reason;
 };
 
+// Puts back the words of `chosen_words` (reading and kanji, chosen by the user
+// and shown in `mozc_value`) that Zenz wrote in kana.
+std::string KeepChosenWords(absl::string_view mozc_value,
+                            absl::string_view zenz_value,
+                            const std::vector<ZenzBaselineSegment>& chosen_words);
+
 class ZenzAdoptionPolicy {
  public:
   ZenzProtectedPromptResult ProtectPromptKey(

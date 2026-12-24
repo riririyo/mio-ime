@@ -158,8 +158,8 @@ Conversion	Ctrl Delete	DeleteSelectedCandidate
 Prediction	Ctrl Delete	DeleteSelectedCandidate
 Suggestion	Down	PredictAndConvert
 Suggestion	Shift Enter	CommitFirstSuggestion
-ZenzConversion	Space	RevertLiveConversionToKana
-LiveConversion	Space	RevertLiveConversionToKana
+ZenzConversion	Space	OpenLiveConversionCandidates
+LiveConversion	Space	OpenLiveConversionCandidates
 ZenzConversion	Ctrl Delete	BlockVisibleZenzCorrection
 LiveConversion	Backspace	Backspace
 # Run with you: the candidates shown right after a commit are chosen with Ctrl+1/2/3 (Tab, Down and Enter go to the application as usual).

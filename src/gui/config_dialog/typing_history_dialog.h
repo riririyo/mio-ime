@@ -15,6 +15,7 @@
 
 #include <QComboBox>
 #include <QDialog>
+#include <QElapsedTimer>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
@@ -53,10 +54,20 @@ class TypingHistoryDialog : public QDialog {
   void Refresh(bool force);
   void Rebuild();
   void Copy(QListWidgetItem* item);
+  // The line disappears; it is really deleted a little later (FinishDelete),
+  // until then 「元に戻す」 brings it back.
   void Delete(QListWidgetItem* item);
+  void UndoDelete();
+  void FinishDelete();
+  // 「消す」 has been on this line long enough to be meant.
+  bool CanSeeDelete(const QListWidgetItem* item) const;
   void MarkScrollBar();
   void ClearHistory();
-  void Tell(const QString& text);
+  static constexpr int kTellMs = 2500;
+  static constexpr int kUndoMs = 6000;
+  static constexpr int kSeenMs = 300;
+  static constexpr int kAgainMs = 600;
+  void Tell(const QString& text, int ms = kTellMs);
   void TurnOn();
   // 「記録しないアプリ」: the apps of the setting (on) and the apps seen in
   // the record (off), one switch each.
@@ -68,6 +79,7 @@ class TypingHistoryDialog : public QDialog {
   QLabel* status_ = nullptr;
   QLabel* tell_ = nullptr;
   QTimer* tell_timer_ = nullptr;
+  QPushButton* undo_ = nullptr;
   QLineEdit* search_ = nullptr;
   QComboBox* app_filter_ = nullptr;
   QListWidget* list_ = nullptr;
@@ -88,6 +100,16 @@ class TypingHistoryDialog : public QDialog {
   std::set<std::string> seen_apps_;
   // Entries deleted in this window; hidden until the file no longer has them.
   std::set<int64_t> deleted_starts_;
+  int64_t waiting_delete_ = 0;  // 0: none
+  // The line under the mouse, and since when.
+  int64_t over_start_ = 0;
+  QElapsedTimer over_since_;
+  // The line that the mouse button went down on (0: none), and whether on
+  // its "消す".
+  int64_t pressed_start_ = 0;
+  bool pressed_delete_ = false;
+  bool again_ = false;
+  QElapsedTimer deleted_since_;
 };
 
 }  // namespace gui

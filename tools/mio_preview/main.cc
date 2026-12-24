@@ -1,11 +1,14 @@
 // Shows はじめに, 月末まとめ and モジレコ with made-up data and saves
 // pictures of them, or steps through a moving part frame by frame.
 //   preview OUT MODE [dark]
-//   MODE: welcome recap empty off history long many image toast show-NAME
+//   MODE: welcome recap empty off history long many image toast show-NAME press
+//   press: works the lines of モジレコ with the mouse and says what is wrong
 //         frames (the four pages of はじめに, 40 ms apart)
 // MIO_T=<ms> holds the moving pictures at one moment.
 // MIO_SWITCH=1 changes the theme 2.5 s after the start.
 #include <QApplication>
+#include <QMouseEvent>
+#include <QClipboard>
 #include <QComboBox>
 #include <QDialog>
 #include <QDir>
@@ -117,6 +120,48 @@ int main(int c, char** v) {
   if (mode == "recap") { gui::MonthlyRecapDialog d(nullptr, true); d.show(); Shot(&d, "recap"); d.findChild<QComboBox*>()->setCurrentIndex(0); Shot(&d, "recap-now"); d.findChild<QComboBox*>()->setCurrentIndex(2); Shot(&d, "recap-first"); }
   if (mode == "empty" || mode == "off") { gui::MonthlyRecapDialog d(nullptr, false); d.show(); Shot(&d, "recap-" + mode); gui::TypingHistoryDialog h(nullptr); h.show(); Shot(&h, "history-" + mode); }
   if (mode == "history" || mode == "long" || mode == "many") { QElapsedTimer t; t.start(); gui::TypingHistoryDialog d(nullptr); d.show(); Shot(&d, mode == "history" ? "history" : "history-" + mode); qInfo("%s: %lld ms", qPrintable(mode), t.elapsed()); }
+  if (mode == "press") {
+    int bad = 0;
+    const auto check = [&bad](bool good, const char* what) { if (!good) ++bad; qInfo("%s %s", good ? "ok  " : "BAD ", what); };
+    const auto stored = [&](const QString& t) { std::string d; session::TypingHistory::ReadStored(&d); return QString::fromStdString(d).contains(t); };
+    {
+      gui::TypingHistoryDialog d(nullptr); d.show(); wait(100);
+      auto* list = d.findChild<QListWidget*>(); auto* view = list->viewport();
+      QPushButton* undo = nullptr; for (auto* b : d.findChildren<QPushButton*>()) if (b->text() == "元に戻す") undo = b;
+      const auto line = [&](const QString& t) -> QListWidgetItem* { const auto f = list->findItems(t, Qt::MatchContains); return f.isEmpty() ? nullptr : f.first(); };
+      const auto at = [&](QListWidgetItem* i, int from_right) { const QRect r = list->visualItemRect(i); return QPoint(r.right() - from_right, r.top() + 14); };
+      const auto send = [&](QEvent::Type e, QPoint p, Qt::MouseButton b, Qt::MouseButtons bs) { QMouseEvent m(e, QPointF(p), QPointF(view->mapToGlobal(p)), b, bs, Qt::NoModifier); QApplication::sendEvent(view, &m); };
+      const auto move = [&](QPoint p) { send(QEvent::MouseMove, p, Qt::NoButton, Qt::NoButton); };
+      const auto down = [&](QPoint p, bool twice = false) { send(twice ? QEvent::MouseButtonDblClick : QEvent::MouseButtonPress, p, Qt::LeftButton, Qt::LeftButton); };
+      const auto up = [&](QPoint p) { send(QEvent::MouseButtonRelease, p, Qt::LeftButton, Qt::NoButton); };
+      const int mark = 16 + 9, del = 16 + 48 + 52 - 22;  // from the right end of a line
+      const QString a = "設定画面の余白", b = "今日の夜", e = "ありがとう！";
+      const auto clip = [] { return QApplication::clipboard()->text(); };
+      down(at(line(a), mark)); up(at(line(a), mark)); check(line(a) && clip().startsWith(a), "a press on the mark at once copies");
+      move(at(line(b), mark)); wait(500); d.grab().save(out + "/press-over" + suffix + ".png");
+      down(at(line(b), mark)); up(at(line(b), mark)); check(line(b) && clip().startsWith(b), "a press on the mark after a while copies");
+      wait(2700);
+      QApplication::clipboard()->clear();
+      down(at(line(e), del)); up(at(line(e), del)); check(line(e) && clip() == e, "a finger where 消す will be copies");
+      wait(2700); list->setCurrentItem(nullptr); QApplication::clipboard()->clear();
+      move(at(line(a), del)); wait(60); down(at(line(a), del)); up(at(line(a), del)); check(line(a) != nullptr, "a quick click does not delete");
+      wait(2700); list->setCurrentItem(nullptr); move(QPoint(5, 5)); QApplication::clipboard()->clear();
+      const int before = list->count();
+      move(at(line(a), del)); wait(400); const QPoint p = at(line(a), del); down(p); up(at(line(e), del)); check(line(a) && line(e) && clip().isEmpty(), "let go on another line: nothing");
+      down(p); up(p); check(!line(a) && undo && undo->isVisible(), "消す deletes and offers 元に戻す");
+      const int after = list->count(); down(p, true); up(p); check(list->count() == after && clip().isEmpty() && list->selectedItems().isEmpty(), "a double click deletes one line and copies nothing");
+      wait(50); d.grab().save(out + "/press-deleted" + suffix + ".png");
+      check(stored(a), "the record still has the line");
+      undo->click(); check(line(a) && list->count() == before && !undo->isVisible(), "元に戻す brings it back");
+      wait(700); move(QPoint(5, 5)); move(at(line(a), del)); wait(400); down(at(line(a), del)); up(at(line(a), del)); wait(6300);
+      check(!line(a) && !undo->isVisible() && !stored(a), "after a while it is gone from the record");
+      move(at(line(e), del)); wait(400); down(at(line(e), del)); up(at(line(e), del)); check(!line(e) && stored(e), "another one, not finished yet");
+      QListWidgetItem* secret = line("＊＊＊"); QApplication::clipboard()->clear(); down(at(secret, mark)); up(at(secret, mark)); check(clip().isEmpty(), "nothing to copy on a password");
+    }
+    check(!stored("ありがとう！"), "closing the window finishes the deletion");
+    qInfo("bad %d", bad);
+    return bad;
+  }
   if (mode == "apps") {
     gui::TypingHistoryDialog d(nullptr); d.show();
     QTimer::singleShot(400, [&] { if (auto* w = QApplication::activeModalWidget()) Shot(w, "history-apps"); std::_Exit(0); });

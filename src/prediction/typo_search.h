@@ -93,6 +93,12 @@ struct TypoFound {
   int cost = 0;
   // typed cost - (cost + penalty). Larger is surer.
   int gain = 0;
+  // Letters read one by one (USBを: ゆーえすびーを), for asking the model how
+  // usual they are; empty for words, and for slips. `spoken_gain` goes with it.
+  std::string spoken;
+  int spoken_gain = 0;
+  // No known word: only good when the model says so.
+  bool spoken_only = false;
 };
 
 struct TypoSearchResult {
@@ -143,6 +149,9 @@ struct TypoSearchOptions {
   // The cost of two to four consonants before a particle that are no known word
   // (pcを, dvdが): an abbreviation. Only with letters left over; 0 = no.
   int abbreviation = 0;
+  // The same for any two to four letters when the model is asked about them
+  // (TypoFound::spoken): the word is as likely as its reading. 0 = no.
+  int spoken = 0;
   size_t max_results = 1;
   // Only changes with at least this gain are looked for.
   int min_gain = 0;

@@ -721,6 +721,9 @@ bool RunWithYouRewriter::Rewrite(const ConversionRequest& request,
     }
   }
 
+  // 1a. What is on the screen stays when Space opens the candidates.
+  if (ApplyPreferred(request, segments, /*shown_only=*/true)) changed = true;
+
   // 1b. Number style: the first candidate of a typed number. The candidates
   //     of the number rewriter stay on the list; only the first changes.
   //     The first is always the number as typed (only a single digit may

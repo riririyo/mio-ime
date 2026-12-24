@@ -102,5 +102,25 @@ TEST(PreferredConversionTest, Apply) {
   EXPECT_EQ(PreferredConversion::Get("きしゃがきしゃできしゃした"), "");
 }
 
+// What is on the screen stays, also where something else was chosen before.
+TEST(PreferredConversionTest, ShownBeforeAnEarlierChoice) {
+  const ConversionRequest request =
+      ConversionRequestBuilder()
+          .SetOptions({.request_type = ConversionRequest::CONVERSION})
+          .Build();
+  Segments segments = Sentence();
+  segments.mutable_conversion_segment(0)->mutable_candidate(0)->attributes |=
+      converter::Attribute::USER_SEGMENT_HISTORY_REWRITER;
+  const std::string key = "きしゃがきしゃできしゃした";
+  PreferredConversion::Set(key, "汽車が汽車で帰社した");
+  EXPECT_FALSE(ApplyPreferred(request, &segments, /*shown_only=*/true));
+  PreferredConversion::Set(key, "汽車が汽車で帰社した", /*shown=*/true);
+  EXPECT_TRUE(ApplyPreferred(request, &segments, /*shown_only=*/true));
+  EXPECT_EQ(segments.conversion_segment(0).candidate(0).value, "汽車が");
+  EXPECT_EQ(segments.conversion_segment(2).candidate(0).value, "帰社した");
+  PreferredConversion::Clear();
+  EXPECT_FALSE(PreferredConversion::IsShown());
+}
+
 }  // namespace
 }  // namespace mozc

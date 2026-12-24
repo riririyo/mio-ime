@@ -97,6 +97,15 @@ void MaybeFillFallbackPos(absl::Span<Result> results) {
   }
 }
 
+// Whether `text` ends a sentence: 「。」 and the like, or a new line.
+bool EndsSentence(absl::string_view text) {
+  for (const absl::string_view mark :
+       {"。", "．", "！", "？", "!", "?", ".", "\n"}) {
+    if (text.ends_with(mark)) return true;
+  }
+  return false;
+}
+
 }  // namespace
 
 Predictor::Predictor(const engine::Modules& modules,
@@ -233,7 +242,11 @@ std::vector<Result> Predictor::PredictForDesktop(
             .SetOptions(std::move(zero_options))
             .Build();
     dictionary_results = dictionary_predictor_->Predict(zero_request);
-    if (dictionary_results.size() < prediction_size) {
+    // Nothing follows the end of a sentence by habit: a word that once came
+    // after one 「。」 must not be offered after every other one.
+    if (dictionary_results.size() < prediction_size &&
+        !EndsSentence(ContinuationDecoder::PrecedingTextOf(request)) &&
+        !EndsSentence(request.converter_history_value(-1))) {
       user_history_results =
           user_history_predictor_->Predict(request_for_prediction);
       user_history_results.resize(std::min<size_t>(

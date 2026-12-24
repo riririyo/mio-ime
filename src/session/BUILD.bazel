@@ -863,6 +863,7 @@ mozc_cc_test(
         ":monthly_recap",
         ":session_handler",
         ":session_handler_test_util",
+        ":typing_history",
         "//base:file_util",
         "//config:config_handler",
         "//engine:mock_data_engine_factory",

@@ -414,6 +414,32 @@ TEST_F(PredictorTest, DesktopZeroQueryPutsContinuationFirst) {
   EXPECT_EQ(results[2].value, "h1");
 }
 
+// A word that once came after a 「。」 is not offered after every other one.
+TEST_F(PredictorTest, DesktopZeroQueryWithoutHabitsAfterASentence) {
+  request_->set_zero_query_suggestion(true);
+  config_->set_suggestions_size(3);
+  auto dictionary = std::make_unique<MockPredictor>();
+  auto history = std::make_unique<MockPredictor>();
+  EXPECT_CALL(*dictionary, Predict(_))
+      .WillRepeatedly(Return(std::vector<Result>()));
+  std::vector<Result> learned(1);
+  learned[0].value = "湯の花";
+  EXPECT_CALL(*history, Predict(_)).WillOnce(Return(learned));
+  auto predictor = std::make_unique<Predictor>(*modules_, std::move(dictionary),
+                                               std::move(history));
+  context_.set_preceding_text("お世話になっております。");
+  EXPECT_TRUE(
+      predictor
+          ->Predict(CreateConversionRequest(ConversionRequest::SUGGESTION))
+          .empty());
+  context_.set_preceding_text("お世話になっております");
+  EXPECT_EQ(
+      predictor
+          ->Predict(CreateConversionRequest(ConversionRequest::SUGGESTION))
+          .size(),
+      1);
+}
+
 // With the feature off (zero_query_suggestion false) the desktop order is the
 // upstream one.
 TEST_F(PredictorTest, DesktopZeroQueryOffKeepsUpstreamOrder) {

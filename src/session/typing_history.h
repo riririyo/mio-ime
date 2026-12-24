@@ -168,6 +168,8 @@ class TypingHistory {
 
   // Writes the file now (used by tests and on SyncData).
   static void FlushForTest();
+  // As if the server had just started; the file stays.
+  static void ResetForTest();
 
   // Full path of typing_history.dat (and of the old plain typing_history.tsv).
   static std::string FilePath();

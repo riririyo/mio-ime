@@ -400,6 +400,13 @@ void MaybeRecordTypingHistory(TipTextService* text_service,
                                                        &output);
 }
 
+// Whether `output` shows the list of next words (nothing is being typed).
+bool ShowsNextWords(const commands::Output& output) {
+  return output.has_candidate_window() &&
+         output.candidate_window().category() == commands::SUGGESTION &&
+         !output.has_preedit();
+}
+
 HRESULT OnTestKey(TipTextService* text_service, ITfContext* context,
                   bool is_key_down, WPARAM wparam, LPARAM lparam, BOOL* eaten) {
   DCHECK(text_service);
@@ -520,8 +527,26 @@ HRESULT OnTestKey(TipTextService* text_service, ITfContext* context,
 
   *private_context->mutable_last_down_key() = next_state.last_down_key;
 
+  // The list of next words is for the place right after the committed text. A
+  // key that goes to the application (an arrow, Ctrl+C) ends it: OnKey is not
+  // called for such a key, so the window would stay and Ctrl+1 would still put
+  // the word in.
+  const bool ends_next_words =
+      is_key_down && result.should_be_sent_to_server &&
+      temporal_output.has_consumed() && !result.should_be_eaten &&
+      ShowsNextWords(private_context->last_output());
+
   if (result.should_be_sent_to_server && temporal_output.has_consumed()) {
     *private_context->mutable_last_output() = temporal_output;
+  }
+
+  if (ends_next_words) {
+    SessionCommand command;
+    command.set_type(SessionCommand::RESET_CONTEXT);
+    commands::Output output;
+    private_context->GetClient()->SendCommandWithContext(command, mozc_context,
+                                                         &output);
+    text_service->PostUIUpdateMessage();
   }
 
   TipInputModeManager* input_mode_manager =
