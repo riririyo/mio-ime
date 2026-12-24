@@ -129,6 +129,9 @@ uia_error = None
 
 
 def added(a, b):
+    if len(a) >= 140 and len(b) >= 140 and a[:12] != b[:12]:   # the title holds the last 150 letters only
+        k = max(range(150), key=lambda k: next((i for i, (x, y) in enumerate(zip(a[k:], b)) if x != y), len(a[k:])))
+        a = a[k:]
     i = 0
     while i < min(len(a), len(b)) and a[i] == b[i]: i += 1
     j = 0
