@@ -1,55 +1,33 @@
 {
 "run": "51495926164",
-"n": 50,
+"n": 51,
 "ops": [
 {
-"click": [
-258,
-204
-]
-},
-{
-"click": [
-1071,
-269
-]
+"t": "{w2500}"
 },
 {
 "shot": "n1"
 },
 {
-"click": [
-841,
-650
-],
-"look": 1.5
-},
-{
-"click": [
-500,
-400
-]
-},
-{
-"t": "{c-end}"
-},
-{
-"t": "minasanhe{w300}{enter}{enter}"
-},
-{
-"t": "sinnsyahakaigisitunituika1daiokimasita{w500}{enter}.{enter}{enter}"
-},
-{
-"t": "hituyounahitohagoji5zimadeniiltutekudasai{w500}{enter}.{enter}{enter}"
-},
-{
-"t": "touzitusyussekisuruhitoha,3meiizyounobaaihasitunaini{w500}{enter}"
-},
-{
-"t": "narannde{w300}{enter}itadakimasu{w300}{enter}.{enter}{enter}"
+"t": "{up*2}{home}{right*5}{del*2}{w200}{end}{left*7}"
 },
 {
 "shot": "n2"
+},
+{
+"t": "{c-end}{up*12}{home}{s-end}{c-c}{w1500}"
+},
+{
+"shot": "n3"
+},
+{
+"move": [
+1310,
+560
+]
+},
+{
+"shot": "n4"
 }
 ]
 }
