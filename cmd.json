@@ -1,18 +1,27 @@
 {
 "run": "51495926164",
-"n": 16,
+"n": 17,
 "ops": [
 {
-"t": "{up}{right}{w300} {w500}"
+"t": "{up}{w200}{enter}{w300}{enter}{w2600}"
 },
 {
-"shot": "d1"
+"c": "1gatu23nitinodoyoubidedou?",
+"want": [
+"1月23日の土曜日でどう？"
+],
+"sp": 0
 },
 {
-"t": " {w400}"
+"t": "{enter}{w2600}"
 },
 {
-"shot": "d2"
+"c": "yunohananoyadohaniku-ponnmoarurasii",
+"want": [
+"湯の花の宿は肉クーポンもあるらしい",
+"湯の花の宿はクーポンもあるらしい"
+],
+"sp": 0
 }
 ]
 }
