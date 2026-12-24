@@ -1,18 +1,21 @@
 {
 "run": "51495926164",
-"n": 5,
+"n": 6,
 "ops": [
 {
-"t": "{home}{right*4}{s-right*2}{henkan}{w900}"
+"t": "6{w400}"
 },
 {
-"shot": "r1"
+"shot": "r3"
 },
 {
-"t": "{henkan}{w700}"
+"t": "{enter}{w300}{up*2}{home}{right*3}"
 },
 {
-"shot": "r2"
+"t": "gyou{w700}"
+},
+{
+"shot": "r4"
 }
 ]
 }
