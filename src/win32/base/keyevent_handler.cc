@@ -1140,6 +1140,12 @@ void KeyEventHandler::MaybeSpawnTool(mozc::client::ClientInterface* client,
       case commands::Output::DICTIONARY_TOOL:
         mode = "dictionary_tool";
         break;
+      case commands::Output::WELCOME_FIRST_RUN:
+        mode = "welcome_first_run";
+        break;
+      case commands::Output::MONTHLY_RECAP_TOAST:
+        mode = "monthly_recap_toast";
+        break;
       case commands::Output::NO_TOOL:
       default:
         // Do nothing.

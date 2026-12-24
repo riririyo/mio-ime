@@ -131,6 +131,10 @@ class SessionHandler {
   // sakiyomi: turns a session's request to switch 標準変換 (the 英数 / 変換
   // key) into a config update for MaybeUpdateConfig.
   void ApplyPlainModeRequest(commands::Command* command);
+  // sakiyomi: windows that open by themselves (the tour after installing, the
+  // notice of the monthly recap): asks the application that sent the key to
+  // start them, when it may.
+  static void AskToOpenWaitingWindow(commands::Command* command);
 
   bool CreateSession(commands::Command* command);
   bool DeleteSession(commands::Command* command);

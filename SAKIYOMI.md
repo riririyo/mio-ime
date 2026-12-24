@@ -2576,3 +2576,21 @@ Until 1.2.14 「もしかして」 knew 244 words and English 1,108 words, both 
   were unpinned by a restart; the "あ" menu shows a check mark while 標準変換 is on.
 - `tools/mio_preview/settings/build_tools.sh`: the other windows without Windows; `tools check` uses them with the
   keyboard and looks at what they save.
+
+### Windows that open by themselves
+
+The tour after installing (`welcome_first_run`) and the notice of the monthly
+recap (`monthly_recap_toast`) are started by the application that sent the key,
+not by the server. The server runs in a job with `JOB_OBJECT_UILIMIT_HANDLES`,
+and what it starts stays in that job: there `SHQueryUserNotificationState`
+always answers `QUNS_BUSY`, so both windows waited for a full-screen program
+that did not exist and never appeared (measured on Windows Server 2025; 1.2.23
+too). A waiting tour also kept "はじめに" in the menu from opening.
+
+- `Context.can_open_windows`: set by the TIP when its process is neither
+  sandboxed nor elevated (`copy_shelf::ProcessMayStartShelf`).
+- `SessionHandler::AskToOpenWaitingWindow`: puts `WELCOME_FIRST_RUN` or
+  `MONTHLY_RECAP_TOAST` into `Output.launch_tool_mode` with the next key.
+- `monthly_recap_prev.dat` keeps `notified 0` until the notice was asked for,
+  so a month that ended just before the PC was turned off is announced later.
+- Do not start a window with `Process::SpawnMozcProcess` from the server.

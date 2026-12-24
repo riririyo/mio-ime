@@ -667,6 +667,7 @@ bool SessionHandler::SendKey(commands::Command* command) {
     ObserveTypingHistory(id, typing_before, **session, *command);
   }
   ApplyPlainModeRequest(command);
+  AskToOpenWaitingWindow(command);
   MaybeUpdateConfig(command);
   return true;
 }
@@ -738,10 +739,19 @@ bool SessionHandler::SendCommand(commands::Command* command) {
   return true;
 }
 
+// static
+void SessionHandler::AskToOpenWaitingWindow(commands::Command* command) {
+  if (!command->input().context().can_open_windows()) return;
+  commands::Output* output = command->mutable_output();
+  if (output->launch_tool_mode() != commands::Output::NO_TOOL) return;
+  if (session::FirstRunWelcome::TakeRequest()) {
+    output->set_launch_tool_mode(commands::Output::WELCOME_FIRST_RUN);
+  } else if (session::MonthlyRecap::TakeNotice()) {
+    output->set_launch_tool_mode(commands::Output::MONTHLY_RECAP_TOAST);
+  }
+}
+
 bool SessionHandler::ApplyTypingHistoryConfig() {
-  // sakiyomi: the "はじめに" tour, once after installing (cheap after the
-  // first call).
-  session::FirstRunWelcome::MaybeShow();
   const config::Config& config =
       config_ != nullptr ? *config_ : config::ConfigHandler::DefaultConfig();
   session::TypingHistory::Apply(

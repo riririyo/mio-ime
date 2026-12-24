@@ -602,9 +602,7 @@ mozc_cc_library(
         ":typing_history",
         ":typing_history_crypto",
         "//base:clock",
-        "//base:const",
         "//base:file_util",
-        "//base:process",
         "//base:system_util",
         "@com_google_absl//absl/strings",
         "@com_google_absl//absl/strings:string_view",
@@ -630,9 +628,7 @@ mozc_cc_library(
     hdrs = ["first_run_welcome.h"],
     visibility = ["//:__subpackages__"],
     deps = [
-        "//base:const",
         "//base:file_util",
-        "//base:process",
         "//base:system_util",
     ],
 )
@@ -870,11 +866,13 @@ mozc_cc_test(
         "//data_manager/testing:mock_mozc.data",
     ],
     deps = [
+        ":first_run_welcome",
         ":keymap",
         ":session_handler",
         ":session_handler_test_util",
         "//base:clock",
         "//base:clock_mock",
+        "//base:file_util",
         "//base:port",
         "//composer:query",
         "//config:config_handler",
