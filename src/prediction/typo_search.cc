@@ -39,6 +39,7 @@
 #include <utility>
 #include <vector>
 
+#include "absl/strings/ascii.h"
 #include "absl/strings/match.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/string_view.h"
@@ -384,6 +385,31 @@ void AddEnglishSlips(absl::string_view raw, const EnglishCostFn& english,
 
 using ConvertFn = std::function<const std::optional<TypoPath>&(absl::string_view)>;
 
+// ゆーえすびー for usb; "" for letters that are not read like that.
+std::string LetterNames(absl::string_view letters) {
+  static constexpr absl::string_view kNames[] = {
+      "えー",   "びー",   "しー",     "でぃー", "いー",       "えふ",
+      "じー",   "えいち", "あい",     "じぇー", "けー",       "える",
+      "えむ",   "えぬ",   "おー",     "ぴー",   "きゅー",     "あーる",
+      "えす",   "てぃー", "ゆー",     "ぶい",   "だぶりゅー", "えっくす",
+      "わい",   "ぜっと"};
+  std::string names;
+  for (const char c : letters) {
+    if (c < 'a' || c > 'z') return "";
+    absl::StrAppend(&names, kNames[c - 'a']);
+  }
+  return names;
+}
+
+bool ParticleFollows(absl::string_view rest) {
+  if (rest.empty()) return true;
+  for (const absl::string_view particle :
+       {"wo", "ga", "ha", "no", "ni", "de", "to", "mo", "ya", "kara", ",", "."}) {
+    if (absl::StartsWith(rest, particle)) return true;
+  }
+  return false;
+}
+
 // Whether raw[begin, end) looks like an abbreviation typed in the middle of
 // Japanese (pcを, dvdが): all the consonants between a vowel and a particle.
 // The first letters of a syllable (sh, ky) and doubled ones (tt) are more
@@ -408,13 +434,17 @@ bool IsAbbreviation(absl::string_view raw, size_t begin, size_t end) {
       (absl::StrContains("yhsqwzx", part[1]))) {
     return false;
   }
-  const absl::string_view rest = raw.substr(end);
-  if (rest.empty()) return true;
-  for (const absl::string_view particle :
-       {"wo", "ga", "ha", "no", "ni", "de", "to", "mo", "ya", "kara", ",", "."}) {
-    if (absl::StartsWith(rest, particle)) return true;
-  }
-  return false;
+  return ParticleFollows(raw.substr(end));
+}
+
+bool HasNoLower(absl::string_view word) {
+  return std::none_of(word.begin(), word.end(), absl::ascii_islower);
+}
+
+// Whether letters are left over in this part.
+bool LeftoverIn(const composer::Table& table, absl::string_view part) {
+  const std::string kana = RomajiReading(table, part);
+  return kana.empty() || absl::StrContains(kana, "てゃ");
 }
 
 // English words in what was typed: all of it, or words in a sentence whose
@@ -429,9 +459,17 @@ void AddEnglish(const composer::Table& table, absl::string_view raw,
   constexpr size_t kMaxVerify = 6;
   // A sentence that switches to English and back.
   constexpr int kSwitchCost = 1500;
+  constexpr size_t kMaxSpoken = 4;
+  constexpr int kNoWord = 20000;
+  constexpr int kLongCost = 3000;
   const int bonus = result->typed_has_leftover ? options.leftover_bonus : 0;
-  const auto add = [&](std::string value, int cost, absl::string_view typed) {
+  const auto add = [&](std::string value, int cost, absl::string_view typed,
+                       std::string spoken = "", int spoken_cost = 0,
+                       bool no_word = false) {
     TypoFound found;
+    found.spoken_only = no_word;
+    found.spoken = std::move(spoken);
+    found.spoken_gain = result->typed_cost - (spoken_cost - bonus);
     found.cost = cost - bonus;
     found.gain = result->typed_cost - found.cost;
     if (!result->typed_has_leftover && found.gain < options.min_gain) return;
@@ -485,6 +523,7 @@ void AddEnglish(const composer::Table& table, absl::string_view raw,
     size_t begin, end;
     int cost;          // of the English word, or 0
     std::string kana;  // empty for English
+    int spoken_cost = 0;  // ... read letter by letter, or 0
   };
   struct Cut {
     int rough = 0;
@@ -517,14 +556,37 @@ void AddEnglish(const composer::Table& table, absl::string_view raw,
       if (part.size() >= kMinLetters && part.size() <= kMaxLetters &&
           part.size() < raw.size()) {
         int cost = options.english(part, false);
+        // Letters read one by one: the model says how usual they are.
+        const bool spoken = options.spoken > 0 && result->typed_has_leftover &&
+                            part.size() <= kMaxSpoken &&
+                            (part.size() > 2 || cost > 0) &&
+                            (cost <= 0 || HasNoLower(written(part))) &&
+                            ParticleFollows(raw.substr(end)) &&
+                            LeftoverIn(table, part);
         if (cost <= 0 && result->typed_has_leftover &&
             options.abbreviation > 0 && IsAbbreviation(raw, begin, end)) {
-          cost = options.abbreviation;
+          // The end of a known word is not one (rl in url).
+          const bool end_of_word =
+              (begin > 0 &&
+               options.english(raw.substr(begin - 1, end - begin + 1), false) >
+                   0) ||
+              (begin > 1 &&
+               options.english(raw.substr(begin - 2, end - begin + 2), false) >
+                   0);
+          cost = end_of_word ? 0 : options.abbreviation;
         }
-        if (cost > 0) {
+        if (cost > 0 || spoken) {
+          // Four letters that are no word are rarely one.
+          const int spoken_cost =
+              spoken ? options.spoken + kSwitchCost +
+                           (cost <= 0 && part.size() == kMaxSpoken ? kLongCost
+                                                                   : 0)
+                     : 0;
+          // Not a word: only the model can say that it is one.
+          cost = (cost > 0 ? cost : kNoWord) + kSwitchCost;
           for (const Cut& cut : from) {
-            keep(&cuts[end], cut, {begin, end, cost + kSwitchCost, ""},
-                 cost + kSwitchCost);
+            keep(&cuts[end], cut, {begin, end, cost, "", spoken_cost},
+                 spoken ? std::min(cost, spoken_cost) : cost);
           }
         }
       }
@@ -543,13 +605,27 @@ void AddEnglish(const composer::Table& table, absl::string_view raw,
   for (const Cut& cut : cuts[raw.size()]) {
     if (++verified > kMaxVerify) break;
     int cost = 0;
-    std::string value;
+    int spoken_cost = 0;
+    std::string value, spoken;
     bool ok = true;
+    // One abbreviation in the text.
+    const bool letters =
+        std::count_if(cut.pieces.begin(), cut.pieces.end(),
+                      [](const Piece& p) { return p.kana.empty(); }) == 1;
     for (const Piece& piece : cut.pieces) {
       if (piece.kana.empty()) {
         cost += piece.cost;
-        absl::StrAppend(&value, written(raw.substr(piece.begin,
-                                                   piece.end - piece.begin)));
+        if (letters && piece.spoken_cost > 0) {
+          spoken_cost += piece.spoken_cost;
+          absl::StrAppend(&spoken, LetterNames(raw.substr(
+                                       piece.begin, piece.end - piece.begin)));
+        }
+        const absl::string_view word =
+            raw.substr(piece.begin, piece.end - piece.begin);
+        // Letters that are no known word are written as abbreviations are.
+        absl::StrAppend(&value, options.english(word, false) > 0
+                                    ? written(word)
+                                    : absl::AsciiStrToUpper(word));
         continue;
       }
       const std::optional<TypoPath>& path = convert(piece.kana);
@@ -558,9 +634,21 @@ void AddEnglish(const composer::Table& table, absl::string_view raw,
         break;
       }
       cost += path->cost;
+      spoken_cost += path->cost;
+      absl::StrAppend(&spoken, piece.kana);
       absl::StrAppend(&value, path->value);
     }
-    if (ok) add(std::move(value), cost, raw);
+    if (std::none_of(cut.pieces.begin(), cut.pieces.end(),
+                     [](const Piece& p) { return p.spoken_cost > 0; }) ||
+        !letters) {
+      spoken.clear();
+    }
+    const bool no_word =
+        std::any_of(cut.pieces.begin(), cut.pieces.end(),
+                    [](const Piece& p) { return p.cost >= kNoWord; });
+    if (ok && !(no_word && spoken.empty())) {
+      add(std::move(value), cost, raw, std::move(spoken), spoken_cost, no_word);
+    }
   }
 }
 
@@ -593,7 +681,9 @@ TypoSearchResult SearchTypos(const composer::Table& table,
   };
 
   result.typed_kana = RomajiReading(table, raw);
-  result.typed_has_leftover = result.typed_kana.empty();
+  // てゃ is in no Japanese word: "tha" is は after an abbreviation (NTTは).
+  result.typed_has_leftover = result.typed_kana.empty() ||
+                              absl::StrContains(result.typed_kana, "てゃ");
   std::string typed_value;
   std::vector<absl::string_view> typed_chars;
   std::vector<size_t> bounds = {0};  // phrase starts, then the end
@@ -711,9 +801,29 @@ TypoSearchResult SearchTypos(const composer::Table& table,
                    [](const TypoFound& x, const TypoFound& y) {
                      return x.gain > y.gain;
                    });
+  // The likeliest abbreviation stays: what the model says of it counts.
+  auto letters = result.found.end();
+  for (auto it = result.found.begin(); it != result.found.end(); ++it) {
+    if (!it->spoken.empty() && (letters == result.found.end() ||
+                                it->spoken_gain > letters->spoken_gain)) {
+      letters = it;
+    }
+  }
+  if (letters != result.found.end()) {
+    std::for_each(result.found.begin(), result.found.end(), [&](TypoFound& f) {
+      if (&f != &*letters) f.spoken.clear();
+    });
+    if (static_cast<size_t>(letters - result.found.begin()) >=
+        options.max_results) {
+      std::iter_swap(letters, result.found.begin() + options.max_results - 1);
+    }
+  }
   if (result.found.size() > options.max_results) {
     result.found.resize(options.max_results);
   }
+  std::erase_if(result.found, [](const TypoFound& f) {
+    return f.spoken_only && f.spoken.empty();
+  });
   return result;
 }
 

@@ -190,6 +190,39 @@ TEST_F(TypoAnswerTest, Abbreviations) {
   EXPECT_EQ(first("e-mail"), "e-mail");
 }
 
+// The model is asked how usual the letters are read one by one: NTTは is as
+// likely as えぬてぃーてぃーは.
+TEST_F(TypoAnswerTest, LettersReadOneByOne) {
+  known_["は"] = {1500, "は", {1}};
+  known_["をさす"] = {4000, "を挿す", {3}};
+  known_["のようりょう"] = {5000, "の容量", {6}};
+  known_["はすごい"] = {4000, "はすごい", {4}};
+  known_["ぬすをさす"] = {9000, "主を挿す", {5}};
+  double letters = -0.1;
+  const ReadingScoreFn score = [&](const std::vector<ReadingPart>& parts,
+                                   std::vector<std::vector<double>>* scores) {
+    for (const ReadingPart& part : parts) {
+      const bool spoken =
+          (part.prefix + part.rest).find("ー") != std::string::npos;
+      scores->push_back(std::vector<double>(part.rest.size() / 3,
+                                            spoken ? letters : -2.0));
+    }
+    return true;
+  };
+  const auto first = [&](absl::string_view raw) {
+    const auto answers =
+        FindTypoAnswers(table_, raw, Cost(), score, TypoAnswerOptions());
+    return answers.empty() ? std::string() : answers[0].value;
+  };
+  EXPECT_EQ(first("ssdnoyouryou"), "SSDの容量");
+  EXPECT_EQ(first("usbwosasu"), "USBを挿す");
+  // "tha" is no てゃ here.
+  EXPECT_EQ(first("ntthasugoi"), "NTTはすごい");
+  // No abbreviation the model knows.
+  letters = -8.0;
+  EXPECT_NE(first("uszwosasu"), "USZを挿す");
+}
+
 TEST_F(TypoAnswerTest, ALaughIsNoSlip) {
   known_["すごい"] = {3000, "すごい", {3}};
   known_["すごいわ"] = {3500, "すごいわ", {4}};
