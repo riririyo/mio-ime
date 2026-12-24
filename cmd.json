@@ -1,19 +1,15 @@
 {
 "run": "51495926164",
-"n": 12,
+"n": 13,
 "ops": [
 {
-"t": "{enter}{w2600}"
+"t": " {w500}"
 },
 {
-"c": "raigetunoryokouhaginnzannonnsenngaiikana",
-"want": [
-"来月の旅行は銀山温泉がいいかな"
-],
-"sp": 1
+"shot": "d1"
 },
 {
-"t": "{enter}{w2600}"
+"t": "{enter}{w300}{enter}{w2600}"
 },
 {
 "c": "yosannhahitori2mannennkuraikana",
