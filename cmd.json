@@ -1,87 +1,36 @@
 {
 "run": "51495926164",
-"n": 88,
+"n": 89,
 "ops": [
 {
-"t": "{c-end}{enter}"
-},
-{
-"t": "ekikaratoikute{w800}"
+"t": "{up*10}{home}{s-end}{del}imanoheyahaekikaratoikute{w350} {w400}{enter}yatinngatakainode,{w400}{enter}haruniharahikkosisitai{w500}{enter}.{enter}"
 },
 {
 "shot": "n1"
 },
 {
-"t": " {w600}"
+"t": "{down}{home}{s-end}{del}jyoukennhatoho10punninai,2kaiijyou,{w500}{enter}huro toirebetu{w500}{enter}.{enter}"
+},
+{
+"t": "{down*2}{home}{s-end}{del}pettokanodatosarnieureii{w400} {w500}"
 },
 {
 "shot": "n2"
 },
 {
-"t": "{esc}{esc}{esc}{w300}"
+"t": "{enter}.{enter}neko1pikigakaitaikara{w500}{enter}.{enter}"
 },
 {
-"t": "haruniharahikosisitai{w800}"
+"t": "{c-end}{enter}{enter}yonndahonnnokannsou{w450}{enter}{enter}"
 },
 {
-"shot": "n3"
+"t": "tosyokanndekaritamisuterisyousetuwo2kadeyomikitta{w500}{enter}.{enter}{enter}"
 },
 {
-"t": " {w600}"
+"t": "hannninnhasaigomadewakaranakutekuyasii{w500}{enter}.{enter}{enter}"
 },
 {
-"shot": "n4"
-},
-{
-"t": "{esc}{esc}{esc}{w300}"
-},
-{
-"t": "kononabihaarigatougozaimasu{w800}"
-},
-{
-"shot": "n5"
-},
-{
-"t": " {w600}"
-},
-{
-"shot": "n6"
-},
-{
-"t": "{esc}{esc}{esc}{w300}"
-},
-{
-"t": "otukaersamadesu{w800}"
-},
-{
-"shot": "n7"
-},
-{
-"t": " {w600}"
-},
-{
-"shot": "n8"
-},
-{
-"t": "{enter}{enter}"
-},
-{
-"t": "yorsikuonegaisimasu{w800}"
-},
-{
-"shot": "n9"
-},
-{
-"t": " {w600}{enter}{enter}"
-},
-{
-"t": "kakuninnosimasita{w800}"
-},
-{
-"shot": "n10"
-},
-{
-"t": " {w600}{enter}{enter}"
+"t": "totyuudenanndomosyujinnkouniiraira-siteita{w500}{enter}.{enter}{enter}"
 }
 ]
 }
