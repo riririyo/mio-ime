@@ -1,45 +1,42 @@
 {
 "run": "51495926164",
-"n": 78,
+"n": 79,
 "ops": [
 {
-"t": "{c-l}{w300}{zen}{w300}"
+"front": "メール"
 },
 {
-"t": "ginzannonnsenn osusumenoyado{w700}"
+"click": [
+500,
+600
+]
 },
 {
-"shot": "n1"
+"t": "{c-end}{enter}{enter}{w200}"
 },
 {
-"t": "{enter}{w400}"
+"t": "kaiginogijiroku{w450}{enter}{enter}"
 },
 {
-"shot": "n2"
+"t": "nitijiha12gatu24nitino15jikara,basyohadai2kaigisitu{w500}{enter}.{enter}{enter}"
 },
 {
-"t": "{enter}{w3500}"
+"t": "syussekisyahatanakabutyou,suzukikatyou,miuranosannmei{w500}{enter}.{enter}{enter}"
 },
 {
-"shot": "n3"
+"t": "gidaihahuyunokyannpe-nnnotirasinituite{w500}{enter}.{enter}{enter}"
 },
 {
-"t": "{c-l}{w300}"
+"t": "butyoukarahayosanngasukunainodeinnsatubusuuwoherasitaitonokoto{w500}{enter}.{enter}{enter}"
 },
 {
-"t": "sendaikaraoooisidadennsyajikan{w800}"
+"t": "kawariniinsutagrammnokoukokuwotukauannmodeta{w500}{enter}.{enter}{enter}"
 },
 {
-"shot": "n4"
+"t": "katyouhakaminotirasinohougaotosiyorinihatodokutohanntaisita{w500}{enter}.{enter}{enter}"
 },
 {
-"t": "{enter}{w400}{enter}{w3500}"
-},
-{
-"shot": "n5"
-},
-{
-"t": "{c-l}{w300}yamagatasinnkannsenyoyaku{w500}{enter}{enter}{w3000}"
+"t": "ketturonnhajikaimadenimotikosi{w450}{enter}.{enter}{enter}"
 }
 ]
 }
