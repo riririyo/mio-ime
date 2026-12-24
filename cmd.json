@@ -1,33 +1,9 @@
 {
 "run": "51495926164",
-"n": 109,
+"n": 110,
 "ops": [
 {
-"t": "syanohitotouttiawase{w500}{enter}.{enter}{enter}"
-},
-{
-"t": "sakuratyousyokannnopannfuwotodokeru{w500}{enter}.{enter}{enter}"
-},
-{
-"t": "gogohaazabujyuubannnotennjikaiwomiru{w500}{enter}.{enter}{enter}"
-},
-{
-"t": "akaneiroto konniironosikisaimihonnwokariru{w500}{enter}.{enter}{enter}"
-},
-{
-"t": "yuugatakarahasyorui nosyareddaa{bs*2}ta-nisikaketemitomeinnwomorau{w550}{enter}.{enter}{enter}"
-},
-{
-"t": "nemui{w400}{enter}...{enter}{w300}{enter}"
-},
-{
-"t": "tukaretakarakyouhamouokunisuru{w450}{enter}{enter}"
-},
-{
-"t": "kokomadeyondekuretearigatou{w450}{enter}{w600}"
-},
-{
-"shot": "y2"
+"quit": 1
 }
 ]
 }
