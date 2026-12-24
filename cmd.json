@@ -1,6 +1,6 @@
 {
 "run": "51467749099",
-"n": 2,
+"n": 3,
 "ops": [
 {
 "t": "{enter}{w2500}"
@@ -9,13 +9,7 @@
 "who": 1
 },
 {
-"c": "yakinikutokadoudesuka?",
-"want": [
-"焼肉とかどうですか？",
-"焼き肉とかどうですか？"
-],
-"sp": 0,
-"look": 0.8
+"tool": "welcome"
 },
 {
 "shot": "b"
