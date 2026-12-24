@@ -1,27 +1,36 @@
 {
 "run": "51495926164",
-"n": 8,
+"n": 9,
 "ops": [
 {
-"t": "{enter}{w300}{right}{del}{w400}{c-end}{enter}"
+"open": "chat.html"
 },
 {
-"c": "goji",
+"click": [
+400,
+650
+]
+},
+{
+"t": "{henkan}{w400}"
+},
+{
+"c": "otukare!",
 "want": [
-"5時",
-"五時"
+"お疲れ！",
+"おつかれ！",
+"お疲れ!",
+"おつかれ!"
 ],
 "sp": 0
 },
 {
-"t": "{bs*2}"
-},
-{
-"c": "15jimadenikouzasannnitodokewodasu",
+"c": "kyouha18jigoronihaowarusou",
 "want": [
-"15時までに小沢さんに届けを出す"
+"今日は18時ごろには終わりそう",
+"今日は18時頃には終わりそう"
 ],
-"sp": 0
+"sp": 1
 }
 ]
 }
