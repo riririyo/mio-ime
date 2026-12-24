@@ -575,7 +575,10 @@ constexpr size_t kContextChars = 3;
 
 TypoSearchResult SearchTypos(const composer::Table& table,
                              absl::string_view raw, const TypoCostFn& cost,
-                             const TypoSearchOptions& options) {
+                             const TypoSearchOptions& given) {
+  // Longer ones take the model longer, and it is seldom the slip that costs.
+  constexpr size_t kMaxDoubtful = 24;
+  TypoSearchOptions options = given;
   TypoSearchResult result;
   std::map<std::string, std::optional<TypoPath>, std::less<>> memo;
   const auto convert =
@@ -600,6 +603,11 @@ TypoSearchResult SearchTypos(const composer::Table& table,
     result.typed_cost = typed->cost;
     typed_value = typed->value;
     typed_chars = Chars(result.typed_kana);
+    if (options.doubtful_cost > 0 && typed_chars.size() <= kMaxDoubtful &&
+        typed->cost >=
+            options.doubtful_cost * static_cast<int>(typed_chars.size())) {
+      options.min_gain = std::min(options.min_gain, options.doubtful_min_gain);
+    }
     for (const int n : typed->phrases) {
       const size_t next = bounds.back() + static_cast<size_t>(std::max(n, 0));
       if (next < typed_chars.size() && next > bounds.back()) {
