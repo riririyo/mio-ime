@@ -1,33 +1,27 @@
 {
 "run": "51495926164",
-"n": 66,
+"n": 67,
 "ops": [
 {
-"t": "{esc}{esc}{w200}"
+"t": "{up*4}{home}{s-right*2}{henkan}{w600}"
 },
 {
-"t": "kaeriniatarasiiomiyageyadeofisuyounookasiwokau{w600}{enter}{enter}"
+"shot": "n1"
 },
 {
-"t": "{enter}kyounonikki{w450}{enter}{enter}"
+"t": "{henkan}{w400}"
 },
 {
-"t": "asaokitarayukigasukositumotteite,densyaga10punnokuretekita{w500}{enter}.{enter}{enter}"
+"shot": "n2"
 },
 {
-"t": "kaisyanituitarabutyougamoukiteite,kaiginosiryouwosugudasuyouniiwareta{w500}{enter}.{enter}{enter}"
+"t": "{enter}{w200}{right*4}{s-right*9}{w200}tukuttoiteyokattato{w600}{enter}{w200}"
 },
 {
-"t": "kinounoutinituskuttoiteyokattato{w200}{bs*2}{w200}{enter}omou{w300}{enter}.{enter}{enter}"
+"t": "{down*3}{home}{right*4}{s-right*9}{w200}nanoniryougaookute{w600}{enter}{w300}"
 },
 {
-"t": "gozenntyuuhazuttodennwagananarippanasideatamagaitakunatta{w500}{enter}.{enter}{enter}"
-},
-{
-"t": "hiruyasumihatikakunoteisyokuyadesabanomisoniwotabeta{w500}{enter}.{enter}{enter}"
-},
-{
-"t": "800ennnagarasukuniryougaookutemannpukuninatta{w500}{enter}.{enter}{enter}"
+"shot": "n3"
 }
 ]
 }
