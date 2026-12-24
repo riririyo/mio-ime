@@ -1,78 +1,63 @@
 {
 "run": "51495926164",
-"n": 94,
+"n": 95,
 "ops": [
 {
-"t": "{enter}chrome{w800}"
+"t": "{enter}itumoose{w900}"
 },
 {
 "shot": "e1"
 },
 {
-"t": " {w500}"
+"t": "{tab}{w500}"
 },
 {
 "shot": "e2"
 },
 {
-"t": " {w500}"
+"t": "{enter}{w300}{enter}"
+},
+{
+"t": "yamadak{w900}"
 },
 {
 "shot": "e3"
 },
 {
-"t": " {w500}"
+"t": "{tab}{w400}{enter}{w300}{enter}"
+},
+{
+"t": "kaigisitu{w700}{enter}{w900}"
 },
 {
 "shot": "e4"
 },
 {
-"t": " {w500}"
+"t": "{enter}"
+},
+{
+"t": "kyouha{w600}  {w900}"
 },
 {
 "shot": "e5"
 },
 {
-"t": "{esc*4}{w300}"
-},
-{
-"t": "ssdnoyouryou{w800}"
+"t": "{enter}{w500}"
 },
 {
 "shot": "e6"
 },
 {
-"t": " {w500}"
+"t": "{enter}"
+},
+{
+"t": "gokakuninn{w600}  {w1000}"
 },
 {
 "shot": "e7"
 },
 {
-"t": " {w500}"
-},
-{
-"shot": "e8"
-},
-{
-"t": "{esc*4}{w300}"
-},
-{
-"t": "url{w800}"
-},
-{
-"shot": "e9"
-},
-{
-"t": " {w500}"
-},
-{
-"shot": "e10"
-},
-{
-"t": "{esc*4}{w300}"
-},
-{
-"t": "SSD{enter}{w200}noyouryou{w400}{enter}{enter}"
+"t": "{enter}{w400}{enter}"
 }
 ]
 }
