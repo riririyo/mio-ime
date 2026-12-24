@@ -1,38 +1,36 @@
 {
 "run": "51495926164",
-"n": 42,
+"n": 43,
 "ops": [
 {
-"t": "{enter*2}"
+"open": "notepad"
 },
 {
-"c": "aobainnsatukabusikigaisya",
-"want": [
-"青葉印刷株式会社"
+"click": [
+400,
+300
 ]
 },
 {
-"t": "{enter}"
+"t": "{zen}{w500}"
 },
 {
-"c": "eigyoubumiuramakoto",
-"want": [
-"営業部三浦誠",
-"営業部三浦真",
-"営業部三浦真琴"
-]
+"t": "syuuhou{w500}{enter}{enter}"
 },
 {
-"t": "{enter}"
+"t": "konnsyuunojisseki{w450}{enter}{enter}"
 },
 {
-"t": "TEL022-000-1234{w400}"
+"t": "sinnki3kenntoyonnde{bs*5}yobidekennsuuha8kenndatta{w450}{enter}.{enter}{enter}"
 },
 {
-"shot": "s1"
+"t": "yamadakougyouhameisitotirasinomitumoriwoteisyutuzumi{w500}{enter}.{enter}{enter}"
 },
 {
-"t": "{enter}{w300}"
+"t": "satouyou{bs*3}sannhanoukiwokinisiteita{w450}{enter}node,{w200}{enter}nennnaihamuzukasiitotutaeta{w500}{enter}.{enter}{enter}"
+},
+{
+"shot": "n1"
 }
 ]
 }
