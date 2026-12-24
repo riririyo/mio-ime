@@ -1,53 +1,30 @@
 {
 "run": "51495926164",
-"n": 64,
+"n": 65,
 "ops": [
 {
-"t": " {w300}{enter}{enter}"
+"t": "{w500}"
 },
 {
-"c": "ohiruhasobagaiina",
-"want": [
-"お昼はそばがいいな",
-"お昼は蕎麦がいいな"
-]
+"shot": "n1"
 },
 {
-"t": "{enter}"
+"t": "{esc}{esc}{w200}"
 },
 {
-"c": "kare-pannmoyuumeirasii",
-"want": [
-"カレーパンも有名らしい"
-]
-},
-{
-"t": "{enter}"
-},
-{
-"c": "yoruhagasutounotentougakireirasiikaramitai",
-"want": [
-"夜はガス灯の点灯が綺麗らしいから見たい",
-"夜はガス灯の点灯がきれいらしいから見たい"
-]
-},
-{
-"t": "{enter}"
-},
-{
-"c": "kamerahasumahodeiikana",
-"want": [
-"カメラはスマホでいいかな"
-]
-},
-{
-"t": "{enter}"
-},
-{
-"c": "kasikirirotennburogaaruyadoninisitai",
+"c": "kasikirirotennburogaaruyadonisitai",
 "want": [
 "貸切露天風呂がある宿にしたい",
 "貸し切り露天風呂がある宿にしたい"
+]
+},
+{
+"t": "{enter}"
+},
+{
+"c": "kaeriniaratamareetotodeofisuyounookasiwokau",
+"want": [
+"帰りに改まれえととでオフィス用のお菓子を買う"
 ]
 }
 ]
