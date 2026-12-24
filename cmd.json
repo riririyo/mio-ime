@@ -1,63 +1,27 @@
 {
 "run": "51495926164",
-"n": 95,
+"n": 96,
 "ops": [
-{
-"t": "{enter}itumoose{w900}"
-},
-{
-"shot": "e1"
-},
-{
-"t": "{tab}{w500}"
-},
-{
-"shot": "e2"
-},
-{
-"t": "{enter}{w300}{enter}"
-},
-{
-"t": "yamadak{w900}"
-},
-{
-"shot": "e3"
-},
-{
-"t": "{tab}{w400}{enter}{w300}{enter}"
-},
-{
-"t": "kaigisitu{w700}{enter}{w900}"
-},
-{
-"shot": "e4"
-},
-{
-"t": "{enter}"
-},
 {
 "t": "kyouha{w600}  {w900}"
 },
 {
-"shot": "e5"
+"shot": "g1"
 },
 {
-"t": "{enter}{w500}"
+"t": "{esc*4}{w300}"
 },
 {
-"shot": "e6"
+"front": "Notepad"
 },
 {
-"t": "{enter}"
+"t": "{c-end}{enter}{w300}kyouha{w600}  {w900}"
 },
 {
-"t": "gokakuninn{w600}  {w1000}"
+"shot": "g2"
 },
 {
-"shot": "e7"
-},
-{
-"t": "{enter}{w400}{enter}"
+"t": "{esc*4}{w300}"
 }
 ]
 }
