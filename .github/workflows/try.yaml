@@ -4,12 +4,13 @@ name: Try mio (Windows)
 on:
   push:
     branches: [wip/try-hour]
+    paths: [run.txt]
 permissions:
   contents: write
   actions: read
 concurrency:
   group: try-hour
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   sit:
     runs-on: windows-2025

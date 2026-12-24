@@ -202,6 +202,22 @@ def do(op, log, d):
         q = ctypes.c_int(); ctypes.windll.shell32.SHQueryUserNotificationState(ctypes.byref(q))
         r['state'] = q.value; r['marker'] = (pathlib.Path(os.environ['USERPROFILE']) / 'AppData/LocalLow/Mozc/welcome_shown.txt').exists()
         r['procs'] = ps("Get-CimInstance Win32_Process | ? { $_.Name -match 'moz|llama' } | % { $_.Name + ' ' + (($_.CommandLine -split '\"')[-1]) + ' ' + [int]($_.WorkingSetSize/1MB) + 'MB' }"); return
+    elif 'hid' in op:
+        o = []
+        def cb(h, _):
+            pid = wintypes.DWORD(); user32.GetWindowThreadProcessId(h, ctypes.byref(pid)); o.append((h, pid.value)); return True
+        user32.EnumWindows(EnumWindowsProc(cb), 0)
+        ids = {int(x.split()[0]): x for x in ps("Get-Process mozc_tool -EA 0 | % { '' + $_.Id + ' cpu' + $_.CPU + ' ' + $_.Responding }").splitlines() if x.strip()}
+        r['ids'] = list(ids.values()); r['wins'] = []
+        for h, pid in o:
+            if pid not in ids: continue
+            t = ctypes.create_unicode_buffer(200); user32.GetWindowTextW(h, t, 200); c = ctypes.create_unicode_buffer(100); user32.GetClassNameW(h, c, 100)
+            b = wintypes.RECT(); user32.GetWindowRect(h, ctypes.byref(b))
+            r['wins'].append([pid, t.value, c.value, bool(user32.IsWindowVisible(h)), [b.left, b.top, b.right, b.bottom]])
+        return
+    elif 'ls' in op:
+        r['ls'] = ps("Get-ChildItem -Recurse $env:USERPROFILE\\AppData\\LocalLow | ? { $_.Name -match 'welcome|config1|recap|history' } | % { $_.FullName }"); return
+    elif 'kill' in op: run('taskkill', '/f', '/im', 'mozc_tool.exe'); return
     elif 'wait' in op: time.sleep(op['wait']); return
     elif 'shot' in op: picture(d / f"{op['shot']}.png", op.get('box')); return
     elif 'film' in op:
