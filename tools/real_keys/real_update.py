@@ -157,13 +157,20 @@ def main():
     for exe in ('mozc_server.exe', 'mozc_renderer.exe'):
         subprocess.Popen([str(DIR / exe)])
     time.sleep(12)
+    # typed with the release before, so that there is something really learned
+    say('--- typing with the release before')
+    subprocess.run([sys.executable, '-u', str(pathlib.Path(__file__).with_name('real.py')), str(W), 'installed-slip'], timeout=900)
+    run('taskkill', '/f', '/im', 'notepad.exe')
     run('taskkill', '/f', '/im', 'mozc_server.exe'); run('taskkill', '/f', '/im', 'mozc_renderer.exe')
+    time.sleep(3)
     for n in ('my_info.tsv', 'continuation_personal.tsv', 'pinned_candidates.tsv',
               'copy_shelf_pins.txt', 'typing_history.dat', 'monthly_recap.dat',
               'welcome_shown.txt'):
         if not (PROFILE / n).exists():
             (PROFILE / n).write_bytes(f'test {n}\n'.encode())
     before = files()
+    for n in sorted(before):
+        say('before', n, (PROFILE / n).stat().st_size, before[n][:16])
 
     say('--- the real GitHub release')
     open_check()
@@ -180,6 +187,8 @@ def main():
     say(p); say(versions())
     check(len(p) == 1 and p[0][0] == 'mio' and p != first, f'one product, a newer mio: {first} -> {p}')
     after = files()
+    for n in sorted(before):
+        say('after ', n, after.get(n, 'gone')[:16], 'same' if after.get(n) == before[n] else 'CHANGED')
     changed = [n for n in before if after.get(n) != before[n]
                and (n.endswith(('.tsv', '.dat', '.txt')) or n == 'config1.db')]
     check(not changed, f'settings and learned data are byte for byte the same {changed}')
