@@ -1500,9 +1500,16 @@ ZenzAdoptionResult ZenzAdoptionPolicy::Decide(
       // uniqueness, rather than punctuation/particle boundaries.
       // Repeated names are excluded by the session-side collector until a
       // positional adoption guard can identify each individual occurrence.
+      // mio: the name was typed twice and the Mozc result saw it only once
+      // (クロード書くロード... for クロードかクロード...): Zenz writing it at
+      // each place its reading was typed keeps it.
+      const size_t written = CountOccurrences(adopted_value, span.value);
+      const bool written_as_typed =
+          written > 1 && !span.key.empty() &&
+          written == CountOccurrences(input.key, span.key);
       if (required_occurrences != 1 ||
           CountOccurrences(input.mozc_value, span.value) != 1 ||
-          CountOccurrences(adopted_value, span.value) != 1) {
+          (written != 1 && !written_as_typed)) {
         // sakiyomi: a name the user never used, followed in the Mozc result
         // directly by an unrelated kanji word (前田|鶏卵), is an artefact of
         // the conversion, not a name the user meant: let Zenz replace it.

@@ -2689,3 +2689,11 @@ the lines with the mouse and says what is wrong.
 - Measured with `--pass=script`, 300 random words and names of data/english
   (4-8 letters): word+に offered on Space 0/300 → 236/300; alone and word+さん
   unchanged. 380 typing cases (normal and slips): one changed, for the better.
+
+## 2026-12-25: A name typed twice (クロードかクロードコード)
+
+- Mozc alone reads 「くろーどかくろーどこーど」 as クロード|書く|ロード…. The right
+  answer of Zenz was thrown away: a proper noun of the conversion had to appear
+  exactly once. It may now appear as often as its reading was typed. Without
+  Zenz the split is unchanged; Shift+→ once on the first segment gives
+  クロードか|クロード|コード, which is remembered.

@@ -1352,6 +1352,29 @@ TEST(ZenzAdoptionPolicyTest, RejectsDuplicateSystemNameInZenzOutput) {
   EXPECT_EQ(result.reason, "protected_system_proper_noun_not_preserved");
 }
 
+// The reading of the name was typed twice and the Mozc result saw the name
+// only once.
+TEST(ZenzAdoptionPolicyTest, AllowsSystemNameWrittenWhereItsReadingRepeats) {
+  ZenzAdoptionPolicy policy;
+  ZenzAdoptionInput input;
+  input.key = "くろーどかくろーどこーど";
+  input.mozc_value = "クロード書くロードコード";
+  input.zenz_value = "クロードかクロードコード";
+  input.protected_spans = {
+      BuildSpan("くろーど", "クロード",
+                ProtectedConversionSpan::Tier::kSystemProperNoun, false),
+  };
+  input.protected_spans[0].source_value_offset = 0;
+
+  // Other guards judge the rest of the sentence.
+  EXPECT_NE(policy.Decide(input).reason,
+            "protected_system_proper_noun_not_preserved");
+  // Not when the reading is there only once.
+  input.key = "くろーどかくろうどこーど";
+  EXPECT_EQ(policy.Decide(input).reason,
+            "protected_system_proper_noun_not_preserved");
+}
+
 TEST(ZenzAdoptionPolicyTest, ReplacesUnknownNameFollowedByUnrelatedKanji) {
   ZenzAdoptionPolicy policy;
   ZenzAdoptionInput input;
