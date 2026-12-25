@@ -717,6 +717,33 @@ TEST_F(SpaceDidYouMeanTest, WordThenReadingThenConversion) {
   EXPECT_TRUE(IsConversionPreedit(command.output())) << Dump(command.output());
 }
 
+// Letters of the alphanumeric mode: Japanese is converted by the first Space,
+// English gets its space.
+TEST_F(SpaceDidYouMeanTest, LettersThatAreJapaneseAreConvertedAtOnce) {
+  for (const bool live : {false, true}) {
+    for (const absl::string_view typed : {"gennjou", "hello", "note", "PC"}) {
+      Use(live);
+      commands::Command command;
+      ASSERT_TRUE(session_->CycleSakiyomiMode(&command));
+      ASSERT_EQ(command.output().mode(), commands::HALF_ASCII);
+      SendChars(std::string(typed), &command);
+      ASSERT_EQ(Preedit(command.output(), true), typed);
+      ASSERT_TRUE(SendSpecial(commands::KeyEvent::SPACE, &command));
+      EXPECT_FALSE(command.output().has_result()) << typed;
+      if (typed == "gennjou") {
+        EXPECT_TRUE(IsConversionPreedit(command.output()))
+            << Dump(command.output());
+        // Esc gives the letters back.
+        ASSERT_TRUE(SendSpecial(commands::KeyEvent::ESCAPE, &command));
+        EXPECT_EQ(Preedit(command.output(), true), typed);
+      } else {
+        EXPECT_EQ(Preedit(command.output(), true), absl::StrCat(typed, " "));
+      }
+      SetUp();
+    }
+  }
+}
+
 TEST_F(SpaceDidYouMeanTest, EnterCommitsTheWord) {
   Use(/*live=*/false);
   commands::Command command;

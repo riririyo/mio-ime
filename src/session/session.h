@@ -821,6 +821,7 @@ class Session {
   // Space in the alphanumeric mode on letters that are Japanese (utiyasui):
   // gives the conversion to the candidate list.
   void NoteJapaneseOfLetters();
+  bool LettersReadAsJapanese() const;
   // Asks Zenz how likely readings are. False without an answer in time.
   bool ScoreReadings(const std::vector<prediction::ReadingPart>& parts,
                      std::vector<std::vector<double>>* scores);

@@ -9064,6 +9064,28 @@ std::vector<prediction::TypoAnswer> Session::FindTypoAnswersForComposition() {
   return prediction::FindTypoAnswers(*romaji_table_, raw, cost, score, options);
 }
 
+// Letters typed in the alphanumeric mode that are romaji to the end and no
+// English word (gennjou, not hello or note): the first Space is for them.
+bool Session::LettersReadAsJapanese() const {
+  const config::Config& config = context_->GetConfig();
+  const composer::Composer& composer = context_->composer();
+  if (!config.run_with_you_continuation() ||
+      !config.run_with_you_typo_suggest() || romaji_table_ == nullptr ||
+      config.preedit_method() != config::Config::ROMAN ||
+      composer.GetCursor() != composer.GetLength()) {
+    return false;
+  }
+  const std::string raw = composer.GetRawString();
+  if (raw.size() < 3 || raw.size() > 60 ||
+      !std::all_of(raw.begin(), raw.end(), [](char c) {
+        return (c >= 'a' && c <= 'z') || c == '-';
+      })) {
+    return false;  // capitals, digits and spaces: not Japanese
+  }
+  return prediction::EnglishLexicon::WordCost(raw) == 0 &&
+         !prediction::RomajiReading(*romaji_table_, raw).empty();
+}
+
 void Session::NoteJapaneseOfLetters() {
   const config::Config& config = context_->GetConfig();
   const composer::Composer& composer = context_->composer();
@@ -12189,7 +12211,9 @@ bool Session::Convert(commands::Command* command) {
       (context_->composer().GetInputMode() == transliteration::HALF_ASCII ||
        context_->composer().GetInputMode() == transliteration::FULL_ASCII) &&
       command->input().key().has_special_key() &&
-      command->input().key().special_key() == commands::KeyEvent::SPACE) {
+      command->input().key().special_key() == commands::KeyEvent::SPACE &&
+      // mio: Japanese typed in letters (gennjou) is converted at once.
+      !LettersReadAsJapanese()) {
     // TODO(komatsu): Consider FullWidth Space too.
     if (!composition.ends_with(' ') ||
         context_->composer().GetLength() != context_->composer().GetCursor()) {

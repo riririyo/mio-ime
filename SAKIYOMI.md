@@ -2747,3 +2747,17 @@ the lines with the mouse and says what is wrong.
   drag (Windows Server 2025 runner). The PNG is now written with one fixed
   filter (Sub) instead of a choice for every row. Not measured yet: it needs
   the next Windows build. The file can be larger.
+
+## 2026-12-25: Letters of the A mode, converted by the first Space
+
+- Owner: 現状 is offered under `gennjou` in the A mode, but Space alone did not
+  convert it. The first Space there was the space of an English text (as in
+  Mozc) and only the second one converted.
+- The first Space now converts when the letters are romaji to the end, all lower
+  case, three or more, and no English word of data/english
+  (`Session::LettersReadAsJapanese`). hello, note, PC and sapporo (a name in the
+  list) get their space as before. Esc gives the letters back.
+- Released 1.2.54 on Windows, 12 words and sentences: two Spaces or the 変換 key
+  once gave the kanji in 11 of 12 (sapporo needs one more), one Space in none.
+- Not decided by a list: short commands that read as romaji (sudo, nano) are
+  converted too.
