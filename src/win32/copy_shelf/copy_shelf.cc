@@ -37,6 +37,7 @@
 #include "config/config_handler.h"
 #include "protocol/commands.pb.h"
 #include "protocol/config.pb.h"
+#include "win32/copy_shelf/copy_shelf_drag.h"
 #include "win32/copy_shelf/copy_shelf_ipc.h"
 #include "win32/copy_shelf/copy_shelf_model.h"
 #include "win32/copy_shelf/copy_shelf_ocr.h"
@@ -97,6 +98,11 @@ constexpr UINT_PTR kTimerWatch = 5;      // 2 s: full screen, top-most
 constexpr UINT_PTR kTimerDownloads = 6;  // 1 s while downloads are pending
 constexpr UINT_PTR kTimerAnim = 7;       // 15 ms steps while opening / closing
 constexpr UINT_PTR kTimerNotice = 8;     // end of a message on the shelf
+constexpr UINT_PTR kTimerDragFiles = 9;  // delete dragged-out pictures
+// How long a program that took a dragged picture has to read its file (a
+// browser reads an upload only when it sends it).
+constexpr uint32_t kDragFileSeconds = 10 * 60;
+constexpr const char kDragFolder[] = "copy_shelf_drag";
 
 constexpr int kMaxReadRetries = 6;
 constexpr uint64_t kLeaveDelayMs = 900;
@@ -320,6 +326,34 @@ std::vector<ClipItem> FileItems(const std::vector<std::wstring>& paths) {
 
 std::vector<ClipItem> ImageItems(const Bytes& dib) {
   return {{CF_DIB, dib}};
+}
+
+std::wstring DragFolderPath() {
+  return Utf8ToWide(ProfilePath(kDragFolder));
+}
+
+// Writes the picture as a PNG file for one drag. "" when it could not.
+std::wstring WriteDragImage(const Bytes& dib) {
+  const std::wstring dir = DragFolderPath();
+  if (!::CreateDirectoryW(dir.c_str(), nullptr) &&
+      ::GetLastError() != ERROR_ALREADY_EXISTS) {
+    return L"";
+  }
+  SYSTEMTIME t = {};
+  ::GetLocalTime(&t);
+  // Year to milliseconds: 画像-20260131-093005-042.png
+  const auto digits = [](int value, size_t width) {
+    std::wstring text = std::to_wstring(value);
+    while (text.size() < width) text.insert(0, 1, L'0');
+    return text;
+  };
+  const std::wstring name = L"\\画像-" + digits(t.wYear, 4) +
+                            digits(t.wMonth, 2) + digits(t.wDay, 2) + L"-" +
+                            digits(t.wHour, 2) + digits(t.wMinute, 2) +
+                            digits(t.wSecond, 2) + L"-" +
+                            digits(t.wMilliseconds, 3) + L".png";
+  const std::wstring path = dir + name;
+  return SaveBmpAsPng(BmpFileFromDib(dib), path) ? path : L"";
 }
 
 HGLOBAL ToHGlobal(const Bytes& bytes) {
@@ -1501,6 +1535,7 @@ void CopyShelf::ReadLook() {
 }
 
 bool CopyShelf::Create(bool show) {
+  DeleteDragFiles(DragFolderPath(), 0);  // left by a shelf that was killed
   const HINSTANCE inst = ::GetModuleHandleW(nullptr);
   const auto register_class = [inst](const wchar_t* name, WNDPROC proc) {
     WNDCLASSEXW wc = {};
@@ -1581,6 +1616,7 @@ void CopyShelf::Destroy() {
   CloseFill(false);
   if (overlay_ != nullptr) EndScreenCapture();
   ocr_.Stop();
+  DeleteDragFiles(DragFolderPath(), 0);
   if (esc_hotkey_ && host_ != nullptr) ::UnregisterHotKey(host_, kHotKeyEsc);
   esc_hotkey_ = false;
   StopPanelAnim(false);
@@ -1688,6 +1724,7 @@ void CopyShelf::ApplyEnabled(bool enabled) {
       listening_ = false;
     }
     ApplyDownloads(false);
+    DeleteDragFiles(DragFolderPath(), 0);
     hidden_by_user_ = false;  // switched off: the temporary hide ends too
     // Out of RAM only: the pinned cards stay saved and come back when the
     // shelf is switched on again.
@@ -2260,6 +2297,10 @@ bool CopyShelf::SavePins(bool force) {
 
 void CopyShelf::RemoveCard(uint64_t id) {
   if (edit_ != nullptr && edit_id_ == id) EndEdit(false, /*relayout=*/false);
+  if (const ShelfCard* card = model_.Find(id);
+      card != nullptr && card->kind == CardKind::kImage) {
+    DeleteDragFiles(DragFolderPath(), 0);  // nothing of it stays on disk
+  }
   model_.Remove(id);
   AfterModelChange();
 }
@@ -2639,6 +2680,7 @@ void CopyShelf::StartDrag(uint64_t id) {
     return;
   }
   std::vector<ClipItem> items;
+  std::wstring drag_file;
   switch (card->kind) {
     case CardKind::kText:
       items = TextItems(card->text);
@@ -2653,9 +2695,21 @@ void CopyShelf::StartDrag(uint64_t id) {
       items = FileItems(paths);
       break;
     }
-    case CardKind::kImage:
+    case CardKind::kImage: {
       items = ImageItems(card->image);
+      // Most programs take a dropped picture only as a file.
+      drag_file = WriteDragImage(card->image);
+      if (drag_file.empty()) break;
+      const auto png = FileUtil::GetContents(WideToUtf8(drag_file));
+      const UINT png_format = ::RegisterClipboardFormatW(L"PNG");
+      if (png.ok() && png_format != 0) {
+        items.push_back({png_format, Bytes(png->begin(), png->end())});
+      }
+      for (ClipItem& item : FileItems({drag_file})) {
+        items.push_back(std::move(item));
+      }
       break;
+    }
   }
   IDataObject* data = new ShelfDataObject(std::move(items));
   IDropSource* source = new ShelfDropSource();
@@ -2664,10 +2718,19 @@ void CopyShelf::StartDrag(uint64_t id) {
   StartFade();
   ::ReleaseCapture();
   // Copy only: a drop never moves (or deletes) the original file.
-  ::DoDragDrop(data, source, DROPEFFECT_COPY, &effect);
+  const HRESULT dropped =
+      ::DoDragDrop(data, source, DROPEFFECT_COPY, &effect);
   in_drag_ = false;
   data->Release();
   source->Release();
+  if (!drag_file.empty()) {
+    // Not taken: the file goes now. Taken: after a while.
+    if (dropped != DRAGDROP_S_DROP || effect == DROPEFFECT_NONE) {
+      ::DeleteFileW(drag_file.c_str());
+    } else if (host_ != nullptr) {
+      ::SetTimer(host_, kTimerDragFiles, 60 * 1000, nullptr);
+    }
+  }
   down_id_ = 0;
   down_part_ = Part::kNone;
   hover_id_ = 0;
@@ -4373,6 +4436,7 @@ void CopyShelf::ShowMenu(bool from_tray) {
     }
     case kCmdCloseAll:
       EndEdit(false, /*relayout=*/false);
+      DeleteDragFiles(DragFolderPath(), 0);
       model_.ClearUnpinned();
       AfterModelChange();
       break;
@@ -5449,6 +5513,11 @@ LRESULT CopyShelf::OnHost(UINT msg, WPARAM wp, LPARAM lp) {
           break;
         case kTimerDownloads:
           CheckDownloads();
+          break;
+        case kTimerDragFiles:
+          if (!DeleteDragFiles(DragFolderPath(), kDragFileSeconds)) {
+            ::KillTimer(host_, kTimerDragFiles);
+          }
           break;
         case kTimerAnim:
           OnAnim();

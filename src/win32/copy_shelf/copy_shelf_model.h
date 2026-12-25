@@ -413,6 +413,9 @@ struct DibInfo {
   size_t bits_offset = 0;
 };
 bool ParseDibHeader(const std::vector<uint8_t>& dib, DibInfo* info);
+// The bytes of a .bmp file holding the picture (the file header in front of
+// the DIB). Empty when the header is not understood.
+std::vector<uint8_t> BmpFileFromDib(const std::vector<uint8_t>& dib);
 
 }  // namespace copy_shelf
 }  // namespace win32

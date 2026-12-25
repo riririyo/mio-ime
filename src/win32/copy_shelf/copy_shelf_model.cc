@@ -1324,6 +1324,27 @@ bool ParseDibHeader(const std::vector<uint8_t>& dib, DibInfo* info) {
   return true;
 }
 
+std::vector<uint8_t> BmpFileFromDib(const std::vector<uint8_t>& dib) {
+  constexpr size_t kFileHeader = 14;
+  DibInfo info;
+  std::vector<uint8_t> out;
+  if (!ParseDibHeader(dib, &info) || dib.size() > UINT32_MAX - kFileHeader) {
+    return out;
+  }
+  out.reserve(kFileHeader + dib.size());
+  const auto put = [&out](uint32_t value, int bytes) {
+    for (int i = 0; i < bytes; ++i) {
+      out.push_back(static_cast<uint8_t>(value >> (8 * i)));
+    }
+  };
+  put(0x4d42, 2);  // "BM"
+  put(static_cast<uint32_t>(kFileHeader + dib.size()), 4);
+  put(0, 4);
+  put(static_cast<uint32_t>(kFileHeader + info.bits_offset), 4);
+  out.insert(out.end(), dib.begin(), dib.end());
+  return out;
+}
+
 }  // namespace copy_shelf
 }  // namespace win32
 }  // namespace mozc

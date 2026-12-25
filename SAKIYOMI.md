@@ -2697,3 +2697,13 @@ the lines with the mouse and says what is wrong.
   exactly once. It may now appear as often as its reading was typed. Without
   Zenz the split is unchanged; Shift+→ once on the first segment gives
   クロードか|クロード|コード, which is remembered.
+
+## 2026-12-25: Dragging a picture out of the copy shelf
+
+- A picture card offered only CF_DIB, which browsers, Explorer and chat apps do
+  not take as a drop. It now also offers "PNG" and a file (CF_HDROP).
+- The file is written for the drag into `copy_shelf_drag` in mio's profile
+  folder. It is deleted at once when nothing took it, else after 10 minutes, and
+  also when an image card is removed, the shelf is cleared, switched off,
+  started or quit. Copies marked private by their program never become cards,
+  so nothing is written for them.
