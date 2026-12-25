@@ -159,7 +159,7 @@ def main():
     time.sleep(12)
     # typed with the release before, so that there is something really learned
     say('--- typing with the release before')
-    subprocess.run([sys.executable, '-u', str(pathlib.Path(__file__).with_name('real.py')), str(W), 'installed-slip'], timeout=900)
+    subprocess.run([sys.executable, '-u', str(pathlib.Path(__file__).with_name('real.py')), str(W), os.environ.get('TYPING', 'installed-slip')], timeout=900)
     run('taskkill', '/f', '/im', 'notepad.exe')
     run('taskkill', '/f', '/im', 'mozc_server.exe'); run('taskkill', '/f', '/im', 'mozc_renderer.exe')
     time.sleep(3)
@@ -177,10 +177,12 @@ def main():
     hit, w = wait_text(['新しい版があります', 'ではありませんでした', '確認できませんでした', '最新の版です'], 90)
     check(hit == '新しい版があります', f'mio finds the release (got {hit})')
     if w: shot('update-found', window_box(w))
-    if not (w and press(w, 'ダウンロードして入れる')): return
+    if not (w and press(w, 'ダウンロードして更新')):
+        failures.append('no button to download'); return
     hit, w = wait_text(['インストールを始める', 'できませんでした'], 180)
     check(hit == 'インストールを始める', f'downloaded and checked (got {hit})')
-    if not (w and press(w, 'インストールを始める')): return
+    if not (w and press(w, 'インストールを始める')):
+        failures.append('no button to install'); return
     hit, w = wait_text(['更新が終わりました', 'もう一度試す', 'インストールしませんでした'], 600)
     if w: shot('update-installed', window_box(w))
     p = products()

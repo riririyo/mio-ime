@@ -295,7 +295,7 @@ def main():
                     zenz_time.main(say, r'\\.\pipe' + '\\' + p)
         if PART in ('', 'slip'):
             english()
-        sentences()
+        if PART != 'quick': sentences()
         # Live or not, the same word again after use: learning must not spoil it.
         reported('reported-after-use')
     groups = {}
