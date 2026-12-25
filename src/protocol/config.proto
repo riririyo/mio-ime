@@ -301,7 +301,7 @@ message Config {
     INLINE_ACCEPT_RIGHT = 2;
   }
   optional InlineCompletionAcceptKey run_with_you_inline_accept_key = 1081
-      [default = INLINE_ACCEPT_ENTER];
+      [default = INLINE_ACCEPT_TAB];
   // sakiyomi stage 4: rewrite menu. Selecting a sentence and pressing the
   // reconversion key adds rewrite candidates (polite / casual / short / for a
   // boss / colleague / junior); the normal reconversion candidates stay.
@@ -373,6 +373,10 @@ message Config {
   // settings dialog): a copy only goes on the shelf; the handle's count goes
   // up and glows, and the shelf stays closed. Off: the shelf opens on a copy.
   optional bool run_with_you_copy_shelf_stay_closed = 1102 [default = false];
+  // "マウスが触れただけでは棚を開かない" (the same menu and dialog): the
+  // handle opens the shelf on a click, not when the mouse passes over it. A
+  // copy and a drag onto the handle open it as before.
+  optional bool run_with_you_copy_shelf_click_only = 1103 [default = false];
   // Round 16 (each can be turned off in the settings dialog):
   // "検索欄を出す": the search box under the shelf's header (also finds
   // text in pictures, read with Windows' OCR in the background).
@@ -399,6 +403,14 @@ message Config {
   // long, never fewer than zenz_live_correction_left_context_length. Used
   // only with run_with_you_continuation on.
   optional uint32 run_with_you_zenz_left_context_chars = 1110 [default = 48];
+
+  // The settings dialog used to store the default of
+  // zenz_live_correction_delay_msec (700) for everyone who pressed OK. Set
+  // once that number has been taken out.
+  optional bool run_with_you_zenz_delay_updated = 1190 [default = false];
+  // The same for run_with_you_inline_accept_key: Enter was its default until
+  // 1.2.54.
+  optional bool run_with_you_inline_key_updated = 1191 [default = false];
 
   // The style of candidate selection shortcut.
   // Note that if the current Request has SpecialRomajiTable (== the keyevent
@@ -554,7 +566,7 @@ message Config {
   // after normal live conversion has been computed. Normally the Mozc result is
   // already visible during this delay; deferred presentation can keep the
   // previous preedit visible instead.
-  optional uint32 zenz_live_correction_delay_msec = 1004 [default = 700];
+  optional uint32 zenz_live_correction_delay_msec = 1004 [default = 100];
 
   // Keep the pre-Zenz preedit visible while Zenz live correction is pending.
   // Mozc conversion still runs first and remains the validation baseline and

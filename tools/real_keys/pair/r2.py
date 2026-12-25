@@ -277,7 +277,7 @@ def r2drag():
     say('R2 file-drag', [f.name for f in folder.iterdir()], 'original still there', src.exists())
     user32.ShowWindow(e, 6); user32.ShowWindow(yes, 9); focus(yes)
     # a very large picture
-    for n in range(3):
+    for n in range(int(os.environ.get('BIGS') or 3)):
         copy_big(n + 1); timed_drag(*drop_on(yes), f'4k-{n}'); time.sleep(5); say('R2 4k edge', title(yes))
     shot('4k-drop', full=True)
     if old: return
