@@ -12,10 +12,21 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ver: [51558936021]
-        load: ['']
-        settle: ['']
-        mode: ["drag"]
+        include:
+          - {ver: 51710964625, mode: "fast night"}
+          - {ver: 51710964625, mode: "enter night"}
+          - {ver: 51710964625, mode: "fast normal,homo,casual,ctx,mixed"}
+          - {ver: 51710964625, mode: "enter normal,homo,casual,ctx,mixed"}
+          - {ver: 51710964625, mode: "fast slip"}
+          - {ver: 51710964625, mode: "fast bench"}
+          - {ver: 51710964625, mode: "ms normal,homo,casual,mixed,bench"}
+          - {ver: 51710964625, mode: "last"}
+          - {ver: 51710964625, mode: "fix"}
+          - {ver: 51710964625, mode: "r2type"}
+          - {ver: 51710964625, mode: "r2drag"}
+          - {ver: 51710964625, mode: "r2pics"}
+          - {ver: 51558936021, mode: "r2pics", old: "1"}
+          - {ver: 51558936021, mode: "r2drag", old: "1"}
     runs-on: windows-2025
     timeout-minutes: 60
     steps:
@@ -43,12 +54,11 @@ jobs:
           fi
           sha256sum w/x.msi
           7z l w/x.msi | tail -40 || true
-          curl -fsSL -o w/aj.json https://raw.githubusercontent.com/azooKey/AJIMEE-Bench/main/JWTD_v2/v1/evaluation_items.json
+          curl -fsSL --retry 8 --retry-delay 30 --retry-all-errors -o w/aj.json https://raw.githubusercontent.com/azooKey/AJIMEE-Bench/main/JWTD_v2/v1/evaluation_items.json
           cd src && python -m grpc_tools.protoc -I. --python_out=../w/pb protocol/candidate_window.proto protocol/commands.proto protocol/config.proto protocol/engine_builder.proto protocol/user_dictionary_storage.proto
       - name: Type
         env:
           PYTHONUTF8: '1'
           REP: '1'
-          LOAD: '${{ matrix.load }}'
-          SETTLE: '${{ matrix.settle }}'
+          OLD: '${{ matrix.old }}'
         run: python -u tools/real_keys/pair/pair.py w ${{ matrix.mode }}
