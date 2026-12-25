@@ -13,14 +13,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {ver: released, next: 51747207754, mode: "r4gray"}
-          - {ver: 51747207754, mode: "r4shelf"}
-          - {ver: released, mode: "r4chrome"}
-          - {ver: released, mode: "r4drag", rep: "1"}
-          - {ver: released, mode: "r4drag", rep: "2"}
-          - {ver: 51747207754, mode: "r4chrome"}
-          - {ver: 51747207754, mode: "r4drag", rep: "1"}
-          - {ver: 51747207754, mode: "r4drag", rep: "2"}
+          - {ver: released, mode: "r4again"}
+          - {ver: 51747207754, mode: "r4again"}
+          - {ver: released, next: 51747207754, mode: "r4time", rep: "1"}
+          - {ver: released, next: 51747207754, mode: "r4time", rep: "2"}
+          - {ver: released, next: 51747207754, mode: "r4time", rep: "3"}
     runs-on: windows-2025
     timeout-minutes: 60
     steps:

@@ -323,4 +323,43 @@ def r4chrome():
         seq(f'chrome{n}', 'chromedehiraku', 'space', 'space', 'enter', wait=1.5, pictures=True); leave()
 
 
+# ---- the same words again after they were committed once ----
+def r4again():
+    c = Conv(); set_live(c, True)
+    last = {}
+    keep = c.take
+    def take(o): last['o'] = o; keep(o)
+    c.take = take
+    def dump(tag):
+        o = last['o']
+        say('R4 again', tag, '| pre', [(s.value, int(s.annotation)) for s in o.preedit.segment], '| cursor', o.preedit.cursor,
+            '| hl', o.preedit.highlighted_position if o.preedit.HasField('highlighted_position') else None,
+            '| cands', [x.value for x in o.candidate_window.candidate], '| focus', o.candidate_window.focused_index if o.candidate_window.HasField('focused_index') else None,
+            '| words', [x.value for x in o.all_candidate_words.candidates][:5], '| result', o.result.value)
+    for word in ('chromedehiraku', 'wordwotukau', 'kyouhaiitenki'):
+        for n in range(4):
+            c.reset(); c.type(word); c.pump(1.5); dump(f'{word} {n} typed')
+            for s in range(3):
+                c.key(special=4); c.pump(0.5); dump(f'{word} {n} space{s + 1}')
+                if n == 0 and s == 1: break
+            c.key(special=5); c.pump(0.5); dump(f'{word} {n} enter'); c.pre = ''; c.words = []; c.due = None
+    back_to_notepad()
+    for n in range(4):
+        seq(f'chrome{n}', 'chromedehiraku', 'space', 'space', 'enter', wait=1.5, pictures=True); leave()
+
+
+# ---- the drag of a large picture, both builds on one machine ----
+def r4time():
+    global NEWEST
+    def loop(tag):
+        subprocess.Popen([BROKER, '--mode=copy_shelf_show']); time.sleep(8)
+        yes = open_page('accept', False, (20, 330, 560, 400))
+        for n in range(8):
+            copy_big(n + 1); timed_drag(*drop_on(yes), f'{tag}-{n}'); time.sleep(4)
+        user32.PostMessageW(yes, 0x0010, 0, 0); time.sleep(3)
+    loop('old')
+    r = run('msiexec', '/i', str(W / 'new.msi'), '/qn', '/norestart'); say('R4 update', r.returncode)
+    restart_mio(); loop('new')
+
+
 globals()[MODE]()
