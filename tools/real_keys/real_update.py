@@ -174,7 +174,7 @@ def main():
 
     say('--- the real GitHub release')
     open_check()
-    hit, w = wait_text(['新しい版があります', 'ではありませんでした', '確認できませんでした', '最新です'], 90)
+    hit, w = wait_text(['新しい版があります', 'ではありませんでした', '確認できませんでした', '最新の版です'], 90)
     check(hit == '新しい版があります', f'mio finds the release (got {hit})')
     if w: shot('update-found', window_box(w))
     if not (w and press(w, 'ダウンロードして入れる')): return
@@ -195,8 +195,8 @@ def main():
     close_check()
 
     open_check()
-    hit, w = wait_text(['いつもの場所では', '新しい版があります', '確認できませんでした', '最新です'], 90)
-    check(hit == '最新です', f'the new mio asks the real GitHub: {hit}')
+    hit, w = wait_text(['いつもの場所では', '新しい版があります', '確認できませんでした', '最新の版です'], 90)
+    check(hit == '最新の版です', f'the new mio asks the real GitHub: {hit}')
     if w: shot('update-latest', window_box(w))
     close_check()
 
