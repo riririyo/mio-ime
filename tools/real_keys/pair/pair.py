@@ -253,6 +253,8 @@ def main():
     if MODE in ('r2pics', 'r4pics', 'r4probe'):
         set_resolution(1920, 1080); time.sleep(2); set_scale(200); time.sleep(5)
         say('screen', screen_size(), get_scale())
+    if MODE in ('r4gray', 'r4shelf'):
+        set_resolution(1920, 1080); time.sleep(5); say('screen', screen_size(), get_scale())
     d, broker = install(); time.sleep(3); notepad()
     global BROKER
     BROKER = broker

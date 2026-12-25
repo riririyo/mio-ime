@@ -13,32 +13,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {ver: released, mode: "fast night"}
-          - {ver: 51747207754, mode: "fast night"}
-          - {ver: released, mode: "enter night"}
-          - {ver: 51747207754, mode: "enter night"}
-          - {ver: released, mode: "fast normal,homo,casual,ctx,mixed"}
-          - {ver: 51747207754, mode: "fast normal,homo,casual,ctx,mixed"}
-          - {ver: released, mode: "enter normal,homo,casual,ctx,mixed"}
-          - {ver: 51747207754, mode: "enter normal,homo,casual,ctx,mixed"}
-          - {ver: released, mode: "fast slip"}
-          - {ver: 51747207754, mode: "fast slip"}
-          - {ver: released, mode: "fast bench"}
-          - {ver: 51747207754, mode: "fast bench"}
-          - {ver: released, mode: "ms normal,homo,casual,mixed,bench"}
-          - {ver: 51747207754, mode: "ms normal,homo,casual,mixed,bench"}
-          - {ver: released, mode: "last"}
-          - {ver: 51747207754, mode: "last"}
-          - {ver: released, mode: "fix"}
-          - {ver: 51747207754, mode: "fix"}
           - {ver: released, next: 51747207754, mode: "r4gray"}
           - {ver: 51747207754, mode: "r4shelf"}
-          - {ver: released, mode: "r4zenz"}
-          - {ver: 51747207754, mode: "r4zenz"}
-          - {ver: released, mode: "r4drag"}
-          - {ver: 51747207754, mode: "r4drag"}
-          - {ver: released, mode: "r4pics"}
-          - {ver: 51747207754, mode: "r4pics"}
+          - {ver: released, mode: "r4chrome"}
+          - {ver: released, mode: "r4drag", rep: "1"}
+          - {ver: released, mode: "r4drag", rep: "2"}
+          - {ver: 51747207754, mode: "r4chrome"}
+          - {ver: 51747207754, mode: "r4drag", rep: "1"}
+          - {ver: 51747207754, mode: "r4drag", rep: "2"}
     runs-on: windows-2025
     timeout-minutes: 60
     steps:
@@ -81,36 +63,3 @@ jobs:
           REP: '1'
           OLD: '${{ matrix.old }}'
         run: python -u tools/real_keys/pair/pair.py w ${{ matrix.mode }}
-
-  # letters typed in the A mode (cases of wip/a-mode, with a few more)
-  amode:
-    strategy:
-      fail-fast: false
-      matrix:
-        ver: [released, 51747207754]
-    runs-on: windows-2025
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          sparse-checkout: tools/a_mode
-      - uses: actions/setup-python@v6
-        with:
-          python-version: '3.12'
-      - run: python -m pip install -q pywinauto pillow
-      - shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -eu
-          mkdir -p w/n
-          if [ "${{ matrix.ver }}" = released ]; then
-            curl -fsSL --retry 5 -o w/new.msi "https://github.com/$GITHUB_REPOSITORY/releases/download/build-20261225-0444-5e2f68d/mio.msi"
-          else
-            gh run download "${{ matrix.ver }}" --repo "$GITHUB_REPOSITORY" -n Mozc64_x64.msi -D w/n
-            mv w/n/*.msi w/new.msi
-          fi
-          sha256sum w/new.msi
-      - env:
-          PYTHONUTF8: '1'
-        run: python -u tools/a_mode/real.py w new-none

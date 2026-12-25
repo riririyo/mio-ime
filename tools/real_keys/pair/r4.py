@@ -121,7 +121,11 @@ def r4gray():
     config('released-fresh').reset()
     gray('released', keys=('enter',))
     # the released dialog stores the whole config, with the Enter it showed
-    w = settings('入力の補助'); press(w, '変換を覚えたときに知らせる', 'CheckBox'); close_settings(w)
+    w = settings('入力の補助')
+    for n in range(2):      # off and on again: applied, so the dialog writes
+        press(w, '続きをグレーの文字で出す', 'CheckBox'); press(w, '適用', 'Button'); time.sleep(2)
+        say('R4 released gray switch', checkbox(w, '続きをグレーの文字で出す'))
+    shot('released-dialog', full=True); close_settings(w)
     config('released-saved')
     back_to_notepad(); gray('released-saved', keys=('enter',))
     # update over it
@@ -189,6 +193,7 @@ def r4shelf():
     subprocess.Popen([BROKER, '--mode=copy_shelf_show']); time.sleep(8)
     say('R4 shut', shut())
     say('R4 off: touch opens', hover()); shot('off-hover', full=True); say('R4 shut', shut())
+    click(*handle_point()); time.sleep(1); away(); time.sleep(3); say('R4 off: click-opened still open 3 s after the mouse left', is_open()); say('R4 shut', shut())
     handle_menu('turn-on', choose=True); say('R4 shut', shut())
     say('R4 on: touch opens', hover()); shot('on-hover', full=True)
     click(*handle_point()); time.sleep(1.5); say('R4 on: click opens', is_open()); shot('on-click', full=True)
@@ -310,6 +315,12 @@ def r4pics():
             if x.element_info.control_type in ('CheckBox', 'Text'): say('R4 pa item', repr(x.window_text()[:40]), x.rectangle())
         except Exception:
             pass
+
+
+# ---- two Spaces on an English word, again and again ----
+def r4chrome():
+    for n in range(5):
+        seq(f'chrome{n}', 'chromedehiraku', 'space', 'space', 'enter', wait=1.5, pictures=True); leave()
 
 
 globals()[MODE]()
