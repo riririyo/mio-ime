@@ -45,6 +45,8 @@
 #include "absl/strings/string_view.h"
 #include "absl/time/time.h"
 #include "base/clock.h"
+#include "base/japanese_util.h"
+#include "base/util.h"
 #include "converter/attribute.h"
 #include "converter/candidate.h"
 #include "converter/segments.h"
@@ -707,6 +709,63 @@ std::optional<RewriterInterface::ResizeSegmentsRequest> ResizeForEnglish(
   return resize;
 }
 
+// mio: a name typed twice in one text (クロードかクロードコード). The second one
+// can lose to two common words that start with the particle before it
+// (クロード|書く|ロード). When a katakana word of the text comes again and a cut
+// joins that particle with its first letters, the particle stays with what is
+// before it and the word is a segment again. No list of words: only what this
+// text already shows. Words of four letters or more, so that ordinary kana
+// that happens to repeat (だんすが|だんすい) is left alone.
+std::optional<RewriterInterface::ResizeSegmentsRequest> ResizeForRepeatedWord(
+    const Segments& segments) {
+  constexpr size_t kMinWordChars = 4;
+  constexpr absl::string_view kParticles[] = {"か", "と", "や", "の", "も", "は",
+                                              "が", "を", "に", "で", "へ"};
+  const size_t count = segments.conversion_segments_size();
+  if (segments.resized() || count < 2) return std::nullopt;
+  for (size_t i = 0; i + 1 < count; ++i) {
+    const Segment& word = segments.conversion_segment(i);
+    const size_t word_chars = Util::CharsLen(word.key());
+    if (word_chars < kMinWordChars || word.candidates_size() == 0 ||
+        word.candidate(0).value !=
+            japanese_util::HiraganaToKatakana(word.key())) {
+      continue;
+    }
+    for (size_t j = i + 1; j < count; ++j) {
+      const absl::string_view key = segments.conversion_segment(j).key();
+      const auto particle =
+          std::find_if(std::begin(kParticles), std::end(kParticles),
+                       [key](absl::string_view p) {
+                         return absl::StartsWith(key, p);
+                       });
+      if (particle == std::end(kParticles) || key.size() == particle->size()) {
+        continue;
+      }
+      // The word again, right after the particle and not ending inside this
+      // segment.
+      std::string rest(key.substr(particle->size()));
+      const size_t rest_size = rest.size();
+      for (size_t k = j + 1; k < count && rest.size() < word.key().size(); ++k) {
+        absl::StrAppend(&rest, segments.conversion_segment(k).key());
+      }
+      if (rest_size >= word.key().size() ||
+          !absl::StartsWith(rest, word.key())) {
+        continue;
+      }
+      const size_t before =
+          Util::CharsLen(segments.conversion_segment(j - 1).key()) + 1;
+      if (before > 255 || word_chars > 255) continue;
+      RewriterInterface::ResizeSegmentsRequest resize;
+      resize.segment_index = j - 1;
+      resize.segment_sizes = {static_cast<uint8_t>(before),
+                              static_cast<uint8_t>(word_chars),
+                              0, 0, 0, 0, 0, 0};
+      return resize;
+    }
+  }
+  return std::nullopt;
+}
+
 }  // namespace
 
 std::optional<RewriterInterface::ResizeSegmentsRequest>
@@ -718,7 +777,12 @@ RunWithYouRewriter::CheckResizeSegmentsRequest(const ConversionRequest& request,
       resize.has_value()) {
     return resize;
   }
-  return ResizeForEnglish(request, segments);
+  if (std::optional<ResizeSegmentsRequest> resize =
+          ResizeForEnglish(request, segments);
+      resize.has_value()) {
+    return resize;
+  }
+  return ResizeForRepeatedWord(segments);
 }
 
 bool RunWithYouRewriter::Rewrite(const ConversionRequest& request,

@@ -632,6 +632,46 @@ TEST_F(RunWithYouRewriterTest, NumberCorrectionsAreLearnedPerApplication) {
   EXPECT_EQ(AppConversionMemory::Global().size(), 0);
 }
 
+// A name typed twice: the cut that joined the particle with the second one is
+// moved, so the name is a segment again. Only for that shape.
+TEST_F(RunWithYouRewriterTest, RepeatedKatakanaWordKeepsItsOwnSegment) {
+  config::Config config;
+  const auto make = [](const std::vector<std::pair<std::string, std::string>>&
+                           parts) {
+    Segments segments;
+    for (const auto& [key, value] : parts) {
+      Segment* segment = segments.push_back_segment();
+      segment->set_key(key);
+      converter::Candidate* c = segment->add_candidate();
+      c->key = c->content_key = key;
+      c->value = c->content_value = value;
+    }
+    return segments;
+  };
+  const ConversionRequest request =
+      Request(ConversionRequest::CONVERSION, "notepad.exe", "", "", config);
+  const Segments wrong = make({{"くろーど", "クロード"},
+                               {"かく", "書く"},
+                               {"ろーど", "ロード"},
+                               {"こーど", "コード"}});
+  const auto resize = rewriter_.CheckResizeSegmentsRequest(request, wrong);
+  ASSERT_TRUE(resize.has_value());
+  EXPECT_EQ(resize->segment_index, 0);
+  EXPECT_EQ(resize->segment_sizes[0], 5);
+  EXPECT_EQ(resize->segment_sizes[1], 4);
+  EXPECT_EQ(resize->segment_sizes[2], 0);
+  // Already cut there, the word not repeated, a first word that is not
+  // katakana, and a short one.
+  for (const Segments& segments :
+       {make({{"くろーどか", "クロードか"}, {"くろーど", "クロード"}}),
+        make({{"くろーど", "クロード"}, {"かく", "書く"}, {"ろんぶん", "論文"}}),
+        make({{"かいしゃ", "会社"}, {"のかい", "の会"}, {"しゃ", "社"}}),
+        make({{"だんす", "ダンス"}, {"がだん", "画壇"}, {"す", "酢"}})}) {
+    EXPECT_FALSE(
+        rewriter_.CheckResizeSegmentsRequest(request, segments).has_value());
+  }
+}
+
 // Letters left over in the reading are cut into pieces (f, 欄, k). Where Space
 // found an English word for them, they are one segment, which lists it.
 TEST_F(RunWithYouRewriterTest, EnglishWordForLeftoverLettersGetsOneSegment) {

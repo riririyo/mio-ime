@@ -2720,3 +2720,15 @@ the lines with the mouse and says what is wrong.
 
 - Esc only takes the first Space back, so the word is not remembered as wrong
   and comes again the next time. The second Space and F6 remember it as before.
+
+## 2026-12-25: A name typed twice keeps its second segment
+
+- くろーどかくろーどこーど came out as クロード書くロードコード: the verb and
+  noun cost less than the particle か before a person's name. With the real
+  Zenz nothing corrected it (it answers in Latin letters and is rejected).
+- When a katakana word of four kana or more comes again in the same text and a
+  cut joins the particle before it with its first letters, the cut is moved. No
+  word list, no model, no change of costs.
+- Measured: 380 typing cases and 85 long sentences (sample UT dictionary):
+  no difference. 308 sentences with a repeated katakana word: one changed (this
+  one, now right).
