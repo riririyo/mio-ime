@@ -1695,6 +1695,7 @@ mozc_cc_test(
         "//converter:segments",
         "//prediction:personal_memory",
         "//prediction:topic_memory",
+        "//prediction:typo_answer",
         "//protocol:commands_cc_proto",
         "//protocol:config_cc_proto",
         "//request:conversion_request",

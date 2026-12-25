@@ -190,6 +190,17 @@ TEST_F(TypoAnswerTest, Abbreviations) {
   EXPECT_EQ(first("e-mail"), "e-mail");
 }
 
+// The kana after an English word are not converted as the start of a text:
+// alone, に comes out as 2.
+TEST_F(TypoAnswerTest, ParticleAfterAnEnglishWord) {
+  known_["に"] = {1500, "2", {1}};
+  known_["これに"] = {3000, "これに", {3}};
+  const auto answers =
+      FindTypoAnswers(table_, "frankni", Cost(), nullptr, TypoAnswerOptions());
+  ASSERT_FALSE(answers.empty());
+  EXPECT_EQ(answers[0].value, "frankに");
+}
+
 // The model is asked how usual the letters are read one by one: NTTは is as
 // likely as えぬてぃーてぃーは.
 TEST_F(TypoAnswerTest, LettersReadOneByOne) {

@@ -2677,3 +2677,15 @@ the lines with the mouse and says what is wrong.
   next Esc is the usual one. F6 writes the reading in hiragana (it used to keep
   the word). As with the second Space, the word is then only in the list the
   next time.
+
+## 2026-12-25: frank → ｆらんｋ, frankに → frank2
+
+- Letters left over in the reading (f, 欄, k) were cut into several segments, and
+  an English word is only listed for a single one. After ｆらんｋ had been chosen
+  once by accident, the word was never offered again. Where Space found an
+  English word, they are now one segment that lists it.
+- A particle after an English word was converted as the start of a text
+  (に → 2). It is then asked about after これ.
+- Measured with `--pass=script`, 300 random words and names of data/english
+  (4-8 letters): word+に offered on Space 0/300 → 236/300; alone and word+さん
+  unchanged. 380 typing cases (normal and slips): one changed, for the better.

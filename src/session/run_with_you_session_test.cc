@@ -1667,12 +1667,10 @@ TEST_F(SpaceDidYouMeanTest, EnglishWordsTypedKeyByKey) {
             << Dump(command.output());
         EXPECT_EQ(segments, 1);
       } else {
-        // Known gap (round 17b): the converter splits the reading
-        // (めえちんｇ, れあｄめ) into several segments, and the English word of
-        // RunWithYouRewriter is only added to a single whole-reading segment,
-        // so the word is not on the list. Update this when that changes.
-        EXPECT_GT(segments, 1) << Dump(command.output());
-        EXPECT_EQ(position, -1) << Dump(command.output());
+        // The converter splits the reading (めえちんｇ, れあｄめ) into several
+        // segments; with a word found for it, they are one, listing it first.
+        EXPECT_EQ(segments, 1) << Dump(command.output());
+        EXPECT_EQ(position, 0) << Dump(command.output());
       }
       for (int i = 0; i < 4; ++i) {
         ASSERT_TRUE(SendSpecial(commands::KeyEvent::ESCAPE, &command));

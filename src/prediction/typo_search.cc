@@ -447,6 +447,11 @@ bool LeftoverIn(const composer::Table& table, absl::string_view part) {
   return kana.empty() || absl::StrContains(kana, "てゃ");
 }
 
+// Kana are 3 bytes each.
+absl::string_view Utf8FirstChar(absl::string_view kana) {
+  return kana.substr(0, std::min<size_t>(3, kana.size()));
+}
+
 // English words in what was typed: all of it, or words in a sentence whose
 // other letters are clean kana.
 void AddEnglish(const composer::Table& table, absl::string_view raw,
@@ -636,7 +641,24 @@ void AddEnglish(const composer::Table& table, absl::string_view raw,
       cost += path->cost;
       spoken_cost += path->cost;
       absl::StrAppend(&spoken, piece.kana);
-      absl::StrAppend(&value, path->value);
+      std::string part_value = path->value;
+      if (!value.empty()) {
+        // After an English word it is not the start of a text: alone, に is
+        // written 2. A particle that came out as something else is asked
+        // about again after これ, which stands for the word.
+        const std::string first(Utf8FirstChar(piece.kana));
+        if (absl::StrContains("にはがをでとのもへや", first) &&
+            !absl::StartsWith(part_value, first)) {
+          constexpr absl::string_view kNoun = "これ";
+          const std::optional<TypoPath>& after =
+              convert(absl::StrCat(kNoun, piece.kana));
+          if (after.has_value() && after->value.size() > kNoun.size() &&
+              absl::StartsWith(after->value, kNoun)) {
+            part_value = after->value.substr(kNoun.size());
+          }
+        }
+      }
+      absl::StrAppend(&value, part_value);
     }
     if (std::none_of(cut.pieces.begin(), cut.pieces.end(),
                      [](const Piece& p) { return p.spoken_cost > 0; }) ||

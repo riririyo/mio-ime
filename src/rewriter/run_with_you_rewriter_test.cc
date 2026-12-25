@@ -44,6 +44,7 @@
 #include "converter/segments.h"
 #include "prediction/personal_memory.h"
 #include "prediction/topic_memory.h"
+#include "prediction/typo_answer.h"
 #include "protocol/commands.pb.h"
 #include "protocol/config.pb.h"
 #include "request/conversion_request.h"
@@ -629,6 +630,37 @@ TEST_F(RunWithYouRewriterTest, NumberCorrectionsAreLearnedPerApplication) {
   EXPECT_EQ(Values(other).front(), "１");
   // Accepting the proposal is never a correction.
   EXPECT_EQ(AppConversionMemory::Global().size(), 0);
+}
+
+// Letters left over in the reading are cut into pieces (f, 欄, k). Where Space
+// found an English word for them, they are one segment, which lists it.
+TEST_F(RunWithYouRewriterTest, EnglishWordForLeftoverLettersGetsOneSegment) {
+  config::Config config;
+  prediction::TypoAnswer answer;
+  answer.value = "frank";
+  answer.kind = prediction::SlipKind::kEnglish;
+  prediction::LastTypoAnswers::Set("frank", {answer});
+  Segments segments = OneSegment("f", {"f"});
+  for (const char* key : {"らん", "k"}) {
+    Segment* segment = segments.push_back_segment();
+    segment->set_key(key);
+    converter::Candidate* c = segment->add_candidate();
+    c->key = c->content_key = c->value = c->content_value = key;
+  }
+  const ConversionRequest request = Request(
+      ConversionRequest::CONVERSION, "notepad.exe", "", "frank", config);
+  const auto resize = rewriter_.CheckResizeSegmentsRequest(request, segments);
+  ASSERT_TRUE(resize.has_value());
+  EXPECT_EQ(resize->segment_index, 0);
+  EXPECT_EQ(resize->segment_sizes[0], 4);
+  // Not after the user cut the segments, and not without a word.
+  segments.set_resized(true);
+  EXPECT_FALSE(
+      rewriter_.CheckResizeSegmentsRequest(request, segments).has_value());
+  segments.set_resized(false);
+  prediction::LastTypoAnswers::Set("frank", {});
+  EXPECT_FALSE(
+      rewriter_.CheckResizeSegmentsRequest(request, segments).has_value());
 }
 
 TEST_F(RunWithYouRewriterTest, TypoSuggestionIsAddedAfterTheFirstCandidate) {

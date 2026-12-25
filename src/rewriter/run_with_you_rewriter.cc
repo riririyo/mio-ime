@@ -657,11 +657,68 @@ bool PreferTimeWords(const ConversionRequest& request,
 }
 }  // namespace
 
+namespace {
+
+// What the search at Space found as English for letters that are no clean kana
+// (fらんk). The conversion cuts those into pieces (f, 欄, k), where the word
+// has no place: they become one segment, and the word goes into its list.
+std::vector<std::string> EnglishForLeftover(const ConversionRequest& request) {
+  std::vector<std::string> values;
+  if (request.request_type() != ConversionRequest::CONVERSION ||
+      !request.config().run_with_you_typo_suggest() ||
+      !request.config().run_with_you_english_candidates()) {
+    return values;
+  }
+  const std::string raw = absl::AsciiStrToLower(request.composer().GetRawString());
+  const std::vector<prediction::TypoAnswer> answers =
+      prediction::LastTypoAnswers::Get(raw);
+  if (answers.empty() ||
+      answers.front().kind != prediction::SlipKind::kEnglish) {
+    return values;
+  }
+  // Letters left over in the reading (half or full width).
+  const std::string reading = request.composer().GetQueryForConversion();
+  if (Util::GetScriptType(reading) == Util::HIRAGANA ||
+      !Util::ContainsScriptType(reading, Util::ALPHABET)) {
+    return values;
+  }
+  for (const prediction::TypoAnswer& answer : answers) {
+    if (answer.kind == prediction::SlipKind::kEnglish) {
+      values.push_back(answer.value);
+    }
+  }
+  return values;
+}
+
+std::optional<RewriterInterface::ResizeSegmentsRequest> ResizeForEnglish(
+    const ConversionRequest& request, const Segments& segments) {
+  if (segments.resized() || segments.conversion_segments_size() < 2 ||
+      EnglishForLeftover(request).empty()) {
+    return std::nullopt;
+  }
+  size_t length = 0;
+  for (const Segment& segment : segments.conversion_segments()) {
+    length += Util::CharsLen(segment.key());
+  }
+  if (length == 0 || length > 255) return std::nullopt;
+  RewriterInterface::ResizeSegmentsRequest resize;
+  resize.segment_index = 0;
+  resize.segment_sizes = {static_cast<uint8_t>(length), 0, 0, 0, 0, 0, 0, 0};
+  return resize;
+}
+
+}  // namespace
+
 std::optional<RewriterInterface::ResizeSegmentsRequest>
 RunWithYouRewriter::CheckResizeSegmentsRequest(const ConversionRequest& request,
                                                const Segments& segments) const {
   if (!Enabled(request)) return std::nullopt;
-  return ResizeForPreferred(request, segments);
+  if (std::optional<ResizeSegmentsRequest> resize =
+          ResizeForPreferred(request, segments);
+      resize.has_value()) {
+    return resize;
+  }
+  return ResizeForEnglish(request, segments);
 }
 
 bool RunWithYouRewriter::Rewrite(const ConversionRequest& request,
