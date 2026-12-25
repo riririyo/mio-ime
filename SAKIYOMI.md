@@ -2651,3 +2651,14 @@ and leaves the record 6 seconds later, or when the window closes; until then
 「元に戻す」 (Ctrl+Z) brings it back. The server reads the stored
 history before it deletes, so this works right after the PC starts too. `tools/mio_preview` mode `press` works
 the lines with the mouse and says what is wrong.
+
+## 2026-12-25: Space on a word that is already shown
+
+- When the 「もしかして」 word of the first Space is exactly what the live
+  conversion (or Zenz) already shows, Space now opens the candidates on it, as
+  for any shown conversion. Before, the screen did not change, the next Space
+  brought the reading back and Esc cleared what was typed.
+- A word that differs from what is shown keeps its order (word, reading,
+  conversion).
+- Seen in session tests (a learned word; a word shown by a stand-in for Zenz).
+  Not checked on Windows.

@@ -9279,6 +9279,15 @@ bool Session::MaybeShowDidYouMeanWord(commands::Command* command) {
   if (fix.empty() || fix == reading) {
     return false;
   }
+  // mio: the word is what the live conversion already shows. Putting it there
+  // again would look like nothing happened (and the Space after it would take
+  // it away): this Space opens the candidates on it, as for any shown
+  // conversion (the keymap does that).
+  if (typing_live &&
+      fix == (HasVisibleZenzLiveCorrection() ? zenz_live_value_
+                                             : live_conversion_value_)) {
+    return false;
+  }
 
   SpaceCycle cycle;
   cycle.step = 1;
