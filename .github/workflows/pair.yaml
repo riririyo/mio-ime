@@ -13,12 +13,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {ver: 51558936021, mode: "ms normal,homo,casual,mixed,bench", rep: "1"}
-          - {ver: 51710964625, mode: "ms normal,homo,casual,mixed,bench", rep: "1"}
-          - {ver: 51558936021, mode: "ms normal,homo,casual,mixed,bench", rep: "2"}
-          - {ver: 51710964625, mode: "ms normal,homo,casual,mixed,bench", rep: "2"}
-          - {ver: 51558936021, mode: "ms normal,homo,casual,mixed,bench", rep: "3"}
-          - {ver: 51710964625, mode: "ms normal,homo,casual,mixed,bench", rep: "3"}
+          - {ver: released, mode: "r4probe"}
     runs-on: windows-2025
     timeout-minutes: 60
     steps:
@@ -30,7 +25,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - run: python -m pip install -q pillow protobuf grpcio-tools
+      - run: python -m pip install -q pillow protobuf grpcio-tools pywinauto
       - name: Get the installer
         shell: bash
         env:
@@ -38,11 +33,18 @@ jobs:
         run: |
           set -eu
           mkdir -p w/n w/pb
-          if [ "${{ matrix.ver }}" != old ]; then
+          released=https://github.com/$GITHUB_REPOSITORY/releases/download/build-20261225-0444-5e2f68d/mio.msi
+          if [ "${{ matrix.ver }}" = released ]; then
+            curl -fsSL --retry 5 -o w/x.msi "$released"
+          elif [ "${{ matrix.ver }}" != old ]; then
             gh run download "${{ matrix.ver }}" --repo "$GITHUB_REPOSITORY" -n Mozc64_x64.msi -D w/n
             mv w/n/*.msi w/x.msi
           else
             curl -fsSL -o w/x.msi "https://github.com/$GITHUB_REPOSITORY/releases/latest/download/mio.msi"
+          fi
+          if [ -n "${{ matrix.next }}" ]; then
+            gh run download "${{ matrix.next }}" --repo "$GITHUB_REPOSITORY" -n Mozc64_x64.msi -D w/next
+            mv w/next/*.msi w/new.msi; sha256sum w/new.msi
           fi
           sha256sum w/x.msi
           7z l w/x.msi | tail -40 || true

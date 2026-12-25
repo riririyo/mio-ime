@@ -250,7 +250,7 @@ def listing():
 def main():
     for h, title, cls, _ in windows():
         if cls not in ('Shell_TrayWnd', 'Progman', 'WorkerW') and title: user32.ShowWindow(h, 6)
-    if MODE == 'r2pics':
+    if MODE in ('r2pics', 'r4pics', 'r4probe'):
         set_resolution(1920, 1080); time.sleep(2); set_scale(200); time.sleep(5)
         say('screen', screen_size(), get_scale())
     d, broker = install(); time.sleep(3); notepad()
@@ -279,6 +279,7 @@ def main():
     elif MODE == 'next': next_word()
     elif MODE == 'fix': fix_check()
     elif MODE == 'drag': drag_check()
+    elif MODE.startswith('r4'): exec(compile((HERE / 'r4.py').read_text('utf-8'), 'r4.py', 'exec'), globals())
     elif MODE.startswith('r2'): exec(compile((HERE / 'r2.py').read_text('utf-8'), 'r2.py', 'exec'), globals())
     elif MODE == 'gray': gray_check()
     elif MODE == 'last': space_check(); gray_seen()
