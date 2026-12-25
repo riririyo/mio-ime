@@ -30,14 +30,12 @@
 #ifndef MOZC_GUI_ADMINISTRATION_DIALOG_ADMINISTRATION_DIALOG_H_
 #define MOZC_GUI_ADMINISTRATION_DIALOG_ADMINISTRATION_DIALOG_H_
 
+#include <QCheckBox>
 #include <QDialog>
-#include <QtGui>
-
-#include "gui/administration_dialog/ui_administration_dialog.h"
 
 namespace mozc {
 namespace gui {
-class AdministrationDialog : public QDialog, private Ui::AdministrationDialog {
+class AdministrationDialog : public QDialog {
   Q_OBJECT;
 
  public:
@@ -45,11 +43,13 @@ class AdministrationDialog : public QDialog, private Ui::AdministrationDialog {
   ~AdministrationDialog() override = default;
 
  protected slots:
-  virtual void clicked(QAbstractButton *button);
+  void Save();
 
  private:
   bool CanStartService();
-  QString dialog_title_;
+
+  QCheckBox *in_memory_ = nullptr;
+  QCheckBox *elevated_ = nullptr;
 };
 }  // namespace gui
 }  // namespace mozc

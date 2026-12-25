@@ -32,7 +32,11 @@
 #include <QFileDialog>
 #include <QInputDialog>
 #include <QMenu>
-#include <QMessageBox>
+#include <QHBoxLayout>
+#include <QHeaderView>
+#include <QShortcut>
+#include <QTimer>
+#include <QVBoxLayout>
 #include <QProgressDialog>
 #include <QShortcut>
 #include <QSizePolicy>
@@ -68,7 +72,8 @@
 #include "gui/base/external_dictionary_settings_dialog.h"
 #include "protocol/config.pb.h"
 #include "gui/config_dialog/combobox_delegate.h"
-#include "gui/dictionary_tool/find_dialog.h"
+#include "gui/config_dialog/mio_style.h"
+#include "gui/config_dialog/mio_widgets.h"
 #include "gui/dictionary_tool/import_dialog.h"
 #include "protocol/user_dictionary_storage.pb.h"
 
@@ -97,14 +102,6 @@ inline QString QUtf8(absl::string_view str) {
 // set longer timeout because it takes longer time
 // to reload all user dictionary.
 constexpr absl::Duration kSessionTimeout = absl::Milliseconds(100000);
-
-int GetTableHeight(QTableWidget* widget) {
-  // Dragon Hack:
-  // Here we use "龍" to calc font size, as it looks almsot square
-  const QRect rect =
-      QFontMetrics(widget->font()).boundingRect(QStringLiteral("龍"));
-  return static_cast<int>(rect.height() * 1.4);
-}
 
 std::unique_ptr<QProgressDialog> CreateProgressDialog(const QString& message,
                                                       QWidget* parent,
@@ -294,7 +291,7 @@ CreateTextLineIterator(user_dictionary::EncodingType encoding_type,
 
   MOZC_VLOG(1) << "Setting Encoding to: " << static_cast<int>(encoding_type);
 
-  const QString message = QObject::tr("Importing new words...");
+  const QString message = QStringLiteral("単語を読み込んでいます…");
 
   switch (encoding_type) {
     case user_dictionary::UTF8:
@@ -317,15 +314,12 @@ CreateTextLineIterator(user_dictionary::EncodingType encoding_type,
 DictionaryTool::DictionaryTool(QWidget* parent)
     : QMainWindow(parent),
       import_dialog_(nullptr),
-      find_dialog_(nullptr),
       storage_(std::make_unique<UserDictionaryStorage>()),
       current_dic_id_(0),
-      window_title_(GuiUtil::ProductName()),
       dic_menu_(new QMenu),
       new_action_(nullptr),
       rename_action_(nullptr),
       delete_action_(nullptr),
-      find_action_(nullptr),
       import_create_action_(nullptr),
       import_append_action_(nullptr),
       export_action_(nullptr),
@@ -335,13 +329,10 @@ DictionaryTool::DictionaryTool(QWidget* parent)
       modified_(false),
       monitoring_user_edit_(false),
       is_available_(true) {
-  setupUi(this);
+  Build();
 
   // Create and set up ImportDialog object.
   import_dialog_ = new ImportDialog(this);
-
-  // Create and set up FindDialog object.
-  find_dialog_ = new FindDialog(this, dic_content_);
 
   client_->set_timeout(kSessionTimeout);
 
@@ -350,49 +341,20 @@ DictionaryTool::DictionaryTool(QWidget* parent)
   }
 
   if (!storage_->Lock()) {
-    QMessageBox::information(
-        this, window_title_,
-        tr("Another process is accessing the user dictionary file."));
+    mio::Say(this, windowTitle(),
+             QStringLiteral("辞書は別の画面で開かれています。単語登録の画面を"
+                            "閉じてから開き直してください。"));
     is_available_ = false;
     return;
   }
 
-  // main window
-#ifndef __linux__
-  // For some reason setCentralWidget crashes the dictionary_tool on Linux
-  // TODO(taku): investigate the cause of the crashes
-  setCentralWidget(splitter_);
-#endif  // __linux__
-
   setContextMenuPolicy(Qt::NoContextMenu);
-
-  // toolbar
-  toolbar_->setFloatable(false);
-  toolbar_->setMovable(false);
-  dic_menu_button_ = new QPushButton(tr("Tools"), this);
-  dic_menu_button_->setFlat(true);
-  new_word_button_ = new QPushButton(tr("Add"), this);
-  new_word_button_->setFlat(true);
-  delete_word_button_ = new QPushButton(tr("Remove"), this);
-  delete_word_button_->setFlat(true);
-  toolbar_->addWidget(dic_menu_button_);
-  toolbar_->addWidget(new_word_button_);
-  toolbar_->addWidget(delete_word_button_);
-  // Keep the original toolbar controls left aligned; add the cross-link at
-  // the right edge, without changing user dictionary storage or editing.
-  auto* toolbar_spacer = new QWidget(this);
-  toolbar_spacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-  toolbar_->addWidget(toolbar_spacer);
-  auto* external_settings_button =
-      new QPushButton(QStringLiteral("外部辞書の設定"), this);
-  external_settings_button->setFlat(true);
-  toolbar_->addWidget(external_settings_button);
-  connect(external_settings_button, &QPushButton::clicked, this, [this] {
+  connect(other_files_button_, &QPushButton::clicked, this, [this] {
     config::Config config;
     if (!client_->CheckVersionOrRestartServer() ||
         !client_->GetConfig(&config)) {
-      QMessageBox::warning(this, windowTitle(),
-                           QStringLiteral("mio の設定を取得できませんでした。"));
+      mio::Say(
+          this, windowTitle(), QStringLiteral("mio の設定を取得できませんでした。"));
       return;
     }
     bool enabled = config.enable_external_dictionary();
@@ -405,8 +367,8 @@ DictionaryTool::DictionaryTool(QWidget* parent)
     config::Config latest_config;
     if (!client_->CheckVersionOrRestartServer() ||
         !client_->GetConfig(&latest_config)) {
-      QMessageBox::warning(this, windowTitle(),
-                           QStringLiteral("現在の設定を再取得できませんでした。保存は行われていません。"));
+      mio::Say(
+          this, windowTitle(), QStringLiteral("現在の設定を再取得できませんでした。保存は行われていません。"));
       return;
     }
     bool external_changed =
@@ -436,9 +398,8 @@ DictionaryTool::DictionaryTool(QWidget* parent)
       }
     }
     if (external_changed) {
-      QMessageBox::warning(
-          this, windowTitle(),
-          QStringLiteral("編集中に外部辞書の設定が更新されました。"
+      mio::Say(
+          this, windowTitle(), QStringLiteral("編集中に外部辞書の設定が更新されました。"
                          "\n上書きを防ぐため、もう一度開いて設定してください。"));
       return;
     }
@@ -449,43 +410,24 @@ DictionaryTool::DictionaryTool(QWidget* parent)
     const auto result = client_->CompareAndSetConfig(latest_config, pending,
                                                      &committed);
     if (result == commands::Output::CONFIG_UPDATE_CONFLICT) {
-      QMessageBox::warning(
-          this, windowTitle(),
-          QStringLiteral("編集中に mio の設定が更新されました。"
+      mio::Say(
+          this, windowTitle(), QStringLiteral("編集中に mio の設定が更新されました。"
                          "\n上書きを防ぐため、もう一度開いて設定してください。"));
     } else if (result == commands::Output::CONFIG_UPDATE_UNKNOWN) {
-      QMessageBox::warning(
-          this, windowTitle(),
-          QStringLiteral("外部辞書の設定の保存結果を確認できませんでした。"
+      mio::Say(
+          this, windowTitle(), QStringLiteral("外部辞書の設定の保存結果を確認できませんでした。"
                          "\nもう一度開いて現在の設定を確認してください。"));
     } else if (result != commands::Output::CONFIG_UPDATE_SUCCESS) {
-      QMessageBox::warning(this, windowTitle(),
-                           QStringLiteral("外部辞書の設定を保存できませんでした。"));
+      mio::Say(
+          this, windowTitle(), QStringLiteral("外部辞書の設定を保存できませんでした。"));
     }
   });
 
-  // Cosmetic tweaks for Mac.
-#ifdef __APPLE__
-  dic_list_->setAttribute(Qt::WA_MacShowFocusRect, false);
-  dic_list_->setAutoFillBackground(true);
-  dic_list_->setFrameStyle(QFrame::NoFrame);
-
-  dic_content_->setFrameStyle(QFrame::NoFrame);
-  dic_content_->setShowGrid(false);
-#endif  // __APPLE__
-
   dic_content_->setWordWrap(false);
-  dic_content_->verticalHeader()->hide();
   dic_content_->horizontalHeader()->setStretchLastSection(true);
   dic_content_->horizontalHeader()->setSortIndicatorShown(true);
-  dic_content_->horizontalHeader()->setHighlightSections(false);
-  dic_content_->setAlternatingRowColors(true);
-
-  // We fix the row height so that paint() is executed faster.
-  // This changes allows DictionaryTool handle about 1M words.
+  // A fixed row height lets the table hold a million words.
   dic_content_->verticalHeader()->setSectionResizeMode(QHeaderView::Fixed);
-  dic_content_->verticalHeader()->setDefaultSectionSize(
-      GetTableHeight(dic_content_));
 
   // Get a list of POS and set a custom delagate that holds the list.
   const std::vector<std::string> tmp_pos_vec = pos_list_provider_.GetPosList();
@@ -504,8 +446,8 @@ DictionaryTool::DictionaryTool(QWidget* parent)
   // Set up the main table widget for dictionary contents.
   dic_content_->setColumnCount(4);
   QStringList header_labels;
-  header_labels << tr("Reading") << tr("Word") << tr("Category")
-                << tr("Comment");
+  header_labels << QStringLiteral("よみ") << QStringLiteral("単語")
+                << QStringLiteral("品詞") << QStringLiteral("コメント");
   dic_content_->setHorizontalHeaderLabels(header_labels);
 
 #ifdef __APPLE__
@@ -537,29 +479,27 @@ DictionaryTool::DictionaryTool(QWidget* parent)
           SLOT(OnContextMenuRequestedForList(const QPoint&)));
 
   // Set up the menu for dictionary related operations.
-  new_action_ = dic_menu_->addAction(tr("New dictionary..."));
-  rename_action_ = dic_menu_->addAction(tr("Rename dictionary..."));
-  delete_action_ = dic_menu_->addAction(tr("Delete dictionary"));
-  find_action_ = dic_menu_->addAction(tr("Find..."));
+  new_action_ = dic_menu_->addAction(QStringLiteral("辞書を作る…"));
+  rename_action_ = dic_menu_->addAction(QStringLiteral("辞書の名前を変える…"));
+  delete_action_ = dic_menu_->addAction(QStringLiteral("辞書を消す"));
   dic_menu_->addSeparator();
   import_create_action_ =
-      dic_menu_->addAction(tr("Import as new dictionary..."));
+      dic_menu_->addAction(QStringLiteral("ファイルを新しい辞書に読み込む…"));
   import_append_action_ =
-      dic_menu_->addAction(tr("Import to current dictionary..."));
-  export_action_ = dic_menu_->addAction(tr("Export current dictionary..."));
+      dic_menu_->addAction(QStringLiteral("ファイルをこの辞書に読み込む…"));
+  export_action_ = dic_menu_->addAction(QStringLiteral("この辞書をファイルに書き出す…"));
 
   // add Import from MS-IME's dictionary
 #ifdef _WIN32
   dic_menu_->addSeparator();
   import_default_ime_action_ = dic_menu_->addAction(
-      tr("Import from %1's user dictionary...").arg("Microsoft IME"));
+      QStringLiteral("Microsoft IME の単語をこの辞書に入れる…"));
 #endif  // _WIN32
 
   dic_menu_button_->setMenu(dic_menu_);
   connect(new_action_, SIGNAL(triggered()), this, SLOT(CreateDictionary()));
   connect(rename_action_, SIGNAL(triggered()), this, SLOT(RenameDictionary()));
   connect(delete_action_, SIGNAL(triggered()), this, SLOT(DeleteDictionary()));
-  connect(find_action_, SIGNAL(triggered()), find_dialog_, SLOT(show()));
   connect(import_create_action_, SIGNAL(triggered()), this,
           SLOT(ImportAndCreateDictionary()));
   connect(import_append_action_, SIGNAL(triggered()), this,
@@ -594,10 +534,6 @@ DictionaryTool::DictionaryTool(QWidget* parent)
     OnDictionarySelectionChanged();
   }
 
-  // Adjust the splitter.
-  splitter_->setSizes(QList<int>() << static_cast<int>(width() * 0.25)
-                                   << static_cast<int>(width() * 0.75));
-
   // adjust column width
   dic_content_->setColumnWidth(0, static_cast<int>(width() * 0.18));
   dic_content_->setColumnWidth(1, static_cast<int>(width() * 0.18));
@@ -610,18 +546,12 @@ DictionaryTool::DictionaryTool(QWidget* parent)
   if (absl::Status s = storage_->Exists(); !s.ok()) {
     LOG_IF(ERROR, !absl::IsNotFound(s))
         << "Cannot check if the storage file exists: " << s;
-    CreateDictionaryHelper(tr("User Dictionary 1"));
+    CreateDictionaryHelper(QStringLiteral("ユーザー辞書 1"));
   }
-
-  // for Mac-like style
-#ifdef __APPLE__
-  setUnifiedTitleAndToolBarOnMac(true);
-#endif  // __APPLE__
 
   StartMonitoringUserEdit();
   UpdateUIStatus();
 
-  GuiUtil::ReplaceWidgetLabels(this);
   qApp->installEventFilter(this);
 }
 
@@ -637,12 +567,9 @@ void DictionaryTool::closeEvent(QCloseEvent* event) {
   absl::Status status = SaveAndReloadServer();
 
   if (absl::IsResourceExhausted(status)) {
-    QMessageBox::warning(
-        this, window_title_,
-        tr("Making dangerously large user dictionary file. "
-           "If the dictionary file turns out to be larger than 256Mbyte, "
-           "the dictionary loader skips to handle all the words to prevent "
-           "the converter from being halted."));
+    mio::Say(this, windowTitle(),
+             QStringLiteral("辞書が大きくなりすぎています。256 MB を超えると、"
+                            "一部の単語が変換に出なくなります。"));
   }
 }
 
@@ -718,7 +645,7 @@ void DictionaryTool::SetupDicContentEditor(const DictionaryInfo& dic_info) {
 
   {
     std::unique_ptr<QProgressDialog> progress(CreateProgressDialog(
-        tr("Updating the current view data..."), this, dic->entries_size()));
+        QStringLiteral("辞書を開いています…"), this, dic->entries_size()));
 
     for (size_t i = 0; i < dic->entries_size(); ++i) {
       const UserDictionary::Entry& entry = dic->entries(i);
@@ -734,6 +661,7 @@ void DictionaryTool::SetupDicContentEditor(const DictionaryInfo& dic_info) {
   }
 
   setUpdatesEnabled(true);
+  if (!search_->text().isEmpty()) Filter(search_->text().trimmed());
   dic_content_->repaint();
   dic_content_->setEnabled(true);
 
@@ -752,14 +680,14 @@ void DictionaryTool::CreateDictionary() {
   const int max_size =
       static_cast<int>(mozc::UserDictionaryStorage::max_dictionary_size());
   if (dic_list_->count() >= max_size) {
-    QMessageBox::critical(
-        this, window_title_,
-        tr("You can't have more than %1 dictionaries.").arg(max_size));
+    mio::Say(this, windowTitle(),
+             QStringLiteral("辞書は %1 個までです。").arg(max_size));
     return;
   }
 
   const QString dic_name =
-      PromptForDictionaryName(QString(), tr("Name of the new dictionary"));
+      PromptForDictionaryName(QString(), QStringLiteral("辞書を作る"),
+                              QStringLiteral("作る"));
   if (dic_name.isEmpty()) {
     return;  // canceld by user
   }
@@ -772,16 +700,16 @@ void DictionaryTool::CreateDictionary() {
 void DictionaryTool::DeleteDictionary() {
   DictionaryInfo dic_info = current_dictionary();
   if (dic_info.item == nullptr) {
-    QMessageBox::information(this, window_title_,
-                             tr("No dictionary is selected."));
+    mio::Say(this, windowTitle(),
+             QStringLiteral("左の一覧から辞書を選んでください。"));
     return;
   }
 
-  if (QMessageBox::question(
-          this, window_title_,
-          tr("Do you want to delete %1?").arg(dic_info.item->text()),
-          QMessageBox::Yes | QMessageBox::No,
-          QMessageBox::No) != QMessageBox::Yes) {
+  if (!mio::Confirm(
+          this, windowTitle(),
+          QStringLiteral("「%1」を消しますか？").arg(dic_info.item->text()),
+          QStringLiteral("辞書の中の単語もすべて消えます。元に戻せません。"),
+          QStringLiteral("消す"))) {
     return;
   }
 
@@ -801,13 +729,14 @@ void DictionaryTool::DeleteDictionary() {
 void DictionaryTool::RenameDictionary() {
   DictionaryInfo dic_info = current_dictionary();
   if (dic_info.item == nullptr) {
-    QMessageBox::information(this, window_title_,
-                             tr("No dictionary is selected."));
+    mio::Say(this, windowTitle(),
+             QStringLiteral("左の一覧から辞書を選んでください。"));
     return;
   }
 
   const QString dic_name = PromptForDictionaryName(
-      dic_info.item->text(), tr("New name of the dictionary"));
+      dic_info.item->text(), QStringLiteral("辞書の名前を変える"),
+      QStringLiteral("変える"));
   if (dic_name.isEmpty()) {
     return;
   }
@@ -829,9 +758,8 @@ void DictionaryTool::ImportAndCreateDictionary() {
   const int max_size =
       static_cast<int>(mozc::UserDictionaryStorage::max_dictionary_size());
   if (dic_list_->count() >= max_size) {
-    QMessageBox::critical(
-        this, window_title_,
-        tr("You can't have more than %1 dictionaries.").arg(max_size));
+    mio::Say(this, windowTitle(),
+             QStringLiteral("辞書は %1 個までです。").arg(max_size));
     return;
   }
 
@@ -850,16 +778,15 @@ void DictionaryTool::ImportAndAppendDictionary() {
   DictionaryInfo dic_info = current_dictionary();
   if (dic_info.item == nullptr) {
     LOG(WARNING) << "No dictionary to import is selected";
-    QMessageBox::information(this, window_title_,
-                             tr("No dictionary is selected."));
+    mio::Say(this, windowTitle(),
+             QStringLiteral("左の一覧から辞書を選んでください。"));
     return;
   }
 
   if (dic_content_->rowCount() >= max_entry_size_) {
-    QMessageBox::critical(this, window_title_,
-                          tr("You can't have more than %1 "
-                             "words in one dictionary.")
-                              .arg(max_entry_size_));
+    mio::Say(this, windowTitle(),
+             QStringLiteral("1つの辞書に入れられる単語は %1 個までです。")
+                 .arg(max_entry_size_));
     return;
   }
 
@@ -875,48 +802,35 @@ void DictionaryTool::ImportAndAppendDictionary() {
 void DictionaryTool::ReportImportError(absl::Status status,
                                        const QString& dic_name,
                                        int added_entries_size) {
+  const QString added = QStringLiteral("「%1」に %2 個の単語を入れました。")
+                            .arg(dic_name)
+                            .arg(added_entries_size);
+  QString text;
   switch (status.raw_code()) {
     case user_dictionary::OK:
-      QMessageBox::information(this, window_title_,
-                               tr("%1 entries are imported to %2.")
-                                   .arg(added_entries_size)
-                                   .arg(dic_name));
+      text = added;
       break;
     case user_dictionary::IMPORT_NOT_SUPPORTED:
-      QMessageBox::information(this, window_title_,
-                               tr("You have imported a file in an invalid or "
-                                  "unsupported file format.\n\n"
-                                  "Please check the file format. "
-                                  "ATOK11 or older format is not supported by "
-                                  "%1.")
-                                   .arg(GuiUtil::ProductName()));
+      text = QStringLiteral(
+          "このファイルは読み込めません。\nATOK、ことえり、Microsoft IME の"
+          "辞書は、それぞれの辞書ツールでテキスト形式に書き出してから"
+          "読み込んでください。");
       break;
     case user_dictionary::IMPORT_TOO_MANY_WORDS:
-      QMessageBox::information(
-          this, window_title_,
-          tr("%1 doesn't have enough space to import all words in "
-             "the file. First %2 entries "
-             "are imported.")
-              .arg(dic_name)
-              .arg(added_entries_size));
+      text = added + QStringLiteral("\n辞書がいっぱいのため、残りの単語は"
+                                    "入っていません。");
       break;
     case user_dictionary::IMPORT_INVALID_ENTRIES:
-      QMessageBox::information(
-          this, window_title_,
-          tr("%1 entries are imported to %2.\n\nSome imported "
-             "words were not recognized by %3. "
-             "Please check the original import file.")
-              .arg(added_entries_size)
-              .arg(dic_name)
-              .arg(window_title_));
+      text = added + QStringLiteral("\n一部の単語は読み取れませんでした。元の"
+                                    "ファイルを確認してください。");
       break;
     case user_dictionary::IMPORT_FATAL:
-      QMessageBox::critical(this, window_title_,
-                            tr("Failed to open user dictionary"));
+      text = QStringLiteral("辞書を開けませんでした。");
       break;
     default:
-      break;
+      return;
   }
+  mio::Say(this, windowTitle(), text);
 }
 
 void DictionaryTool::ImportHelper(uint64_t dic_id, const QString& dic_name,
@@ -925,8 +839,8 @@ void DictionaryTool::ImportHelper(uint64_t dic_id, const QString& dic_name,
                                   user_dictionary::EncodingType encoding_type) {
   if (!IsReadableToImport(file_name)) {
     LOG(ERROR) << "File is not readable to import.";
-    QMessageBox::critical(this, window_title_,
-                          tr("Can't open %1.").arg(file_name));
+    mio::Say(this, windowTitle(),
+             QStringLiteral("ファイルを開けませんでした。\n%1").arg(file_name));
     return;
   }
 
@@ -992,29 +906,25 @@ void DictionaryTool::ImportFromDefaultIME() {
     // process is already elevated by UAC. If user disables UAC<
     // it's not the case. Here we simply remove the MS-IME import function
     // if dictionary tool is UAC-elevated
-    QMessageBox::warning(this, window_title_,
-                         tr("Microsoft IME dictionary import function doesn't "
-                            "work on UAC-elevated process."));
+    mio::Say(this, windowTitle(),
+             QStringLiteral("管理者として開いているため、Microsoft IME の単語を"
+                            "読み込めません。"));
     return;
   }
 
   DictionaryInfo dic_info = current_dictionary();
   if (dic_info.item == nullptr) {
     LOG(WARNING) << "No dictionary to import is selected";
-    QMessageBox::information(this, window_title_,
-                             tr("No dictionary is selected."));
+    mio::Say(this, windowTitle(),
+             QStringLiteral("左の一覧から辞書を選んでください。"));
     return;
   }
 
-  const QMessageBox::StandardButton answer = QMessageBox::information(
-      this, window_title_,
-      tr("All user-registered words in %1 "
-         "are migrated into the "
-         "current dictionary.")
-          .arg("Microsoft IME"),
-      QMessageBox::Ok | QMessageBox::Cancel, QMessageBox::Cancel);
-  if (answer != QMessageBox::Ok) {
-    LOG(WARNING) << "Cancele by the user.";
+  if (!mio::Confirm(this, windowTitle(),
+                    QStringLiteral("Microsoft IME に登録した単語を「%1」に"
+                                   "入れますか？")
+                        .arg(dic_info.item->text()),
+                    QString(), QStringLiteral("入れる"))) {
     return;
   }
 
@@ -1047,22 +957,22 @@ void DictionaryTool::ExportDictionary() {
   DictionaryInfo dic_info = current_dictionary();
   if (dic_info.item == nullptr) {
     LOG(WARNING) << "No dictionary to export is selected";
-    QMessageBox::information(this, window_title_,
-                             tr("No dictionary is selected."));
+    mio::Say(this, windowTitle(),
+             QStringLiteral("左の一覧から辞書を選んでください。"));
     return;
   }
 
   const QString file_name = QFileDialog::getSaveFileName(
-      this, tr("Export dictionary"), QDir::homePath(),
-      tr("Text Files (*.txt);;All Files (*)"));
+      this, QStringLiteral("辞書を書き出す"), QDir::homePath(),
+      QStringLiteral("テキスト (*.txt);;すべてのファイル (*)"));
   if (file_name.isEmpty()) {
     return;
   }
 
   if (!IsWritableToExport(file_name)) {
     LOG(ERROR) << "File is not writable to export.";
-    QMessageBox::critical(this, window_title_,
-                          tr("Can't open %1.").arg(file_name));
+    mio::Say(this, windowTitle(),
+             QStringLiteral("ファイルを開けませんでした。\n%1").arg(file_name));
     return;
   }
 
@@ -1076,20 +986,22 @@ void DictionaryTool::ExportDictionary() {
     return;
   }
 
-  QMessageBox::information(this, window_title_,
-                           tr("Dictionary export finished."));
+  mio::Say(this, windowTitle(), QStringLiteral("辞書を書き出しました。"));
 }
 
 void DictionaryTool::AddWord() {
   const int row = dic_content_->rowCount();
   if (row >= max_entry_size_) {
-    QMessageBox::information(
-        this, window_title_,
-        tr("You can't have more than %1 words in one dictionary.")
-            .arg(max_entry_size_));
+    mio::Say(this, windowTitle(),
+             QStringLiteral("1つの辞書に入れられる単語は %1 個までです。")
+                 .arg(max_entry_size_));
     return;
   }
 
+  if (!search_->text().isEmpty()) {
+    search_->clear();
+    Filter(QString());
+  }
   dic_content_->insertRow(row);
   dic_content_->setItem(row, 0, new QTableWidgetItem(QString()));
   dic_content_->setItem(row, 1, new QTableWidgetItem(QString()));
@@ -1146,15 +1058,14 @@ void DictionaryTool::DeleteWord() {
     return;
   }
 
-  QString message;
-  if (rows.size() == 1) {
-    message = tr("Do you want to delete this word?");
-  } else {
-    message = tr("Do you want to delete the selected words?");
-  }
-  if (QMessageBox::question(this, window_title_, message,
-                            QMessageBox::Yes | QMessageBox::No,
-                            QMessageBox::No) != QMessageBox::Yes) {
+  const QString question =
+      rows.size() == 1
+          ? QStringLiteral("「%1」を消しますか？")
+                .arg(dic_content_->item(rows[0], 1)->text())
+          : QStringLiteral("選んだ %1 個の単語を消しますか？").arg(rows.size());
+  if (!mio::Confirm(this, windowTitle(), question,
+                    QStringLiteral("元に戻せません。"),
+                    QStringLiteral("消す"))) {
     return;
   }
 
@@ -1162,7 +1073,7 @@ void DictionaryTool::DeleteWord() {
 
   {
     std::unique_ptr<QProgressDialog> progress(CreateProgressDialog(
-        tr("Deleting the selected words..."), this, rows.size()));
+        QStringLiteral("単語を消しています…"), this, rows.size()));
 
     for (size_t i = 0; i < rows.size(); ++i) {
       dic_content_->removeRow(rows[i]);
@@ -1229,11 +1140,9 @@ void DictionaryTool::MoveTo(int dictionary_row) {
       mozc::UserDictionaryStorage::max_entry_size();
 
   if (target_dict->entries_size() + rows.size() > target_max_entry_size) {
-    QMessageBox::critical(this, window_title_,
-                          tr("Cannot move all the selected items.\n"
-                             "The target dictionary can have maximum "
-                             "%1 entries.")
-                              .arg(target_max_entry_size));
+    mio::Say(this, windowTitle(),
+             QStringLiteral("1つの辞書に入れられる単語は %1 個までです。")
+                 .arg(target_max_entry_size));
     return;
   }
 
@@ -1243,7 +1152,7 @@ void DictionaryTool::MoveTo(int dictionary_row) {
     // add |rows.size()| items and remove |rows.size()| items
     const int progress_max = rows.size() * 2;
     std::unique_ptr<QProgressDialog> progress(CreateProgressDialog(
-        tr("Moving the selected words..."), this, progress_max));
+        QStringLiteral("単語を移しています…"), this, progress_max));
 
     int progress_index = 0;
     if (target_dict) {
@@ -1284,14 +1193,17 @@ void DictionaryTool::EditComment() {
     return;
   }
 
-  bool ok = false;
-  const QString new_comment = QInputDialog::getText(
-      this, window_title_, tr("New comment"), QLineEdit::Normal, QString(), &ok,
-      Qt::WindowTitleHint | Qt::WindowSystemMenuHint);
-
-  if (!ok) {
+  // An empty comment takes the old one away, so this is not mio::Ask.
+  QInputDialog input(this, Qt::WindowTitleHint | Qt::WindowSystemMenuHint);
+  input.setWindowTitle(QStringLiteral("コメントを書く"));
+  input.setLabelText(QStringLiteral("コメント"));
+  input.setOkButtonText(QStringLiteral("決定"));
+  input.setCancelButtonText(QStringLiteral("キャンセル"));
+  mio::DressWindow(&input);
+  if (input.exec() != QDialog::Accepted) {
     return;
   }
+  const QString new_comment = input.textValue();
 
   setUpdatesEnabled(false);
   for (int i = 0; i < items.size(); ++i) {
@@ -1314,9 +1226,8 @@ void DictionaryTool::CloseWindow() {
 void DictionaryTool::OnItemChanged(QTableWidgetItem* item) {
   if (item->column() == 0 && !item->text().isEmpty() &&
       !user_dictionary::IsValidReading(item->text().toStdString())) {
-    QMessageBox::critical(
-        this, window_title_,
-        tr("An invalid character is included in the reading."));
+    mio::Say(this, windowTitle(),
+             QStringLiteral("よみに使えない文字があります。"));
   }
 
   UpdateUIStatus();
@@ -1348,20 +1259,20 @@ void DictionaryTool::OnContextMenuRequestedForContent(const QPoint& pos) {
   }
 
   QMenu* menu = new QMenu(this);
-  QAction* add_action = menu->addAction(tr("Add a word"));
+  QAction* add_action = menu->addAction(QStringLiteral("単語を追加"));
 
   // Count the number of selected words and create delete menu with an
   // appropriate text.
   const QList<QTableWidgetItem*> items = dic_content_->selectedItems();
-  QString delete_menu_text = tr("Delete this word");
-  QString move_to_menu_text = tr("Move this word to");
+  QString delete_menu_text = QStringLiteral("この単語を消す");
+  QString move_to_menu_text = QStringLiteral("この単語を移す");
   if (!items.empty()) {
     const int first_row = items[0]->row();
     for (int i = 1; i < items.size(); ++i) {
       if (items[i]->row() != first_row) {
         // More than one words are selected.
-        delete_menu_text = tr("Delete the selected words");
-        move_to_menu_text = tr("Move the selected words to");
+        delete_menu_text = QStringLiteral("選んだ単語を消す");
+        move_to_menu_text = QStringLiteral("選んだ単語を移す");
         break;
       }
     }
@@ -1390,13 +1301,13 @@ void DictionaryTool::OnContextMenuRequestedForContent(const QPoint& pos) {
   QAction* delete_action = menu->addAction(delete_menu_text);
 
   menu->addSeparator();
-  QMenu* change_category_to = menu->addMenu(tr("Change category to"));
+  QMenu* change_category_to = menu->addMenu(QStringLiteral("品詞を変える"));
   const std::vector<std::string> pos_list = pos_list_provider_.GetPosList();
   std::vector<QAction*> change_pos_actions(pos_list.size());
   for (size_t i = 0; i < pos_list.size(); ++i) {
     change_pos_actions[i] = change_category_to->addAction(QUtf8(pos_list[i]));
   }
-  QAction* edit_comment_action = menu->addAction(tr("Edit comment"));
+  QAction* edit_comment_action = menu->addAction(QStringLiteral("コメントを書く…"));
 
   QAction* selected_action = menu->exec(QCursor::pos());
 
@@ -1435,10 +1346,10 @@ void DictionaryTool::OnContextMenuRequestedForList(const QPoint& pos) {
 
   QMenu* menu = new QMenu(this);
 
-  QAction* rename_action = menu->addAction(tr("Rename..."));
-  QAction* delete_action = menu->addAction(tr("Delete"));
-  QAction* import_action = menu->addAction(tr("Import to this dictionary..."));
-  QAction* export_action = menu->addAction(tr("Export this dictionary..."));
+  QAction* rename_action = menu->addAction(QStringLiteral("名前を変える…"));
+  QAction* delete_action = menu->addAction(QStringLiteral("消す"));
+  QAction* import_action = menu->addAction(QStringLiteral("ファイルを読み込む…"));
+  QAction* export_action = menu->addAction(QStringLiteral("ファイルに書き出す…"));
   QAction* selected_action = menu->exec(QCursor::pos());
 
   if ((rename_action != nullptr) && (selected_action == rename_action)) {
@@ -1533,52 +1444,32 @@ bool DictionaryTool::InitDictionaryList() {
 }
 
 QString DictionaryTool::PromptForDictionaryName(const QString& text,
-                                                const QString& label) {
-  bool ok = false;
-  QString dic_name;
-  do {
-    dic_name = QInputDialog::getText(
-        this, window_title_, label, QLineEdit::Normal, text, &ok,
-        // To disable context help on Windows.
-        Qt::WindowTitleHint | Qt::WindowSystemMenuHint);
-  } while (ok && dic_name.isEmpty());
-
-  if (!ok) {
-    LOG(WARNING) << "Canceled by the user.";
-    return "";
-  }
-
-  return dic_name;
+                                                const QString& title,
+                                                const QString& act) {
+  return mio::Ask(this, title, QStringLiteral("辞書の名前"), text, act);
 }
 
 void DictionaryTool::ReportError(const absl::Status& s) {
+  QString text;
   switch (s.raw_code()) {
     case mozc::user_dictionary::DICTIONARY_NAME_CONTAINS_INVALID_CHARACTER:
-      LOG(ERROR) << "Dictionary name contains an invalid character.";
-      QMessageBox::critical(
-          this, window_title_,
-          tr("An invalid character is included in the dictionary name."));
+      text = QStringLiteral("辞書の名前に使えない文字があります。");
       break;
     case mozc::user_dictionary::DICTIONARY_NAME_EMPTY:
-      LOG(ERROR) << "Dictionary name is empty.";
-      QMessageBox::critical(this, window_title_,
-                            tr("Dictionary name is empty."));
+      text = QStringLiteral("辞書の名前を入力してください。");
       break;
     case mozc::user_dictionary::DICTIONARY_NAME_TOO_LONG:
-      LOG(ERROR) << "Dictionary name is too long.";
-      QMessageBox::critical(this, window_title_,
-                            tr("Dictionary name is too long."));
+      text = QStringLiteral("辞書の名前が長すぎます。");
       break;
     case mozc::user_dictionary::DICTIONARY_NAME_DUPLICATED:
-      LOG(ERROR) << "duplicated dictionary name";
-      QMessageBox::critical(this, window_title_,
-                            tr("Dictionary already exists."));
+      text = QStringLiteral("同じ名前の辞書があります。");
       break;
     default:
-      LOG(ERROR) << "A fatal error occurred";
-      QMessageBox::critical(this, window_title_, tr("A fatal error occurred."));
+      text = QStringLiteral("辞書を変えられませんでした。");
       break;
   }
+  LOG(ERROR) << "Dictionary error: " << s;
+  mio::Say(this, windowTitle(), text);
 }
 
 void DictionaryTool::StartMonitoringUserEdit() {
@@ -1667,17 +1558,93 @@ void DictionaryTool::UpdateUIStatus() {
 
   new_word_button_->setEnabled(is_enable_new_word);
   delete_word_button_->setEnabled(dic_content_->rowCount() > 0);
-
-  const DictionaryInfo dic_info = current_dictionary();
-  if (dic_info.item != nullptr) {
-    statusbar_message_ = tr("%1: %2 entries")
-                             .arg(dic_info.item->text())
-                             .arg(dic_content_->rowCount());
-  } else {
-    statusbar_message_.clear();
-  }
-
-  statusbar_->showMessage(statusbar_message_);
 }
+
+// Shows only the words with |text| in their reading, word or comment.
+void DictionaryTool::Filter(const QString& text) {
+  dic_content_->setUpdatesEnabled(false);
+  int shown = 0;
+  for (int row = 0; row < dic_content_->rowCount(); ++row) {
+    bool hit = text.isEmpty();
+    for (const int column : {0, 1, 3}) {
+      const QTableWidgetItem* item = dic_content_->item(row, column);
+      hit = hit || (item != nullptr &&
+                    item->text().contains(text, Qt::CaseInsensitive));
+    }
+    dic_content_->setRowHidden(row, !hit);
+    if (hit) ++shown;
+  }
+  not_found_->setVisible(shown == 0 && !text.isEmpty());
+  dic_content_->setUpdatesEnabled(true);
+}
+
+void DictionaryTool::Build() {
+  setWindowTitle(QStringLiteral("辞書ツール"));
+  auto* page = new QWidget(this);
+  setCentralWidget(page);
+  auto* columns = new QHBoxLayout(page);
+  columns->setContentsMargins(16, 16, 16, 16);
+  columns->setSpacing(16);
+
+  // The dictionaries, and what can be done with a whole dictionary.
+  auto* left = new QVBoxLayout;
+  left->setSpacing(8);
+  dic_list_ = new QListWidget(page);
+  dic_list_->setAccessibleName(QStringLiteral("辞書"));
+  dic_list_->setFixedWidth(200);
+  dic_menu_button_ = new QPushButton(QStringLiteral("辞書の操作"), page);
+  other_files_button_ =
+      new QPushButton(QStringLiteral("ほかの辞書ファイル"), page);
+  left->addWidget(dic_list_, 1);
+  left->addWidget(dic_menu_button_);
+  left->addWidget(other_files_button_);
+  columns->addLayout(left);
+
+  // The words of the chosen dictionary.
+  auto* right = new QVBoxLayout;
+  right->setSpacing(8);
+  auto* bar = new QHBoxLayout;
+  bar->setSpacing(8);
+  new_word_button_ = new QPushButton(QStringLiteral("単語を追加"), page);
+  mio::SetKind(new_word_button_, mio::Kind::kPrimary);
+  delete_word_button_ = new QPushButton(QStringLiteral("消す"), page);
+  search_ = new QLineEdit(page);
+  search_->setPlaceholderText(QStringLiteral("検索"));
+  search_->setAccessibleName(QStringLiteral("単語を検索"));
+  search_->setClearButtonEnabled(true);
+  search_->setFixedWidth(220);
+  bar->addWidget(new_word_button_);
+  bar->addWidget(delete_word_button_);
+  bar->addStretch();
+  bar->addWidget(search_);
+  right->addLayout(bar);
+  dic_content_ = new DictionaryContentTableWidget(page);
+  dic_content_->setAccessibleName(QStringLiteral("単語"));
+  right->addWidget(dic_content_, 1);
+  columns->addLayout(right, 1);
+
+  not_found_ = new QLabel(QStringLiteral("見つかりませんでした"), dic_content_);
+  not_found_->setProperty("role", "sub");
+  not_found_->move(20, 52);
+  not_found_->hide();
+
+  // A long dictionary is looked through only after the typing has stopped.
+  auto* wait = new QTimer(this);
+  wait->setSingleShot(true);
+  wait->setInterval(150);
+  connect(search_, &QLineEdit::textChanged, wait,
+          [wait]() { wait->start(); });
+  connect(wait, &QTimer::timeout, this,
+          [this]() { Filter(search_->text().trimmed()); });
+  connect(new QShortcut(QKeySequence(QKeySequence::Find), this),
+          &QShortcut::activated, this, [this]() {
+            search_->setFocus();
+            search_->selectAll();
+          });
+
+  mio::DressWindow(this);
+  resize(860, 560);
+}
+
 }  // namespace gui
 }  // namespace mozc

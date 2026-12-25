@@ -37,7 +37,6 @@
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QLabel>
-#include <QLinearGradient>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPixmap>
@@ -56,17 +55,10 @@
 #include <functional>
 #include <utility>
 
-#ifdef _WIN32
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif  // NOMINMAX
-#include <windows.h>
-#include <shellapi.h>
-#pragma comment(lib, "shell32.lib")
-#endif  // _WIN32
-
+#include "gui/config_dialog/full_screen.h"
 #include "gui/config_dialog/mio_style.h"
 #include "gui/config_dialog/mio_widgets.h"
+#include "gui/config_dialog/monthly_recap_dialog.h"
 #include "session/first_run_welcome.h"
 
 namespace mozc {
@@ -77,7 +69,7 @@ using mio::CurrentTheme;
 using mio::Theme;
 
 constexpr int kWidth = 640;
-constexpr int kStageHeight = 272;  // The picture, up to the edges of the window
+constexpr int kStageHeight = 296;  // The picture, up to the edges of the window
 constexpr int kSide = 32;          // The text and the buttons below it
 constexpr int kTickMs = 33;
 
@@ -94,35 +86,21 @@ double Ease(int t, int from, int length) {
   return x * x * (3 - 2 * x);
 }
 
-// The ground of every picture: pale blue, the streams low in it so that they
-// do not run behind the small keys.
+// The ground of every picture: the pale blue of the pictures in the settings
+// with mio's water low in it.
 void PaintGround(QPainter* p, const QRectF& rect, int t) {
   const Theme& th = CurrentTheme();
-  QLinearGradient ground(rect.topLeft(), rect.bottomLeft());
-  ground.setColorAt(0, th.dark ? Mix(th.accent_soft, th.paper, 0.45)
-                               : Mix(th.accent_soft, th.card, 0.25));
-  ground.setColorAt(1, th.dark ? th.accent_soft
-                               : Mix(th.accent_soft, th.accent, 0.12));
-  p->fillRect(rect, ground);
+  p->fillRect(rect, th.accent_soft);
   QColor water = th.accent;
-  water.setAlphaF(th.dark ? 0.24 : 0.22);
-  mio::DrawStreams(p, rect.adjusted(0, rect.height() * 0.30, 0, 24), water, 8,
+  water.setAlphaF(th.dark ? 0.24 : 0.20);
+  mio::DrawStreams(p, rect.adjusted(0, rect.height() * 0.34, 0, 24), water, 8,
                    (t % 24000) / 24000.0);
 }
 
-// A white sheet lying a little above the ground.
+// A white sheet on the blue ground, as in the pictures of the settings.
 void PaintSheet(QPainter* p, const QRectF& rect, double radius) {
-  const Theme& th = CurrentTheme();
   p->setPen(Qt::NoPen);
-  for (int i = 6; i >= 1; --i) {
-    QColor shade = th.dark ? QColor(Qt::black) : QColor(0x1B, 0x2A, 0x5C);
-    shade.setAlphaF(th.dark ? 0.07 : 0.018);
-    p->setBrush(shade);
-    p->drawRoundedRect(rect.adjusted(-i, 3 - i, i, 3 + i), radius + i,
-                       radius + i);
-  }
-  p->setPen(QPen(th.dark ? th.line : Mix(th.line, th.accent, 0.08), 1));
-  p->setBrush(th.card);
+  p->setBrush(CurrentTheme().card);
   p->drawRoundedRect(rect, radius, radius);
 }
 
@@ -165,6 +143,7 @@ class Stage : public QWidget {
     int t = moving_ ? static_cast<int>(clock_.elapsed()) : kStill;
     if (property("t").isValid()) t = property("t").toInt();
     PaintGround(&p, rect(), t);
+    p.translate(0, 14);
     switch (scene_) {
       case Scene::kAuto:
         PaintAuto(&p, t);
@@ -291,9 +270,10 @@ class Stage : public QWidget {
     const QRectF space((width() - 240) / 2.0, 204, 240, 36);
     mio::DrawKey(p, space, QStringLiteral("Space"), 0);
     p->setPen(th.accent);
-    p->setFont(mio::Font(20, QFont::DemiBold));
-    p->drawText(QRectF(space.right() + 16, 204, 120, 36),
-                Qt::AlignLeft | Qt::AlignVCenter, QStringLiteral("0回"));
+    p->setFont(mio::Font(18, QFont::DemiBold));
+    p->drawText(QRectF(space.right() + 16, 204, 140, 36),
+                Qt::AlignLeft | Qt::AlignVCenter,
+                QStringLiteral("押さなくてよい"));
   }
 
   // 今日は + Space -> gray いい天気, Enter takes both.
@@ -353,11 +333,12 @@ class Stage : public QWidget {
       p->save();
       p->setOpacity(shown);
       const QRectF list(x - 12, Field().bottom() - 6, 248, 46);
-      PaintSheet(p, list, 6);
+      p->setPen(QPen(Mix(th.line, th.accent, 0.25), 1));
+      p->setBrush(th.card);
+      p->drawRoundedRect(list, 6, 6);
       p->setPen(Qt::NoPen);
-      p->setBrush(th.accent);
-      p->drawRoundedRect(QRectF(list.left() + 6, list.top() + 12, 3, 22), 1.5,
-                         1.5);
+      p->setBrush(th.accent_soft);
+      p->drawRoundedRect(list.adjusted(4, 4, -4, -4), 4, 4);
       p->setPen(th.ink);
       p->setFont(mio::Font(20));
       p->drawText(list.adjusted(20, 0, -14, 0),
@@ -495,22 +476,16 @@ class ToolCard : public QWidget {
   }
 
   void PaintRecap(QPainter* p, const QRectF& a) const {
-    const Theme& th = CurrentTheme();
-    p->setPen(th.accent);
-    p->setFont(mio::Font(24, QFont::Bold));
-    p->drawText(QRectF(a.left() + 16, a.top() + 8, a.width() - 32, 34),
-                Qt::AlignLeft | Qt::AlignVCenter, QStringLiteral("84,213"));
-    p->setPen(Qt::NoPen);
-    const double full = a.width() - 32;
-    const double parts[] = {1.0, 0.62, 0.36};
-    for (int i = 0; i < 3; ++i) {
-      QColor c = th.accent;
-      c.setAlphaF(1.0 - i * 0.3);
-      p->setBrush(c);
-      p->drawRoundedRect(
-          QRectF(a.left() + 16, a.top() + 50 + i * 15, full * parts[i], 8), 4,
-          4);
-    }
+    p->save();
+    p->translate(a.left() + 14, a.top() + 10);
+    p->scale(0.62, 0.62);
+    const QRectF rect(0, 0, (a.width() - 28) / 0.62, 140);
+    QPainterPath round;
+    round.addRoundedRect(rect, 8, 8);
+    p->setClipPath(round);
+    p->fillRect(rect, QColor(0x2F, 0x5B, 0xEA));
+    MonthlyRecapDialog::PaintSample(p, rect);
+    p->restore();
   }
 
   const Tool tool_;
@@ -690,17 +665,6 @@ QString Sub(const QString& text) {
 
 }  // namespace
 
-bool SakiyomiFullScreenAppActive() {
-#ifdef _WIN32
-  QUERY_USER_NOTIFICATION_STATE state = QUNS_ACCEPTS_NOTIFICATIONS;
-  if (FAILED(::SHQueryUserNotificationState(&state))) return false;
-  return state == QUNS_BUSY || state == QUNS_RUNNING_D3D_FULL_SCREEN ||
-         state == QUNS_PRESENTATION_MODE;
-#else   // _WIN32
-  return false;
-#endif  // _WIN32
-}
-
 WelcomeDialog::WelcomeDialog(QWidget* parent) : QDialog(parent) {
   setWindowTitle(QStringLiteral("mio はじめに"));
   // On white, not on the gray of the windows with cards.
@@ -720,9 +684,7 @@ WelcomeDialog::WelcomeDialog(QWidget* parent) : QDialog(parent) {
       QStringLiteral("打つだけで漢字に変わります"),
       Paragraphs(
           {QStringLiteral("Space を押さなくても、入力に合わせて自動で変換します。"
-                          "<b>Enter</b> で確定します。"),
-           Sub(QStringLiteral("前の文と、最近入力した話題も変換の手がかりに"
-                              "します。"))}),
+                          "<b>Enter</b> で確定します。")}),
       this));
   pages_->addWidget(MakePage(
       new Stage(Stage::Scene::kGray, this),
@@ -730,8 +692,8 @@ WelcomeDialog::WelcomeDialog(QWidget* parent) : QDialog(parent) {
       Paragraphs(
           {QStringLiteral("変換したあと、続きを予測できたときに表示します。"
                           "<b>Enter</b> でまとめて入力します。"),
-           Sub(QStringLiteral("不要なときは、そのまま次を入力すると消えます。"
-                              "入力するキーは設定で変えられます。"))}),
+           Sub(QStringLiteral("使わないときは、そのまま次を入力すると"
+                              "消えます。"))}),
       this));
   pages_->addWidget(MakePage(
       new Stage(Stage::Scene::kTypo, this),
@@ -748,7 +710,7 @@ WelcomeDialog::WelcomeDialog(QWidget* parent) : QDialog(parent) {
           {QStringLiteral("入力した文字は<b>端末内で処理</b>し、外部には"
                           "送信しません。どの機能もオフにできます。"),
            Sub(QStringLiteral("右下の「あ」を右クリックすると、いつでも"
-                              "開けます。更新の確認もここからできます。"))}),
+                              "開けます。"))}),
       this));
   layout->addWidget(pages_, 1);
 

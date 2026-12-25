@@ -55,7 +55,7 @@ class KeyBindingEditorTriggerButton : public QPushButton {
 };
 
 KeyBindingEditorDelegate::KeyBindingEditorDelegate(QObject *parent)
-    : QItemDelegate(parent) {}
+    : QStyledItemDelegate(parent) {}
 
 QWidget *KeyBindingEditorDelegate::createEditor(
     QWidget *parent, const QStyleOptionViewItem &option,

@@ -5,18 +5,17 @@
 
 #include <algorithm>
 
-#include <QCoreApplication>
+#include <QAbstractItemModel>
 #include <QDialogButtonBox>
-#include <QHBoxLayout>
-#include <QInputDialog>
+#include <QGridLayout>
 #include <QLabel>
 #include <QListWidgetItem>
-#include <QMessageBox>
 #include <QPushButton>
 #include <QVBoxLayout>
 
 #include "absl/strings/ascii.h"
 #include "absl/strings/str_split.h"
+#include "gui/config_dialog/mio_widgets.h"
 
 namespace mozc {
 namespace gui {
@@ -48,53 +47,84 @@ CommandSequenceEditorDialog::CommandSequenceEditorDialog(
     : QDialog(parent),
       raw_commands_(raw_commands),
       raw_to_display_(raw_to_display) {
-  setWindowTitle(tr("Edit command sequence"));
+  setWindowTitle(QStringLiteral("キーで行う操作"));
 
   filter_edit_ = new QLineEdit(this);
-  filter_edit_->setPlaceholderText(tr("Filter commands"));
-
+  filter_edit_->setPlaceholderText(QStringLiteral("検索"));
+  filter_edit_->setAccessibleName(QStringLiteral("操作を検索"));
+  filter_edit_->setClearButtonEnabled(true);
   available_list_ = new QListWidget(this);
   sequence_list_ = new QListWidget(this);
 
-  QPushButton* add_button = new QPushButton(tr("Add >"), this);
-  QPushButton* remove_button = new QPushButton(tr("< Remove"), this);
-  QPushButton* up_button = new QPushButton(tr("Up"), this);
-  QPushButton* down_button = new QPushButton(tr("Down"), this);
-  QPushButton* clear_button = new QPushButton(tr("Clear"), this);
+  const auto button = [this](const QString& text) {
+    auto* push = new QPushButton(text, this);
+    // Enter belongs to the button that takes the operations over.
+    push->setAutoDefault(false);
+    return push;
+  };
+  QPushButton* add_button = button(QStringLiteral("追加"));
+  QPushButton* remove_button = button(QStringLiteral("外す"));
+  QPushButton* up_button = button(QStringLiteral("上へ"));
+  QPushButton* down_button = button(QStringLiteral("下へ"));
+  QPushButton* clear_button = button(QStringLiteral("すべて外す"));
 
-  QVBoxLayout* available_layout = new QVBoxLayout;
-  available_layout->addWidget(new QLabel(tr("Available commands"), this));
-  available_layout->addWidget(filter_edit_);
-  available_layout->addWidget(available_list_);
+  auto* available_label = new QLabel(QStringLiteral("選べる操作"), this);
+  available_label->setBuddy(available_list_);
+  auto* sequence_label = new QLabel(QStringLiteral("上から順に行う操作"), this);
+  sequence_label->setBuddy(sequence_list_);
 
-  QVBoxLayout* button_layout = new QVBoxLayout;
-  button_layout->addStretch();
-  button_layout->addWidget(add_button);
-  button_layout->addWidget(remove_button);
-  button_layout->addSpacing(12);
-  button_layout->addWidget(up_button);
-  button_layout->addWidget(down_button);
-  button_layout->addSpacing(12);
-  button_layout->addWidget(clear_button);
-  button_layout->addStretch();
-
-  QVBoxLayout* sequence_layout = new QVBoxLayout;
-  sequence_layout->addWidget(new QLabel(tr("Command sequence"), this));
-  sequence_layout->addWidget(sequence_list_);
-
-  QHBoxLayout* main_layout = new QHBoxLayout;
-  main_layout->addLayout(available_layout, 1);
-  main_layout->addLayout(button_layout);
-  main_layout->addLayout(sequence_layout, 1);
+  auto* grid = new QGridLayout;
+  grid->setHorizontalSpacing(12);
+  grid->setVerticalSpacing(8);
+  grid->addWidget(available_label, 0, 0);
+  grid->addWidget(sequence_label, 0, 2);
+  grid->addWidget(filter_edit_, 1, 0);
+  grid->addWidget(available_list_, 2, 0);
+  grid->addWidget(sequence_list_, 1, 2, 2, 1);
+  auto* buttons = new QVBoxLayout;
+  buttons->setSpacing(8);
+  buttons->addWidget(add_button);
+  buttons->addWidget(remove_button);
+  buttons->addSpacing(16);
+  buttons->addWidget(up_button);
+  buttons->addWidget(down_button);
+  buttons->addSpacing(16);
+  buttons->addWidget(clear_button);
+  buttons->addStretch();
+  grid->addLayout(buttons, 1, 1, 2, 1);
+  grid->setColumnStretch(0, 1);
+  grid->setColumnStretch(2, 1);
 
   QDialogButtonBox* button_box =
       new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel,
                            this);
-
-  QVBoxLayout* root_layout = new QVBoxLayout(this);
-  root_layout->addLayout(main_layout);
+  auto* root_layout = new QVBoxLayout(this);
+  root_layout->setContentsMargins(20, 16, 20, 16);
+  root_layout->setSpacing(16);
+  root_layout->addLayout(grid);
   root_layout->addWidget(button_box);
-  setLayout(root_layout);
+  mio::DressWindow(this, QStringLiteral("決定"));
+
+  const auto update_buttons = [=, this]() {
+    const int row = sequence_list_->currentRow();
+    const int count = sequence_list_->count();
+    add_button->setEnabled(available_list_->currentItem() != nullptr);
+    remove_button->setEnabled(row >= 0);
+    up_button->setEnabled(row > 0);
+    down_button->setEnabled(row >= 0 && row + 1 < count);
+    clear_button->setEnabled(count > 0);
+    button_box->button(QDialogButtonBox::Ok)->setEnabled(count > 0);
+  };
+  connect(available_list_, &QListWidget::currentRowChanged, this,
+          update_buttons);
+  connect(sequence_list_, &QListWidget::currentRowChanged, this,
+          update_buttons);
+  connect(sequence_list_->model(), &QAbstractItemModel::rowsInserted, this,
+          update_buttons);
+  connect(sequence_list_->model(), &QAbstractItemModel::rowsRemoved, this,
+          update_buttons);
+  connect(sequence_list_->model(), &QAbstractItemModel::modelReset, this,
+          update_buttons);
 
   connect(filter_edit_, &QLineEdit::textChanged,
           this, [this]() { UpdateAvailableFilter(); });
@@ -121,13 +151,8 @@ CommandSequenceEditorDialog::CommandSequenceEditorDialog(
             bool valid = false;
             const int old_ms = raw.mid(6, raw.size() - 7).toInt(&valid);
             if (!valid) return;
-            bool ok = false;
-            const int ms = QInputDialog::getInt(
-                this,
-                QCoreApplication::translate("mozc::gui::KeyMapEditorDialog", "Delay"),
-                QCoreApplication::translate("mozc::gui::KeyMapEditorDialog", "Delay (ms)"),
-                old_ms, 0, 5000, 1, &ok);
-            if (ok) {
+            const int ms = AskDelay(old_ms);
+            if (ms >= 0) {
               const QString updated = QStringLiteral("Delay(%1)").arg(ms);
               item->setData(kRawCommandRole, updated);
               item->setText(DisplayNameForRawCommand(updated));
@@ -140,26 +165,20 @@ CommandSequenceEditorDialog::CommandSequenceEditorDialog(
       if ((raw == QStringLiteral("RevertZenzToMozc") ||
            raw == QStringLiteral("BlockVisibleZenzCorrection")) &&
           sequence_list_->count() != 1) {
-        QMessageBox::warning(
-            this,
-            QCoreApplication::translate("mozc::gui::KeyMapEditorDialog",
-                                        "Invalid command sequence"),
-            QCoreApplication::translate(
-                "mozc::gui::KeyMapEditorDialog",
-                "Return to Mozc conversion or blocking Zenz must be used alone."));
+        mio::Say(this, windowTitle(),
+                 QStringLiteral("「%1」は、ほかの操作と一緒に使えません。")
+                     .arg(sequence_list_->item(i)->text()));
         return;
       }
       if ((i == 0 && raw.startsWith(QStringLiteral("Delay("))) ||
           (i + 1 < sequence_list_->count() &&
            (raw == QStringLiteral("ForceZenzLiveCorrection") ||
             raw == QStringLiteral("ForceZenzLiveCorrectionWithoutFeedback")))) {
-        QMessageBox::warning(
-            this,
-            QCoreApplication::translate("mozc::gui::KeyMapEditorDialog",
-                                        "Invalid command sequence"),
-            QCoreApplication::translate(
-                "mozc::gui::KeyMapEditorDialog",
-                "Delay cannot be first; manual Zenz correction must be last."));
+        mio::Say(this, windowTitle(),
+                 i == 0 && raw.startsWith(QStringLiteral("Delay("))
+                     ? QStringLiteral("「待つ」は最初に置けません。")
+                     : QStringLiteral("「%1」は最後に置いてください。")
+                           .arg(sequence_list_->item(i)->text()));
         return;
       }
     }
@@ -169,7 +188,8 @@ CommandSequenceEditorDialog::CommandSequenceEditorDialog(
           this, &QDialog::reject);
 
   PopulateAvailableCommands();
-  resize(640, 420);
+  update_buttons();
+  resize(720, 480);
 }
 
 void CommandSequenceEditorDialog::SetCommandSequence(
@@ -222,17 +242,25 @@ void CommandSequenceEditorDialog::AddSelectedCommand() {
     if (sequence_list_->count() == 0) {
       // The first command determines the keymap's initial input state.
       // Delay is deliberately only a continuation step.
+      mio::Say(this, windowTitle(),
+               QStringLiteral("「待つ」は最初に置けません。"));
       return;
     }
-    bool ok = false;
-    const int ms = QInputDialog::getInt(
-        this, QCoreApplication::translate("mozc::gui::KeyMapEditorDialog", "Delay"),
-        QCoreApplication::translate("mozc::gui::KeyMapEditorDialog", "Delay (ms)"),
-        700, 0, 5000, 1, &ok);
-    if (!ok) return;
+    const int ms = AskDelay(700);
+    if (ms < 0) return;
     raw = QStringLiteral("Delay(%1)").arg(ms);
   }
   AddSequenceCommand(raw);
+}
+
+int CommandSequenceEditorDialog::AskDelay(int ms) {
+  bool ok = false;
+  const QString text =
+      mio::Ask(this, QStringLiteral("待つ"),
+               QStringLiteral("待つ時間（ミリ秒、5000 まで）"),
+               QString::number(ms), QStringLiteral("決定"));
+  const int answer = text.trimmed().toInt(&ok);
+  return ok ? std::clamp(answer, 0, 5000) : -1;
 }
 
 void CommandSequenceEditorDialog::RemoveSelectedCommand() {
@@ -298,12 +326,11 @@ QString CommandSequenceEditorDialog::DisplayNameForRawCommand(
     return it.value();
   }
   if (raw_command == QStringLiteral("Delay")) {
-    return QCoreApplication::translate("mozc::gui::KeyMapEditorDialog", "Delay");
+    return QStringLiteral("待つ");
   }
   if (raw_command.startsWith(QStringLiteral("Delay(")) &&
       raw_command.endsWith(QLatin1Char(')'))) {
-    return QCoreApplication::translate(
-        "mozc::gui::KeyMapEditorDialog", "Delay %1 ms")
+    return QStringLiteral("%1 ミリ秒待つ")
         .arg(raw_command.mid(6, raw_command.size() - 7));
   }
   return raw_command;

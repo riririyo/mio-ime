@@ -10,6 +10,9 @@ OFF=$(grep -o "'-no-feature-[a-z0-9_-]*'" $S/build_tools/build_qt.py | sed "s/'-
 for m in Core Gui Widgets; do l=${m,,}; mkdir -p $C/Qt$m; sed -E "s/^(#define QT_FEATURE_($OFF)) 1$/\1 -1/" $QT/Qt$m/qt$l-config.h > $C/Qt$m/qt$l-config.h; done
 grep -c " -1$" $C/QtCore/qtcore-config.h
 cd $S; bad=0
-for f in gui/config_dialog/{mio_style,mio_widgets,welcome_dialog,monthly_recap_dialog,typing_history_dialog,paste_learn_dialog,config_dialog}.cc; do
-  ( clang++ -fsyntax-only -std=c++20 -w -ferror-limit=5 -I$C -I$C/QtCore -I$C/QtGui -I$C/QtWidgets -DMIO_SRC='""' -I$H/settings/shim -I$G/shim -I$G -I$S $(pkg-config --cflags Qt6Widgets) $f > $C/$(basename $f).log 2>&1 && echo "ok   $f" || { echo "FAIL $f"; grep -m4 "error" $C/$(basename $f).log; } ) &
+# -Dsmall=char: a Windows header does the same to every name "small".
+for f in $(ls gui/{config_dialog,base,dictionary_tool,word_register_dialog,administration_dialog,error_message_dialog,dictionary_cost_inspector}/*.cc | grep -vE "_(test|main|libmain|win|mac)[._]|_win.cc|win_util|msime|query_client|singleton"); do
+  while [ "$(jobs -rp | wc -l)" -ge 4 ]; do sleep 0.2; done
+  ( clang++ -fsyntax-only -std=c++20 -w -Dsmall=char -ferror-limit=5 -I$C -I$C/QtCore -I$C/QtGui -I$C/QtWidgets -DMIO_SRC='""' -I$H/settings/shim -I$G/shim -I$G -I$S $(pkg-config --cflags Qt6Widgets) $f > $C/$(basename $f).log 2>&1 ; E=$(grep "error:" $C/$(basename $f).log | grep -vE "absl|overloaded '='|binary expression")  # the system's abseil is older
+    [ -z "$E" ] && echo "ok   $f" || { echo "FAIL $f"; echo "$E" | head -4; } ) &
 done; wait

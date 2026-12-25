@@ -400,6 +400,11 @@ message Config {
   // only with run_with_you_continuation on.
   optional uint32 run_with_you_zenz_left_context_chars = 1110 [default = 48];
 
+  // The settings dialog used to store the default of
+  // zenz_live_correction_delay_msec (700) for everyone who pressed OK. Set
+  // once that number has been taken out.
+  optional bool run_with_you_zenz_delay_updated = 1190 [default = false];
+
   // The style of candidate selection shortcut.
   // Note that if the current Request has SpecialRomajiTable (== the keyevent
   // is from a virtual keyboard), shortcut is no-op.
@@ -554,7 +559,7 @@ message Config {
   // after normal live conversion has been computed. Normally the Mozc result is
   // already visible during this delay; deferred presentation can keep the
   // previous preedit visible instead.
-  optional uint32 zenz_live_correction_delay_msec = 1004 [default = 700];
+  optional uint32 zenz_live_correction_delay_msec = 1004 [default = 100];
 
   // Keep the pre-Zenz preedit visible while Zenz live correction is pending.
   // Mozc conversion still runs first and remains the validation baseline and

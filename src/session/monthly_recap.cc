@@ -20,9 +20,7 @@
 #include "absl/time/clock.h"
 #include "absl/time/time.h"
 #include "base/clock.h"
-#include "base/const.h"
 #include "base/file_util.h"
-#include "base/process.h"
 #include "base/system_util.h"
 #include "session/typing_history.h"
 #include "session/typing_history_crypto.h"
@@ -436,13 +434,9 @@ struct State {
   int64_t last_write_ms = 0;
   std::string exclude_apps;
   std::function<std::string()> month_fn = CurrentMonthNow;
-  std::function<void()> notice_fn = [] {
-#ifdef _WIN32
-    // The small "先月のまとめができました" window (Qt, in mozc_tool).
-    // kMozcTool is "mozc_tool.exe": CreateProcess needs the full file name.
-    Process::SpawnMozcProcess(kMozcTool, "--mode=monthly_recap_toast");
-#endif  // _WIN32
-  };
+  // The notice "先月のまとめができました" waits for an application that may
+  // open it (TakeNotice).
+  bool notice_waiting = false;
 };
 
 State& S() {
@@ -494,30 +488,29 @@ bool ReadFileData(bool previous, RecapData* data) {
   return true;
 }
 
-// Moves a finished month to the "prev" file. Returns true when the recap
-// should be announced. Called with the lock held.
-bool RolloverLocked(State& s, const std::string& month) {
-  bool announce = false;
+// Moves a finished month to the "prev" file and lets its recap wait to be
+// announced. Called with the lock held.
+void RolloverLocked(State& s, const std::string& month) {
   // Every finished month that has anything in it gets its recap, however
   // little was typed (the owner's decision, round 12; it was 200 characters).
   if (!s.data.month().empty() && s.data.month() != month && !s.data.empty()) {
     RecapData finished = s.data;
-    finished.set_notified(true);
+    finished.set_notified(false);
     ArchiveMonth(finished);
     WriteFile(/*previous=*/true, finished);
-    announce = true;
+    s.notice_waiting = true;
   }
   s.data = RecapData();
   s.data.set_month(month);
   s.dirty = true;
-  return announce;
 }
 
-// Brings the data to |month|. Returns true when the recap must be announced.
+// Brings the data to this month. Returns true when a new one began.
 bool EnsureMonthLocked(State& s) {
   const std::string month = s.month_fn();
   if (s.data.month() == month) return false;
-  return RolloverLocked(s, month);
+  RolloverLocked(s, month);
+  return true;
 }
 
 void MaybeWriteLocked(State& s, bool force) {
@@ -569,43 +562,40 @@ void MonthlyRecap::DeleteFiles() {
 
 // static
 void MonthlyRecap::Apply(bool enabled, absl::string_view exclude_apps) {
-  bool announce = false;
-  {
-    State& s = S();
-    std::lock_guard<std::mutex> lock(s.mu);
-    s.exclude_apps = std::string(exclude_apps);
-    if (s.applied_once && enabled == s.enabled) return;
-    s.applied_once = true;
-    s.enabled = enabled;
-    if (!enabled) {
-      s.data = RecapData();
-      s.dirty = false;
-      DeleteFiles();
-      return;
-    }
-    RecapData stored;
-    if (ReadFileData(false, &stored)) s.data = stored;
-    announce = EnsureMonthLocked(s);
-    MaybeWriteLocked(s, true);
+  State& s = S();
+  std::lock_guard<std::mutex> lock(s.mu);
+  s.exclude_apps = std::string(exclude_apps);
+  if (s.applied_once && enabled == s.enabled) return;
+  s.applied_once = true;
+  s.enabled = enabled;
+  s.notice_waiting = false;
+  if (!enabled) {
+    s.data = RecapData();
+    s.dirty = false;
+    DeleteFiles();
+    return;
   }
-  if (announce) S().notice_fn();
+  RecapData stored;
+  // A month that ended just before the PC was turned off.
+  if (ReadFileData(true, &stored) && !stored.empty() && !stored.notified()) {
+    s.notice_waiting = true;
+  }
+  if (ReadFileData(false, &stored)) s.data = stored;
+  EnsureMonthLocked(s);
+  MaybeWriteLocked(s, true);
 }
 
 // static
 void MonthlyRecap::RecordCommit(absl::string_view value,
                                 absl::string_view app) {
-  bool announce = false;
-  {
-    State& s = S();
-    std::lock_guard<std::mutex> lock(s.mu);
-    if (!s.enabled) return;
-    if (TypingHistoryLog::IsExcluded(app, s.exclude_apps)) return;
-    announce = EnsureMonthLocked(s);
-    s.data.AddCommit(value, app);
-    s.dirty = true;
-    MaybeWriteLocked(s, announce);
-  }
-  if (announce) S().notice_fn();
+  State& s = S();
+  std::lock_guard<std::mutex> lock(s.mu);
+  if (!s.enabled) return;
+  if (TypingHistoryLog::IsExcluded(app, s.exclude_apps)) return;
+  const bool new_month = EnsureMonthLocked(s);
+  s.data.AddCommit(value, app);
+  s.dirty = true;
+  MaybeWriteLocked(s, new_month);
 }
 
 // static
@@ -633,15 +623,24 @@ void MonthlyRecap::RecordNextWordPick(int64_t keys_saved) {
 
 // static
 void MonthlyRecap::CheckMonthEnd() {
-  bool announce = false;
-  {
-    State& s = S();
-    std::lock_guard<std::mutex> lock(s.mu);
-    if (!s.enabled) return;
-    announce = EnsureMonthLocked(s);
-    MaybeWriteLocked(s, announce);
-  }
-  if (announce) S().notice_fn();
+  State& s = S();
+  std::lock_guard<std::mutex> lock(s.mu);
+  if (!s.enabled) return;
+  const bool new_month = EnsureMonthLocked(s);
+  MaybeWriteLocked(s, new_month);
+}
+
+// static
+bool MonthlyRecap::TakeNotice() {
+  State& s = S();
+  std::lock_guard<std::mutex> lock(s.mu);
+  if (!s.notice_waiting) return false;
+  s.notice_waiting = false;
+  RecapData finished;
+  if (!s.enabled || !ReadFileData(true, &finished)) return false;
+  finished.set_notified(true);
+  WriteFile(/*previous=*/true, finished);
+  return true;
 }
 
 // static
@@ -659,13 +658,6 @@ void MonthlyRecap::SetMonthForTesting(std::function<std::string()> month) {
   State& s = S();
   std::lock_guard<std::mutex> lock(s.mu);
   s.month_fn = month ? std::move(month) : std::function<std::string()>(CurrentMonthNow);
-}
-
-// static
-void MonthlyRecap::SetNoticeForTesting(std::function<void()> notice) {
-  State& s = S();
-  std::lock_guard<std::mutex> lock(s.mu);
-  s.notice_fn = std::move(notice);
 }
 
 // static

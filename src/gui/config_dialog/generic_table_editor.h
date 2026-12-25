@@ -32,44 +32,51 @@
 
 #include <QAbstractButton>
 #include <QDialog>
+#include <QDialogButtonBox>
+#include <QHBoxLayout>
+#include <QMenu>
+#include <QPushButton>
+#include <QString>
+#include <QTableWidget>
+#include <QVBoxLayout>
 #include <QWidget>
 #include <cstddef>
 #include <istream>
 #include <string>
 
-#include "gui/config_dialog/ui_generic_table_editor.h"
-
 namespace mozc {
 namespace gui {
 
-class GenericTableEditorDialog : public QDialog,
-                                 private Ui::GenericTableEditorDialog {
+// A window with one table to edit: the keys, or the romaji rules.
+class GenericTableEditorDialog : public QDialog {
   Q_OBJECT;
 
  public:
-  explicit GenericTableEditorDialog(QWidget *parent, size_t column_size);
+  // The window that is built on this one calls mio::DressWindow() when all its
+  // parts are in place.
+  GenericTableEditorDialog(QWidget *parent, size_t column_size,
+                           const QString &title);
 
   bool LoadFromString(const std::string &str);
   const std::string &table() const;
 
  protected slots:
-  virtual void AddNewItem();
-  virtual void InsertItem();
   virtual void DeleteSelectedItems();
-  virtual void OnContextMenuRequested(const QPoint &pos);
-  virtual void Clicked(QAbstractButton *button);
-  virtual void InsertEmptyItem(int row);
-  virtual void UpdateOKButton(bool status);
+  virtual void UpdateMenuStatus();
   virtual void Import();
   virtual void Export();
 
-  virtual void UpdateMenuStatus();
-  virtual void OnEditMenuAction(QAction *action);
-
  protected:
   std::string *mutable_table();
-  QTableWidget *mutable_table_widget();
-  QMenu *mutable_edit_menu();
+  QTableWidget *mutable_table_widget() { return table_widget_; }
+  // The menu for what is done with the whole table.
+  QMenu *mutable_edit_menu() { return edit_menu_; }
+  // The row of buttons above the table, and the column it stands in.
+  QHBoxLayout *bar() { return bar_; }
+  QVBoxLayout *column() { return column_; }
+
+  // Puts a new row at |row| and starts the editing of it.
+  virtual bool InsertRow(int row);
 
   // implements a method which returns default fileame
   virtual QLatin1String GetDefaultFilename() const = 0;
@@ -86,6 +93,14 @@ class GenericTableEditorDialog : public QDialog,
   virtual size_t max_entry_size() const;
 
  private:
+  void OnContextMenuRequested(const QPoint &pos);
+
+  QVBoxLayout *column_;
+  QHBoxLayout *bar_;
+  QPushButton *add_button_;
+  QPushButton *remove_button_;
+  QTableWidget *table_widget_;
+  QDialogButtonBox *button_box_;
   QMenu *edit_menu_;
   std::string table_;
   size_t column_size_;

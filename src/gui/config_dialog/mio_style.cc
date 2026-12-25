@@ -20,6 +20,7 @@
 #include <QRadioButton>
 #include <QStyle>
 #include <QStyleOption>
+#include <QTableWidget>
 #include <QVariant>
 #include <QWidget>
 #include <algorithm>
@@ -108,7 +109,17 @@ QFont Font(int px, int weight) {
 QString WindowStyle() {
   const Theme& t = CurrentTheme();
   QString s = QStringLiteral(
-      "QDialog, QScrollArea, #page { background:@paper; border:0; }"
+      "QDialog, QMainWindow, QScrollArea, #page { background:@paper; "
+      "border:0; }"
+      "QDialogButtonBox { button-layout:3; }"
+      "QMenu { background:@card; border:1px solid @line; padding:4px; }"
+      "QMenu::item { padding:6px 20px 6px 12px; border-radius:4px; }"
+      "QMenu::item:selected { background:@soft; }"
+      "QMenu::item:disabled { color:@faint; }"
+      "QMenu::separator { height:1px; background:@line; margin:4px 8px; }"
+      "QPushButton::menu-indicator { subcontrol-position:right center; "
+      "right:10px; }"
+      "QSplitter::handle { background:transparent; }"
       "QWidget { color:@ink; font-family:'Segoe UI','Yu Gothic UI','Meiryo UI',"
       "'Noto Sans JP','Noto Sans CJK JP'; font-size:14px; }"
       "QLabel { background:transparent; }"
@@ -147,27 +158,15 @@ QString WindowStyle() {
       "border-color:@accent; color:@accent; }"
       "QPushButton[kind=\"pill\"]:hover { border-color:@accent; }"
       // The buttons of the older pages, some of them narrow.
-      "QPushButton[kind=\"small\"] { padding:0 10px; min-height:28px; }"
-      "QPushButton[kind=\"tiny\"], QToolButton { padding:0; min-height:0; "
-      "background:@card; border:1px solid @line; border-radius:6px; }"
-      "QToolButton:hover { border-color:@accent; }"
-      "QToolButton:checked { background:@soft; border-color:@accent; }"
-      "QGroupBox { background:@card; border:1px solid @line; "
-      "border-radius:8px; margin-top:30px; padding:6px; }"
-      "QGroupBox::title { subcontrol-origin:margin; "
-      "subcontrol-position:top left; left:2px; top:8px; color:@ink; "
-      "font-weight:600; }"
       // Pages inside a page.
       "QScrollArea > QWidget > QWidget, QStackedWidget, "
       "QStackedWidget > QWidget { background:transparent; }"
-      "QTabWidget::pane { border:0; background:transparent; }"
-      "QTabWidget::tab-bar { left:0; }"
       "QTabBar { background:transparent; }"
       "QTabBar::tab { background:transparent; color:@sub; border:0; "
       "border-bottom:2px solid transparent; padding:6px 2px; "
       "margin-right:20px; }"
       "QTabBar::tab:hover { color:@ink; }"
-      "QTabBar::tab:selected { color:@ink; font-weight:600; "
+      "QTabBar::tab:selected { color:@ink; "
       "border-bottom-color:@accent; }"
       // Rings only for people who move with the keyboard (see ThemeWatch).
       "*[keys=\"true\"] QPushButton:focus { border:2px solid @accent; "
@@ -200,10 +199,17 @@ QString WindowStyle() {
       "QTableWidget::item { padding:0 8px; border:0; }"
       "QTableWidget::item:selected { background:@soft; color:@ink; }"
       // A table to write in shows its cell only while it is being used.
+      "QTableWidget[form=\"true\"]::item { "
+      "border-bottom:1px solid @line; }"
       "QTableWidget[form=\"true\"]::item:selected { background:transparent; }"
       "QTableWidget[form=\"true\"]::item:focus { background:@soft; }"
       "QTableWidget QLineEdit { border:2px solid @accent; border-radius:0; "
       "padding:0 1px; min-height:0; }"
+      // The tables of a window of their own, on a white ground.
+      "QTableWidget[sheet=\"true\"] { background:@card; "
+      "border:1px solid @line; border-radius:8px; }"
+      "QTableWidget[sheet=\"true\"]::item { "
+      "border-bottom:1px solid @line; }"
       "QHeaderView { background:transparent; }"
       "QHeaderView::section { background:@card; color:@sub; "
       "font-size:12px; border:0; border-bottom:1px solid @line; "
@@ -213,11 +219,16 @@ QString WindowStyle() {
       "border-radius:6px; padding:0 10px; min-height:32px; "
       "selection-background-color:@fill; selection-color:white; }"
       "QLineEdit:focus { border-color:@accent; }"
-      "QPlainTextEdit { background:@card; color:@ink; "
+      "QPlainTextEdit, QTextEdit { background:@card; color:@ink; "
       "border:1px solid @line; border-radius:6px; padding:8px 6px; }"
-      "QPlainTextEdit:focus { border-color:@accent; }"
+      "QPlainTextEdit:focus, QTextEdit:focus { border-color:@accent; }"
       "QListWidget { background:@card; border:1px solid @line; "
       "border-radius:8px; outline:0; }"
+      "QListWidget::item { padding:7px 10px; border:0; }"
+      "QListWidget::item:selected { background:@soft; color:@accent; }"
+      "QListWidget::item:hover:!selected { background:@hover; }"
+      "QMessageBox QLabel#qt_msgbox_label, "
+      "QMessageBox QLabel#qt_msgbox_informativelabel { min-width:320px; }"
       "QScrollBar:vertical { background:transparent; width:12px; margin:2px; }"
       "QScrollBar::handle:vertical { background:@thumb; border-radius:4px; "
       "min-height:32px; }"
@@ -320,6 +331,7 @@ class ControlStyle : public QProxyStyle {
     const bool on = option->state & State_On;
     const bool over = enabled && (option->state & State_MouseOver);
     if (element == PE_IndicatorCheckBox ||
+        element == PE_IndicatorItemViewItemCheck ||
         element == PE_IndicatorRadioButton) {
       const bool round = element == PE_IndicatorRadioButton;
       const QRectF box = QRectF(option->rect).adjusted(0.5, 0.5, -0.5, -0.5);
@@ -473,7 +485,9 @@ void UseControlStyle(QWidget* parent) {
     const bool check = qobject_cast<QCheckBox*>(w) != nullptr;
     const bool radio = qobject_cast<QRadioButton*>(w) != nullptr;
     const bool spin = qobject_cast<QAbstractSpinBox*>(w) != nullptr;
-    if (combo == nullptr && !check && !radio && !spin) continue;
+    // For the check boxes in its cells.
+    const bool table = qobject_cast<QTableWidget*>(w) != nullptr;
+    if (combo == nullptr && !check && !radio && !spin && !table) continue;
     w->setStyle(style);
     if (combo != nullptr || spin) w->setMinimumHeight(30);
     if (spin) {
@@ -600,8 +614,8 @@ void DrawKey(QPainter* painter, const QRectF& rect, const QString& text,
   painter->setRenderHint(QPainter::Antialiasing, true);
   painter->setPen(Qt::NoPen);
   // The side of the key, darker than both the key and the ground.
-  painter->setBrush(t.dark ? QColor(0x12, 0x15, 0x1A) : QColor(0xA9, 0xB8, 0xE2));
-  painter->drawRoundedRect(rect.translated(0, 2.5), 6, 6);
+  painter->setBrush(t.dark ? QColor(0x12, 0x15, 0x1A) : QColor(0xB4, 0xC1, 0xE8));
+  painter->drawRoundedRect(rect.translated(0, 2), 6, 6);
   const QRectF face = rect.translated(0, 2 * pressed);
   painter->setPen(QPen(
       mix(t.dark ? t.line : QColor(0xC9, 0xD3, 0xEF), t.accent_fill), 1));

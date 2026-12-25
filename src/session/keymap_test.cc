@@ -430,7 +430,7 @@ TEST_F(KeyMapTest, BuiltinKeymapsExplicitlyBindZenzSpaceRevert) {
     CommandSequence zenz;
     ASSERT_TRUE(manager.GetCommandSequenceZenzConversion(space, &zenz));
     ASSERT_EQ(zenz.size(), 1);
-    EXPECT_EQ(zenz.front(), "RevertLiveConversionToKana");
+    EXPECT_EQ(zenz.front(), "OpenLiveConversionCandidates");
 
     CommandSequence live;
     bool specialized = false;
@@ -438,7 +438,7 @@ TEST_F(KeyMapTest, BuiltinKeymapsExplicitlyBindZenzSpaceRevert) {
         manager.GetCommandSequenceLiveConversion(space, &live, &specialized));
     EXPECT_TRUE(specialized);
     ASSERT_EQ(live.size(), 1);
-    EXPECT_EQ(live.front(), "RevertLiveConversionToKana");
+    EXPECT_EQ(live.front(), "OpenLiveConversionCandidates");
   }
 }
 

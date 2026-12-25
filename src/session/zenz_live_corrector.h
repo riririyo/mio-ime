@@ -143,6 +143,10 @@ class ZenzLiveCorrector {
   // llama-server's own compute is not guaranteed.
   void CancelPending();
 
+  // Has the model read a prompt in advance: nobody gets the answer, and only a
+  // Submit() stops it, not a CancelPending() (every key calls that).
+  void SubmitAhead(ZenzLiveRequest request);
+
   // Waits for the result of `generation` at most this long. A result that
   // comes later is dropped.
   std::optional<ZenzLiveResponse> WaitResult(uint32_t generation,
@@ -164,6 +168,8 @@ class ZenzLiveCorrector {
   bool stop_ = false;
 
   std::optional<ZenzLiveRequest> latest_request_;
+  std::optional<ZenzLiveRequest> ahead_request_;
+  bool reading_ahead_ = false;
   std::optional<ZenzLiveResponse> latest_result_;
   // Incremented on every Submit()/CancelPending(). Protects against stale
   // in-flight completion even when generation values happen to be reused.

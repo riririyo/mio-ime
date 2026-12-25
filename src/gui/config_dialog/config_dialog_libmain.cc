@@ -119,7 +119,6 @@ int RunConfigDialog(int argc, char *argv[]) {
     return -1;
   }
 
-  mozc::gui::GuiUtil::InstallTranslator("config_dialog");
   mozc::gui::GuiUtil::InstallTranslator("keymap");
   mozc::gui::ConfigDialog mozc_config;
 #ifdef _WIN32

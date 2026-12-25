@@ -29,178 +29,138 @@
 
 #include "gui/config_dialog/character_form_editor.h"
 
-#include <QHeaderView>
-#include <QtGui>
-#include <cstddef>
-#include <memory>
+#include <QComboBox>
+#include <QGridLayout>
+#include <QLabel>
+#include <QString>
+#include <algorithm>
 #include <string>
+#include <vector>
 
-#include "absl/strings/string_view.h"
 #include "config/config_handler.h"
-#include "gui/config_dialog/combobox_delegate.h"
+#include "gui/config_dialog/mio_widgets.h"
 
 namespace mozc {
 namespace gui {
-
 namespace {
-QString FormToString(config::Config::CharacterForm form) {
-  switch (form) {
-    case config::Config::FULL_WIDTH:
-      return QObject::tr("Fullwidth");
-      break;
-    case config::Config::HALF_WIDTH:
-      return QObject::tr("Halfwidth");
-      break;
-    case config::Config::LAST_FORM:
-      return QObject::tr("Remember");
-      break;
-    default:
-      return QObject::tr("Unknown");
-      break;
-  }
+
+using Form = config::Config::CharacterForm;
+
+QString GroupName(const std::string &group) {
+  if (group == "ア") return QStringLiteral("カタカナ");
+  if (group == "0") return QStringLiteral("数字");
+  if (group == "A") return QStringLiteral("英字");
+  return QString::fromStdString(group);
 }
 
-config::Config::CharacterForm StringToForm(const QString &str) {
-  if (str == QObject::tr("Fullwidth")) {
-    return config::Config::FULL_WIDTH;
-  } else if (str == QObject::tr("Halfwidth")) {
-    return config::Config::HALF_WIDTH;
-  } else if (str == QObject::tr("Remember")) {
-    return config::Config::LAST_FORM;
-  }
-  return config::Config::FULL_WIDTH;  // failsafe
+QComboBox *MakeForm(const QString &name, QWidget *parent) {
+  auto *box = new mio::Select(parent);
+  box->addItem(QStringLiteral("全角"),
+               static_cast<int>(config::Config::FULL_WIDTH));
+  box->addItem(QStringLiteral("半角"),
+               static_cast<int>(config::Config::HALF_WIDTH));
+  box->addItem(QStringLiteral("前と同じ"),
+               static_cast<int>(config::Config::LAST_FORM));
+  box->setAccessibleName(name);
+  return box;
 }
 
-QString GroupToString(absl::string_view str) {
-  // if (str == "ア") {
-  if (str == "ア") {
-    return QObject::tr("Katakana");
-  } else if (str == "0") {
-    return QObject::tr("Numbers");
-  } else if (str == "A") {
-    return QObject::tr("Alphabets");
-  }
-  return QString::fromUtf8(str.data(), static_cast<int>(str.size()));
-}
-
-std::string StringToGroup(const QString &str) {
-  if (str == QObject::tr("Katakana")) {
-    // return "ア";
-    return "ア";
-  } else if (str == QObject::tr("Numbers")) {
-    return "0";
-  } else if (str == QObject::tr("Alphabets")) {
-    return "A";
-  }
-  return str.toStdString();
-}
 }  // namespace
 
-CharacterFormEditor::CharacterFormEditor(QWidget *parent)
-    : QTableWidget(parent), delegate_(std::make_unique<ComboBoxDelegate>()) {
-  QStringList item_list;
-  item_list << tr("Fullwidth") << tr("Halfwidth") << tr("Remember");
-  delegate_->SetItemList(item_list);
-  setEditTriggers(QAbstractItemView::AllEditTriggers);
-  setItemDelegate(delegate_.get());
-  setToolTip(tr("Character form editor"));
-  setColumnCount(3);
-  setAlternatingRowColors(true);
-  setSelectionMode(QAbstractItemView::SingleSelection);
-  setSelectionBehavior(QAbstractItemView::SelectItems);
-  setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOn);
-  verticalHeader()->hide();
-#ifdef __APPLE__
-  // grid is basically hidden in mac ui.
-  // Please take a look at iTunes.
-  setShowGrid(false);
-#endif  // __APPLE__
+CharacterFormEditor::CharacterFormEditor(QWidget *parent) : QWidget(parent) {
+  auto *grid = new QGridLayout(this);
+  grid->setContentsMargins(0, 0, 0, 4);
+  grid->setHorizontalSpacing(12);
+  grid->setVerticalSpacing(6);
+  grid->setColumnStretch(0, 1);
+  int column = 1;
+  for (const QString &name :
+       {QStringLiteral("変換する前"), QStringLiteral("変換した後")}) {
+    auto *label = new QLabel(name, this);
+    label->setProperty("role", "sub");
+    grid->addWidget(label, 0, column++);
+  }
+}
+
+void CharacterFormEditor::MakeLines(const config::Config &config) {
+  for (const Line &line : lines_) {
+    delete line.preedit->parentWidget()->findChild<QLabel *>(
+        QString::fromStdString("group " + line.group));
+    delete line.preedit;
+    delete line.conversion;
+  }
+  lines_.clear();
+  auto *grid = static_cast<QGridLayout *>(layout());
+  int row = 1;
+  for (const auto &rule : config.character_form_rules()) {
+    if (rule.group().empty()) continue;
+    const QString name = GroupName(rule.group());
+    auto *label = new QLabel(name, this);
+    label->setObjectName(QString::fromStdString("group " + rule.group()));
+    Line line;
+    line.group = rule.group();
+    line.preedit = MakeForm(QStringLiteral("%1、変換する前").arg(name), this);
+    line.conversion = MakeForm(QStringLiteral("%1、変換した後").arg(name), this);
+    // Katakana being typed is always full width.
+    line.preedit->setEnabled(rule.group() != "ア");
+    grid->addWidget(label, row, 0);
+    grid->addWidget(line.preedit, row, 1);
+    grid->addWidget(line.conversion, row, 2);
+    for (QComboBox *box : {line.preedit, line.conversion}) {
+      connect(box, QOverload<int>::of(&QComboBox::currentIndexChanged), this,
+              [this](int) {
+                if (on_change) on_change();
+              });
+    }
+    lines_.push_back(line);
+    ++row;
+  }
 }
 
 void CharacterFormEditor::Load(const config::Config &config) {
-  clear();
-  QStringList header;
-  header << tr("Group") << tr("Composition") << tr("Conversion");
-  setHorizontalHeaderLabels(header);
-
-  std::unique_ptr<config::Config> default_config;
-  const config::Config *target_config = &config;
-
-  // make sure that table isn't empty.
+  config::Config with_rules = config;
+  // There is always something to edit.
   if (config.character_form_rules_size() == 0) {
-    default_config = std::make_unique<config::Config>();
-    config::ConfigHandler::GetDefaultConfig(default_config.get());
-    target_config = default_config.get();
+    config::Config defaults;
+    config::ConfigHandler::GetDefaultConfig(&defaults);
+    *with_rules.mutable_character_form_rules() =
+        defaults.character_form_rules();
   }
-
-  setRowCount(0);
-  setRowCount(target_config->character_form_rules_size());
-
-  for (size_t row = 0; row < target_config->character_form_rules_size();
-       ++row) {
-    const config::Config::CharacterFormRule &rule =
-        target_config->character_form_rules(row);
-    const QString group = GroupToString(rule.group());
-    const QString preedit = FormToString(rule.preedit_character_form());
-    const QString conversion = FormToString(rule.conversion_character_form());
-
-    QTableWidgetItem *item_group = new QTableWidgetItem(group);
-    item_group->setFlags(Qt::ItemIsSelectable | Qt::ItemIsEnabled);
-    QTableWidgetItem *item_preedit = new QTableWidgetItem(preedit);
-    item_preedit->setTextAlignment(Qt::AlignCenter);
-    QTableWidgetItem *item_conversion = new QTableWidgetItem(conversion);
-    item_conversion->setTextAlignment(Qt::AlignCenter);
-
-    // Preedit Katakan is always FULLWIDTH
-    // This item should not be editable
-    if (group == QObject::tr("Katakana")) {
-      item_preedit->setFlags(Qt::NoItemFlags);  // disable flag
-    }
-
-    setItem(row, 0, item_group);
-    setItem(row, 1, item_preedit);
-    setItem(row, 2, item_conversion);
-    const int height = rowHeight(row);
-    setRowHeight(row, static_cast<int>(height * 0.7));
+  std::vector<std::string> groups;
+  for (const auto &rule : with_rules.character_form_rules()) {
+    if (!rule.group().empty()) groups.push_back(rule.group());
   }
-
-  horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
-
-  // The Advanced tab itself scrolls vertically.  Size this nested table to
-  // its normal contents so users do not have to operate two vertical scroll
-  // areas for the usual character-form rule set.  Cap unusually large custom
-  // configurations so the table can still scroll internally when necessary.
-  constexpr int kMaxVisibleRows = 16;
-  const int visible_rows =
-      rowCount() < kMaxVisibleRows ? rowCount() : kMaxVisibleRows;
-  int content_height = horizontalHeader()->height() + 2 * frameWidth();
-  for (int row = 0; row < visible_rows; ++row) {
-    content_height += rowHeight(row);
+  if (!std::equal(groups.begin(), groups.end(), lines_.begin(), lines_.end(),
+                  [](const std::string &group, const Line &line) {
+                    return group == line.group;
+                  })) {
+    MakeLines(with_rules);
   }
-  setFixedHeight(content_height);
+  size_t i = 0;
+  for (const auto &rule : with_rules.character_form_rules()) {
+    if (rule.group().empty()) continue;
+    const Line &line = lines_[i++];
+    line.preedit->setCurrentIndex(std::max(
+        0, line.preedit->findData(
+               static_cast<int>(rule.preedit_character_form()))));
+    line.conversion->setCurrentIndex(std::max(
+        0, line.conversion->findData(
+               static_cast<int>(rule.conversion_character_form()))));
+  }
 }
 
-void CharacterFormEditor::Save(config::Config *config) {
-  if (rowCount() == 0) {
-    return;
-  }
-
+void CharacterFormEditor::Save(config::Config *config) const {
+  if (lines_.empty()) return;
   config->clear_character_form_rules();
-  for (int row = 0; row < rowCount(); ++row) {
-    if (item(row, 0)->text().isEmpty()) {
-      continue;
-    }
-    const std::string group = StringToGroup(item(row, 0)->text());
-    config::Config::CharacterForm preedit_form =
-        StringToForm(item(row, 1)->text());
-    config::Config::CharacterForm conversion_form =
-        StringToForm(item(row, 2)->text());
-    config::Config::CharacterFormRule *rule =
-        config->add_character_form_rules();
-    rule->set_group(group);
-    rule->set_preedit_character_form(preedit_form);
-    rule->set_conversion_character_form(conversion_form);
+  for (const Line &line : lines_) {
+    auto *rule = config->add_character_form_rules();
+    rule->set_group(line.group);
+    rule->set_preedit_character_form(
+        static_cast<Form>(line.preedit->currentData().toInt()));
+    rule->set_conversion_character_form(
+        static_cast<Form>(line.conversion->currentData().toInt()));
   }
 }
+
 }  // namespace gui
 }  // namespace mozc

@@ -32,12 +32,15 @@
 
 #include <QDialog>
 #include <QString>
+#include <QComboBox>
+#include <QDialog>
+#include <QLineEdit>
+#include <QPushButton>
 #include <QtGui>
 #include <memory>
 
 #include "data_manager/pos_list_provider.h"
 #include "dictionary/user_dictionary_storage.h"
-#include "gui/word_register_dialog/ui_word_register_dialog.h"
 
 namespace mozc {
 
@@ -46,7 +49,7 @@ class ClientInterface;
 }  // namespace client
 
 namespace gui {
-class WordRegisterDialog : public QDialog, private Ui::WordRegisterDialog {
+class WordRegisterDialog : public QDialog {
   Q_OBJECT;
 
  public:
@@ -56,7 +59,7 @@ class WordRegisterDialog : public QDialog, private Ui::WordRegisterDialog {
   bool IsAvailable() const;
 
  protected slots:
-  void Clicked(QAbstractButton* button);
+  void Register();
   void LineEditChanged(const QString& str);
   void CompleteReading();
   void LaunchDictionaryTool();
@@ -66,12 +69,12 @@ class WordRegisterDialog : public QDialog, private Ui::WordRegisterDialog {
     SAVE_SUCCESS,
     SAVE_FAILURE,
     INVALID_KEY,
-    INVALID_VALUE,
     EMPTY_KEY,
     EMPTY_VALUE,
     FATAL_ERROR
   };
 
+  void Build();
   ErrorCode SaveEntry();
 
   void UpdateUIStatus();
@@ -108,7 +111,11 @@ class WordRegisterDialog : public QDialog, private Ui::WordRegisterDialog {
   bool is_available_;
   std::unique_ptr<UserDictionaryStorage> storage_;
   std::unique_ptr<client::ClientInterface> client_;
-  QString window_title_;
+  QLineEdit* word_ = nullptr;
+  QLineEdit* reading_ = nullptr;
+  QComboBox* pos_ = nullptr;
+  QComboBox* dictionary_ = nullptr;
+  QPushButton* register_ = nullptr;
   const PosListProvider pos_list_provider_;
 };
 

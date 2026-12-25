@@ -44,6 +44,7 @@
 #include "converter/segments.h"
 #include "prediction/personal_memory.h"
 #include "prediction/topic_memory.h"
+#include "prediction/typo_answer.h"
 #include "protocol/commands.pb.h"
 #include "protocol/config.pb.h"
 #include "request/conversion_request.h"
@@ -356,6 +357,56 @@ TEST_F(RunWithYouRewriterTest, ChoiceIsRememberedPerApplication) {
   EXPECT_EQ(convert("discord.exe").front(), "伊藤");
 }
 
+// F7 writes this one きょうは as キョウハ. Only twice in a row is it how the user
+// writes the word.
+TEST_F(RunWithYouRewriterTest, AFunctionKeyIsLearnedFromTheSecondTime) {
+  config::Config config;
+  const ConversionRequest request =
+      Request(ConversionRequest::CONVERSION, "notepad.exe", "", "", config);
+  const auto first = [&]() {
+    Segments segments = OneSegment("りんご", {"林檎", "りんご", "リンゴ"});
+    rewriter_.Rewrite(request, &segments);
+    return Values(segments).front();
+  };
+  const auto finish = [&](const std::string& value, uint32_t attributes) {
+    Segments shown = OneSegment("りんご", {"林檎", "りんご", "リンゴ"});
+    rewriter_.Rewrite(request, &shown);
+    Segments committed = OneSegment("りんご", {value});
+    committed.mutable_conversion_segment(0)->mutable_candidate(0)->attributes |=
+        attributes;
+    rewriter_.Finish(request, committed);
+  };
+  constexpr uint32_t kByFunctionKey =
+      converter::Attribute::NO_HISTORY_LEARNING |
+      converter::Attribute::RERANKED;
+  finish("リンゴ", kByFunctionKey);
+  EXPECT_EQ(first(), "林檎");
+  finish("リンゴ", kByFunctionKey);
+  EXPECT_EQ(first(), "リンゴ");
+}
+
+TEST_F(RunWithYouRewriterTest, AcceptedZenzTextIsNoChoiceOfAWord) {
+  config::Config config;
+  const ConversionRequest request =
+      Request(ConversionRequest::CONVERSION, "notepad.exe", "", "", config);
+  Segments shown = OneSegment("たてる", {"立てる", "建てる"});
+  rewriter_.Rewrite(request, &shown);
+  Segments committed = OneSegment("たてる", {"建てる"});
+  committed.mutable_conversion_segment(0)->mutable_candidate(0)->attributes |=
+      converter::Attribute::RERANKED;
+  ConversionRequest::Options options = request.options();
+  options.external_learning = true;
+  const ConversionRequest from_zenz = ConversionRequestBuilder()
+                                          .SetConversionRequest(request)
+                                          .SetOptions(std::move(options))
+                                          .Build();
+  rewriter_.Finish(from_zenz, committed);
+  EXPECT_EQ(AppConversionMemory::Global().size(), 0);
+  // Picked in the list, it is one.
+  rewriter_.Finish(request, committed);
+  EXPECT_EQ(AppConversionMemory::Global().size(), 1);
+}
+
 TEST_F(RunWithYouRewriterTest, ReturnToKanaIsLearnedAtOnceAndAppliedToLive) {
   config::Config config;
   Segments first = OneSegment("かのじょ", {"彼女", "かのじょ"});
@@ -579,6 +630,37 @@ TEST_F(RunWithYouRewriterTest, NumberCorrectionsAreLearnedPerApplication) {
   EXPECT_EQ(Values(other).front(), "１");
   // Accepting the proposal is never a correction.
   EXPECT_EQ(AppConversionMemory::Global().size(), 0);
+}
+
+// Letters left over in the reading are cut into pieces (f, 欄, k). Where Space
+// found an English word for them, they are one segment, which lists it.
+TEST_F(RunWithYouRewriterTest, EnglishWordForLeftoverLettersGetsOneSegment) {
+  config::Config config;
+  prediction::TypoAnswer answer;
+  answer.value = "frank";
+  answer.kind = prediction::SlipKind::kEnglish;
+  prediction::LastTypoAnswers::Set("frank", {answer});
+  Segments segments = OneSegment("f", {"f"});
+  for (const char* key : {"らん", "k"}) {
+    Segment* segment = segments.push_back_segment();
+    segment->set_key(key);
+    converter::Candidate* c = segment->add_candidate();
+    c->key = c->content_key = c->value = c->content_value = key;
+  }
+  const ConversionRequest request = Request(
+      ConversionRequest::CONVERSION, "notepad.exe", "", "frank", config);
+  const auto resize = rewriter_.CheckResizeSegmentsRequest(request, segments);
+  ASSERT_TRUE(resize.has_value());
+  EXPECT_EQ(resize->segment_index, 0);
+  EXPECT_EQ(resize->segment_sizes[0], 4);
+  // Not after the user cut the segments, and not without a word.
+  segments.set_resized(true);
+  EXPECT_FALSE(
+      rewriter_.CheckResizeSegmentsRequest(request, segments).has_value());
+  segments.set_resized(false);
+  prediction::LastTypoAnswers::Set("frank", {});
+  EXPECT_FALSE(
+      rewriter_.CheckResizeSegmentsRequest(request, segments).has_value());
 }
 
 TEST_F(RunWithYouRewriterTest, TypoSuggestionIsAddedAfterTheFirstCandidate) {

@@ -135,6 +135,59 @@ std::string HiraganaToKatakana(absl::string_view s) {
   return result;
 }
 
+bool HasKanji(absl::string_view text) {
+  for (size_t i = 0; i < text.size();) {
+    char32_t c = 0;
+    if (!DecodeUtf8Char(text, &i, &c)) return false;
+    if ((c >= 0x4E00 && c <= 0x9FFF) || (c >= 0x3400 && c <= 0x4DBF) ||
+        c == 0x3005) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool HasKatakana(absl::string_view text) {
+  for (size_t i = 0; i < text.size();) {
+    char32_t c = 0;
+    if (!DecodeUtf8Char(text, &i, &c)) return false;
+    if (c >= 0x30A1 && c <= 0x30FA) return true;
+  }
+  return false;
+}
+
+// The end of the digits (half or full width) `text` begins with.
+size_t AfterDigits(absl::string_view text) {
+  size_t end = 0;
+  for (size_t i = 0; i < text.size(); end = i) {
+    char32_t c = 0;
+    if (!DecodeUtf8Char(text, &i, &c)) break;
+    if (!(c >= '0' && c <= '9') && !(c >= 0xFF10 && c <= 0xFF19)) break;
+  }
+  return end;
+}
+
+// 10匹 -> 10ピキ, 3杯 -> 3パイ: the dictionary knows what is counted with.
+bool CounterInKatakana(absl::string_view before, absl::string_view mozc,
+                       absl::string_view zenz) {
+  const size_t mozc_digits = AfterDigits(mozc);
+  const size_t zenz_digits = AfterDigits(zenz);
+  const bool after_number =
+      mozc_digits > 0 ? zenz_digits > 0
+                      : zenz_digits == 0 && !before.empty() &&
+                            AfterDigits(before) == before.size();
+  if (!after_number || mozc_digits == mozc.size() ||
+      zenz_digits == zenz.size()) {
+    return false;
+  }
+  char32_t was = 0, is = 0;
+  size_t i = mozc_digits, k = zenz_digits;
+  if (!DecodeUtf8Char(mozc, &i, &was) || !DecodeUtf8Char(zenz, &k, &is)) {
+    return false;
+  }
+  return was >= 0x4E00 && was <= 0x9FFF && is >= 0x30A1 && is <= 0x30FA;
+}
+
 size_t CountOccurrences(absl::string_view haystack, absl::string_view needle) {
   if (needle.empty()) {
     return 0;
@@ -1113,6 +1166,33 @@ bool ShouldProtectSelectedSystemProperNoun(
   return ShouldProtectSystemProperNounReadings(token_readings);
 }
 
+std::string KeepChosenWords(
+    absl::string_view mozc_value, absl::string_view zenz_value,
+    const std::vector<ZenzBaselineSegment>& chosen_words) {
+  const auto count = [](absl::string_view text, absl::string_view word) {
+    size_t n = 0;
+    for (size_t at = text.find(word); at != absl::string_view::npos;
+         at = text.find(word, at + word.size())) {
+      ++n;
+    }
+    return n;
+  };
+  std::string kept(zenz_value);
+  for (const ZenzBaselineSegment& word : chosen_words) {
+    if (word.key.empty() || word.value.empty()) continue;
+    const size_t shown = count(mozc_value, word.value);
+    const size_t left = count(kept, word.value);
+    if (left >= shown) continue;
+    const std::string katakana = HiraganaToKatakana(word.key);
+    // Only when each kana is one of the missing words, never a part of
+    // something else.
+    if (count(kept, word.key) + count(kept, katakana) != shown - left) continue;
+    kept = absl::StrReplaceAll(
+        kept, {{word.key, word.value}, {katakana, word.value}});
+  }
+  return kept;
+}
+
 ZenzProtectedPromptResult ZenzAdoptionPolicy::ProtectPromptKey(
     const ZenzProtectedPromptInput& input) const {
   ZenzProtectedPromptResult result;
@@ -1420,9 +1500,16 @@ ZenzAdoptionResult ZenzAdoptionPolicy::Decide(
       // uniqueness, rather than punctuation/particle boundaries.
       // Repeated names are excluded by the session-side collector until a
       // positional adoption guard can identify each individual occurrence.
+      // mio: the name was typed twice and the Mozc result saw it only once
+      // (クロード書くロード... for クロードかクロード...): Zenz writing it at
+      // each place its reading was typed keeps it.
+      const size_t written = CountOccurrences(adopted_value, span.value);
+      const bool written_as_typed =
+          written > 1 && !span.key.empty() &&
+          written == CountOccurrences(input.key, span.key);
       if (required_occurrences != 1 ||
           CountOccurrences(input.mozc_value, span.value) != 1 ||
-          CountOccurrences(adopted_value, span.value) != 1) {
+          (written != 1 && !written_as_typed)) {
         // sakiyomi: a name the user never used, followed in the Mozc result
         // directly by an unrelated kanji word (前田|鶏卵), is an artefact of
         // the conversion, not a name the user meant: let Zenz replace it.
@@ -1538,9 +1625,26 @@ ZenzAdoptionResult ZenzAdoptionPolicy::Decide(
 
     if (projection.success) {
       std::string orthography_repaired_value;
+      absl::string_view before;
       for (const ZenzProjectedSegment& segment : projection.segments) {
+        const absl::string_view previous = before;
+        before = segment.mozc_value;
         if (!segment.changed) {
           orthography_repaired_value.append(segment.zenz_value);
+          continue;
+        }
+
+        // 方 is かた or ほう; Zenz avoids the question and writes かた. People
+        // write the kanji.
+        const bool number_and_counter = segment.baseline_keys.size() == 2;
+        if ((segment.boundary_known &&
+             absl::StrReplaceAll(segment.mozc_value, {{"方", "かた"}}) ==
+                 segment.zenz_value) ||
+            ((segment.boundary_known || number_and_counter) &&
+             CounterInKatakana(previous, segment.mozc_value,
+                               segment.zenz_value))) {
+          orthography_repaired_value.append(segment.mozc_value);
+          orthography_repaired = true;
           continue;
         }
 
@@ -1625,6 +1729,24 @@ ZenzAdoptionResult ZenzAdoptionPolicy::Decide(
     result.action = ZenzAdoptionResult::Action::kReject;
     result.value = std::string(input.mozc_value);
     result.reason = "obvious_surface_truncation";
+    return result;
+  }
+
+  // The whole text back in kana is no conversion. Zenz does it with a word on
+  // its own (世界 -> セカイ, 参加 -> さんか) and after a text in hiragana. Only
+  // in several phrases katakana can be a word the dictionary took apart
+  // (知るキーで -> シルキーで), and いつか is not always 5日.
+  const auto count_digits = [](absl::string_view text) {
+    return std::count_if(text.begin(), text.end(),
+                         [](char c) { return c >= '0' && c <= '9'; });
+  };
+  if (HasKanji(input.mozc_value) && !HasKanji(adopted_value) &&
+      count_digits(input.mozc_value) <= count_digits(input.key) &&
+      (input.baseline_segments.size() <= 1 || !HasKatakana(adopted_value))) {
+    ZenzAdoptionResult result;
+    result.action = ZenzAdoptionResult::Action::kReject;
+    result.value = std::string(input.mozc_value);
+    result.reason = "kana_for_kanji";
     return result;
   }
 

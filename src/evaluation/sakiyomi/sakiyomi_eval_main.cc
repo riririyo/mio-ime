@@ -116,6 +116,8 @@ ABSL_FLAG(bool, script_fast, false,
           "(before a <key> and at the end), as with a person who types fast");
 ABSL_FLAG(std::string, script, "",
           "Key script for --pass=script (one case per line, see RunScript)");
+ABSL_FLAG(int32_t, script_key_ms, 0, "Time between two keys");
+ABSL_FLAG(bool, script_prompts, false, "Print what Zenz is asked");
 ABSL_FLAG(std::string, eval_set, "", "eval_set.tsv");
 ABSL_FLAG(std::string, profile, "", "Fresh user profile directory");
 ABSL_FLAG(std::string, config, "all",
@@ -391,7 +393,7 @@ class ZenzHttpClient : public session::ZenzClient {
       const session::ZenzLiveRequest& request) override {
     zenz_scorer::LlamaHttpCompletionRequest r;
     r.port = port_;
-    r.n_predict = 64;
+    r.n_predict = 128;
     r.api_key = absl::GetFlag(FLAGS_zenz_api_key);
     // Reading scores (U+EE0F) are asked while Space waits: the real limit.
     r.timeout_msec = request.prompt.starts_with("\xEE\xB8\x8F")
@@ -399,6 +401,9 @@ class ZenzHttpClient : public session::ZenzClient {
                          : timeout_ms_;
     r.max_output_chars = request.max_output_chars;
     r.prompt = request.prompt;
+    if (absl::GetFlag(FLAGS_script_prompts)) {
+      std::cout << "   PROMPT " << request.prompt << "\n";
+    }
     const auto t0 = std::chrono::steady_clock::now();
     const zenz_scorer::LlamaHttpCompletionResponse resp =
         zenz_scorer::PostLlamaHttpCompletion(r);
@@ -678,8 +683,9 @@ class Evaluator {
   // Plays keys as the client sends them and prints what is on screen after
   // each named key. One case per line: characters are typed as they are,
   // <name> is a special key (sp ent bs esc tab down eisu henkan muhenkan f9
-  // f10), <new> starts a fresh session, <reset> does that and forgets the
-  // field text, <dump> prints the output. '#' starts a comment line.
+  // f10), <empty> empties the field, <new> starts a fresh session, <clear>
+  // does both, <reset> forgets the topic too, <dump> prints the output. '#'
+  // starts a comment line.
   void RunScript(const std::string& path) {
     static const std::map<std::string, commands::KeyEvent::SpecialKey> kKeys = {
         {"sp", commands::KeyEvent::SPACE},
@@ -689,6 +695,14 @@ class Evaluator {
         {"tab", commands::KeyEvent::TAB},
         {"down", commands::KeyEvent::DOWN},
         {"left", commands::KeyEvent::LEFT},
+        {"right", commands::KeyEvent::RIGHT},
+        {"up", commands::KeyEvent::UP},
+        {"del", commands::KeyEvent::DEL},
+        {"home", commands::KeyEvent::HOME},
+        {"end", commands::KeyEvent::END},
+        {"f6", commands::KeyEvent::F6},
+        {"f7", commands::KeyEvent::F7},
+        {"f8", commands::KeyEvent::F8},
         {"eisu", commands::KeyEvent::EISU},
         {"henkan", commands::KeyEvent::HENKAN},
         {"muhenkan", commands::KeyEvent::MUHENKAN},
@@ -712,6 +726,7 @@ class Evaluator {
           const bool wait = line.compare(i + 1, 8, "<nowait>") != 0;
           out = SendChar(line[i], zenz_ && pause && wait,
                          wait && (pause || !absl::GetFlag(FLAGS_script_fast)));
+          absl::SleepFor(absl::Milliseconds(absl::GetFlag(FLAGS_script_key_ms)));
           typed += line[i];
           if (pause) {
             PrintOutput(typed, out);
@@ -723,21 +738,27 @@ class Evaluator {
         const std::string name = line.substr(i + 1, end - i - 1);
         i = end;
         if (name == "nowait") continue;
-        if (name == "new" || name == "reset") {
-          SetupSession();
-          if (name == "reset") {
-            field_text_.clear();
-            prediction::TopicMemory::Global().Clear();
-          }
+        if (name == "empty") {
+          field_text_.clear();
           continue;
         }
-        const auto it = kKeys.find(name);
+        if (name == "new" || name == "reset" || name == "clear") {
+          SetupSession();
+          if (name != "new") field_text_.clear();
+          if (name == "reset") prediction::TopicMemory::Global().Clear();
+          continue;
+        }
+        // "<s-left>": with Shift.
+        const bool shift = name.starts_with("s-");
+        const auto it = kKeys.find(shift ? name.substr(2) : name);
         if (it == kKeys.end()) {
           std::cout << "   unknown key " << name << "\n";
           continue;
         }
         const auto t0 = std::chrono::steady_clock::now();
-        out = SendSpecial(it->second);
+        out = SendSpecial(it->second, shift);
+        // What was committed is the text before the cursor from now on.
+        if (out.has_result()) field_text_ += out.result().value();
         const double ms = std::chrono::duration<double, std::milli>(
                               std::chrono::steady_clock::now() - t0)
                               .count();
@@ -966,10 +987,15 @@ class Evaluator {
     return cmd.output();
   }
 
-  commands::Output SendSpecial(commands::KeyEvent::SpecialKey key) {
+  commands::Output SendSpecial(commands::KeyEvent::SpecialKey key,
+                               bool shift = false) {
     commands::Command cmd;
     cmd.mutable_input()->set_type(commands::Input::SEND_KEY);
     cmd.mutable_input()->mutable_key()->set_special_key(key);
+    if (shift) {
+      cmd.mutable_input()->mutable_key()->add_modifier_keys(
+          commands::KeyEvent::SHIFT);
+    }
     FillContext(&cmd);
     session_->SendKey(&cmd);
     ObserveResult(cmd);

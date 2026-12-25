@@ -288,9 +288,9 @@ TEST(SakiyomiUpdateTest, BuildIdForPeople) {
 TEST(SakiyomiUpdateTest, VersionChangeText) {
   EXPECT_EQ(VersionChangeText("20261204-1530-abc", "build-20261215-0000-def",
                               540),
-            "今の版：2026年12月5日 0:30 → 新しい版：2026年12月15日 9:00");
+            "今：2026年12月5日 0:30\n新しい版：2026年12月15日 9:00");
   EXPECT_EQ(VersionChangeText("dev", "build-20261215-0000-def", 540),
-            "今の版：開発版 → 新しい版：2026年12月15日 9:00");
+            "今：開発版\n新しい版：2026年12月15日 9:00");
 }
 
 TEST(SakiyomiUpdateTest, DownloadProgress) {

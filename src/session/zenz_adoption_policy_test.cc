@@ -1352,6 +1352,29 @@ TEST(ZenzAdoptionPolicyTest, RejectsDuplicateSystemNameInZenzOutput) {
   EXPECT_EQ(result.reason, "protected_system_proper_noun_not_preserved");
 }
 
+// The reading of the name was typed twice and the Mozc result saw the name
+// only once.
+TEST(ZenzAdoptionPolicyTest, AllowsSystemNameWrittenWhereItsReadingRepeats) {
+  ZenzAdoptionPolicy policy;
+  ZenzAdoptionInput input;
+  input.key = "くろーどかくろーどこーど";
+  input.mozc_value = "クロード書くロードコード";
+  input.zenz_value = "クロードかクロードコード";
+  input.protected_spans = {
+      BuildSpan("くろーど", "クロード",
+                ProtectedConversionSpan::Tier::kSystemProperNoun, false),
+  };
+  input.protected_spans[0].source_value_offset = 0;
+
+  // Other guards judge the rest of the sentence.
+  EXPECT_NE(policy.Decide(input).reason,
+            "protected_system_proper_noun_not_preserved");
+  // Not when the reading is there only once.
+  input.key = "くろーどかくろうどこーど";
+  EXPECT_EQ(policy.Decide(input).reason,
+            "protected_system_proper_noun_not_preserved");
+}
+
 TEST(ZenzAdoptionPolicyTest, ReplacesUnknownNameFollowedByUnrelatedKanji) {
   ZenzAdoptionPolicy policy;
   ZenzAdoptionInput input;
@@ -1599,6 +1622,65 @@ TEST(ZenzAdoptionPolicyTest, RefusesNewOrganizationSuffixAfterNameRepair) {
   input.protected_spans = {name};
   const ZenzAdoptionResult result = policy.Decide(input);
   EXPECT_EQ(result.action, ZenzAdoptionResult::Action::kReject);
+}
+
+ZenzAdoptionResult DecideSegments(
+    const std::vector<ZenzBaselineSegment>& segments, std::string zenz) {
+  std::string key, mozc_value;
+  for (const ZenzBaselineSegment& segment : segments) {
+    key += segment.key;
+    mozc_value += segment.value;
+  }
+  ZenzAdoptionInput input;
+  input.key = key;
+  input.mozc_value = mozc_value;
+  input.zenz_value = zenz;
+  input.baseline_segments = segments;
+  return ZenzAdoptionPolicy().Decide(input);
+}
+
+TEST(ZenzAdoptionPolicyTest, KeepsTheKanjiOfOneWord) {
+  EXPECT_EQ(DecideSegments({{"せかい", "世界"}}, "セカイ").value, "世界");
+  EXPECT_EQ(DecideSegments({{"さんか", "参加"}}, "さんか").value, "参加");
+  // Katakana the dictionary had in several pieces is a word.
+  EXPECT_EQ(
+      DecideSegments({{"しる", "知る"}, {"きーで", "キーで"}}, "シルキーで")
+          .value,
+      "シルキーで");
+  // Another kanji is still Zenz's to choose.
+  EXPECT_EQ(DecideSegments({{"きしゃ", "汽車"}}, "記者").value, "記者");
+}
+
+TEST(ZenzAdoptionPolicyTest, KeepsAChosenWordInKanji) {
+  const std::vector<ZenzBaselineSegment> chosen = {{"ゆのはな", "湯の花"}};
+  EXPECT_EQ(KeepChosenWords("湯の花の宿は", "ゆのはなの宿は", chosen),
+            "湯の花の宿は");
+  EXPECT_EQ(KeepChosenWords("湯の花の宿は", "ユノハナの宿は", chosen),
+            "湯の花の宿は");
+  // The rest of the correction stays.
+  EXPECT_EQ(KeepChosenWords("湯の花の宿を立てる", "ゆのはなの宿を建てる", chosen),
+            "湯の花の宿を建てる");
+  EXPECT_EQ(KeepChosenWords("湯の花の宿", "湯の華の宿", chosen), "湯の華の宿");
+  EXPECT_EQ(KeepChosenWords("湯の花の宿", "ゆのはなの宿", {}), "ゆのはなの宿");
+  // Typed in kana somewhere else in the text: not clear which is which.
+  EXPECT_EQ(KeepChosenWords("湯の花とゆのはな", "ユノハナとゆのはな", chosen),
+            "ユノハナとゆのはな");
+}
+
+TEST(ZenzAdoptionPolicyTest, KeepsTheKanjiOfKata) {
+  EXPECT_EQ(DecideSegments({{"つかいかたを", "使い方を"}, {"みる", "見る"}},
+                           "使いかたを見る")
+                .value,
+            "使い方を見る");
+}
+
+TEST(ZenzAdoptionPolicyTest, KeepsTheCounterAfterANumber) {
+  EXPECT_EQ(DecideSegments({{"10", "10"}, {"ぴき", "匹"}}, "10ピキ").value,
+            "10匹");
+  EXPECT_EQ(DecideSegments({{"3", "３"}, {"ぱい", "杯"}}, "3パイ").value,
+            "３杯");
+  EXPECT_EQ(DecideSegments({{"3", "３"}, {"きろ", "キロ"}}, "３キロ").value,
+            "３キロ");
 }
 
 }  // namespace

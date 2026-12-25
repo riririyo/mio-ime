@@ -406,8 +406,8 @@ std::string BuildIdForPeople(const std::string& id_or_tag,
 std::string VersionChangeText(const std::string& current_id,
                               const std::string& latest_tag,
                               int utc_offset_minutes) {
-  return "今の版：" + BuildIdForPeople(current_id, utc_offset_minutes) +
-         " → 新しい版：" + BuildIdForPeople(latest_tag, utc_offset_minutes);
+  return "今：" + BuildIdForPeople(current_id, utc_offset_minutes) +
+         "\n新しい版：" + BuildIdForPeople(latest_tag, utc_offset_minutes);
 }
 
 int DownloadPercent(uint64_t done, uint64_t total) {
@@ -429,15 +429,15 @@ std::string DownloadProgressText(uint64_t done, uint64_t total) {
 Message CheckFailedMessage(bool offline) {
   Message m;
   if (offline) {
-    m.title = "インターネットにつながっていないようです。";
-    m.body = "つながってから「もう一度試す」を押してください。";
+    m.title = "インターネットにつながっていません";
+    m.body = "";
     m.retry = true;
     return m;
   }
-  m.title = "更新を確認できませんでした。";
+  m.title = "更新を確認できませんでした";
   m.body =
-      "少し時間をおいて「もう一度試す」を押してください。"
-      "ブラウザでダウンロードページを開いて、手で入れることもできます。";
+      "少し時間をおいて、もう一度お試しください。ブラウザから"
+      "ダウンロードすることもできます。";
   m.retry = true;
   m.browser = true;
   return m;
@@ -445,7 +445,7 @@ Message CheckFailedMessage(bool offline) {
 
 Message UntrustedDownloadMessage() {
   Message m;
-  m.title = "更新を確認できませんでした。";
+  m.title = "更新を確認できませんでした";
   m.body =
       "新しい版のダウンロード先が、いつもの場所ではありませんでした。"
       "安全のため、ダウンロードしません。";
@@ -457,31 +457,30 @@ Message DownloadFailedMessage(bool offline) {
   Message m;
   m.retry = true;
   if (offline) {
-    m.title = "ダウンロードの途中で、インターネットが切れたようです。";
-    m.body = "つながってから「もう一度試す」を押してください。"
-             "今までの版はそのまま使えます。";
+    m.title = "ダウンロードの途中で、インターネットが切れました";
+    m.body = "今の版はそのまま使えます。";
     return m;
   }
-  m.title = "ダウンロードできませんでした。";
+  m.title = "ダウンロードできませんでした";
   m.body =
-      "今までの版はそのまま使えます。「もう一度試す」を押すか、"
-      "ブラウザでダウンロードページを開いて手で入れてください。";
+      "今の版はそのまま使えます。ブラウザからダウンロードする"
+      "こともできます。";
   m.browser = true;
   return m;
 }
 
 Message DownloadCancelledMessage() {
   Message m;
-  m.title = "ダウンロードをやめました。";
-  m.body = "何も入れていません。今までの版をそのまま使えます。";
+  m.title = "ダウンロードをやめました";
+  m.body = "今の版はそのまま使えます。";
   m.retry = true;
   return m;
 }
 
 Message ChecksumFailedMessage() {
   Message m;
-  m.title = "ダウンロードしたファイルが壊れていました。";
-  m.body = "入れずに消しました。「もう一度試す」でダウンロードし直します。";
+  m.title = "ダウンロードしたファイルが壊れていました";
+  m.body = "インストールせずに消しました。今の版はそのまま使えます。";
   m.retry = true;
   return m;
 }
@@ -507,35 +506,32 @@ Message InstallMessage(InstallOutcome outcome) {
   Message m;
   switch (outcome) {
     case InstallOutcome::kDone:
-      m.title = "更新が終わりました（再起動は不要です）。";
+      m.title = "更新が終わりました。再起動は不要です";
       m.body = "これから開くアプリから、新しい版で動きます。";
       break;
     case InstallOutcome::kDoneCleanupAtRestart:
-      m.title = "更新が終わりました（今すぐの再起動は不要です）。";
+      m.title = "更新が終わりました。今すぐの再起動は不要です";
       m.body =
-          "これから開くアプリから、新しい版で動きます。古いファイルの一部は、"
-          "次に Windows を再起動したときに片づけられます。";
+          "これから開くアプリから、新しい版で動きます。";
       break;
     case InstallOutcome::kDeclined:
-      m.title = "インストールしませんでした。";
+      m.title = "インストールしませんでした";
       m.body =
-          "Windows の確認画面で『はい』が押されなかったためです。"
-          "今までの版をそのまま使えます。入れるときは「もう一度試す」を"
-          "押してください。";
+          "Windows の確認画面で「はい」が押されませんでした。"
+          "今の版はそのまま使えます。";
       m.retry = true;
       break;
     case InstallOutcome::kBusy:
-      m.title = "ほかのインストールが動いているため、始められませんでした。";
+      m.title = "ほかのインストールが動いています";
       m.body =
-          "今までの版をそのまま使えます。少し待ってから「もう一度試す」を"
-          "押してください。";
+          "終わってから、もう一度お試しください。今の版はそのまま使えます。";
       m.retry = true;
       break;
     case InstallOutcome::kFailed:
-      m.title = "インストールできませんでした。";
+      m.title = "インストールできませんでした";
       m.body =
-          "今までの版をそのまま使えます。「もう一度試す」を押すか、"
-          "ブラウザでダウンロードページを開いて手で入れてください。";
+          "今の版はそのまま使えます。ブラウザからダウンロードすることも"
+          "できます。";
       m.retry = true;
       m.browser = true;
       break;

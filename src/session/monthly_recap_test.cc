@@ -151,16 +151,13 @@ class MonthlyRecapFileTest : public testing::TestWithTempUserProfile {
   void SetUp() override {
     MonthlyRecap::ResetForTest();
     month_ = "2026-11";
-    notices_ = 0;
     MonthlyRecap::SetMonthForTesting([this] { return month_; });
-    MonthlyRecap::SetNoticeForTesting([this] { ++notices_; });
   }
   void TearDown() override {
     MonthlyRecap::Apply(false, "");
     MonthlyRecap::ResetForTest();
   }
   std::string month_;
-  int notices_ = 0;
 };
 
 TEST_F(MonthlyRecapFileTest, OffRecordsNothing) {
@@ -180,18 +177,18 @@ TEST_F(MonthlyRecapFileTest, MonthEndMovesDataAndAnnouncesOnce) {
   std::string text;
   ASSERT_TRUE(MonthlyRecap::ReadStored(false, &text));
   EXPECT_EQ(RecapData::Parse(text).month(), "2026-11");
-  EXPECT_EQ(notices_, 0);
+  EXPECT_FALSE(MonthlyRecap::TakeNotice());
 
   month_ = "2026-12";
   MonthlyRecap::RecordCommit("おはよう", "a.exe");
-  EXPECT_EQ(notices_, 1);
+  EXPECT_TRUE(MonthlyRecap::TakeNotice());
   ASSERT_TRUE(MonthlyRecap::ReadStored(true, &text));
   const RecapData prev = RecapData::Parse(text);
   EXPECT_EQ(prev.month(), "2026-11");
   EXPECT_EQ(prev.keys_saved(), 30);
   EXPECT_GE(prev.chars(), 400);
   MonthlyRecap::RecordCommit("つづき", "a.exe");
-  EXPECT_EQ(notices_, 1);
+  EXPECT_FALSE(MonthlyRecap::TakeNotice());
   MonthlyRecap::FlushForTest();
   ASSERT_TRUE(MonthlyRecap::ReadStored(false, &text));
   EXPECT_EQ(RecapData::Parse(text).month(), "2026-12");
@@ -203,7 +200,7 @@ TEST_F(MonthlyRecapFileTest, ShortMonthIsAnnouncedToo) {
   MonthlyRecap::FlushForTest();
   month_ = "2026-12";
   MonthlyRecap::RecordCommit("こんにちは", "a.exe");
-  EXPECT_EQ(notices_, 1);
+  EXPECT_TRUE(MonthlyRecap::TakeNotice());
   std::string text;
   ASSERT_TRUE(MonthlyRecap::ReadStored(true, &text));
   EXPECT_EQ(RecapData::Parse(text).month(), "2026-11");
@@ -213,23 +210,41 @@ TEST_F(MonthlyRecapFileTest, MonthEndIsAnnouncedWithoutTyping) {
   MonthlyRecap::Apply(true, "");
   MonthlyRecap::RecordCommit("おはよう", "a.exe");
   MonthlyRecap::CheckMonthEnd();
-  EXPECT_EQ(notices_, 0);
+  EXPECT_FALSE(MonthlyRecap::TakeNotice());
   month_ = "2026-12";
   MonthlyRecap::CheckMonthEnd();
-  EXPECT_EQ(notices_, 1);
+  EXPECT_TRUE(MonthlyRecap::TakeNotice());
   std::string text;
   ASSERT_TRUE(MonthlyRecap::ReadStored(true, &text));
   EXPECT_EQ(RecapData::Parse(text).month(), "2026-11");
   MonthlyRecap::CheckMonthEnd();
   MonthlyRecap::RecordCommit("こんにちは", "a.exe");
-  EXPECT_EQ(notices_, 1);
+  EXPECT_FALSE(MonthlyRecap::TakeNotice());
+}
+
+// The month ended, the PC was turned off before the next key.
+TEST_F(MonthlyRecapFileTest, NoticeWaitsForTheNextStart) {
+  MonthlyRecap::Apply(true, "");
+  MonthlyRecap::RecordCommit("おはよう", "a.exe");
+  month_ = "2026-12";
+  MonthlyRecap::CheckMonthEnd();
+  MonthlyRecap::ResetForTest();
+  MonthlyRecap::SetMonthForTesting([this] { return month_; });
+  MonthlyRecap::Apply(true, "");
+  EXPECT_TRUE(MonthlyRecap::TakeNotice());
+  EXPECT_FALSE(MonthlyRecap::TakeNotice());
+  // Announced: a later start says nothing.
+  MonthlyRecap::ResetForTest();
+  MonthlyRecap::SetMonthForTesting([this] { return month_; });
+  MonthlyRecap::Apply(true, "");
+  EXPECT_FALSE(MonthlyRecap::TakeNotice());
 }
 
 TEST_F(MonthlyRecapFileTest, MonthEndCheckDoesNothingWhileOff) {
   MonthlyRecap::Apply(false, "");
   month_ = "2026-12";
   MonthlyRecap::CheckMonthEnd();
-  EXPECT_EQ(notices_, 0);
+  EXPECT_FALSE(MonthlyRecap::TakeNotice());
   EXPECT_FALSE(FileUtil::FileExists(MonthlyRecap::FilePath(false)).ok());
 }
 

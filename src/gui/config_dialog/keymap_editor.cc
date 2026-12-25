@@ -29,12 +29,8 @@
 
 #include "gui/config_dialog/keymap_editor.h"
 
-#include <QCoreApplication>
-#include <QFile>
-#include <QFileDialog>
-#include <QItemSelectionModel>
 #include <QMenu>
-#include <QMessageBox>
+#include <QHeaderView>
 #include <QtGui>
 #include <cstddef>
 #include <cstdint>
@@ -59,10 +55,10 @@
 #include "composer/key_event_util.h"
 #include "composer/key_parser.h"
 #include "gui/base/table_util.h"
-#include "gui/base/util.h"
 #include "gui/config_dialog/combobox_delegate.h"
 #include "gui/config_dialog/generic_table_editor.h"
 #include "gui/config_dialog/keybinding_editor_delegate.h"
+#include "gui/config_dialog/mio_widgets.h"
 #include "protocol/commands.pb.h"
 #include "protocol/config.pb.h"
 #include "session/keymap.h"
@@ -75,10 +71,15 @@ namespace mozc {
 namespace gui {
 namespace {
 
-constexpr config::Config::SessionKeymap kKeyMaps[] = {
-    config::Config::ATOK,
-    config::Config::MSIME,
-    config::Config::KOTOERI,
+struct ReadyKeyMap {
+  config::Config::SessionKeymap keymap;
+  const char *name;
+};
+
+constexpr ReadyKeyMap kKeyMaps[] = {
+    {config::Config::MSIME, "Microsoft IME"},
+    {config::Config::ATOK, "ATOK"},
+    {config::Config::KOTOERI, "ことえり"},
 };
 
 constexpr absl::string_view kKeyMapStatus[] = {
@@ -97,16 +98,6 @@ constexpr char kEditInsertCommand[] = "EditInsert";
 constexpr char kIMEOnCommand[] = "IMEOn";
 constexpr char kIMEOffCommand[] = "IMEOff";
 #endif  // __APPLE__
-
-enum {
-  NEW_INDEX = 0,
-  INSERT_ABOVE_INDEX = 1,
-  INSERT_BELOW_INDEX = 2,
-  REMOVE_INDEX = 3,
-  IMPORT_FROM_FILE_INDEX = 4,
-  EXPORT_TO_FILE_INDEX = 5,
-  MENU_SIZE = 6
-};
 
 std::vector<std::string> SplitCommandSequenceForEditor(
     const std::string& command_sequence) {
@@ -133,8 +124,7 @@ QString DisplayCommandSequenceForEditor(
        SplitCommandSequenceForEditor(command_sequence)) {
     const auto it = localized_command_map.find(raw_command);
     if (raw_command.starts_with("Delay(") && raw_command.ends_with(")")) {
-      display_commands << QCoreApplication::translate(
-          "mozc::gui::KeyMapEditorDialog", "Delay %1 ms").arg(
+      display_commands << QStringLiteral("%1 ミリ秒待つ").arg(
           QString::fromStdString(raw_command.substr(6, raw_command.size() - 7)));
     } else {
       display_commands << QString::fromStdString(
@@ -310,43 +300,25 @@ class KeyMapTableLoader {
 }  // namespace
 
 KeyMapEditorDialog::KeyMapEditorDialog(QWidget *parent)
-    : GenericTableEditorDialog(parent, 3),
-      actions_(MENU_SIZE),
-      import_actions_(std::size(kKeyMaps)),
+    : GenericTableEditorDialog(parent, 3, QStringLiteral("キー設定")),
       status_delegate_(std::make_unique<ComboBoxDelegate>()),
       command_sequence_delegate_(std::make_unique<CommandSequenceDelegate>()),
       keybinding_delegate_(std::make_unique<KeyBindingEditorDelegate>()),
       validator_(std::make_unique<KeyMapValidator>()) {
-  actions_[NEW_INDEX] = mutable_edit_menu()->addAction(tr("New entry"));
-  actions_[INSERT_ABOVE_INDEX] =
-      mutable_edit_menu()->addAction(tr("Insert entry above"));
-  actions_[INSERT_BELOW_INDEX] =
-      mutable_edit_menu()->addAction(tr("Insert entry below"));
-  actions_[REMOVE_INDEX] =
-      mutable_edit_menu()->addAction(tr("Remove selected entries"));
-  mutable_edit_menu()->addSeparator();
+  QMenu *menu = mutable_edit_menu();
+  QMenu *presets = menu->addMenu(QStringLiteral("用意されたキー設定にする"));
+  for (const auto &preset : kKeyMaps) {
+    connect(presets->addAction(QString::fromUtf8(preset.name)),
+            &QAction::triggered, this,
+            [this, &preset]() { Replace(&preset.keymap); });
+  }
+  connect(menu->addAction(QStringLiteral("ファイルから読み込む…")),
+          &QAction::triggered, this, [this]() { Replace(nullptr); });
+  connect(menu->addAction(QStringLiteral("ファイルに書き出す…")),
+          &QAction::triggered, this, [this]() { Export(); });
 
-  QMenu *sub_menu =
-      mutable_edit_menu()->addMenu(tr("Import predefined mapping"));
-  DCHECK(sub_menu);
-
-  // Make sure that the order should be the same as kKeyMapTableFiles
-  import_actions_[0] = sub_menu->addAction(tr("ATOK"));
-  import_actions_[1] = sub_menu->addAction(tr("MS-IME"));
-  import_actions_[2] = sub_menu->addAction(tr("Kotoeri"));
-
-  mutable_edit_menu()->addSeparator();
-  actions_[IMPORT_FROM_FILE_INDEX] =
-      mutable_edit_menu()->addAction(tr("Import from file..."));
-  actions_[EXPORT_TO_FILE_INDEX] =
-      mutable_edit_menu()->addAction(tr("Export to file..."));
-
-  // expand the last "Command" column
-  mutable_table_widget()->setColumnWidth(
-      0, static_cast<int>(mutable_table_widget()->columnWidth(0) * 1.5));
-  mutable_table_widget()->setColumnWidth(
-      1, static_cast<int>(mutable_table_widget()->columnWidth(1) * 1.1));
-  mutable_table_widget()->horizontalHeader()->setStretchLastSection(true);
+  mutable_table_widget()->setColumnWidth(0, 170);
+  mutable_table_widget()->setColumnWidth(1, 190);
 
   KeyMapTableLoader loader(*validator_);
 
@@ -368,7 +340,10 @@ KeyMapEditorDialog::KeyMapEditorDialog(QWidget *parent)
 
   for (size_t i = 0; i < commands.size(); ++i) {
     const QString raw_command = commands[i];
-    const QString i18n_command = tr(raw_command.toStdString().data());
+    const QString i18n_command =
+        raw_command == QLatin1String("Delay")
+            ? QStringLiteral("待つ")
+            : tr(raw_command.toStdString().data());
 
     raw_commands.append(raw_command);
     raw_to_display_commands.insert(raw_command, i18n_command);
@@ -389,18 +364,15 @@ KeyMapEditorDialog::KeyMapEditorDialog(QWidget *parent)
   mutable_table_widget()->setItemDelegateForColumn(
       2, command_sequence_delegate_.get());
 
-  setWindowTitle(tr("[ProductName] keymap editor"));
-  GuiUtil::ReplaceWidgetLabels(this);
-
   CHECK(mutable_table_widget());
   CHECK_EQ(mutable_table_widget()->columnCount(), 3);
   QStringList headers;
-  headers << tr("Mode") << tr("Key") << tr("Command");
+  headers << QStringLiteral("状態") << QStringLiteral("キー")
+          << QStringLiteral("操作");
   mutable_table_widget()->setHorizontalHeaderLabels(headers);
-  connect(mutable_table_widget(), &QTableWidget::itemSelectionChanged, this,
-          &KeyMapEditorDialog::UpdateMenuStatus);
 
-  resize(500, 350);
+  mio::DressWindow(this, QStringLiteral("このキー設定を使う"));
+  resize(720, 560);
 
   UpdateMenuStatus();
 }
@@ -479,10 +451,8 @@ bool KeyMapEditorDialog::LoadFromStream(std::istream *is) {
 
 bool KeyMapEditorDialog::Update() {
   if (mutable_table_widget()->rowCount() == 0) {
-    QMessageBox::warning(this, windowTitle(),
-                         tr("Current keymap table is empty. "
-                            "You might want to import a pre-defined "
-                            "keymap table first."));
+    mio::Say(this, windowTitle(),
+             QStringLiteral("キーが1つもありません。"));
     return false;
   }
 
@@ -537,19 +507,17 @@ bool KeyMapEditorDialog::Update() {
     }
 
     if (!validator_->IsVisibleKey(key)) {
-      QMessageBox::warning(
-          this, windowTitle(),
-          (tr("Invalid key:\n%1")
-               .arg(QString::fromUtf8(key.data(), key.size()))));
+      mio::Say(this, windowTitle(),
+               QStringLiteral("「%1」はキーとして使えません。")
+                   .arg(QString::fromStdString(key)));
       return false;
     }
 
     commands::KeyEvent parsed_key_event;
     if (!KeyParser::ParseKey(key, &parsed_key_event)) {
-      QMessageBox::warning(
-          this, windowTitle(),
-          (tr("Invalid key:\n%1")
-               .arg(QString::fromUtf8(key.data(), key.size()))));
+      mio::Say(this, windowTitle(),
+               QStringLiteral("「%1」はキーとして使えません。")
+                   .arg(QString::fromStdString(key)));
       return false;
     }
 
@@ -562,17 +530,12 @@ bool KeyMapEditorDialog::Update() {
         continue;
       }
 
-      QMessageBox::warning(
-          this, windowTitle(),
-          tr("Conflicting key assignments:\n"
-             "%1 -> %2\n"
-             "%3 -> %4\n\n"
-             "These assignments can match the same physical key input. "
-             "Choose non-overlapping left/right conditions.")
-              .arg(QString::fromStdString(existing.key))
-              .arg(QString::fromStdString(existing.command))
-              .arg(QString::fromStdString(key))
-              .arg(QString::fromStdString(command)));
+      mio::Say(this, windowTitle(),
+               QStringLiteral("「%1」と「%2」は同じキーで動くため、両方は"
+                              "使えません。どちらかを消すか、左右のキーを"
+                              "分けてください。")
+                   .arg(QString::fromStdString(existing.key))
+                   .arg(QString::fromStdString(key)));
       return false;
     }
 
@@ -589,11 +552,9 @@ bool KeyMapEditorDialog::Update() {
 
   if (new_direct_mode_commands != direct_mode_commands_) {
 #if defined(_WIN32) || defined(__linux__)
-    QMessageBox::information(
-        this, windowTitle(),
-        tr("Changes of keymaps for direct input mode will apply only to "
-           "applications that are launched after making your "
-           "modifications."));
+    mio::Say(this, windowTitle(),
+             QStringLiteral("「直接入力」のキーは、これから開くアプリで"
+                            "使えるようになります。"));
 #endif  // _WIN32 || __linux__
     direct_mode_commands_ = std::move(new_direct_mode_commands);
   }
@@ -601,127 +562,21 @@ bool KeyMapEditorDialog::Update() {
   return true;
 }
 
-void KeyMapEditorDialog::UpdateMenuStatus() {
-  QTableWidget *table = mutable_table_widget();
-  const bool has_rows = table->rowCount() > 0;
-  const bool can_insert =
-      static_cast<size_t>(table->rowCount()) < max_entry_size();
-  const bool has_current = table->currentItem() != nullptr;
-  actions_[NEW_INDEX]->setEnabled(can_insert);
-  actions_[INSERT_ABOVE_INDEX]->setEnabled(has_current && can_insert);
-  actions_[INSERT_BELOW_INDEX]->setEnabled(has_current && can_insert);
-  actions_[REMOVE_INDEX]->setEnabled(has_rows);
-  actions_[EXPORT_TO_FILE_INDEX]->setEnabled(has_rows);
-  UpdateOKButton(has_rows);
-}
-
-bool KeyMapEditorDialog::InsertKeyMapEntry(int row) {
-  QTableWidget *table = mutable_table_widget();
-  if (row < 0 || row > table->rowCount()) {
-    return false;
-  }
-  if (static_cast<size_t>(table->rowCount()) >= max_entry_size()) {
-    QMessageBox::warning(
-        this, windowTitle(),
-        tr("You can't have more than %1 entries").arg(max_entry_size()));
-    return false;
-  }
-
-  // This temporarily suspends table sorting while inserting a complete row.
-  // Do not change existing key bindings or the user-selected sort behavior.
-  InsertEmptyItem(row);
-  return true;
-}
-
-void KeyMapEditorDialog::OnContextMenuRequested(const QPoint &pos) {
-  QTableWidget *table = mutable_table_widget();
-  QTableWidgetItem *item = table->itemAt(pos);
-  if (item == nullptr) {
+void KeyMapEditorDialog::Replace(const config::Config::SessionKeymap *keymap) {
+  if (mutable_table_widget()->rowCount() > 0 &&
+      !mio::Confirm(this, windowTitle(),
+                    QStringLiteral("今の表と入れ替えますか？"), QString(),
+                    QStringLiteral("入れ替える"))) {
     return;
   }
-  const int row = item->row();
-  // Anchor insertion to the right-clicked row rather than a prior selection.
-  if (item->isSelected()) {
-    table->setCurrentItem(item, QItemSelectionModel::NoUpdate);
-  } else {
-    table->setCurrentItem(item, QItemSelectionModel::ClearAndSelect);
+  if (keymap == nullptr) {
+    Import();
+    return;
   }
-
-  QMenu menu(this);
-  QAction *edit_action = nullptr;
-  if (table->selectedItems().size() == 1) {
-    edit_action = menu.addAction(GenericTableEditorDialog::tr("Edit entry"));
-  }
-  QAction *new_action = menu.addAction(tr("New entry"));
-  QAction *above_action = menu.addAction(tr("Insert entry above"));
-  QAction *below_action = menu.addAction(tr("Insert entry below"));
-  QAction *remove_action =
-      menu.addAction(GenericTableEditorDialog::tr("Remove entry"));
-  const bool can_insert =
-      static_cast<size_t>(table->rowCount()) < max_entry_size();
-  new_action->setEnabled(can_insert);
-  above_action->setEnabled(can_insert);
-  below_action->setEnabled(can_insert);
-
-  QAction *selected_action = menu.exec(table->viewport()->mapToGlobal(pos));
-  if (edit_action != nullptr && selected_action == edit_action) {
-    table->editItem(item);
-  } else if (selected_action == new_action) {
-    InsertKeyMapEntry(table->rowCount());
-  } else if (selected_action == above_action) {
-    InsertKeyMapEntry(row);
-  } else if (selected_action == below_action) {
-    InsertKeyMapEntry(row + 1);
-  } else if (selected_action == remove_action) {
-    DeleteSelectedItems();
-  }
-}
-
-void KeyMapEditorDialog::OnEditMenuAction(QAction *action) {
-  int import_index = -1;
-  for (size_t i = 0; i < std::size(kKeyMaps); ++i) {
-    if (import_actions_[i] == action) {
-      import_index = i;
-      break;
-    }
-  }
-
-  if (action == actions_[NEW_INDEX]) {
-    InsertKeyMapEntry(mutable_table_widget()->rowCount());
-  } else if (action == actions_[INSERT_ABOVE_INDEX] ||
-             action == actions_[INSERT_BELOW_INDEX]) {
-    const int row = mutable_table_widget()->currentRow();
-    if (row >= 0) {
-      InsertKeyMapEntry(
-          row + (action == actions_[INSERT_BELOW_INDEX] ? 1 : 0));
-    }
-  } else if (action == actions_[REMOVE_INDEX]) {
-    DeleteSelectedItems();
-  } else if (import_index != -1 || action == actions_[IMPORT_FROM_FILE_INDEX]) {
-    if (mutable_table_widget()->rowCount() > 0 &&
-        QMessageBox::Ok !=
-            QMessageBox::question(
-                this, windowTitle(),
-                tr("Do you want to overwrite the current keymaps?"),
-                QMessageBox::Ok | QMessageBox::Cancel, QMessageBox::Cancel)) {
-      return;
-    }
-
-    // import_category_index means Import from file
-    if (action == actions_[IMPORT_FROM_FILE_INDEX]) {
-      Import();
-      // otherwise, load from predefined tables
-    } else if (import_index >= 0 && import_index < std::size(kKeyMaps)) {
-      const char *keymap_file =
-          keymap::KeyMapManager::GetKeyMapFileName(kKeyMaps[import_index]);
-      std::unique_ptr<std::istream> ifs(
-          ConfigFileStream::LegacyOpen(keymap_file));
-      CHECK(ifs.get() != nullptr);  // should never happen
-      CHECK(LoadFromStream(ifs.get()));
-    }
-  } else if (action == actions_[EXPORT_TO_FILE_INDEX]) {
-    Export();
-  }
+  std::unique_ptr<std::istream> ifs(ConfigFileStream::LegacyOpen(
+      keymap::KeyMapManager::GetKeyMapFileName(*keymap)));
+  CHECK(ifs.get() != nullptr);  // should never happen
+  CHECK(LoadFromStream(ifs.get()));
 }
 
 // static

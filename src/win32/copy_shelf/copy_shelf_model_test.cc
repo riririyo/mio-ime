@@ -331,24 +331,23 @@ TEST(ShelfModelTest, EditText) {
   EXPECT_TRUE(m.Find(apple)->long_text);
 }
 
-TEST(ShelfHelpersTest, CopiedAtLabel) {
-  LocalDateTime now;
-  now.year = 2026;
-  now.month = 12;
-  now.day = 17;
-  now.hour = 13;
-  now.minute = 2;
-  LocalDateTime at = now;
-  at.hour = 12;
-  at.minute = 55;
-  EXPECT_EQ(FormatCopiedAt(at, now), L"今日 12:55");
-  at.day = 16;
-  at.hour = 9;
-  at.minute = 5;
-  EXPECT_EQ(FormatCopiedAt(at, now), L"12/16 9:05");
-  at.year = 2025;
-  EXPECT_EQ(FormatCopiedAt(at, now), L"2025/12/16 9:05");
-  EXPECT_EQ(FormatCopiedAt(LocalDateTime(), now), L"");
+TEST(ShelfHelpersTest, BmpFileFromDib) {
+  // 2 x 1 pixels of 24 bits: a 40-byte header and one row of 8 bytes.
+  std::vector<uint8_t> dib(48, 0);
+  dib[0] = 40;
+  dib[4] = 2;
+  dib[8] = 1;
+  dib[12] = 1;
+  dib[14] = 24;
+  const std::vector<uint8_t> bmp = BmpFileFromDib(dib);
+  ASSERT_EQ(bmp.size(), 62u);
+  EXPECT_EQ(bmp[0], 'B');
+  EXPECT_EQ(bmp[1], 'M');
+  EXPECT_EQ(bmp[2], 62);
+  EXPECT_EQ(bmp[10], 54);  // where the pixels start
+  EXPECT_EQ(std::vector<uint8_t>(bmp.begin() + 14, bmp.end()), dib);
+  dib.resize(41);  // too short for its pixels
+  EXPECT_TRUE(BmpFileFromDib(dib).empty());
 }
 
 TEST(ShelfHelpersTest, EditLineBreaks) {

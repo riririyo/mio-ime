@@ -221,6 +221,47 @@ TEST_F(ContinuationDecoderTest, TopicOfRecentCommitsBringsRelatedWords) {
   EXPECT_TRUE(decoder.Suggest("きのうは", now + 30 * 60).empty());
 }
 
+// After the end of a sentence nothing follows by habit: words that are only
+// related to what was typed lately do not open a list there.
+TEST_F(ContinuationDecoderTest, NoTopicOnlyWordsAfterASentenceEnd) {
+  TopicMemory memory;
+  const ContinuationDecoder decoder(&memory);
+  const int64_t now = 1'800'000'000;
+  memory.Record("サッカー", now);
+  for (const char* history :
+       {"そうです。", "そうです！", "そうです？", "そうです!", "そうです?",
+        "そうです\n", "そうです。\r\n", "そうです。 "}) {
+    EXPECT_TRUE(decoder.Suggest(history, now).empty()) << history;
+  }
+  // A known word right before the mark still brings its related words.
+  EXPECT_FALSE(decoder.Suggest("サッカー。", now).empty());
+  // Within a sentence the list stays.
+  for (const char* history :
+       {"きのうは", "きのうは、", "そうです。きのうは", "そうです\nきのうは",
+        "きのうは "}) {
+    EXPECT_FALSE(decoder.Suggest(history, now).empty()) << history;
+  }
+}
+
+// A word the user has taken from that list again and again stays on it.
+TEST_F(ContinuationDecoderTest, ChosenTopicWordStaysAfterASentenceEnd) {
+  TopicMemory memory;
+  const ContinuationDecoder decoder(&memory);
+  const int64_t now = 1'800'000'000;
+  memory.Record("サッカー", now);
+  const auto words = decoder.Suggest("きのうは", now);
+  ASSERT_FALSE(words.empty());
+  const std::string word = words.front().first;
+  for (int i = 0; i < 2; ++i) {
+    ContinuationUser::NoteShown("", {word}, now);
+    ContinuationUser::NoteCommit({word}, now);
+  }
+  const auto after = decoder.Suggest("そうです。", now);
+  ASSERT_EQ(after.size(), 1);
+  EXPECT_EQ(after.front().first, word);
+  ContinuationUser::ClearAll();
+}
+
 TEST_F(ContinuationDecoderTest, OffsetSkipsTheBestWordsForScrolling) {
   TopicMemory memory;
   const ContinuationDecoder decoder(&memory);

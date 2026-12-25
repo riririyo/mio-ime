@@ -333,6 +333,26 @@ std::string AppConversionMemory::Preferred(absl::string_view app,
   return best == nullptr ? std::string() : *best;
 }
 
+bool AppConversionMemory::ChoseWord(absl::string_view app,
+                                    absl::string_view key,
+                                    absl::string_view value) const {
+  if (app.empty() || key.empty() || value.empty()) return false;
+  std::lock_guard<std::mutex> lock(mutex_);
+  for (auto it = rows_.lower_bound(Key(std::string(app), std::string(key)));
+       it != rows_.end() && it->first.first == app &&
+       absl::StartsWith(it->first.second, key);
+       ++it) {
+    const std::string whole =
+        absl::StrCat(value, it->first.second.substr(key.size()));
+    const auto chosen = it->second.find(whole);
+    if (chosen != it->second.end() &&
+        chosen->second.count >= kApplyThreshold) {
+      return true;
+    }
+  }
+  return false;
+}
+
 size_t AppConversionMemory::size() const {
   std::lock_guard<std::mutex> lock(mutex_);
   return total_;

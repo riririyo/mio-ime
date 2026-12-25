@@ -1,11 +1,14 @@
 // Shows はじめに, 月末まとめ and モジレコ with made-up data and saves
 // pictures of them, or steps through a moving part frame by frame.
 //   preview OUT MODE [dark]
-//   MODE: welcome recap empty off history long many image toast show-NAME
+//   MODE: welcome recap empty off history long many image toast show-NAME press
+//   press: works the lines of モジレコ with the mouse and says what is wrong
 //         frames (the four pages of はじめに, 40 ms apart)
 // MIO_T=<ms> holds the moving pictures at one moment.
 // MIO_SWITCH=1 changes the theme 2.5 s after the start.
 #include <QApplication>
+#include <QMouseEvent>
+#include <QClipboard>
 #include <QComboBox>
 #include <QDialog>
 #include <QDir>
@@ -23,6 +26,8 @@
 
 #include "absl/time/clock.h"
 #include "gui/config_dialog/monthly_recap_dialog.h"
+#include "base/sakiyomi_update.h"
+#include "gui/config_dialog/notice.h"
 #include "gui/config_dialog/typing_history_dialog.h"
 #include "gui/config_dialog/welcome_dialog.h"
 #include "preview_palette.h"
@@ -115,6 +120,53 @@ int main(int c, char** v) {
   if (mode == "recap") { gui::MonthlyRecapDialog d(nullptr, true); d.show(); Shot(&d, "recap"); d.findChild<QComboBox*>()->setCurrentIndex(0); Shot(&d, "recap-now"); d.findChild<QComboBox*>()->setCurrentIndex(2); Shot(&d, "recap-first"); }
   if (mode == "empty" || mode == "off") { gui::MonthlyRecapDialog d(nullptr, false); d.show(); Shot(&d, "recap-" + mode); gui::TypingHistoryDialog h(nullptr); h.show(); Shot(&h, "history-" + mode); }
   if (mode == "history" || mode == "long" || mode == "many") { QElapsedTimer t; t.start(); gui::TypingHistoryDialog d(nullptr); d.show(); Shot(&d, mode == "history" ? "history" : "history-" + mode); qInfo("%s: %lld ms", qPrintable(mode), t.elapsed()); }
+  if (mode == "press") {
+    int bad = 0;
+    const auto check = [&bad](bool good, const char* what) { if (!good) ++bad; qInfo("%s %s", good ? "ok  " : "BAD ", what); };
+    const auto stored = [&](const QString& t) { std::string d; session::TypingHistory::ReadStored(&d); return QString::fromStdString(d).contains(t); };
+    {
+      gui::TypingHistoryDialog d(nullptr); d.show(); wait(100);
+      auto* list = d.findChild<QListWidget*>(); auto* view = list->viewport();
+      QPushButton* undo = nullptr; for (auto* b : d.findChildren<QPushButton*>()) if (b->text() == "元に戻す") undo = b;
+      const auto line = [&](const QString& t) -> QListWidgetItem* { const auto f = list->findItems(t, Qt::MatchContains); return f.isEmpty() ? nullptr : f.first(); };
+      const auto at = [&](QListWidgetItem* i, int from_right) { const QRect r = list->visualItemRect(i); return QPoint(r.right() - from_right, r.top() + 14); };
+      const auto send = [&](QEvent::Type e, QPoint p, Qt::MouseButton b, Qt::MouseButtons bs) { QMouseEvent m(e, QPointF(p), QPointF(view->mapToGlobal(p)), b, bs, Qt::NoModifier); QApplication::sendEvent(view, &m); };
+      const auto move = [&](QPoint p) { send(QEvent::MouseMove, p, Qt::NoButton, Qt::NoButton); };
+      const auto down = [&](QPoint p, bool twice = false) { send(twice ? QEvent::MouseButtonDblClick : QEvent::MouseButtonPress, p, Qt::LeftButton, Qt::LeftButton); };
+      const auto up = [&](QPoint p) { send(QEvent::MouseButtonRelease, p, Qt::LeftButton, Qt::NoButton); };
+      const int mark = 16 + 9, del = 16 + 48 + 52 - 22;  // from the right end of a line
+      const QString a = "設定画面の余白", b = "今日の夜", e = "ありがとう！";
+      const auto clip = [] { return QApplication::clipboard()->text(); };
+      down(at(line(a), mark)); up(at(line(a), mark)); check(line(a) && clip().startsWith(a), "a press on the mark at once copies");
+      move(at(line(b), mark)); wait(500); d.grab().save(out + "/press-over" + suffix + ".png");
+      down(at(line(b), mark)); up(at(line(b), mark)); check(line(b) && clip().startsWith(b), "a press on the mark after a while copies");
+      wait(2700);
+      QApplication::clipboard()->clear();
+      down(at(line(e), del)); up(at(line(e), del)); check(line(e) && clip() == e, "a finger where 消す will be copies");
+      wait(2700); list->setCurrentItem(nullptr); QApplication::clipboard()->clear();
+      move(at(line(a), del)); wait(60); down(at(line(a), del)); up(at(line(a), del)); check(line(a) != nullptr, "a quick click does not delete");
+      wait(2700); list->setCurrentItem(nullptr); move(QPoint(5, 5)); QApplication::clipboard()->clear();
+      const int before = list->count();
+      move(at(line(a), del)); wait(400); const QPoint p = at(line(a), del); down(p); up(at(line(e), del)); check(line(a) && line(e) && clip().isEmpty(), "let go on another line: nothing");
+      down(p); up(p); check(!line(a) && undo && undo->isVisible(), "消す deletes and offers 元に戻す");
+      const int after = list->count(); down(p, true); up(p); check(list->count() == after && clip().isEmpty() && list->selectedItems().isEmpty(), "a double click deletes one line and copies nothing");
+      wait(50); d.grab().save(out + "/press-deleted" + suffix + ".png");
+      check(stored(a), "the record still has the line");
+      undo->click(); check(line(a) && list->count() == before && !undo->isVisible(), "元に戻す brings it back");
+      wait(700); move(QPoint(5, 5)); move(at(line(a), del)); wait(400); down(at(line(a), del)); up(at(line(a), del)); wait(6300);
+      check(!line(a) && !undo->isVisible() && !stored(a), "after a while it is gone from the record");
+      move(at(line(e), del)); wait(400); down(at(line(e), del)); up(at(line(e), del)); check(!line(e) && stored(e), "another one, not finished yet");
+      QListWidgetItem* secret = line("＊＊＊"); QApplication::clipboard()->clear(); down(at(secret, mark)); up(at(secret, mark)); check(clip().isEmpty(), "nothing to copy on a password");
+    }
+    check(!stored("ありがとう！"), "closing the window finishes the deletion");
+    qInfo("bad %d", bad);
+    return bad;
+  }
+  if (mode == "apps") {
+    gui::TypingHistoryDialog d(nullptr); d.show();
+    QTimer::singleShot(400, [&] { if (auto* w = QApplication::activeModalWidget()) Shot(w, "history-apps"); std::_Exit(0); });
+    for (auto* b : d.findChildren<QPushButton*>()) if (b->text().startsWith("記録しないアプリ")) b->click();
+  }
   if (mode == "image") {
     const auto a = Month("2026-11", 1.0, true), b = Month("2026-10", 0.62, false), big = Month("2026-11", 14.7, true);
     gui::MonthlyRecapDialog::RenderImage(a, {}, &b).save(out + "/image.png");
@@ -122,8 +174,28 @@ int main(int c, char** v) {
     gui::MonthlyRecapDialog::RenderImage(Month("2026-10", 0.004, false), {}, nullptr).save(out + "/image-small.png");
     gui::MonthlyRecapDialog::RenderImage(session::RecapData::Parse("month\t2026-10\nchars\t12\napp\tnotepad.exe\t12\n"), {}, nullptr).save(out + "/image-none.png");
   }
+  if (mode == "update") {  // Every step of the update, and 標準変換.
+    using gui::mio::Notice;
+    namespace upd = mozc::sakiyomi_update;
+    const auto q = [](const std::string& t) { return QString::fromStdString(t); };
+    const auto none = [] {};
+    Notice n(nullptr, Qt::Window); n.show();
+    n.Show("更新があるか確認しています…", "", Notice::kBusy, {{"閉じる", none}}); Shot(&n, "update-1checking");
+    n.Show("最新の版です", q(upd::BuildIdForPeople("20261223-0024-daa5ba0", 540)), Notice::kNoBar, {{"閉じる", none, true}}); Shot(&n, "update-2latest");
+    n.Show("新しい版があります", q(upd::VersionChangeText("20261223-0024-daa5ba0", "build-20261224-0310-abcdef0", 540)) + "\n\n開いている mio の画面は、更新のときに閉じます。", Notice::kNoBar, {{"ダウンロードして更新", none, true}, {"あとで", none}}, "current 20261223-0024 / latest 20261224-0310"); Shot(&n, "update-3found");
+    n.Show(q(upd::DownloadProgressText(42, 100)), "ほかの作業を続けられます。", 42, {{"やめる", none}}); Shot(&n, "update-4downloading");
+    n.Show("ダウンロードできました", "次に出る Windows の確認画面で「はい」を押してください。", Notice::kNoBar, {{"インストールを始める", none, true}, {"閉じる", none}}); Shot(&n, "update-5ready");
+    const auto f = upd::CheckFailedMessage(false);
+    n.Show(q(f.title), q(f.body), Notice::kNoBar, {{"もう一度試す", none, true}, {"ブラウザで開く", none}, {"閉じる", none}}, "WinHttpSendRequest 12007"); Shot(&n, "update-6failed");
+    for (auto* b : n.findChildren<QPushButton*>()) if (b->text().startsWith("詳しく")) b->click();
+    Shot(&n, "update-7detail");
+    const auto done = upd::InstallMessage(upd::InstallOutcome::kDone);
+    n.Show(q(done.title), q(done.body), Notice::kNoBar, {{"閉じる", none, true}}); Shot(&n, "update-8done");
+    Notice p(nullptr, Qt::Tool | Qt::FramelessWindowHint); p.show();
+    p.Show("標準変換にしました", "予測、グレーの文字、文脈に合わせた補正を止めています。もう一度選ぶと戻ります。", Notice::kNoBar, {}); Shot(&p, "update-9plain");
+  }
   if (mode == "toast") {
-    QTimer::singleShot(300, [&] { for (auto* w : QApplication::topLevelWidgets()) if (w->isVisible() && w->objectName() == "toast") Shot(w, "toast"); std::_Exit(0); });
+    QTimer::singleShot(300, [&] { for (auto* w : QApplication::topLevelWidgets()) if (w->isVisible() && w->objectName() == "notice") Shot(w, "toast"); std::_Exit(0); });
     gui::RunMonthlyRecapToast(nullptr);
   }
   return 0;

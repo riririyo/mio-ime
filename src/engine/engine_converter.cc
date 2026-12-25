@@ -596,6 +596,15 @@ bool EngineConverter::ConvertToTransliteration(
   candidate_list_visible_ = false;
   // Treat as top conversion candidate on usage stats.
   selected_candidate_indices_[segment_index_] = 0;
+  // One F7 on きょうは must not bring キョウハ first from then on; see
+  // Converter::CommitSegmentValue, which does the same for the
+  // transliterations that are not on the list.
+  if (const int index = GetCandidateIndexForConverter(segment_index_);
+      index >= 0) {
+    segments_.mutable_conversion_segment(segment_index_)
+        ->mutable_candidate(index)
+        ->attributes |= converter::Attribute::NO_HISTORY_LEARNING;
+  }
   SegmentFocus();
   return true;
 }
@@ -1062,6 +1071,7 @@ bool EngineConverter::LearnExternalConversionResult(
   ConversionRequest::Options options;
   options.request_type = ConversionRequest::CONVERSION;
   options.enable_user_history_for_conversion = true;
+  options.external_learning = true;
 
   // This path intentionally learns exactly one external full-sequence
   // conversion result.  It must not write Zenz feedback TSV records or infer
@@ -1104,6 +1114,7 @@ bool EngineConverter::LearnExternalConversionSegments(
   ConversionRequest::Options options;
   options.request_type = ConversionRequest::CONVERSION;
   options.enable_user_history_for_conversion = true;
+  options.external_learning = true;
 
   // Learn one externally committed segmented result.  The segment list is
   // already projected by session code and represents a virtual normal
@@ -1140,6 +1151,7 @@ uint64_t EngineConverter::LearnExternalConversionResultReversibly(
   ConversionRequest::Options options;
   options.request_type = ConversionRequest::CONVERSION;
   options.enable_user_history_for_conversion = true;
+  options.external_learning = true;
   options.reversible_external_learning = true;
   const ConversionRequest conversion_request =
       ConversionRequestBuilder()
@@ -1190,6 +1202,7 @@ uint64_t EngineConverter::LearnExternalConversionSegmentsReversibly(
   ConversionRequest::Options options;
   options.request_type = ConversionRequest::CONVERSION;
   options.enable_user_history_for_conversion = true;
+  options.external_learning = true;
   options.reversible_external_learning = true;
   const ConversionRequest conversion_request =
       ConversionRequestBuilder()

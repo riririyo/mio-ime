@@ -45,22 +45,10 @@
 // Qt first (before windows.h and its min/max macros).
 #include <QApplication>
 #include <QCloseEvent>
-#include <QColor>
-#include <QGuiApplication>
-#include <QHBoxLayout>
-#include <QLabel>
 #include <QMetaObject>
-#include <QPainter>
-#include <QPaintEvent>
-#include <QPlainTextEdit>
-#include <QPoint>
 #include <QPushButton>
-#include <QRect>
-#include <QRectF>
-#include <QScreen>
 #include <QString>
 #include <QTimer>
-#include <QVBoxLayout>
 #include <QVariant>
 #include <QWidget>
 
@@ -88,6 +76,8 @@
 #include "base/sakiyomi_process_names.h"
 #include "base/system_util.h"
 #include "gui/base/util.h"
+#include "gui/config_dialog/mio_style.h"
+#include "gui/config_dialog/notice.h"
 #include "renderer/renderer_client.h"
 
 // Round 9: the update window runs from a copy in %TEMP% (see
@@ -954,50 +944,7 @@ int UtcOffsetMinutes() {
 QString Q(const std::string& utf8) { return QString::fromStdString(utf8); }
 QString Q(const std::wstring& w) { return QString::fromStdWString(w); }
 
-// The thin progress bar (own paint: no dependency on widget styles).
-class ProgressLine : public QWidget {
- public:
-  explicit ProgressLine(QWidget* parent) : QWidget(parent) {
-    setFixedHeight(6);
-  }
-  // 0..100, or -1 for "working, length unknown" (a moving block).
-  void SetValue(int value) {
-    value_ = value;
-    update();
-  }
-  int value() const { return value_; }
-  void Tick() {
-    phase_ = (phase_ + 3) % 120;
-    if (value_ < 0) update();
-  }
-
- protected:
-  void paintEvent(QPaintEvent*) override {
-    QPainter p(this);
-    p.setRenderHint(QPainter::Antialiasing, true);
-    p.setPen(Qt::NoPen);
-    const QRectF r = rect();
-    p.setBrush(QColor(0xE3, 0xE8, 0xF4));
-    p.drawRoundedRect(r, 3, 3);
-    p.setBrush(QColor(0x2F, 0x5B, 0xEA));
-    if (value_ >= 0) {
-      QRectF fill = r;
-      fill.setWidth(r.width() * value_ / 100.0);
-      if (fill.width() > 0.5) p.drawRoundedRect(fill, 3, 3);
-    } else {
-      const double w = r.width() * 0.3;
-      const double x = (r.width() + w) * phase_ / 120.0 - w;
-      const QRectF block = QRectF(x, 0, w, r.height()).intersected(r);
-      if (block.width() > 0.5) p.drawRoundedRect(block, 3, 3);
-    }
-  }
-
- private:
-  int value_ = 0;
-  int phase_ = 0;
-};
-
-class UpdateWindow : public QWidget {
+class UpdateWindow : public mio::Notice {
  public:
   explicit UpdateWindow(bool runner);
   ~UpdateWindow() override;
@@ -1015,19 +962,11 @@ class UpdateWindow : public QWidget {
     kPreparing,    // stopping sakiyomi's programs
     kInstalling,   // msiexec runs
   };
-  struct Action {
-    QString label;
-    std::function<void()> run;
-    bool primary = false;
-  };
-  static constexpr int kBarHidden = -2;
-
-  void Show(const QString& title, const QString& body, int bar,
+  void ShowStep(const QString& title, const QString& body, int bar,
             const std::vector<Action>& actions, const QString& detail,
             bool log_button = false);
   void ShowMessage(const upd::Message& m, const QString& detail,
                    std::function<void()> retry, bool log_button = false);
-  void Reposition();
 
   // Runs `work` on the worker thread. `work` ends with Done(...).
   void Work(std::function<void()> work);
@@ -1066,91 +1005,24 @@ class UpdateWindow : public QWidget {
   HANDLE running_mutex_ = nullptr;
   HANDLE installing_mutex_ = nullptr;
 
-  QLabel* title_ = nullptr;
-  QLabel* body_ = nullptr;
-  ProgressLine* bar_ = nullptr;
-  QPushButton* detail_toggle_ = nullptr;
-  QPlainTextEdit* detail_ = nullptr;
   QPushButton* log_button_ = nullptr;
-  QHBoxLayout* buttons_ = nullptr;
-  std::vector<QPushButton*> button_widgets_;
-  QTimer* ticker_ = nullptr;
-  QPoint anchored_at_;
-  bool anchored_ = false;
 };
 
 UpdateWindow::UpdateWindow(bool runner)
-    : QWidget(nullptr, Qt::Window | Qt::WindowStaysOnTopHint |
-                           Qt::CustomizeWindowHint | Qt::WindowTitleHint |
-                           Qt::WindowCloseButtonHint |
-                           Qt::WindowMinimizeButtonHint),
+    : mio::Notice(nullptr, Qt::Window | Qt::WindowStaysOnTopHint |
+                               Qt::CustomizeWindowHint | Qt::WindowTitleHint |
+                               Qt::WindowCloseButtonHint |
+                               Qt::WindowMinimizeButtonHint),
       runner_(runner) {
   setWindowTitle(QString::fromWCharArray(names::kUpdateWindowTitle));
-  setObjectName(QStringLiteral("update"));
-  setAttribute(Qt::WA_StyledBackground, true);
-  setStyleSheet(QStringLiteral(
-      "QWidget#update { background:white; }"
-      "QLabel#title { color:#1C202C; font-size:15px; font-weight:bold; }"
-      "QLabel#body { color:#3A4152; font-size:13px; }"
-      "QPushButton { padding:6px 14px; border-radius:6px; font-size:13px; }"
-      "QPushButton#primary { background:#2F5BEA; color:white; "
-      "font-weight:bold; border:none; }"
-      "QPushButton#primary:disabled { background:#9DB0F0; }"
-      "QPushButton#toggle { border:none; color:#5A6275; padding:2px 0; "
-      "text-align:left; font-size:12px; }"
-      "QPlainTextEdit { font-size:11px; color:#3A4152; }"));
-  auto* layout = new QVBoxLayout(this);
-  layout->setContentsMargins(18, 14, 18, 14);
-  layout->setSpacing(8);
-  title_ = new QLabel(this);
-  title_->setObjectName(QStringLiteral("title"));
-  title_->setWordWrap(true);
-  body_ = new QLabel(this);
-  body_->setObjectName(QStringLiteral("body"));
-  body_->setWordWrap(true);
-  bar_ = new ProgressLine(this);
-  detail_toggle_ = new QPushButton(QStringLiteral("詳しく ▸"), this);
-  detail_toggle_->setObjectName(QStringLiteral("toggle"));
-  detail_toggle_->setFlat(true);
-  detail_ = new QPlainTextEdit(this);
-  detail_->setReadOnly(true);
-  detail_->setMaximumHeight(90);
-  detail_->setVisible(false);
   log_button_ = new QPushButton(QStringLiteral("インストールの記録を開く"), this);
-  log_button_->setVisible(false);
-  layout->addWidget(title_);
-  layout->addWidget(body_);
-  layout->addWidget(bar_);
-  layout->addWidget(detail_toggle_);
-  layout->addWidget(detail_);
-  layout->addWidget(log_button_, 0, Qt::AlignLeft);
-  buttons_ = new QHBoxLayout();
-  buttons_->addStretch(1);
-  layout->addLayout(buttons_);
-  setFixedWidth(400);
-
-  QObject::connect(detail_toggle_, &QPushButton::clicked, this, [this]() {
-    const bool show = !detail_->isVisible();
-    detail_->setVisible(show);
-    log_button_->setVisible(show && !log_path_.empty() &&
-                            ::GetFileAttributesW(log_path_.c_str()) !=
-                                INVALID_FILE_ATTRIBUTES &&
-                            log_button_->property("wanted").toBool());
-    detail_toggle_->setText(show ? QStringLiteral("詳しく ▾")
-                                 : QStringLiteral("詳しく ▸"));
-    Reposition();
-  });
+  mio::SetKind(log_button_, mio::Kind::kPlain);
+  SetDetailWidget(log_button_);
   QObject::connect(log_button_, &QPushButton::clicked, this, [this]() {
     ::ShellExecuteW(nullptr, L"open", L"notepad.exe",
                     (L"\"" + log_path_ + L"\"").c_str(), nullptr,
                     SW_SHOWNORMAL);
   });
-  ticker_ = new QTimer(this);
-  QObject::connect(ticker_, &QTimer::timeout, this, [this]() {
-    if (bar_->isVisible() && bar_->value() < 0) bar_->Tick();
-  });
-  ticker_->start(40);
-
   // One update window per logon session.
   running_mutex_ =
       ::CreateMutexW(nullptr, FALSE, names::kUpdateRunningMutexName);
@@ -1190,55 +1062,14 @@ void UpdateWindow::Done(std::function<void()> next) {
   });
 }
 
-void UpdateWindow::Reposition() {
-  adjustSize();
-  QScreen* screen = QGuiApplication::primaryScreen();
-  if (screen == nullptr) return;
-  // Bottom right, like the other sakiyomi notices; follow the height as long
-  // as the person did not move the window.
-  // (A few pixels of difference come from the window frame becoming known
-  // after the first show; that is not the person moving it.)
-  if (anchored_ && (pos() - anchored_at_).manhattanLength() > 40) return;
-  const QRect area = screen->availableGeometry();
-  const QRect frame = frameGeometry();
-  const QPoint target(area.right() - frame.width() - 16,
-                      area.bottom() - frame.height() - 16);
-  move(target);
-  anchored_at_ = pos();
-  anchored_ = true;
-}
-
-void UpdateWindow::Show(const QString& title, const QString& body, int bar,
-                        const std::vector<Action>& actions,
-                        const QString& detail, bool log_button) {
-  title_->setText(title);
-  body_->setText(body);
-  body_->setVisible(!body.isEmpty());
-  bar_->setVisible(bar != kBarHidden);
-  if (bar != kBarHidden) bar_->SetValue(bar);
-  detail_->setPlainText(detail);
-  detail_toggle_->setVisible(!detail.isEmpty());
-  detail_->setVisible(false);
-  detail_toggle_->setText(QStringLiteral("詳しく ▸"));
-  log_button_->setProperty("wanted", log_button);
-  log_button_->setVisible(false);
-  for (QPushButton* b : button_widgets_) {
-    buttons_->removeWidget(b);
-    b->deleteLater();
-  }
-  button_widgets_.clear();
-  for (const Action& a : actions) {
-    auto* b = new QPushButton(a.label, this);
-    if (a.primary) {
-      b->setObjectName(QStringLiteral("primary"));
-      b->setDefault(true);
-    }
-    const std::function<void()> run = a.run;
-    QObject::connect(b, &QPushButton::clicked, this, [run]() { run(); });
-    buttons_->addWidget(b);
-    button_widgets_.push_back(b);
-  }
-  Reposition();
+void UpdateWindow::ShowStep(const QString& title, const QString& body, int bar,
+                            const std::vector<Action>& actions,
+                            const QString& detail, bool log_button) {
+  log_button_->setProperty(
+      "unused", !log_button || log_path_.empty() ||
+                    ::GetFileAttributesW(log_path_.c_str()) ==
+                        INVALID_FILE_ATTRIBUTES);
+  Show(title, body, bar, actions, detail);
 }
 
 void UpdateWindow::ShowMessage(const upd::Message& m, const QString& detail,
@@ -1253,7 +1084,7 @@ void UpdateWindow::ShowMessage(const upd::Message& m, const QString& detail,
         {QStringLiteral("ブラウザで開く"), [this]() { OpenDownloadPage(); }});
   }
   actions.push_back({QStringLiteral("閉じる"), [this]() { close(); }});
-  Show(Q(m.title), Q(m.body), kBarHidden, actions, detail, log_button);
+  ShowStep(Q(m.title), Q(m.body), kNoBar, actions, detail, log_button);
 }
 
 void UpdateWindow::OpenDownloadPage() {
@@ -1267,7 +1098,7 @@ void UpdateWindow::OpenDownloadPage() {
 
 void UpdateWindow::Start() {
   show();
-  Reposition();
+  PutInCorner();
   // The person just asked for this window: it may come to the front once.
   // It is never brought to the front again later.
   raise();
@@ -1278,10 +1109,7 @@ void UpdateWindow::Start() {
 void UpdateWindow::StartCheck() {
   phase_ = Phase::kChecking;
   cancel_ = false;
-  Show(QStringLiteral("更新があるか確認しています…"),
-       QStringLiteral("送るのは「新しい版はありますか」という問い合わせだけです。"
-                      "打った文字は送りません。"),
-       -1, {{QStringLiteral("閉じる"), [this]() { close(); }}}, QString());
+  ShowStep(QStringLiteral("更新があるか確認しています…"), QString(), kBusy, {{QStringLiteral("閉じる"), [this]() { close(); }}}, QString());
   Work([this]() {
     std::string json;
     std::string detail;
@@ -1314,10 +1142,9 @@ void UpdateWindow::OnChecked(bool got, const std::string& json,
   const int offset = UtcOffsetMinutes();
   if (!upd::IsNewer(upd::CurrentBuildId(), info.tag)) {
     phase_ = Phase::kAnswer;
-    Show(QStringLiteral("いま入っている版が最新です。"),
-         QStringLiteral("今の版：") +
-             Q(upd::BuildIdForPeople(upd::CurrentBuildId(), offset)),
-         kBarHidden, {{QStringLiteral("閉じる"), [this]() { close(); }, true}},
+    ShowStep(QStringLiteral("最新の版です"),
+         Q(upd::BuildIdForPeople(upd::CurrentBuildId(), offset)),
+         kNoBar, {{QStringLiteral("閉じる"), [this]() { close(); }}},
          QString());
     return;
   }
@@ -1328,14 +1155,13 @@ void UpdateWindow::OnChecked(bool got, const std::string& json,
   }
   info_ = info;
   phase_ = Phase::kAnswer;
-  Show(QStringLiteral("新しい版があります。"),
+  ShowStep(QStringLiteral("新しい版があります"),
        Q(upd::VersionChangeText(upd::CurrentBuildId(), info.tag, offset)) +
-           QStringLiteral("\n\n入れるときは、開いている mio の設定画面などを"
-                          "いったん閉じます。ふつうは Windows の再起動は要りません。"),
-       kBarHidden,
-       {{QStringLiteral("ダウンロードして入れる"), [this]() { StartDownload(); },
+           QStringLiteral("\n\n開いている mio の画面は、更新のときに閉じます。"),
+       kNoBar,
+       {{QStringLiteral("ダウンロードして更新"), [this]() { StartDownload(); },
          true},
-        {QStringLiteral("閉じる"), [this]() { close(); }}},
+        {QStringLiteral("あとで"), [this]() { close(); }}},
        Q("current " + std::string(upd::CurrentBuildId()) + " / latest " +
          info.tag));
 }
@@ -1366,12 +1192,12 @@ void UpdateWindow::StartDownload() {
   cancel_ = false;
   SetInstalling(true);
   const uint64_t size = info_.msi_size;
-  Show(Q(upd::DownloadProgressText(0, size)),
-       QStringLiteral("そのまま、ほかの作業を続けられます。"),
+  ShowStep(Q(upd::DownloadProgressText(0, size)),
+       QStringLiteral("ほかの作業を続けられます。"),
        size > 0 ? 0 : -1,
        {{QStringLiteral("やめる"), [this]() {
           cancel_ = true;
-          title_->setText(QStringLiteral("ダウンロードをやめています…"));
+          SetProgress(QStringLiteral("ダウンロードをやめています…"), kBusy);
         }}},
        QString());
   const upd::ReleaseInfo info = info_;
@@ -1398,8 +1224,8 @@ void UpdateWindow::StartDownload() {
         const uint64_t all = expected.load();
         Post([this, done, all]() {
           if (phase_ != Phase::kDownloading || cancel_) return;
-          title_->setText(Q(upd::DownloadProgressText(done, all)));
-          bar_->SetValue(upd::DownloadPercent(done, all));
+          SetProgress(Q(upd::DownloadProgressText(done, all)),
+                      upd::DownloadPercent(done, all));
         });
       };
       HttpHooks hooks;
@@ -1477,10 +1303,9 @@ void UpdateWindow::OnDownloaded(int result, const std::string& detail,
 void UpdateWindow::ShowReady() {
   phase_ = Phase::kReady;
   SetInstalling(true);
-  Show(QStringLiteral("ダウンロードできました。"),
-       QStringLiteral("次に Windows の確認画面が出ます。『はい』を押してください。\n"
-                      "入れるあいだ、開いている mio の設定画面などはいったん閉じます。"),
-       kBarHidden,
+  ShowStep(QStringLiteral("ダウンロードできました"),
+       QStringLiteral("次に出る Windows の確認画面で「はい」を押してください。"),
+       kNoBar,
        {{QStringLiteral("インストールを始める"), [this]() { StartInstall(); },
          true},
         {QStringLiteral("閉じる"), [this]() { close(); }}},
@@ -1494,8 +1319,8 @@ void UpdateWindow::StartInstall() {
     return;
   }
   phase_ = Phase::kPreparing;
-  Show(QStringLiteral("更新の準備をしています…"),
-       QStringLiteral("次に Windows の確認画面が出ます。『はい』を押してください。"),
+  ShowStep(QStringLiteral("更新の準備をしています…"),
+       QStringLiteral("次に出る Windows の確認画面で「はい」を押してください。"),
        -1, {}, QString());
   Work([this]() {
     const StopReport report = StopSakiyomiProcesses();
@@ -1532,7 +1357,7 @@ void UpdateWindow::LaunchInstaller(const StopReport& report) {
                        : error == 0             ? 1603
                                                 : error;
     phase_ = Phase::kInstalling;
-    Show(QStringLiteral("元に戻しています…"), QString(), -1, {}, QString());
+    ShowStep(QStringLiteral("元に戻しています…"), QString(), -1, {}, QString());
     Work([this, code]() {
       RestartSakiyomiProcesses();
       Done([this, code]() {
@@ -1544,8 +1369,8 @@ void UpdateWindow::LaunchInstaller(const StopReport& report) {
   phase_ = Phase::kInstalling;
   // The owner's wording: say that sakiyomi is being updated (msiexec runs
   // with /qn, so Windows Installer shows no window of its own).
-  Show(QStringLiteral("mio を更新しています…"),
-       QStringLiteral("1分ほどで終わります。このまま待ってください。"), -1, {},
+  ShowStep(QStringLiteral("mio を更新しています…"),
+       QStringLiteral("1分ほどで終わります。"), -1, {},
        QString());
   const HANDLE process = sei.hProcess;
   Work([this, process]() {
@@ -1582,8 +1407,8 @@ void UpdateWindow::OnInstalled(DWORD code, const std::string& how) {
                            close();
                          }});
     }
-    actions.push_back({QStringLiteral("閉じる"), [this]() { close(); }, true});
-    Show(Q(m.title), body, kBarHidden, actions,
+    actions.push_back({QStringLiteral("閉じる"), [this]() { close(); }});
+    ShowStep(Q(m.title), body, kNoBar, actions,
          Q(how + (stop_detail_.empty() ? "" : " /" + stop_detail_)));
     return;
   }
@@ -1907,7 +1732,7 @@ int RunSmallLmToggle() {
 // sakiyomi 標準変換: the language bar item. Switches the setting
 // and says what it did. The other settings are not changed, so the sakiyomi
 // features come back as they were when the mode is turned off.
-int RunPlainModeToggle() {
+int RunPlainModeToggle(int argc, char* argv[]) {
   std::unique_ptr<mozc::client::ClientInterface> client =
       mozc::client::ClientFactory::NewClient();
   mozc::config::Config config;
@@ -1925,15 +1750,21 @@ int RunPlainModeToggle() {
     Say(L"設定を保存できませんでした。", MB_ICONWARNING);
     return 0;
   }
-  Say(turn_on
-          ? L"標準変換にしました。\n"
-            L"変換は Space だけで、mio の予測、グレーの文字、Zenz、"
-            L"前に打った文の候補は出ません。\n"
-            L"もう一度選ぶと元に戻ります。\n"
-            L"英数キー（Caps Lock）や変換キーでも、"
-            L"あ → A → 標準変換 の順に切り替えられます。"
-          : L"標準変換を終わりにしました。\n"
-            L"mio の機能は前の設定のとおりに戻っています。");
+  // Said in the corner for a moment; nothing has to be pressed.
+  auto app = GuiUtil::InitQt(argc, argv);
+  mio::Notice notice(nullptr, Qt::Tool | Qt::WindowStaysOnTopHint |
+                                  Qt::FramelessWindowHint);
+  notice.setAttribute(Qt::WA_ShowWithoutActivating, true);
+  notice.Show(turn_on ? QStringLiteral("標準変換にしました")
+                      : QStringLiteral("標準変換を終わりました"),
+              turn_on ? QStringLiteral("予測、グレーの文字、文脈に合わせた補正を"
+                                       "止めています。もう一度選ぶと戻ります。")
+                      : QStringLiteral("mio の機能を、前の設定で使います。"),
+              mio::Notice::kNoBar, {});
+  notice.show();
+  notice.PutInCorner();
+  QTimer::singleShot(6000, app.get(), &QApplication::quit);
+  app->exec();
   return 0;
 }
 
@@ -1946,7 +1777,7 @@ int RunUpdateCheck(int /*argc*/, char* /*argv*/[]) { return 1; }
 int RunUpdateCleanup() { return 1; }
 int RunSmallLmDownload() { return 1; }
 int RunSmallLmToggle() { return 1; }
-int RunPlainModeToggle() { return 1; }
+int RunPlainModeToggle(int /*argc*/, char* /*argv*/[]) { return 1; }
 }  // namespace mozc::gui
 
 #endif  // _WIN32

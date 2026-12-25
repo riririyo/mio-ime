@@ -250,6 +250,13 @@ SessionHandler::SessionHandler(std::unique_ptr<EngineInterface> engine)
 
   // Everything is OK.
   is_available_ = true;
+
+#ifdef _WIN32
+  // The server starts with Windows: Zenz is ready before the first key.
+  if (!absl::GetFlag(FLAGS_restricted)) {
+    zenz_warm_up_.Touch(*session_config_, Clock::GetAbslTime());
+  }
+#endif  // _WIN32
 }
 
 bool SessionHandler::IsAvailable() const { return is_available_; }
@@ -645,6 +652,11 @@ bool SessionHandler::SendKey(commands::Command* command) {
     LOG(WARNING) << "SessionID " << id << " is not available";
     return false;
   }
+#ifdef _WIN32
+  if ((*session)->context().state() != session::ImeContext::DIRECT) {
+    zenz_warm_up_.Touch(*session_config_, Clock::GetAbslTime());
+  }
+#endif  // _WIN32
   const bool record_typing = ApplyTypingHistoryConfig();
   std::string typing_before;
   if (record_typing) {
@@ -655,6 +667,7 @@ bool SessionHandler::SendKey(commands::Command* command) {
     ObserveTypingHistory(id, typing_before, **session, *command);
   }
   ApplyPlainModeRequest(command);
+  AskToOpenWaitingWindow(command);
   MaybeUpdateConfig(command);
   return true;
 }
@@ -726,10 +739,19 @@ bool SessionHandler::SendCommand(commands::Command* command) {
   return true;
 }
 
+// static
+void SessionHandler::AskToOpenWaitingWindow(commands::Command* command) {
+  if (!command->input().context().can_open_windows()) return;
+  commands::Output* output = command->mutable_output();
+  if (output->launch_tool_mode() != commands::Output::NO_TOOL) return;
+  if (session::FirstRunWelcome::TakeRequest()) {
+    output->set_launch_tool_mode(commands::Output::WELCOME_FIRST_RUN);
+  } else if (session::MonthlyRecap::TakeNotice()) {
+    output->set_launch_tool_mode(commands::Output::MONTHLY_RECAP_TOAST);
+  }
+}
+
 bool SessionHandler::ApplyTypingHistoryConfig() {
-  // sakiyomi: the "はじめに" tour, once after installing (cheap after the
-  // first call).
-  session::FirstRunWelcome::MaybeShow();
   const config::Config& config =
       config_ != nullptr ? *config_ : config::ConfigHandler::DefaultConfig();
   session::TypingHistory::Apply(
@@ -838,6 +860,9 @@ void SessionHandler::ObserveTypingHistory(SessionID id,
 void SessionHandler::RecordTypingHistoryFromClient(
     const commands::Command& command) {
   const commands::SessionCommand& cmd = command.input().command();
+  // First of all, so that a server that has just started has read the stored
+  // history: a line cannot be deleted from a history that is not there yet.
+  const bool record = ApplyTypingHistoryConfig();
   if (cmd.typing_history_clear()) {
     session::TypingHistory::Clear();
     return;
@@ -850,7 +875,7 @@ void SessionHandler::RecordTypingHistoryFromClient(
     session::TypingHistory::DeleteEntry(cmd.typing_history_delete_start_ms());
     return;
   }
-  if (!ApplyTypingHistoryConfig() || cmd.text().empty()) return;
+  if (!record || cmd.text().empty()) return;
   const commands::Context& context = command.input().context();
   std::string app = context.application_exe_name();
   if (app.empty()) {

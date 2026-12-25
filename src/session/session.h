@@ -58,6 +58,7 @@
 #include "session/zenz_feedback_store.h"
 #include "session/zenz_live_corrector.h"
 #include "session/zenz_output_validator.h"
+#include "session/zenz_prompt_builder.h"
 #include "session/zenz_segment_projection.h"
 #include "transliteration/transliteration.h"
 
@@ -754,11 +755,12 @@ class Session {
     std::string base_key;  // the reading the completion was picked for
     std::string full_key;  // the whole reading of the picked completion
     std::string full_value;  // its shown value (gray text after Space)
-    std::vector<size_t> word_starts;  // in full_key (InlineWordStarts)
+    bool user_history = false;  // the user's own phrase
     bool blocked = false;  // Backspace removed it: none until the next commit
     std::string shown;     // the gray text of the last output ("" = none)
     std::string shown_key;  // the reading of `shown`
     bool after_space = false;  // `shown` follows a Space conversion
+    absl::Time shown_at = absl::InfinitePast();
     // The typed reading plus the gray text on screen ("" = none). While the
     // user types along it, it only gets shorter (no pause needed).
     std::string visible_upto;
@@ -811,6 +813,8 @@ class Session {
   // ordinary Space (conversion).
   bool MaybeHandleSpaceDidYouMean(commands::Command* command);
   bool MaybeShowDidYouMeanWord(commands::Command* command);
+  // Windowswotukau -> Windowsを使う, or "".
+  std::string JapaneseAfterCapitalWord();
   // What the typed letters could have been meant as, by the dictionary and,
   // when it runs, by Zenz (prediction/typo_answer.h).
   std::vector<prediction::TypoAnswer> FindTypoAnswersForComposition();
@@ -831,6 +835,8 @@ class Session {
     std::string raw;                // as typed, lower case romaji
   };
   std::optional<SpaceCycle> space_cycle_;
+  // Puts back what was typed before the 「もしかして」 word.
+  void RestoreTypingFromTheWord(const SpaceCycle& cycle);
   // The reading for which Space opened the candidate list because the live
   // conversion is the reading itself.
   std::string same_as_reading_shown_;
@@ -838,9 +844,14 @@ class Session {
   // Space starts prefers it.
   std::string space_zenz_key_;
   std::string space_zenz_value_;
+  // It is on the screen: the conversion has to begin with it.
+  bool space_zenz_shown_ = false;
+  // The list was opened by the Space that converted; nothing is chosen yet.
+  bool list_opened_by_space_ = false;
+  std::string zenz_read_;  // the last prompt of LetZenzReadAhead
   // Keeps the Zenz result of the live conversion for that (waits a moment for
   // one that is on its way).
-  void KeepZenzForSpace();
+  void KeepZenzForSpace(absl::Time pressed);
   // sakiyomi round 17: Shift+Enter while something is being composed commits
   // the reading as typed (input mode script), with no conversion and no
   // newline for the application. Nothing composed: not handled.
@@ -850,6 +861,10 @@ class Session {
   void MarkZenzNamesKnownToUser(
       absl::string_view left_context, absl::string_view right_context,
       std::vector<ProtectedConversionSpan>* spans) const;
+  // sakiyomi: the words among `segments` that the user chose before in this
+  // application (see KeepChosenWords).
+  std::vector<ZenzBaselineSegment> WordsChosenByUser(
+      const std::vector<ZenzBaselineSegment>& segments) const;
   std::string ZenzTopicFromMemory(absl::string_view left_context) const;
   // sakiyomi: whether text kept by モジレコ (prediction::RecentTypedText)
   // may go to Zenz in this field (see ZenzTopicFromMemory for the rules).
@@ -919,6 +934,7 @@ class Session {
   GetPendingLiveConversionDisplayCommitStrings() const;
   bool CommitPendingLiveConversionDisplayDirectly(
       mozc::commands::Command* command);
+  void CommitPendingLiveConversionConverted(mozc::commands::Command* command);
   bool CommitPendingLiveConversionDisplayForSubmit(
       mozc::commands::Command* command);
   bool OutputPendingLiveConversion(mozc::commands::Command* command) const;
@@ -952,6 +968,9 @@ class Session {
   // zenz live correction.
   bool MaybeApplyZenzFeedbackLiveCorrection(
       mozc::commands::Command* command);
+  ZenzContextAssemblyResult AssembleZenzPromptOptions(
+      absl::string_view key, ZenzPromptOptions* options);
+  void LetZenzReadAhead(absl::string_view key);
   bool MaybeScheduleZenzLiveCorrection(
       mozc::commands::Command* command, bool forced = false,
       bool bypass_automatic_feedback = false);
@@ -982,6 +1001,7 @@ class Session {
       absl::string_view value,
       mozc::commands::Command* command);
   bool RevertLiveConversionToKana(commands::Command* command);
+  bool OpenLiveConversionCandidates(commands::Command* command);
   bool RevertZenzLiveCorrectionToNormalConversion(
       mozc::commands::Command* command, bool record_rejection = true);
   bool BlockVisibleZenzCorrection(mozc::commands::Command* command);

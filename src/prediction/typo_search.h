@@ -93,6 +93,12 @@ struct TypoFound {
   int cost = 0;
   // typed cost - (cost + penalty). Larger is surer.
   int gain = 0;
+  // Letters read one by one (USBを: ゆーえすびーを), for asking the model how
+  // usual they are; empty for words, and for slips. `spoken_gain` goes with it.
+  std::string spoken;
+  int spoken_gain = 0;
+  // No known word: only good when the model says so.
+  bool spoken_only = false;
 };
 
 struct TypoSearchResult {
@@ -140,9 +146,19 @@ struct TypoSearchOptions {
   // ... and when they are only three or four: few slips fit in them, and CPU
   // is typed more often than a slip of こう that looks like it.
   int short_english_bonus = 2500;
+  // The cost of two to four consonants before a particle that are no known word
+  // (pcを, dvdが): an abbreviation. Only with letters left over; 0 = no.
+  int abbreviation = 0;
+  // The same for any two to four letters when the model is asked about them
+  // (TypoFound::spoken): the word is as likely as its reading. 0 = no.
+  int spoken = 0;
   size_t max_results = 1;
   // Only changes with at least this gain are looked for.
   int min_gain = 0;
+  // ... and with this when what was typed costs at least so much per character:
+  // it hardly reads as Japanese, as このひん for このほん. 0 = no difference.
+  int doubtful_cost = 0;
+  int doubtful_min_gain = 0;
   // Changes that are converted at all: the most likely ones as kana.
   size_t max_window = 32;
   // Changes converted as a whole sentence at the end.

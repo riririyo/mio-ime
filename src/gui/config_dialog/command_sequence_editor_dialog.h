@@ -31,6 +31,8 @@ class CommandSequenceEditorDialog : public QDialog {
   void PopulateAvailableCommands();
   void AddSelectedCommand();
   void RemoveSelectedCommand();
+  // The milliseconds to wait, starting with |ms|. -1 when it was called off.
+  int AskDelay(int ms);
   void MoveSelectedCommandUp();
   void MoveSelectedCommandDown();
   void ClearSequence();

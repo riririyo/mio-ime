@@ -182,6 +182,25 @@ TEST(InlineCompletionTest, NextWordAsShownValue) {
   EXPECT_EQ(b.back(), (std::pair<size_t, size_t>(5, 3)));
 }
 
+TEST(InlineCompletionTest, FitsWhatIsShown) {
+  // 今日は + いい天気.
+  EXPECT_TRUE(InlineCompletionFits("きょうはいいてんき", "今日はいい天気", 4,
+                                   "今日は", false));
+  EXPECT_TRUE(InlineCompletionFits("きょうはいいてんき", "今日はいい天気", 4,
+                                   "今日は", true));
+  // Another conversion is shown: 込めて + ィック is no コメティック.
+  EXPECT_FALSE(InlineCompletionFits("こめてぃっく", "コメティック", 3,
+                                    "込めて", false));
+  EXPECT_FALSE(InlineCompletionFits("きょうはいぼうれい", "狂悖暴戻", 4,
+                                    "今日は", false));
+  // More kana after kana is another word (ほんと, ほんとうに), unless the user
+  // wrote it before.
+  EXPECT_FALSE(InlineCompletionFits("ほんとうに", "ほんとうに", 3, "ほんと",
+                                    false));
+  EXPECT_TRUE(InlineCompletionFits("ほんとうに", "ほんとうに", 3, "ほんと",
+                                   true));
+}
+
 TEST(InlineCompletionTest, PendingRomaji) {
   std::string kana, tail;
   EXPECT_TRUE(SplitPendingRomaji("きょうはt", &kana, &tail));

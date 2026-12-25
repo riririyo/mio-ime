@@ -44,6 +44,7 @@
 #include "renderer/win32/candidate_window.h"
 #include "renderer/win32/cascading_window_layout.h"
 #include "renderer/win32/conversion_status_window.h"
+#include "renderer/win32/gray_text_window.h"
 #include "renderer/win32/indicator_window.h"
 #include "renderer/win32/infolist_window.h"
 #include "renderer/win32/win32_dpi_util.h"
@@ -136,6 +137,7 @@ WindowManager::WindowManager()
       infolist_window_(std::make_unique<InfolistWindow>()),
       ruby_window_(std::make_unique<RubyWindow>()),
       conversion_status_window_(std::make_unique<ConversionStatusWindow>()),
+      gray_text_window_(std::make_unique<GrayTextWindow>()),
       notice_window_(std::make_unique<NoticeWindow>()),
       layout_manager_(std::make_unique<LayoutManager>()),
       send_command_interface_(nullptr),
@@ -170,6 +172,7 @@ void WindowManager::Initialize(HWND owner_window,
   infolist_window_->ShowWindow(SW_HIDE);
   ruby_window_->Initialize(owner_window);
   conversion_status_window_->Initialize(owner_window);
+  gray_text_window_->Initialize(owner_window);
   notice_window_->Initialize(owner_window);
 }
 
@@ -181,6 +184,7 @@ void WindowManager::AsyncHideAllWindows() {
   infolist_window_->ShowWindowAsync(SW_HIDE);
   ruby_window_->Hide();
   conversion_status_window_->Hide();
+  gray_text_window_->Hide();
 }
 
 void WindowManager::AsyncQuitAllWindows() {
@@ -191,6 +195,7 @@ void WindowManager::AsyncQuitAllWindows() {
   infolist_window_->PostMessage(WM_CLOSE, 0, 0);
   ruby_window_->Destroy();
   conversion_status_window_->Destroy();
+  gray_text_window_->Destroy();
   notice_window_->Destroy();
 }
 
@@ -209,6 +214,7 @@ void WindowManager::DestroyAllWindows() {
   }
   ruby_window_->Destroy();
   conversion_status_window_->Destroy();
+  gray_text_window_->Destroy();
   notice_window_->Destroy();
 }
 
@@ -221,6 +227,7 @@ void WindowManager::HideAllWindows() {
   infolist_window_->DelayHide(0);
   ruby_window_->Hide();
   conversion_status_window_->Hide();
+  gray_text_window_->Hide();
 }
 
 // TODO(yukawa): Refactor this method by making a new method in LayoutManager
@@ -233,6 +240,8 @@ void WindowManager::UpdateLayout(const commands::RendererCommand& command) {
   // itself by timer.
   notice_window_->OnUpdate(command, *layout_manager_);
 
+  gray_text_window_->OnUpdate(command, *layout_manager_);
+
   // Hide all UI elements if |command.visible()| is false.
   if (!command.visible()) {
     last_live_conversion_passive_suggestion_visible_ = false;
@@ -243,6 +252,7 @@ void WindowManager::UpdateLayout(const commands::RendererCommand& command) {
     infolist_window_->DelayHide(0);
     ruby_window_->Hide();
     conversion_status_window_->Hide();
+    gray_text_window_->Hide();
     return;
   }
 

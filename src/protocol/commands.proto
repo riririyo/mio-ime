@@ -619,6 +619,12 @@ message Context {
   // list shown right after a commit). Set by the server itself.
   optional uint32 run_with_you_zero_query_offset = 1009 [default = 0];
 
+  // sakiyomi: this application may start a window of mio (it is neither
+  // sandboxed nor elevated). The server itself must not: it runs in a job
+  // without access to other programs' windows, and what it starts stays in
+  // that job.
+  optional bool can_open_windows = 1010 [default = false];
+
   // If this is true, suggestion feature is disabled regardless the
   // configuration.  If this is false, suggestion feature is followed
   // by the user's configuration.  If you want to omit interim
@@ -1602,6 +1608,10 @@ message Output {
     CONFIG_DIALOG = 1;
     DICTIONARY_TOOL = 2;
     WORD_REGISTER_DIALOG = 3;
+    // sakiyomi: windows that open by themselves once. Only sent when
+    // Context.can_open_windows is set.
+    WELCOME_FIRST_RUN = 101;
+    MONTHLY_RECAP_TOAST = 102;
   }
   optional ToolMode launch_tool_mode = 17 [default = NO_TOOL];
 

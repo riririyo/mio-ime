@@ -51,10 +51,14 @@ namespace mozc {
 // before a conversion and cleared after it. Thread safe.
 class PreferredConversion {
  public:
-  static void Set(absl::string_view key, absl::string_view value);
+  // `shown`: the value is what the user sees now, so it goes before what was
+  // chosen for these readings earlier, too.
+  static void Set(absl::string_view key, absl::string_view value,
+                  bool shown = false);
   static void Clear();
   // "" when nothing is set for this key.
   static std::string Get(absl::string_view key);
+  static bool IsShown();
 };
 
 struct PreferredPlace {
@@ -71,7 +75,9 @@ std::vector<PreferredPlace> AlignPreferred(const Segments& segments,
 // The rewriter parts (see RunWithYouRewriter).
 std::optional<RewriterInterface::ResizeSegmentsRequest> ResizeForPreferred(
     const ConversionRequest& request, const Segments& segments);
-bool ApplyPreferred(const ConversionRequest& request, Segments* segments);
+// `shown_only`: the second time, after what the user chose before.
+bool ApplyPreferred(const ConversionRequest& request, Segments* segments,
+                    bool shown_only = false);
 
 }  // namespace mozc
 

@@ -3,8 +3,9 @@
 
 // mio: the parts the windows of mio are made of: a switch, a drop-down list,
 // a number with - and +, and cards with one setting per row (the layout of
-// the Windows 11 settings: name and one line on the left, control on the
-// right). Colors and text sizes come from mio_style.h.
+// the Windows 11 settings: name on the left, control on the right, and what
+// few people need to read in a tip). Colors and text sizes come from
+// mio_style.h.
 //
 // Plain widgets; no Q_OBJECT (only lambdas are connected). Switch and Select
 // are a QCheckBox and a QComboBox, so code that reads and writes settings
@@ -19,15 +20,19 @@
 #include <QElapsedTimer>
 #include <QFrame>
 #include <QLabel>
+#include <QPushButton>
 #include <QScrollArea>
 #include <QSpinBox>
 #include <QString>
 #include <QVBoxLayout>
 #include <QWidget>
+#include <cstdint>
 #include <functional>
 #include <utility>
 #include <vector>
 
+class QHBoxLayout;
+class QMessageBox;
 class QTimer;
 
 namespace mozc {
@@ -80,8 +85,21 @@ class Select : public QComboBox {
   void showPopup() override;
 };
 
-// "-  20  +" around |box|.
+// "-  20  +" around |box|, as wide as its longest value.
 QWidget* MakeStepper(QSpinBox* box, QWidget* parent);
+
+// Opens the color dialog; shows the color. The color is its property "rgb"
+// (SetColor), its text only for screen readers and the tip.
+class Swatch : public QPushButton {
+ public:
+  explicit Swatch(const QString& name, QWidget* parent = nullptr);
+  void SetColor(uint32_t rgb);
+  uint32_t color() const;
+  QSize sizeHint() const override;
+
+ protected:
+  void paintEvent(QPaintEvent* event) override;
+};
 
 // The arrow that opens and closes a part of a card.
 class Chevron : public QAbstractButton {
@@ -93,13 +111,19 @@ class Chevron : public QAbstractButton {
   void paintEvent(QPaintEvent* event) override;
 };
 
-// One setting: name, one line about it, control. A click anywhere on the row
-// flips the switch.
+// One setting: name and control, with a line below the name only for what has
+// to be read before the control is used. A click anywhere on the row flips the
+// switch.
 class Row : public QWidget {
  public:
   // |control| may be null.
   Row(const QString& name, const QString& note, QWidget* control,
       QWidget* parent);
+  // What is good to know but not needed: a small mark after the name, and the
+  // text when the pointer rests on the row or the keyboard comes to it.
+  Row* Tip(const QString& text);
+  // What it does, by an example, before the control.
+  Row* Example(const QString& text);
   // Under another setting: moved to the right.
   Row* Indent();
   // Another control, left of the ones that are there.
@@ -107,6 +131,8 @@ class Row : public QWidget {
   // A wide control under the text (a line edit).
   Row* AddBelow(QWidget* control);
   QLabel* note() const { return note_; }
+  // A thin line above it.
+  void SetLine(bool on) { line_above_ = on; }
 
  protected:
   void mouseReleaseEvent(QMouseEvent* event) override;
@@ -114,13 +140,20 @@ class Row : public QWidget {
   void leaveEvent(QEvent* event) override;
   void paintEvent(QPaintEvent* event) override;
   void changeEvent(QEvent* event) override;
+  bool event(QEvent* event) override;
+  bool eventFilter(QObject* object, QEvent* event) override;
 
  private:
+  void PlaceMark();
+
   QAbstractButton* press_ = nullptr;
+  QLabel* title_ = nullptr;
+  QWidget* mark_ = nullptr;
   QHBoxLayout* line_ = nullptr;
   QVBoxLayout* text_ = nullptr;
   QLabel* note_ = nullptr;
   bool hover_ = false;
+  bool line_above_ = false;
 };
 
 // A white card; rows are divided by thin lines.
@@ -134,6 +167,8 @@ class Card : public QFrame {
   Card* AddMore(const QString& name, const QString& note);
   // Opens the part that |AddMore| returned.
   void SetOpen(bool open);
+  // That part together with the row that opens it, to show or hide both.
+  QWidget* opener() const { return parentWidget(); }
 
  private:
   Card(QWidget* parent, bool framed);
@@ -148,8 +183,8 @@ class Nav : public QWidget {
   explicit Nav(QWidget* parent);
   // Pages are counted from 0 in the order they are added.
   void Add(const QString& name);
-  // A quiet name above the pages that follow.
-  void AddGroup(const QString& name);
+  // Room between the pages before and after.
+  void AddGap();
   void Select(int page);
   void FocusPage();
   int page() const { return page_; }
@@ -165,39 +200,37 @@ class Nav : public QWidget {
   int page_ = -1;
 };
 
-// Gives a page of the old settings (made in Qt Designer: a word with a line
-// beside it, then a frame) the look of the cards above: the line goes, the
-// word becomes a heading, the frame a card. Only the look changes.
-void DressPage(QWidget* page);
-
 // Keeps the place of the scroll bar, so that nothing moves sideways when it
 // comes and goes, and shows no bar while there is nothing to pull.
 void SteadyScrollBar(QScrollArea* area);
-
-// Makes |area| as high as what is in it: the page around it scrolls instead.
-void ShowWhole(QScrollArea* area);
 
 // Keeps |w|, the first widget in its parent, in sight at the top of |area|
 // while the rest of the parent scrolls by below it.
 void KeepInSight(QWidget* w, QScrollArea* area);
 
-// Water without words, for a page that has nothing to show yet.
-class Water : public QWidget {
- public:
-  explicit Water(QWidget* parent) : QWidget(parent) {}
+// The small mark with what is good to know but not needed.
+QWidget* MakeInfoMark(const QString& text, QWidget* parent);
 
- protected:
-  void paintEvent(QPaintEvent* event) override;
-};
-
-// A heading above a card, with an optional quiet line under it.
-QWidget* MakeHeading(const QString& name, const QString& note,
-                     QWidget* parent);
+// A heading above a card.
+QLabel* MakeHeading(const QString& name, QWidget* parent,
+                    const QString& tip = QString());
 
 // Asks before something is deleted: the question, what is lost, and two
 // buttons that say what they do. 「やめる」 is the default. True for |act|.
 bool Confirm(QWidget* parent, const QString& title, const QString& question,
              const QString& note, const QString& act);
+// Tells one thing that has to be known now.
+void Say(QWidget* parent, const QString& title, const QString& text);
+// The look of the two above, for a message with other buttons.
+void DressMessage(QMessageBox* box);
+// Asks for one line of text. Empty when it was called off.
+QString Ask(QWidget* parent, const QString& title, const QString& label,
+            const QString& text, const QString& act);
+
+// The look of mio for a window that was made from standard parts: tables
+// without a grid, standard buttons in words. |act| is what the button for
+// "OK" does; it is the filled one.
+void DressWindow(QWidget* window, const QString& act = QString());
 
 }  // namespace mio
 }  // namespace gui

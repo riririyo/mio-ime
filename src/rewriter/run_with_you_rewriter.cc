@@ -657,11 +657,68 @@ bool PreferTimeWords(const ConversionRequest& request,
 }
 }  // namespace
 
+namespace {
+
+// What the search at Space found as English for letters that are no clean kana
+// (fらんk). The conversion cuts those into pieces (f, 欄, k), where the word
+// has no place: they become one segment, and the word goes into its list.
+std::vector<std::string> EnglishForLeftover(const ConversionRequest& request) {
+  std::vector<std::string> values;
+  if (request.request_type() != ConversionRequest::CONVERSION ||
+      !request.config().run_with_you_typo_suggest() ||
+      !request.config().run_with_you_english_candidates()) {
+    return values;
+  }
+  const std::string raw = absl::AsciiStrToLower(request.composer().GetRawString());
+  const std::vector<prediction::TypoAnswer> answers =
+      prediction::LastTypoAnswers::Get(raw);
+  if (answers.empty() ||
+      answers.front().kind != prediction::SlipKind::kEnglish) {
+    return values;
+  }
+  // Letters left over in the reading (half or full width).
+  const std::string reading = request.composer().GetQueryForConversion();
+  if (Util::GetScriptType(reading) == Util::HIRAGANA ||
+      !Util::ContainsScriptType(reading, Util::ALPHABET)) {
+    return values;
+  }
+  for (const prediction::TypoAnswer& answer : answers) {
+    if (answer.kind == prediction::SlipKind::kEnglish) {
+      values.push_back(answer.value);
+    }
+  }
+  return values;
+}
+
+std::optional<RewriterInterface::ResizeSegmentsRequest> ResizeForEnglish(
+    const ConversionRequest& request, const Segments& segments) {
+  if (segments.resized() || segments.conversion_segments_size() < 2 ||
+      EnglishForLeftover(request).empty()) {
+    return std::nullopt;
+  }
+  size_t length = 0;
+  for (const Segment& segment : segments.conversion_segments()) {
+    length += Util::CharsLen(segment.key());
+  }
+  if (length == 0 || length > 255) return std::nullopt;
+  RewriterInterface::ResizeSegmentsRequest resize;
+  resize.segment_index = 0;
+  resize.segment_sizes = {static_cast<uint8_t>(length), 0, 0, 0, 0, 0, 0, 0};
+  return resize;
+}
+
+}  // namespace
+
 std::optional<RewriterInterface::ResizeSegmentsRequest>
 RunWithYouRewriter::CheckResizeSegmentsRequest(const ConversionRequest& request,
                                                const Segments& segments) const {
   if (!Enabled(request)) return std::nullopt;
-  return ResizeForPreferred(request, segments);
+  if (std::optional<ResizeSegmentsRequest> resize =
+          ResizeForPreferred(request, segments);
+      resize.has_value()) {
+    return resize;
+  }
+  return ResizeForEnglish(request, segments);
 }
 
 bool RunWithYouRewriter::Rewrite(const ConversionRequest& request,
@@ -720,6 +777,9 @@ bool RunWithYouRewriter::Rewrite(const ConversionRequest& request,
       }
     }
   }
+
+  // 1a. What is on the screen stays when Space opens the candidates.
+  if (ApplyPreferred(request, segments, /*shown_only=*/true)) changed = true;
 
   // 1b. Number style: the first candidate of a typed number. The candidates
   //     of the number rewriter stay on the list; only the first changes.
@@ -1146,6 +1206,9 @@ void RunWithYouRewriter::Finish(const ConversionRequest& request,
     LearnTypos(request, segments);
   }
   if (!config.run_with_you_app_learning()) return;
+  // Enter on what Zenz made of the sentence is no choice of a word: 建てる in
+  // 家を建てる must not come before 立てる everywhere in this application.
+  if (request.options().external_learning) return;
   if (request.incognito_mode() || request.context().is_private_input() ||
       config.history_learning_level() == config::Config::NO_HISTORY) {
     return;
@@ -1163,7 +1226,15 @@ void RunWithYouRewriter::Finish(const ConversionRequest& request,
                                converter::Attribute::NO_HISTORY_LEARNING |
                                converter::Attribute::COMMAND_CANDIDATE |
                                converter::Attribute::NUMBER;
-    if (chosen.attributes & kSkip) continue;
+    // Made with F6 to F10 (EngineConverter::ConvertToTransliteration).
+    constexpr uint32_t kByFunctionKey =
+        converter::Attribute::NO_HISTORY_LEARNING |
+        converter::Attribute::RERANKED;
+    const bool by_function_key =
+        !Util::ContainsScriptType(chosen.value, Util::KANJI) &&
+        (chosen.attributes & kByFunctionKey) == kByFunctionKey &&
+        !(chosen.attributes & kSkip & ~kByFunctionKey);
+    if ((chosen.attributes & kSkip) && !by_function_key) continue;
     if (chosen.effective_converted_segment_count() != 1) continue;
     const std::string key =
         chosen.key.empty() ? std::string(segment.key()) : chosen.key;
@@ -1186,8 +1257,10 @@ void RunWithYouRewriter::Finish(const ConversionRequest& request,
     const bool as_typed = chosen.value == key &&
                           segment.candidates_size() == 1 &&
                           (learned.empty() || learned == key);
-    const bool strong = (chosen.attributes & converter::Attribute::RERANKED) ||
-                        (chosen.value == key && !as_typed);
+    const bool strong =
+        !by_function_key &&
+        ((chosen.attributes & converter::Attribute::RERANKED) ||
+         (chosen.value == key && !as_typed));
     if (memory.Record(app, key, chosen.value, strong, now) &&
         config.run_with_you_learn_notice()) {
       SetNotice(AppNameForNotice(app) + " では、「" + key + "」を「" +

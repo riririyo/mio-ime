@@ -39,8 +39,6 @@
 #include "gui/error_message_dialog/error_message_dialog.h"
 
 int RunErrorMessageDialog(int argc, char *argv[]) {
-  Q_INIT_RESOURCE(qrc_error_message_dialog);
-
   mozc::SystemUtil::DisableIME();
   auto app = mozc::gui::GuiUtil::InitQt(argc, argv);
 
@@ -52,8 +50,6 @@ int RunErrorMessageDialog(int argc, char *argv[]) {
     LOG(INFO) << "error_message_dialog is already running";
     return -1;
   }
-
-  mozc::gui::GuiUtil::InstallTranslator("error_message_dialog");
 
   mozc::gui::ErrorMessageDialog::Show();
   return 0;

@@ -119,8 +119,7 @@ wil::com_ptr_nothrow<IShellLink> InitializeShellLinkItem(
 
 struct LinkInfo {
   std::wstring_view argument;
-  std::wstring_view title_english;
-  std::wstring_view title_japanese;
+  std::wstring_view title;
 };
 
 bool AddTasksToList(ICustomDestinationList* destination_list) {
@@ -131,22 +130,15 @@ bool AddTasksToList(ICustomDestinationList* destination_list) {
     return false;
   }
 
-  // TODO(yukawa): Investigate better way to localize strings.
   constexpr LinkInfo kLinks[] = {
-      {L"--mode=dictionary_tool", L"Dictionary Tool", L"辞書ツール"},
-      {L"--mode=word_register_dialog", L"Add Word", L"単語登録"},
-      {L"--mode=config_dialog", L"Properties", L"プロパティ"},
+      {L"--mode=dictionary_tool", L"辞書ツール"},
+      {L"--mode=word_register_dialog", L"単語登録"},
+      {L"--mode=config_dialog", L"設定"},
   };
 
-  const LANGID kJapaneseLangId =
-      MAKELANGID(LANG_JAPANESE, SUBLANG_JAPANESE_JAPAN);
-  const bool use_japanese_ui =
-      (kJapaneseLangId == ::GetUserDefaultUILanguage());
-
   for (size_t i = 0; i < std::size(kLinks); ++i) {
-    wil::com_ptr_nothrow<IShellLink> link = InitializeShellLinkItem(
-        kLinks[i].argument,
-        use_japanese_ui ? kLinks[i].title_japanese : kLinks[i].title_english);
+    wil::com_ptr_nothrow<IShellLink> link =
+        InitializeShellLinkItem(kLinks[i].argument, kLinks[i].title);
     if (link) {
       object_collection->AddObject(link.get());
     }

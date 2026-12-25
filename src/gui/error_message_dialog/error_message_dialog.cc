@@ -32,11 +32,10 @@
 #include <QAbstractButton>
 #include <QMessageBox>
 #include <QTimer>
-#include <QtGui>
 #include <string>
 
 #include "absl/flags/flag.h"
-#include "gui/base/util.h"
+#include "gui/config_dialog/mio_widgets.h"
 
 ABSL_FLAG(std::string, error_type, "", "type of error");
 
@@ -44,14 +43,15 @@ namespace mozc {
 namespace gui {
 namespace {
 
-void OnFatal(const QString &message) {
-  // we don't use QMessageBox::critical() here
-  // to set WindowStaysOnTopHint
+// What happened, and what to do now.
+void OnFatal(const QString &what, const QString &todo) {
   QMessageBox message_box(
-      QMessageBox::Critical, QObject::tr("[ProductName] Fatal Error"), message,
-      QMessageBox::Ok, nullptr,
+      QMessageBox::NoIcon, QStringLiteral("mio"),
+      QStringLiteral("<b>%1</b>").arg(what), QMessageBox::Ok, nullptr,
       Qt::Dialog | Qt::MSWindowsFixedSizeDialogHint | Qt::WindowStaysOnTopHint);
-  GuiUtil::ReplaceWidgetLabels(&message_box);
+  message_box.setInformativeText(todo);
+  message_box.button(QMessageBox::Ok)->setText(QStringLiteral("閉じる"));
+  mio::DressMessage(&message_box);
   DeleyedMessageDialogHandler handler(&message_box);
   handler.Exec();
 }
@@ -81,41 +81,27 @@ void DeleyedMessageDialogHandler::EnableOkButton() {
 }
 
 void ErrorMessageDialog::Show() {
-  // defining all literal messages inside Show() method
-  // for easy i18n/i10n
-  if (absl::GetFlag(FLAGS_error_type) == "server_timeout") {
-    OnFatal(
-        QObject::tr("Conversion engine is not responding. "
-                    "Please restart this application."));
-  } else if (absl::GetFlag(FLAGS_error_type) == "server_broken_message") {
-    OnFatal(
-        QObject::tr("Connecting to an incompatible conversion engine. "
-                    "Please restart your computer to enable [ProductName]. "
-                    "If this problem persists, please uninstall [ProductName] "
-                    "and install it again."));
-  } else if (absl::GetFlag(FLAGS_error_type) == "server_version_mismatch") {
-    OnFatal(QObject::tr(
-        "Conversion engine has been upgraded. "
-        "Please restart this application to enable conversion engine. "
-        "If the problem persists, please restart your computer."));
-  } else if (absl::GetFlag(FLAGS_error_type) == "server_shutdown") {
-    OnFatal(
-        QObject::tr("Conversion engine is killed unexceptionally. "
-                    "Restarting the engine..."));
-  } else if (absl::GetFlag(FLAGS_error_type) == "server_fatal") {
-    OnFatal(
-        QObject::tr("Cannot start conversion engine. "
-                    "Please restart your computer."));
-  } else if (absl::GetFlag(FLAGS_error_type) == "renderer_version_mismatch") {
-    OnFatal(
-        QObject::tr("Candidate window renderer has been upgraded. "
-                    "Please restart this application to enable new candidate "
-                    "window renderer. "
-                    "If the problem persists, please restart your computer."));
-  } else if (absl::GetFlag(FLAGS_error_type) == "renderer_fatal") {
-    OnFatal(
-        QObject::tr("Cannot start candidate window renderer. "
-                    "Please restart your computer."));
+  const std::string type = absl::GetFlag(FLAGS_error_type);
+  const QString reopen =
+      QStringLiteral("使っているアプリを一度閉じて、開き直してください。"
+                     "それでも直らないときは PC を再起動してください。");
+  const QString restart = QStringLiteral("PC を再起動してください。");
+  if (type == "server_timeout") {
+    OnFatal(QStringLiteral("変換が応答していません"), reopen);
+  } else if (type == "server_broken_message") {
+    OnFatal(QStringLiteral("mio の部品のバージョンが合っていません"),
+            QStringLiteral("PC を再起動してください。それでも直らないときは、"
+                           "mio を入れ直してください。"));
+  } else if (type == "server_version_mismatch" ||
+             type == "renderer_version_mismatch") {
+    OnFatal(QStringLiteral("mio が新しくなりました"), reopen);
+  } else if (type == "server_shutdown") {
+    OnFatal(QStringLiteral("変換が止まったため、動かし直しています"),
+            QStringLiteral("少し待ってから入力してください。"));
+  } else if (type == "server_fatal") {
+    OnFatal(QStringLiteral("変換を始められませんでした"), restart);
+  } else if (type == "renderer_fatal") {
+    OnFatal(QStringLiteral("候補の一覧を表示できませんでした"), restart);
   }
 }
 }  // namespace gui

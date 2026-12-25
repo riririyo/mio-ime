@@ -7,7 +7,7 @@
 #include <QAbstractItemModel>
 #include <QEvent>
 #include <QHash>
-#include <QItemDelegate>
+#include <QStyledItemDelegate>
 #include <QModelIndex>
 #include <QObject>
 #include <QString>
@@ -18,7 +18,7 @@
 namespace mozc {
 namespace gui {
 
-class CommandSequenceDelegate : public QItemDelegate {
+class CommandSequenceDelegate : public QStyledItemDelegate {
  public:
   explicit CommandSequenceDelegate(QObject* parent = nullptr);
 

@@ -179,19 +179,6 @@ std::wstring BaseName(const std::wstring& path);
 // "512 B", "1.2 KB", "3.4 MB", "120 MB", "1.0 GB".
 std::wstring FormatSize(uint64_t bytes);
 
-// A local date and time (the window fills it from the wall clock).
-struct LocalDateTime {
-  int year = 0;
-  int month = 0;  // 1-12
-  int day = 0;    // 1-31
-  int hour = 0;   // 0-23
-  int minute = 0;
-};
-// When a card was copied, for its meta line: "今日 12:55" (same day as
-// |now|), "12/17 9:05" (same year), "2025/12/17 12:55" (another year).
-// "" when |at| has no date (year 0).
-std::wstring FormatCopiedAt(const LocalDateTime& at, const LocalDateTime& now);
-
 // The in-place edit uses a Windows EDIT control, which needs "\r\n" for a
 // line break. ToEditText turns every lone "\n" or "\r" into "\r\n";
 // FromEditText gives the edited text back with the line breaks |original|
@@ -426,6 +413,9 @@ struct DibInfo {
   size_t bits_offset = 0;
 };
 bool ParseDibHeader(const std::vector<uint8_t>& dib, DibInfo* info);
+// The bytes of a .bmp file holding the picture (the file header in front of
+// the DIB). Empty when the header is not understood.
+std::vector<uint8_t> BmpFileFromDib(const std::vector<uint8_t>& dib);
 
 }  // namespace copy_shelf
 }  // namespace win32

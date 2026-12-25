@@ -74,7 +74,7 @@ constexpr wchar_t kDefaultHost[] = L"127.0.0.1";
 constexpr int kApiKeyBytes = 32;
 constexpr int kDefaultCtx = 256;
 constexpr int kDefaultThreads = 4;
-constexpr int kDefaultNPredict = 64;
+constexpr int kDefaultNPredict = 128;
 constexpr int kMaxLlamaLaunchAttempts = 3;
 constexpr int kLlamaReadyProbeAttempts = 120;
 constexpr int kLlamaReadyProbeIntervalMsec = 500;
@@ -1092,6 +1092,10 @@ bool LaunchLlamaServer(const Options& options,
   // growth during continuous IME use. Request-level cache_prompt remains
   // enabled, so the current slot can still reuse common prompt prefixes.
   cmd += L" --cache-ram 0";
+  // After an answer the threads otherwise spin for about 0.1 seconds more in
+  // case of another question: half of the CPU time of a typical answer. This
+  // still covers the gaps between the tokens of one answer.
+  cmd += L" --poll 5";
   cmd += L" --host 127.0.0.1 --port ";
   cmd += std::to_wstring(port);
   // The API key is defense-in-depth for accidental or stale localhost servers.
@@ -1121,7 +1125,9 @@ bool LaunchLlamaServer(const Options& options,
           nullptr,
           nullptr,
           FALSE,
-          CREATE_NO_WINDOW,
+          // It works for a tenth of a second at a time while someone waits for
+          // it, so it goes before what the machine does in the background.
+          CREATE_NO_WINDOW | ABOVE_NORMAL_PRIORITY_CLASS,
           nullptr,
           work_dir.c_str(),
           &startup,

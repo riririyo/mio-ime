@@ -34,6 +34,7 @@
 #include <string>
 #include <vector>
 
+#include "absl/strings/ascii.h"
 #include "absl/strings/string_view.h"
 #include "composer/table.h"
 #include "prediction/english_words.h"
@@ -167,6 +168,127 @@ TEST_F(TypoAnswerTest, EnglishAsTypedComesBeforeASlip) {
                                          TypoAnswerOptions());
     ASSERT_FALSE(answers.empty());
     EXPECT_EQ(answers[0].value, "notion");
+    EXPECT_TRUE(answers[0].sure);
+  }
+}
+
+// Letters without a vowel are an abbreviation, not a slip: dvdを, pcが.
+TEST_F(TypoAnswerTest, Abbreviations) {
+  const auto first = [&](absl::string_view raw) {
+    const auto answers =
+        FindTypoAnswers(table_, raw, Cost(), nullptr, TypoAnswerOptions());
+    return answers.empty() ? std::string()
+                           : absl::AsciiStrToLower(answers[0].value);
+  };
+  known_["をみる"] = {3000, "を見る", {3}};
+  known_["がこわれた"] = {4000, "が壊れた", {5}};
+  known_["ばこわれた"] = {4000, "ば壊れた", {5}};
+  EXPECT_EQ(first("dvdwomiru"), "dvdを見る");
+  EXPECT_EQ(first("pcgakowareta"), "pcが壊れた");
+  // A word written with a hyphen.
+  EXPECT_EQ(first("wi-fi"), "wi-fi");
+  EXPECT_EQ(first("e-mail"), "e-mail");
+}
+
+// The kana after an English word are not converted as the start of a text:
+// alone, に comes out as 2.
+TEST_F(TypoAnswerTest, ParticleAfterAnEnglishWord) {
+  known_["に"] = {1500, "2", {1}};
+  known_["これに"] = {3000, "これに", {3}};
+  const auto answers =
+      FindTypoAnswers(table_, "frankni", Cost(), nullptr, TypoAnswerOptions());
+  ASSERT_FALSE(answers.empty());
+  EXPECT_EQ(answers[0].value, "frankに");
+}
+
+// The model is asked how usual the letters are read one by one: NTTは is as
+// likely as えぬてぃーてぃーは.
+TEST_F(TypoAnswerTest, LettersReadOneByOne) {
+  known_["は"] = {1500, "は", {1}};
+  known_["をさす"] = {4000, "を挿す", {3}};
+  known_["のようりょう"] = {5000, "の容量", {6}};
+  known_["はすごい"] = {4000, "はすごい", {4}};
+  known_["ぬすをさす"] = {9000, "主を挿す", {5}};
+  double letters = -0.1;
+  const ReadingScoreFn score = [&](const std::vector<ReadingPart>& parts,
+                                   std::vector<std::vector<double>>* scores) {
+    for (const ReadingPart& part : parts) {
+      const bool spoken =
+          (part.prefix + part.rest).find("ー") != std::string::npos;
+      scores->push_back(std::vector<double>(part.rest.size() / 3,
+                                            spoken ? letters : -2.0));
+    }
+    return true;
+  };
+  const auto first = [&](absl::string_view raw) {
+    const auto answers =
+        FindTypoAnswers(table_, raw, Cost(), score, TypoAnswerOptions());
+    return answers.empty() ? std::string() : answers[0].value;
+  };
+  EXPECT_EQ(first("ssdnoyouryou"), "SSDの容量");
+  EXPECT_EQ(first("usbwosasu"), "USBを挿す");
+  // "tha" is no てゃ here.
+  EXPECT_EQ(first("ntthasugoi"), "NTTはすごい");
+  // No abbreviation the model knows.
+  letters = -8.0;
+  EXPECT_NE(first("uszwosasu"), "USZを挿す");
+}
+
+TEST_F(TypoAnswerTest, ALaughIsNoSlip) {
+  known_["すごい"] = {3000, "すごい", {3}};
+  known_["すごいわ"] = {3500, "すごいわ", {4}};
+  for (const absl::string_view raw : {"sugoiw", "sugoiwww"}) {
+    EXPECT_TRUE(
+        FindTypoAnswers(table_, raw, Cost(), nullptr, TypoAnswerOptions())
+            .empty())
+        << raw;
+  }
+  // show and window are words.
+  const auto answers = FindTypoAnswers(table_, "window", Cost(), nullptr,
+                                       TypoAnswerOptions());
+  ASSERT_FALSE(answers.empty());
+  EXPECT_EQ(answers[0].value, "window");
+}
+
+// The model is asked about a dear slip only when the typed text reads oddly.
+TEST_F(TypoAnswerTest, AsksAboutADearSlipOfAnOddReading) {
+  int asked = 0;
+  const ReadingScoreFn score = [&](const std::vector<ReadingPart>& parts,
+                                   std::vector<std::vector<double>>* scores) {
+    ++asked;
+    scores->assign(parts.size(), std::vector<double>(1, 0.0));
+    return true;
+  };
+  known_["このほん"] = {5900, "この本", {2, 2}};
+  known_["このひん"] = {7500, "この品", {2, 2}};
+  FindTypoAnswers(table_, "konohinn", Cost(), score, TypoAnswerOptions());
+  EXPECT_GT(asked, 0);
+  asked = 0;
+  known_["このほん"] = {3400, "この本", {2, 2}};
+  known_["このひん"] = {5000, "この品", {2, 2}};
+  FindTypoAnswers(table_, "konohinn", Cost(), score, TypoAnswerOptions());
+  EXPECT_EQ(asked, 0);
+}
+
+// Letters are left over, so there is a slip or an English word: an everyday
+// word as it is comes first, whatever the model says about まいの.
+TEST_F(TypoAnswerTest, EverydayEnglishBeforeJapanese) {
+  const ReadingScoreFn score = [](const std::vector<ReadingPart>& parts,
+                                  std::vector<std::vector<double>>* scores) {
+    scores->assign(parts.size(), std::vector<double>(1, 0.0));
+    return true;
+  };
+  for (const auto& [typed, value] :
+       std::vector<std::pair<std::string, std::string>>{
+           {"mailno", "mailの"},
+           {"testno", "testの"},
+           {"email", "email"},
+           {"download", "download"},
+           {"deploy", "deploy"}}) {
+    const auto answers =
+        FindTypoAnswers(table_, typed, Cost(), score, TypoAnswerOptions());
+    ASSERT_FALSE(answers.empty()) << typed;
+    EXPECT_EQ(answers[0].value, value);
     EXPECT_TRUE(answers[0].sure);
   }
 }

@@ -34,6 +34,7 @@
 // did not call the zero-query decoder at all.
 
 #include <algorithm>
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <iostream>
@@ -66,6 +67,8 @@
 #include "session/inline_completion.h"
 #include "session/keymap.h"
 #include "session/session_handler.h"
+#include "session/zenz_client_factory.h"
+#include "session/zenz_live_corrector.h"
 #include "testing/gunit.h"
 #include "testing/mozctest.h"
 
@@ -393,10 +396,12 @@ class InlineCompletionSessionTest : public RunWithYouSessionTest {
     commands::Capability capability;
     capability.set_inline_completion(true);
     session_->set_client_capability(capability);
-    // Teach the user history a phrase: type it and commit it as kana.
+    // Teach the user history a phrase: type it, convert it and commit it.
     commands::Command command;
     for (int i = 0; i < 2; ++i) {
       Type("kyouhaiitenki", &command);
+      command.Clear();
+      ASSERT_TRUE(session_->Convert(&command));
       command.Clear();
       ASSERT_TRUE(session_->Commit(&command));
     }
@@ -417,9 +422,13 @@ class InlineCompletionSessionTest : public RunWithYouSessionTest {
       command->Clear();
       command->mutable_input()->set_type(commands::Input::SEND_KEY);
       command->mutable_input()->mutable_key()->set_key_code(c);
+      if (!field_.empty()) {
+        command->mutable_input()->mutable_context()->set_preceding_text(field_);
+      }
       session_->SendKey(command);
     }
   }
+  std::string field_;  // the text before the cursor
   bool SendSpecial(commands::KeyEvent::SpecialKey key,
                    commands::Command* command) {
     (*clock_)->Advance(absl::Milliseconds(20));
@@ -484,49 +493,165 @@ TEST_F(InlineCompletionSessionTest, GrayAfterSpaceEnterCommitsBoth) {
   ASSERT_FALSE(gray.empty()) << Dump(command.output());
   EXPECT_FALSE(command.output().has_result());
   EXPECT_EQ(Preedit(command.output(), true), converted + gray);
+  // Once there was time to see it.
+  (*clock_)->Advance(absl::Milliseconds(400));
   ASSERT_TRUE(SendSpecial(commands::KeyEvent::ENTER, &command));
   ASSERT_TRUE(command.output().has_result()) << Dump(command.output());
   EXPECT_EQ(command.output().result().value(), converted + gray);
   EXPECT_FALSE(command.output().has_inline_completion());
 }
 
-// Round 11: when what is typed is already shown converted (live conversion),
-// the first Space goes back to the plain reading and the second Space starts
-// the ordinary conversion (with the gray text after it).
-TEST_F(InlineCompletionSessionTest, SpaceOnLiveConversionGoesBackToTheReading) {
+// Space and Enter in one go: nobody has seen the gray text yet.
+TEST_F(InlineCompletionSessionTest, QuickEnterLeavesTheGrayTextOut) {
+  commands::Command command;
+  SendChars("kyouha", &command);
+  ASSERT_TRUE(SendSpecial(commands::KeyEvent::SPACE, &command));
+  const std::string converted = Preedit(command.output(), false);
+  ASSERT_FALSE(command.output().inline_completion().empty())
+      << Dump(command.output());
+  (*clock_)->Advance(absl::Milliseconds(100));
+  ASSERT_TRUE(SendSpecial(commands::KeyEvent::ENTER, &command));
+  ASSERT_TRUE(command.output().has_result()) << Dump(command.output());
+  EXPECT_EQ(command.output().result().value(), converted);
+}
+
+// A capital after Japanese: what was typed is committed converted, also when
+// the live conversion had no time yet (きょうPC), and a word such as iPhone
+// keeps its small letter.
+TEST_F(InlineCompletionSessionTest, CapitalAfterFastTyping) {
   config::Config config = config_;
   config.set_use_live_conversion(true);
   config.set_live_conversion_delay_msec(100);
+  config.set_run_with_you_english_candidates(true);
   session_->SetConfig(config);
   commands::Command command;
-  SendChars("kyouha", &command);
-  // Run the live conversion the client was asked to run.
-  for (int i = 0; i < 4 && command.output().has_callback(); ++i) {
-    const commands::Output::Callback callback = command.output().callback();
-    (*clock_)->Advance(absl::Milliseconds(callback.delay_millisec()));
-    command.Clear();
-    command.mutable_input()->set_type(commands::Input::SEND_COMMAND);
-    *command.mutable_input()->mutable_command() = callback.session_command();
-    session_->SendCommand(&command);
+  SendChars("kyouhaP", &command);
+  ASSERT_TRUE(command.output().has_result()) << Dump(command.output());
+  EXPECT_EQ(command.output().result().value(), "今日は");
+  EXPECT_EQ(Preedit(command.output(), true), "P");
+  SendChars("C", &command);
+  EXPECT_EQ(Preedit(command.output(), true), "PC");
+  ASSERT_TRUE(SendSpecial(commands::KeyEvent::ENTER, &command));
+  EXPECT_EQ(command.output().result().value(), "PC");
+
+  SendChars("iPhone", &command);
+  EXPECT_EQ(Preedit(command.output(), true), "iPhone");
+  ASSERT_TRUE(SendSpecial(commands::KeyEvent::ENTER, &command));
+  EXPECT_EQ(command.output().result().value(), "iPhone");
+
+  // Letters left over that are a word stay letters.
+  SendChars("macO", &command);
+  ASSERT_TRUE(command.output().has_result()) << Dump(command.output());
+  EXPECT_EQ(command.output().result().value(), "mac");
+}
+
+// Windowswotukau: the first Space puts the Japanese after the word into
+// Japanese, the second one gives the letters back.
+TEST_F(InlineCompletionSessionTest, JapaneseAfterACapitalWord) {
+  config::Config config = config_;
+  config.set_run_with_you_typo_suggest(true);
+  config.set_run_with_you_english_candidates(true);
+  session_->SetConfig(config);
+  const auto space = [&](const std::string& keys, int times) {
+    commands::Command command;
+    SendChars(keys, &command);
+    for (int i = 0; i < times; ++i) {
+      EXPECT_TRUE(SendSpecial(commands::KeyEvent::SPACE, &command));
+    }
+    const std::string shown = Preedit(command.output(), true);
+    EXPECT_TRUE(SendSpecial(commands::KeyEvent::ENTER, &command));
+    return shown;
+  };
+  EXPECT_TRUE(absl::StartsWith(space("Windowswokau", 1), "Windowsを"));
+  EXPECT_TRUE(absl::StartsWith(space("iPhonewokau", 1), "iPhoneを"));
+  // Netflix is in no dictionary, but it is no Japanese either.
+  EXPECT_TRUE(absl::StartsWith(space("Netflixwokau", 1), "Netflixを"));
+  EXPECT_EQ(space("Windowswokau", 2), "Windowswokau");
+  // Words, and names in letters.
+  EXPECT_EQ(space("Applenote", 1), "Applenote ");
+  EXPECT_EQ(space("Tanakasan", 1), "Tanakasan ");
+}
+
+// When what is typed is already shown converted (live conversion), Space opens
+// the candidates: the text stays, the next Space is the second candidate.
+class SpaceOpensCandidatesTest : public InlineCompletionSessionTest {
+ protected:
+  // Types, and with `live` runs the live conversion the client is asked for.
+  void Type(const std::string& keys, bool live, commands::Command* command) {
+    config::Config config = config_;
+    config.set_use_live_conversion(true);
+    config.set_live_conversion_delay_msec(100);
+    session_->SetConfig(config);
+    SendChars(keys, command);
+    if (!live) return;
+    for (int i = 0; i < 4 && command->output().has_callback(); ++i) {
+      const commands::Output::Callback callback = command->output().callback();
+      (*clock_)->Advance(absl::Milliseconds(callback.delay_millisec()));
+      command->Clear();
+      command->mutable_input()->set_type(commands::Input::SEND_COMMAND);
+      *command->mutable_input()->mutable_command() = callback.session_command();
+      session_->SendCommand(command);
+    }
+    ASSERT_TRUE(command->output().live_conversion())
+        << Dump(command->output());
   }
-  ASSERT_TRUE(command.output().live_conversion()) << Dump(command.output());
+  static bool ListIsOpen(const commands::Output& output) {
+    return output.has_candidate_window() &&
+           output.candidate_window().category() == commands::CONVERSION &&
+           output.candidate_window().candidate_size() > 1;
+  }
+};
+
+TEST_F(SpaceOpensCandidatesTest, TheTextStays) {
+  commands::Command command;
+  Type("kyouha", /*live=*/true, &command);
   const std::string live = Preedit(command.output(), false);
   ASSERT_NE(live, "きょうは") << Dump(command.output());
 
   ASSERT_TRUE(SendSpecial(commands::KeyEvent::SPACE, &command));
   EXPECT_FALSE(command.output().has_result());
   EXPECT_FALSE(command.output().live_conversion());
-  EXPECT_FALSE(command.output().has_inline_completion());
-  EXPECT_EQ(Preedit(command.output(), true), "きょうは")
+  EXPECT_EQ(Preedit(command.output(), false), live) << Dump(command.output());
+  ASSERT_TRUE(ListIsOpen(command.output())) << Dump(command.output());
+  EXPECT_EQ(command.output().candidate_window().focused_index(), 0);
+  EXPECT_FALSE(command.output().inline_completion().empty())
       << Dump(command.output());
 
   ASSERT_TRUE(SendSpecial(commands::KeyEvent::SPACE, &command));
   EXPECT_FALSE(command.output().has_result());
-  const std::string converted = Preedit(command.output(), false);
-  EXPECT_FALSE(converted.empty());
-  EXPECT_NE(converted, "きょうは") << Dump(command.output());
-  EXPECT_FALSE(command.output().inline_completion().empty())
+  EXPECT_EQ(command.output().candidate_window().focused_index(), 1)
       << Dump(command.output());
+  // Now the user is choosing: no gray text.
+  EXPECT_TRUE(command.output().inline_completion().empty())
+      << Dump(command.output());
+}
+
+TEST_F(SpaceOpensCandidatesTest, AFastSpaceDoesTheSame) {
+  commands::Command slow, fast;
+  Type("kyouha", /*live=*/true, &slow);
+  ASSERT_TRUE(SendSpecial(commands::KeyEvent::SPACE, &slow));
+  const std::string shown = Preedit(slow.output(), false);
+  ASSERT_TRUE(SendSpecial(commands::KeyEvent::ESCAPE, &slow));
+  ASSERT_TRUE(SendSpecial(commands::KeyEvent::ESCAPE, &slow));
+
+  Type("kyouha", /*live=*/false, &fast);
+  ASSERT_TRUE(SendSpecial(commands::KeyEvent::SPACE, &fast));
+  EXPECT_EQ(Preedit(fast.output(), false), shown) << Dump(fast.output());
+  EXPECT_TRUE(ListIsOpen(fast.output())) << Dump(fast.output());
+}
+
+TEST_F(SpaceOpensCandidatesTest, WaysBackToTheReading) {
+  for (const auto key : {commands::KeyEvent::ESCAPE, commands::KeyEvent::F6}) {
+    commands::Command command;
+    Type("kyouha", /*live=*/true, &command);
+    ASSERT_TRUE(SendSpecial(commands::KeyEvent::SPACE, &command));
+    ASSERT_TRUE(SendSpecial(key, &command));
+    EXPECT_FALSE(command.output().has_result());
+    EXPECT_EQ(Preedit(command.output(), true), "きょうは")
+        << Dump(command.output());
+    ASSERT_TRUE(SendSpecial(commands::KeyEvent::ENTER, &command));
+    EXPECT_EQ(command.output().result().value(), "きょうは");
+  }
 }
 
 // Round 11: with a "もしかして" word for what is typed, the first Space shows
@@ -755,6 +880,203 @@ TEST_F(SpaceDidYouMeanTest, LongerSwapsStillShowTheWord) {
     ASSERT_TRUE(SendSpecial(commands::KeyEvent::ESCAPE, &command));
     ASSERT_TRUE(SendSpecial(commands::KeyEvent::ESCAPE, &command));
   }
+}
+
+// Esc and F6 on the word give the reading as typed, as on any conversion.
+TEST_F(SpaceDidYouMeanTest, EscapeOnTheWordGivesTheReading) {
+  for (const bool live : {false, true}) {
+    SCOPED_TRACE(live);
+    Use(live);
+    prediction::TypoFix::Clear();
+    commands::Command command;
+    SendChars("saiyop", &command);
+    const std::string typed = Preedit(command.output(), true);
+    if (live) RunCallbacks(&command);
+    ASSERT_TRUE(SendSpecial(commands::KeyEvent::SPACE, &command));
+    ASSERT_EQ(Preedit(command.output(), true), "最初") << Dump(command.output());
+    ASSERT_TRUE(SendSpecial(commands::KeyEvent::ESCAPE, &command));
+    EXPECT_TRUE(command.output().consumed());
+    EXPECT_FALSE(command.output().has_result());
+    EXPECT_EQ(Preedit(command.output(), true), typed) << Dump(command.output());
+    // The next Esc is the usual one on a reading: nothing is left.
+    ASSERT_TRUE(SendSpecial(commands::KeyEvent::ESCAPE, &command));
+    EXPECT_EQ(Preedit(command.output(), true), "") << Dump(command.output());
+  }
+}
+
+TEST_F(SpaceDidYouMeanTest, F6OnTheWordGivesTheReading) {
+  Use(/*live=*/false);
+  commands::Command command;
+  SendChars("saiyop", &command);
+  const std::string typed = Preedit(command.output(), true);
+  ASSERT_TRUE(SendSpecial(commands::KeyEvent::SPACE, &command));
+  ASSERT_TRUE(SendSpecial(commands::KeyEvent::F6, &command));
+  EXPECT_EQ(Preedit(command.output(), true).find("最初"), std::string::npos)
+      << Dump(command.output());
+  EXPECT_TRUE(absl::StartsWith(Preedit(command.output(), true), "さいよ"))
+      << Dump(command.output());
+  ASSERT_TRUE(SendSpecial(commands::KeyEvent::ENTER, &command));
+  EXPECT_TRUE(absl::StartsWith(command.output().result().value(), "さいよ"))
+      << Dump(command.output());
+}
+
+// The word is what the live conversion already shows: putting it there again
+// would look like nothing happened, so Space opens the candidates on it.
+class SpaceOnAShownWordTest : public SpaceDidYouMeanTest {
+ protected:
+  // Types, runs the live conversion and remembers the text it shows as the
+  // word of this typing, then types it again.
+  std::string TypeAWordThatIsShown(commands::Command* command) {
+    Use(/*live=*/true);
+    SendChars("kyouha", command);
+    RunCallbacks(command);
+    const std::string shown = Preedit(command->output(), false);
+    EXPECT_NE(shown, "きょうは") << Dump(command->output());
+    for (int i = 0; i < 2; ++i) {
+      prediction::TypoLearned::Global().Record("kyouha", shown);
+    }
+    return shown;
+  }
+};
+
+TEST_F(SpaceOnAShownWordTest, SpaceOpensTheCandidatesOnIt) {
+  commands::Command command;
+  const std::string shown = TypeAWordThatIsShown(&command);
+  ASSERT_TRUE(SendSpecial(commands::KeyEvent::SPACE, &command));
+  EXPECT_FALSE(command.output().has_result());
+  EXPECT_EQ(Preedit(command.output(), false), shown) << Dump(command.output());
+  ASSERT_TRUE(command.output().has_candidate_window())
+      << Dump(command.output());
+  EXPECT_EQ(command.output().candidate_window().focused_index(), 0);
+
+  ASSERT_TRUE(SendSpecial(commands::KeyEvent::SPACE, &command));
+  EXPECT_FALSE(command.output().has_result());
+  ASSERT_TRUE(command.output().has_candidate_window())
+      << Dump(command.output());
+  EXPECT_EQ(command.output().candidate_window().focused_index(), 1);
+}
+
+// Each way back in its own test: what is committed here is learned.
+TEST_F(SpaceOnAShownWordTest, EscapeGivesTheReading) {
+  commands::Command command;
+  TypeAWordThatIsShown(&command);
+  ASSERT_TRUE(SendSpecial(commands::KeyEvent::SPACE, &command));
+  ASSERT_TRUE(SendSpecial(commands::KeyEvent::ESCAPE, &command));
+  EXPECT_EQ(Preedit(command.output(), true), "きょうは") << Dump(command.output());
+}
+
+TEST_F(SpaceOnAShownWordTest, F6GivesTheReading) {
+  commands::Command command;
+  TypeAWordThatIsShown(&command);
+  ASSERT_TRUE(SendSpecial(commands::KeyEvent::SPACE, &command));
+  ASSERT_TRUE(SendSpecial(commands::KeyEvent::F6, &command));
+  EXPECT_EQ(Preedit(command.output(), true), "きょうは") << Dump(command.output());
+}
+
+TEST_F(SpaceOnAShownWordTest, ShiftEnterCommitsTheReading) {
+  commands::Command command;
+  TypeAWordThatIsShown(&command);
+  ASSERT_TRUE(SendSpecial(commands::KeyEvent::SPACE, &command));
+  (*clock_)->Advance(absl::Milliseconds(20));
+  command.Clear();
+  command.mutable_input()->set_type(commands::Input::SEND_KEY);
+  command.mutable_input()->mutable_key()->set_special_key(
+      commands::KeyEvent::ENTER);
+  command.mutable_input()->mutable_key()->add_modifier_keys(
+      commands::KeyEvent::SHIFT);
+  ASSERT_TRUE(session_->SendKey(&command));
+  EXPECT_EQ(command.output().result().value(), "きょうは")
+      << Dump(command.output());
+}
+
+// A word that differs from what is shown keeps the order: word, reading,
+// conversion.
+TEST_F(SpaceOnAShownWordTest, AnotherWordStillComesFirst) {
+  Use(/*live=*/true);
+  commands::Command command;
+  SendChars("saiyop", &command);
+  RunCallbacks(&command);
+  ASSERT_NE(Preedit(command.output(), false), "最初") << Dump(command.output());
+  ASSERT_TRUE(SendSpecial(commands::KeyEvent::SPACE, &command));
+  EXPECT_EQ(Preedit(command.output(), true), "最初") << Dump(command.output());
+  EXPECT_FALSE(command.output().has_candidate_window());
+  ASSERT_TRUE(SendSpecial(commands::KeyEvent::SPACE, &command));
+  EXPECT_TRUE(absl::StartsWith(Preedit(command.output(), true), "さいよ"))
+      << Dump(command.output());
+  ASSERT_TRUE(SendSpecial(commands::KeyEvent::SPACE, &command));
+  EXPECT_TRUE(IsConversionPreedit(command.output())) << Dump(command.output());
+  EXPECT_TRUE(command.output().has_candidate_window())
+      << Dump(command.output());
+}
+// The same when what is shown came from Zenz.
+class SpaceOnAShownZenzWordTest : public SpaceDidYouMeanTest {
+ protected:
+  class FakeZenz : public session::ZenzClient {
+   public:
+    bool IsAvailable() const override { return true; }
+    session::ZenzLiveResponse Convert(
+        const session::ZenzLiveRequest& request) override {
+      session::ZenzLiveResponse response;
+      response.generation = request.generation;
+      response.key = request.key;
+      response.ok = true;
+      response.value = "京は";
+      return response;
+    }
+  };
+  void SetUp() override {
+    SpaceDidYouMeanTest::SetUp();
+    session::SetZenzClientFactoryOverrideForTesting(
+        [] { return std::make_unique<FakeZenz>(); });
+    config::Config config = config_;
+    config.set_run_with_you_typo_suggest(true);
+    config.set_use_live_conversion(true);
+    config.set_live_conversion_delay_msec(228);
+    config.set_use_zenz_live_correction(true);
+    session_->SetConfig(config);
+    for (int i = 0; i < 2; ++i) {
+      prediction::TypoLearned::Global().Record("kyouha", "京は");
+    }
+  }
+  void TearDown() override {
+    session_.reset();
+    session::SetZenzClientFactoryOverrideForTesting({});
+    SpaceDidYouMeanTest::TearDown();
+  }
+};
+
+TEST_F(SpaceOnAShownZenzWordTest, TheListKeepsTheShownTextFirst) {
+  commands::Command command;
+  SendChars("kyouha", &command);
+  for (int i = 0; i < 20 && command.output().has_callback() &&
+                  Preedit(command.output(), false) != "京は";
+       ++i) {
+    const commands::Output::Callback callback = command.output().callback();
+    (*clock_)->Advance(absl::Milliseconds(callback.delay_millisec()));
+    absl::SleepFor(absl::Milliseconds(20));
+    command.Clear();
+    command.mutable_input()->set_type(commands::Input::SEND_COMMAND);
+    *command.mutable_input()->mutable_command() = callback.session_command();
+    session_->SendCommand(&command);
+  }
+  ASSERT_EQ(Preedit(command.output(), false), "京は") << Dump(command.output());
+
+  ASSERT_TRUE(SendSpecial(commands::KeyEvent::SPACE, &command));
+  EXPECT_FALSE(command.output().has_result());
+  EXPECT_EQ(Preedit(command.output(), false), "京は") << Dump(command.output());
+  ASSERT_TRUE(command.output().has_candidate_window())
+      << Dump(command.output());
+  EXPECT_EQ(command.output().candidate_window().focused_index(), 0);
+
+  ASSERT_TRUE(SendSpecial(commands::KeyEvent::SPACE, &command));
+  EXPECT_EQ(command.output().candidate_window().focused_index(), 1)
+      << Dump(command.output());
+  ASSERT_TRUE(SendSpecial(commands::KeyEvent::UP, &command));
+  EXPECT_EQ(Preedit(command.output(), false), "京は") << Dump(command.output());
+  (*clock_)->Advance(absl::Milliseconds(400));
+  ASSERT_TRUE(SendSpecial(commands::KeyEvent::ENTER, &command));
+  EXPECT_TRUE(absl::StartsWith(command.output().result().value(), "京は"))
+      << Dump(command.output());
 }
 
 // Round 17: Shift+Enter commits the reading as typed, with no conversion,
@@ -1182,6 +1504,106 @@ TEST_F(RunWithYouSessionTest, HenkanAsksTheClientBeforeChangingTheMode) {
   EXPECT_EQ(command.output().mode(), commands::HALF_ASCII);
 }
 
+// Space right after the last key, before the live conversion and Zenz.
+class FastSpaceTest : public SpaceDidYouMeanTest {
+ protected:
+  class FakeZenz : public session::ZenzClient {
+   public:
+    explicit FakeZenz(FastSpaceTest* test) : test_(test) {}
+    bool IsAvailable() const override { return true; }
+    session::ZenzLiveResponse Convert(
+        const session::ZenzLiveRequest& request) override {
+      ++test_->asked_;
+      absl::SleepFor(test_->takes_);
+      session::ZenzLiveResponse response;
+      response.generation = request.generation;
+      response.key = request.key;
+      response.ok = true;
+      response.value = "京は";
+      return response;
+    }
+
+   private:
+    FastSpaceTest* test_;
+  };
+
+  void SetUp() override {
+    SpaceDidYouMeanTest::SetUp();
+    session::SetZenzClientFactoryOverrideForTesting(
+        [this] { return std::make_unique<FakeZenz>(this); });
+    config::Config config = config_;
+    config.set_use_live_conversion(true);
+    config.set_live_conversion_delay_msec(228);
+    config.set_use_zenz_live_correction(true);
+    session_->SetConfig(config);
+  }
+  void TearDown() override {
+    session_.reset();
+    session::SetZenzClientFactoryOverrideForTesting({});
+    SpaceDidYouMeanTest::TearDown();
+  }
+
+  std::atomic<int> asked_ = 0;
+  absl::Duration takes_ = absl::ZeroDuration();
+};
+
+TEST_F(FastSpaceTest, ConvertsWithTheAnswerOfZenz) {
+  commands::Command command;
+  SendChars("kyouha", &command);
+  ASSERT_TRUE(command.output().live_conversion_pending());
+  ASSERT_TRUE(SendSpecial(commands::KeyEvent::SPACE, &command));
+  EXPECT_EQ(asked_, 1);
+  // Not the reading: that is what was on the screen.
+  EXPECT_TRUE(IsConversionPreedit(command.output())) << Dump(command.output());
+  EXPECT_FALSE(command.output().live_conversion());
+  // Gray text may follow.
+  EXPECT_TRUE(absl::StartsWith(Preedit(command.output(), true), "京は"))
+      << Dump(command.output());
+  ASSERT_TRUE(SendSpecial(commands::KeyEvent::ENTER, &command));
+  EXPECT_TRUE(absl::StartsWith(command.output().result().value(), "京は"));
+}
+
+TEST_F(FastSpaceTest, ZenzReadsTheTextBeforeTheCursorWhenTypingStarts) {
+  const auto asked = [&] {
+    absl::SleepFor(absl::Milliseconds(100));
+    return asked_.load();
+  };
+  commands::Command command;
+  SendChars("kyou", &command);
+  EXPECT_EQ(asked(), 0);  // nothing to read
+  ASSERT_TRUE(SendSpecial(commands::KeyEvent::ESCAPE, &command));
+  field_ = "昨日は久しぶりに友達とご飯を食べに行った。";
+  SendChars("kyou", &command);
+  EXPECT_EQ(asked(), 1);
+  SendChars("haharedesu", &command);
+  EXPECT_EQ(asked(), 1);  // once
+}
+
+TEST_F(FastSpaceTest, DoesNotKeepWaitingForASlowZenz) {
+  takes_ = absl::Milliseconds(500);
+  const auto space = [&] {
+    commands::Command command;
+    SendChars("kyouha", &command);
+    const absl::Time start = absl::Now();
+    EXPECT_TRUE(SendSpecial(commands::KeyEvent::SPACE, &command));
+    const absl::Duration took = absl::Now() - start;
+    EXPECT_TRUE(IsConversionPreedit(command.output()))
+        << Dump(command.output());
+    EXPECT_TRUE(SendSpecial(commands::KeyEvent::ENTER, &command));
+    EXPECT_TRUE(command.output().has_result());
+    return took;
+  };
+  for (int i = 0; i < 3; ++i) space();
+  EXPECT_LT(space(), absl::Milliseconds(100));
+  // Later it tries again.
+  (*clock_)->Advance(absl::Minutes(5));
+  takes_ = absl::ZeroDuration();
+  absl::SleepFor(absl::Milliseconds(600));
+  const int before = asked_;
+  space();
+  EXPECT_EQ(asked_, before + 1);
+}
+
 // Round 17b: English words typed as romaji in hiragana mode, key by key, then
 // Space until the conversion shows; records whether the English word is on
 // the candidate list (today: json yes as JSON, meeting / readme no). Prints "RWY_ENGLISH ..." lines (the Linux workflow shows them as notices).
@@ -1245,12 +1667,10 @@ TEST_F(SpaceDidYouMeanTest, EnglishWordsTypedKeyByKey) {
             << Dump(command.output());
         EXPECT_EQ(segments, 1);
       } else {
-        // Known gap (round 17b): the converter splits the reading
-        // (めえちんｇ, れあｄめ) into several segments, and the English word of
-        // RunWithYouRewriter is only added to a single whole-reading segment,
-        // so the word is not on the list. Update this when that changes.
-        EXPECT_GT(segments, 1) << Dump(command.output());
-        EXPECT_EQ(position, -1) << Dump(command.output());
+        // The converter splits the reading (めえちんｇ, れあｄめ) into several
+        // segments; with a word found for it, they are one, listing it first.
+        EXPECT_EQ(segments, 1) << Dump(command.output());
+        EXPECT_EQ(position, 0) << Dump(command.output());
       }
       for (int i = 0; i < 4; ++i) {
         ASSERT_TRUE(SendSpecial(commands::KeyEvent::ESCAPE, &command));

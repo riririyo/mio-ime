@@ -141,11 +141,15 @@ class MonthlyRecap {
   static void RecordNextWordPick(int64_t keys_saved);
 
   // Checks the clock: when the month has ended, the finished month is moved
-  // and its recap announced, without waiting for the next typing. The server
-  // calls this on its regular cleanup (every few minutes), so the recap shows
-  // at the end of the month (「月末に」, as the download site says).
-  // No-op while off.
+  // and its recap is ready to be announced. The server calls this on its
+  // regular cleanup (every few minutes). No-op while off.
   static void CheckMonthEnd();
+
+  // True once for each finished month: the notice "先月のまとめができました"
+  // is to be opened now. As with the tour (first_run_welcome.h), the server
+  // cannot open it itself. Remembered in the file, so a month that ended just
+  // before the PC was turned off is announced afterwards.
+  static bool TakeNotice();
 
   // Deletes everything (memory and both files): "まとめに使ったデータを消す".
   static void DeleteAll();
@@ -167,10 +171,9 @@ class MonthlyRecap {
   static constexpr absl::string_view kFileName = "monthly_recap.dat";
   static constexpr absl::string_view kPrevFileName = "monthly_recap_prev.dat";
 
-  // Tests: replace the clock ("YYYY-MM" for now), the "show the recap" action
-  // and write the file right away.
+  // Tests: replace the clock ("YYYY-MM" for now), and write the file right
+  // away.
   static void SetMonthForTesting(std::function<std::string()> month);
-  static void SetNoticeForTesting(std::function<void()> notice);
   static void FlushForTest();
   static void ResetForTest();
 };

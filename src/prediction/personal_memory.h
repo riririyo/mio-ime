@@ -77,6 +77,11 @@ class AppConversionMemory {
   // remembered strongly enough.
   std::string Preferred(absl::string_view app, absl::string_view key) const;
 
+  // Whether the user chose the word `value` for `key` in `app`, alone or with
+  // the particle after it (湯の花の for ゆのはなの is a choice of 湯の花).
+  bool ChoseWord(absl::string_view app, absl::string_view key,
+                 absl::string_view value) const;
+
   size_t size() const;
   void Clear();
   // "app<TAB>key<TAB>value<TAB>count<TAB>time" lines.

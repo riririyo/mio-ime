@@ -7,8 +7,8 @@
 #include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
-#include <QDialogButtonBox>
 #include <QLineEdit>
+#include <QMessageBox>
 #include <QPalette>
 #include <QPushButton>
 #include <QScrollArea>
@@ -16,6 +16,7 @@
 #include <QSpinBox>
 #include <QStyleFactory>
 #include <QTimer>
+#include <QTabWidget>
 #include <QTranslator>
 #include <google/protobuf/text_format.h>
 #include <unistd.h>
@@ -31,54 +32,7 @@
 #include "gui/config_dialog/paste_learn_dialog.h"
 #include "../preview_palette.h"
 
-namespace mozc::client {
-// What a new installation starts with (ApplyMozkeyProductDefaults).
-config::Config& Stored() {
-  static auto* c = [] {
-    auto* n = new config::Config;
-    n->set_session_keymap(config::Config::MSIME);
-    n->set_use_live_conversion(true);
-    n->set_show_live_conversion_ruby_window(true);
-    n->set_show_candidate_window_on_initial_conversion(true);
-    return n;
-  }();
-  return *c;
-}
-class Fake : public ClientInterface {
- public:
-  void SetIPCClientFactory(IPCClientFactoryInterface*) override {}
-  void SetServerLauncher(std::unique_ptr<ServerLauncherInterface>) override {}
-  bool IsValidRunLevel() const override { return true; }
-  bool EnsureConnection() override { return true; }
-  bool EnsureSession() override { return true; }
-  bool CheckVersionOrRestartServer() override { return true; }
-  bool SendKeyWithContext(const commands::KeyEvent&, const commands::Context&, commands::Output*) override { return false; }
-  bool TestSendKeyWithContext(const commands::KeyEvent&, const commands::Context&, commands::Output*) override { return false; }
-  bool SendCommandWithContext(const commands::SessionCommand&, const commands::Context&, commands::Output*) override { return false; }
-  bool IsDirectModeCommand(const commands::KeyEvent&) const override { return false; }
-  bool GetConfig(config::Config* c) override { *c = Stored(); return true; }
-  bool SetConfig(const config::Config& c) override { Stored() = c; return true; }
-  commands::Output::ConfigUpdateResult CompareAndSetConfig(const config::Config&, const config::Config& n, config::Config* out) override { Stored() = n; if (out) *out = n; return commands::Output::CONFIG_UPDATE_SUCCESS; }
-  bool ClearUserHistory() override { return true; }
-  bool ClearUserPrediction() override { return true; }
-  bool ClearUnusedUserPrediction() override { return true; }
-  bool Shutdown() override { return true; }
-  bool SyncData() override { return true; }
-  bool Reload() override { return true; }
-  bool Cleanup() override { return true; }
-  void Reset() override {}
-  bool PingServer() const override { return true; }
-  bool NoOperation() override { return true; }
-  void EnableCascadingWindow(bool) override {}
-  void set_timeout(absl::Duration) override {}
-  void set_suppress_error_dialog(bool) override {}
-  void set_client_capability(const commands::Capability&) override {}
-  bool LaunchTool(absl::string_view, absl::string_view) override { return true; }
-  bool LaunchToolWithProtoBuf(const commands::Output&) override { return true; }
-  bool OpenBrowser(absl::string_view) override { return true; }
-};
-std::unique_ptr<ClientInterface> ClientFactory::NewClient() { return std::make_unique<Fake>(); }
-}  // namespace mozc::client
+#include "fake_client.h"
 
 int main(int argc, char** argv) {
   bool dark = false, show = false;
@@ -96,21 +50,9 @@ int main(int argc, char** argv) {
   QApplication::setStyle(QStyleFactory::create("fusion"));
   QApplication app(argc, argv);
   PreviewPalette(&app, dark);
-  QTranslator ja;
-  // MIO_EN: the words of a Windows that is not Japanese.
-  if (!getenv("MIO_EN") && ja.load(QStringLiteral(MIO_SRC "/gui/config_dialog/config_dialog_ja.qm"))) app.installTranslator(&ja);
   mozc::gui::ConfigDialog d;
-  // What only the Windows version shows and hides.
-  for (const char* w : {"launchAdministrationDialogButton", "administrationLabel", "dictionaryPreloadingAndUACLabel", "IMEHotKeyDisabledCheckBox"}) d.findChild<QWidget*>(w)->show();
-  d.findChild<QWidget*>("launchAdministrationDialogButton")->setEnabled(true);
-  for (const char* w : {"miscStartupWidget", "miscLoggingWidget"}) d.findChild<QWidget*>(w)->hide();
-  auto* area = d.findChild<QScrollArea*>("sakiyomiScrollArea");
   auto* nav = d.findChild<QWidget*>("nav");
   d.resize(size.isValid() ? size : QSize(920, 680));  // the size on a usual screen
-  // MIO_WIDE: one page has a part of this width.
-  if (const char* wide = getenv("MIO_WIDE")) {
-    d.findChild<QWidget*>("conversionStatusAppearanceGroupBox")->setMinimumWidth(atoi(wide));
-  }
   d.show();
   // MIO_PASTE: the small window behind 「文章を貼る…」.
   if (getenv("MIO_PASTE")) {
@@ -140,6 +82,32 @@ int main(int argc, char** argv) {
     std::fflush(stdout);
     _exit(0);
   }
+  // MIO_DUMP: every control of every page, with its words.
+  if (getenv("MIO_DUMP")) {
+    const std::function<void(QWidget*, int)> dump = [&](QWidget* w, int depth) {
+      for (QObject* o : w->children()) {
+        auto* c = qobject_cast<QWidget*>(o);
+        if (c == nullptr) continue;
+        QString words = c->property("text").toString();
+        if (auto* box = qobject_cast<QComboBox*>(c)) { words.clear(); for (int i = 0; i < std::min(9, box->count()); ++i) words += box->itemText(i) + " / "; }
+        std::printf("%*s%s %s%s | %s | %s\n", depth * 2, "", c->metaObject()->className(), qPrintable(c->objectName()), c->isHidden() ? " (hidden)" : "", qPrintable(words), qPrintable(c->toolTip()));
+        if (!qobject_cast<QComboBox*>(c) && !qobject_cast<QSpinBox*>(c)) dump(c, depth + 1);
+      }
+    };
+    dump(&d, 0);
+    std::fflush(stdout);
+    _exit(0);
+  }
+  // MIO_OPEN: the window behind the button with this name.
+  if (const char* name = getenv("MIO_OPEN")) {
+    QTimer::singleShot(600, [&] {
+      if (QWidget* w = QApplication::activeModalWidget()) w->grab().save(QString("%1/open%2.png").arg(out).arg(dark ? "-dark" : ""));
+      _exit(0);
+    });
+    for (auto* b : d.findChildren<QPushButton*>()) if (b->accessibleName() == QString::fromUtf8(name) || b->text() == QString::fromUtf8(name)) { b->click(); break; }
+    std::printf("no such button\n");
+    _exit(1);
+  }
   if (const char* page = getenv("MIO_PAGE")) nav->findChildren<QAbstractButton*>()[atoi(page) - 1]->click();
   // Prints what gets the focus, for walking through with Tab.
   if (getenv("MIO_FOCUS")) QObject::connect(&app, &QApplication::focusChanged, [](QWidget*, QWidget* w) {
@@ -151,7 +119,21 @@ int main(int argc, char** argv) {
   // The stand-ins leave some of the clean-up at the end out: go without it.
   if (show) _exit(app.exec());
   if (save) {
-    QPushButton* apply = d.findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Apply);
+    // A question or a message that a change brings up: say what it is, press
+    // its first button.
+    auto* answer = new QTimer(&app);
+    QObject::connect(answer, &QTimer::timeout, [] {
+      if (auto* box = qobject_cast<QMessageBox*>(QApplication::activeModalWidget())) {
+        std::printf("   message: %s | %s | %s\n", qPrintable(box->text()), qPrintable(box->informativeText()), qPrintable(box->buttons().first()->text()));
+        box->buttons().first()->click();
+      } else if (auto* w = qobject_cast<QDialog*>(QApplication::activeModalWidget())) {
+        std::printf("   window: %s\n", qPrintable(w->windowTitle()));
+        w->reject();
+      }
+    });
+    answer->start(20);
+    QPushButton* apply = nullptr;
+    for (auto* b : d.findChildren<QPushButton*>()) if (b->text() == QStringLiteral("適用")) apply = b;
     const auto lines = [] {
       std::string t; google::protobuf::TextFormat::PrintToString(mozc::client::Stored(), &t);
       return QString::fromStdString(t).split('\n', Qt::SkipEmptyParts);
@@ -166,13 +148,13 @@ int main(int argc, char** argv) {
       std::printf("%s -> %s%s\n", qPrintable(name), qPrintable(now.join(", ")), could ? "" : "  (適用 is off)");
     };
     try_it("(first)", [] {});
-    for (auto* b : area->widget()->findChildren<QCheckBox*>()) {
-      try_it(b->accessibleName() + (b->isEnabled() ? "" : " [off]"), [b] { b->toggle(); });
+    for (auto* b : d.findChildren<QCheckBox*>()) {
+      try_it((b->accessibleName().isEmpty() ? b->text() : b->accessibleName()) + (b->isEnabled() ? "" : " [off]"), [b] { b->toggle(); });
       try_it("   back", [b] { b->toggle(); });
     }
-    for (auto* c : area->widget()->findChildren<QComboBox*>()) try_it("[" + c->accessibleName() + "] " + c->itemText(c->count() - 1), [c] { c->setCurrentIndex(c->count() - 1); });
-    for (auto* c : area->widget()->findChildren<QSpinBox*>()) try_it("[" + c->accessibleName() + "] 7", [c] { c->setValue(7); });
-    for (auto* c : area->widget()->findChildren<QLineEdit*>()) if (!qobject_cast<QSpinBox*>(c->parentWidget())) try_it("[" + c->accessibleName() + "] a.exe", [c] { c->setText("a.exe"); });
+    for (auto* c : d.findChildren<QComboBox*>()) try_it("[" + c->accessibleName() + "] " + c->itemText(c->count() - 1), [c] { c->setCurrentIndex(c->count() - 1); });
+    for (auto* c : d.findChildren<QSpinBox*>()) try_it("[" + c->accessibleName() + "] " + QString::number(c->value()), [c] { c->setValue(c->value() == c->minimum() ? c->maximum() : c->minimum()); });
+    for (auto* c : d.findChildren<QLineEdit*>()) if (!qobject_cast<QSpinBox*>(c->parentWidget())) try_it("[" + c->accessibleName() + "] a.exe", [c] { c->setText("a.exe"); });
     std::fflush(nullptr);
     _exit(0);
   }
@@ -188,14 +170,14 @@ int main(int argc, char** argv) {
       settle();
       d.grab().save(QString("%1/settings-%2%3.png").arg(out).arg(++n, 2, 10, QChar('0')).arg(sfx));
     }
-    for (auto* b : area->widget()->findChildren<QAbstractButton*>()) if (dynamic_cast<mozc::gui::mio::Chevron*>(b)) b->click();
+    for (auto* b : d.findChildren<QAbstractButton*>()) if (dynamic_cast<mozc::gui::mio::Chevron*>(b)) b->click();
     n = 0;
     for (auto* item : items) {
       item->click();
       settle();
       ++n;
       for (auto* a : d.findChildren<QScrollArea*>()) {
-        if (!a->isVisible() || a->widget() == nullptr || a->widget()->height() <= a->viewport()->height()) continue;
+        if (!a->isVisible() || a->widget() == nullptr || a->widget()->objectName() != "page" || a->widget()->height() <= a->viewport()->height()) continue;
         a->widget()->grab().save(QString("%1/full-%2%3.png").arg(out).arg(n, 2, 10, QChar('0')).arg(sfx));
         break;
       }

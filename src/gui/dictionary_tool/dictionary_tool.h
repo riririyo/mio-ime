@@ -30,10 +30,14 @@
 #ifndef MOZC_GUI_DICTIONARY_TOOL_DICTIONARY_TOOL_H_
 #define MOZC_GUI_DICTIONARY_TOOL_DICTIONARY_TOOL_H_
 
+#include <QAction>
 #include <QLabel>
+#include <QLineEdit>
+#include <QListWidget>
+#include <QMainWindow>
+#include <QMenu>
 #include <QPushButton>
-#include <QSplitter>
-#include <QSplitterHandle>
+#include <QTableWidget>
 #include <cstdint>
 #include <memory>
 #include <vector>
@@ -46,14 +50,13 @@
 #include "dictionary/user_dictionary_storage.h"
 #include "dictionary/user_dictionary_util.h"
 #include "dictionary/user_pos.h"
-#include "gui/dictionary_tool/find_dialog.h"
+#include "gui/dictionary_tool/dictionary_content_table_widget.h"
 #include "gui/dictionary_tool/import_dialog.h"
-#include "gui/dictionary_tool/ui_dictionary_tool.h"
 
 namespace mozc {
 namespace gui {
 
-class DictionaryTool : public QMainWindow, private Ui::DictionaryTool {
+class DictionaryTool : public QMainWindow {
   Q_OBJECT
 
  public:
@@ -117,11 +120,14 @@ class DictionaryTool : public QMainWindow, private Ui::DictionaryTool {
 
   bool InitDictionaryList();
 
-  // Show a dialog and get text for dictionary name from the user. The
-  // first parameter is default text printed in a form. The second is
-  // message printed on the dialog. It returns an empty string
-  // whenever a proper value for dictionary name is input.
-  QString PromptForDictionaryName(const QString& text, const QString& label);
+  // The parts of the window.
+  void Build();
+  void Filter(const QString& text);
+
+  // Asks for the name of a dictionary, starting with |text|. Empty when it was
+  // called off. |act| is the word on the button.
+  QString PromptForDictionaryName(const QString& text, const QString& title,
+                                  const QString& act);
 
   void ReportError(const absl::Status& status = absl::UnknownError("Unknown"));
 
@@ -169,7 +175,6 @@ class DictionaryTool : public QMainWindow, private Ui::DictionaryTool {
   QListWidgetItem* GetFirstSelectedDictionary() const;
 
   ImportDialog* import_dialog_;
-  FindDialog* find_dialog_;
   std::unique_ptr<UserDictionaryStorage> storage_;
 
   // ID of current selected dictionary. This needs to be maintained
@@ -181,9 +186,12 @@ class DictionaryTool : public QMainWindow, private Ui::DictionaryTool {
   // POS shown in the combo box by default.
   QString default_pos_;
 
-  QString window_title_;
-
   // Buttons
+  QListWidget* dic_list_ = nullptr;
+  DictionaryContentTableWidget* dic_content_ = nullptr;
+  QLineEdit* search_ = nullptr;
+  QLabel* not_found_ = nullptr;
+  QPushButton* other_files_button_ = nullptr;
   QPushButton* dic_menu_button_;
   QPushButton* new_word_button_;
   QPushButton* delete_word_button_;
@@ -197,14 +205,10 @@ class DictionaryTool : public QMainWindow, private Ui::DictionaryTool {
   QAction* new_action_;
   QAction* rename_action_;
   QAction* delete_action_;
-  QAction* find_action_;
   QAction* import_create_action_;
   QAction* import_append_action_;
   QAction* export_action_;
   QAction* import_default_ime_action_;
-
-  // status message
-  QString statusbar_message_;
 
   std::unique_ptr<client::ClientInterface> client_;
 

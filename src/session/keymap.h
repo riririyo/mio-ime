@@ -178,6 +178,8 @@ struct ConversionState {
     // sakiyomi: Space on a conversion shown while typing goes back to the
     // plain reading; the next Space starts an ordinary conversion.
     REVERT_LIVE_CONVERSION_TO_KANA,
+    // mio: Space on a conversion shown while typing opens its candidates.
+    OPEN_LIVE_CONVERSION_CANDIDATES,
     BACKSPACE,  // Edit the underlying reading, not the rendered surface.
     IME_OFF,
     IME_ON,

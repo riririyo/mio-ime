@@ -9,7 +9,7 @@
     </message>
     <message>
         <source>ZenzConversion</source>
-        <translation>Zenz補正中</translation>
+        <translation>補正中</translation>
     </message>
     <message>
         <source>Conversion</source>
@@ -17,7 +17,7 @@
     </message>
     <message>
         <source>Composition</source>
-        <translation>変換前入力中</translation>
+        <translation>入力中</translation>
     </message>
     <message>
         <source>DirectInput</source>
@@ -45,11 +45,11 @@
     </message>
     <message>
         <source>CancelAndIMEOff</source>
-        <translation>キャンセル後 IME を無効化</translation>
+        <translation>キャンセルして IME をオフにする</translation>
     </message>
     <message>
         <source>Revert</source>
-        <translation>直前の学習を取り消す（「変換確定直後の取り消しによる学習削除」がオンの場合）</translation>
+        <translation>直前の学習を取り消す（「確定を取り消したら、学習も取り消す」がオンのとき）</translation>
     </message>
     <message>
         <source>Commit</source>
@@ -141,11 +141,11 @@
     </message>
     <message>
         <source>IMEOff</source>
-        <translation>IME を無効化</translation>
+        <translation>IME をオフにする</translation>
     </message>
     <message>
         <source>IMEOn</source>
-        <translation>IME を有効化</translation>
+        <translation>IME をオンにする</translation>
     </message>
     <message>
         <source>CompositionModeSwitchKanaType</source>
@@ -241,19 +241,19 @@
     </message>
     <message>
         <source>LaunchConfigDialog</source>
-        <translation>プロパティを起動</translation>
+        <translation>設定を開く</translation>
     </message>
     <message>
         <source>LaunchDictionaryTool</source>
-        <translation>辞書ツールを起動</translation>
+        <translation>辞書ツールを開く</translation>
     </message>
     <message>
         <source>LaunchWordRegisterDialog</source>
-        <translation>単語登録を起動</translation>
+        <translation>単語登録を開く</translation>
     </message>
     <message>
         <source>CancelLastLearning</source>
-        <translation>直前の学習だけを取り消す（辞書タブの学習削除設定に関係なく）</translation>
+        <translation>直前の学習だけを取り消す</translation>
     </message>
     <message>
         <source>Undo</source>
@@ -269,51 +269,23 @@
     </message>
     <message>
         <source>DeleteSelectedCandidate</source>
-        <translation>選択候補を履歴から削除／候補を非表示</translation>
+        <translation>選んでいる候補を履歴から消す／出さないようにする</translation>
     </message>
     <message>
         <source>RevertZenzToMozc</source>
-        <translation>通常の変換に戻す</translation>
+        <translation>補正をやめて通常の変換に戻す</translation>
     </message>
     <message>
         <source>BlockVisibleZenzCorrection</source>
-        <translation>表示中のZenz補正をブロック</translation>
-    </message>
-    <message>
-        <source>Return to Mozc conversion must be used alone.</source>
-        <translation>通常の変換に戻す操作は単独で指定してください。</translation>
-    </message>
-    <message>
-        <source>Return to Mozc conversion or blocking Zenz must be used alone.</source>
-        <translation>通常の変換への復帰とZenzブロックは単独で指定してください。</translation>
+        <translation>表示中の補正を今後使わない</translation>
     </message>
     <message>
         <source>ForceZenzLiveCorrection</source>
-        <translation>Zenz補正を未確定文字に対し実行</translation>
+        <translation>入力中の文字を補正する</translation>
     </message>
     <message>
         <source>ForceZenzLiveCorrectionWithoutFeedback</source>
-        <translation>Zenz補正を未確定文字に対し実行（フィードバック学習を無視）</translation>
-    </message>
-    <message>
-        <source>Delay</source>
-        <translation>遅延</translation>
-    </message>
-    <message>
-        <source>Delay %1 ms</source>
-        <translation>遅延 %1ms</translation>
-    </message>
-    <message>
-        <source>Delay (ms)</source>
-        <translation>遅延時間（ミリ秒）</translation>
-    </message>
-    <message>
-        <source>Invalid command sequence</source>
-        <translation>無効なコマンド列</translation>
-    </message>
-    <message>
-        <source>Delay cannot be first; manual Zenz correction must be last.</source>
-        <translation>遅延は先頭に置けません。手動Zenz補正は最後に配置してください。</translation>
+        <translation>入力中の文字を補正する（補正の記録を使わない）</translation>
     </message>
 </context>
 </TS>

@@ -1542,6 +1542,13 @@ bool Converter::CommitSegmentValueInternal(
   if (candidate_index != 0) {
     segment->mutable_candidate(0)->attributes |= Attribute::RERANKED;
   }
+  if (candidate_index < 0) {
+    // F6 to F10 write this one in katakana or letters. One キョウハ must not
+    // come first for きょうは from then on; the per-application memory learns it
+    // from the second time in a row (RunWithYouRewriter::Finish).
+    segment->mutable_candidate(0)->attributes |=
+        Attribute::NO_HISTORY_LEARNING;
+  }
 
   return true;
 }

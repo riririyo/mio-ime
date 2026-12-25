@@ -250,6 +250,7 @@ mozc_cc_library(
         "//prediction:continuation_data",
         "//prediction:continuation_decoder",
         "//prediction:continuation_user",
+        "//prediction:english_words",
         "//prediction:personal_memory",
         "//prediction:recent_typed_text",
         "//prediction:small_lm",
@@ -264,6 +265,7 @@ mozc_cc_library(
         "//zenz:score_prompt",
         "//zenz:unix_socket_path",
         "//zenz:wire_protocol",
+        "@com_google_absl//absl/algorithm:container",
         "@com_google_absl//absl/log",
         "@com_google_absl//absl/log:check",
         "@com_google_absl//absl/strings",
@@ -295,6 +297,32 @@ mozc_cc_test(
             "//base:process",
         ],
     ),
+)
+
+mozc_cc_library(
+    name = "zenz_warm_up",
+    srcs = ["zenz_warm_up.cc"],
+    hdrs = ["zenz_warm_up.h"],
+    deps = [
+        ":session",
+        "//protocol:config_cc_proto",
+        "//zenz:score_prompt",
+        "@com_google_absl//absl/time",
+    ],
+)
+
+mozc_cc_test(
+    name = "zenz_warm_up_test",
+    size = "small",
+    srcs = ["zenz_warm_up_test.cc"],
+    deps = [
+        ":session",
+        ":zenz_warm_up",
+        "//protocol:config_cc_proto",
+        "//testing:gunit_main",
+        "//zenz:score_prompt",
+        "@com_google_absl//absl/time",
+    ],
 )
 
 # Worker-only lifetime tests; never start llama-server or the installed IME.
@@ -574,9 +602,7 @@ mozc_cc_library(
         ":typing_history",
         ":typing_history_crypto",
         "//base:clock",
-        "//base:const",
         "//base:file_util",
-        "//base:process",
         "//base:system_util",
         "@com_google_absl//absl/strings",
         "@com_google_absl//absl/strings:string_view",
@@ -602,9 +628,7 @@ mozc_cc_library(
     hdrs = ["first_run_welcome.h"],
     visibility = ["//:__subpackages__"],
     deps = [
-        "//base:const",
         "//base:file_util",
-        "//base:process",
         "//base:system_util",
     ],
 )
@@ -753,6 +777,7 @@ mozc_cc_library(
         ":session",
         ":typing_history",
         ":zenz_context_request",
+        ":zenz_warm_up",
         "//base:clock",
         "//base:stopwatch",
         "//base:util",
@@ -825,6 +850,27 @@ mozc_cc_test(
         "//protocol:config_cc_proto",
         "//testing:benchmark",
         "//testing:gunit_main",
+    ],
+)
+
+# sakiyomi: only the mock data, so that the Linux CI can build it.
+mozc_cc_test(
+    name = "session_handler_window_test",
+    size = "small",
+    srcs = ["session_handler_window_test.cc"],
+    deps = [
+        ":first_run_welcome",
+        ":monthly_recap",
+        ":session_handler",
+        ":session_handler_test_util",
+        ":typing_history",
+        "//base:file_util",
+        "//config:config_handler",
+        "//engine:mock_data_engine_factory",
+        "//protocol:commands_cc_proto",
+        "//protocol:config_cc_proto",
+        "//testing:gunit_main",
+        "//testing:mozctest",
     ],
 )
 

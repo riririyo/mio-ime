@@ -67,6 +67,19 @@ mozc_cc_library(
     ],
 )
 
+# A picture dragged out of the shelf, written as a PNG file (WIC).
+mozc_cc_library(
+    name = "copy_shelf_drag",
+    srcs = ["copy_shelf_drag.cc"],
+    hdrs = ["copy_shelf_drag.h"],
+    tags = MOZC_TAGS.WIN_ONLY,
+    target_compatible_with = ["@platforms//os:windows"],
+    deps = [
+        "//bazel/win32:ole32",
+        "//bazel/win32:windowscodecs",
+    ],
+)
+
 mozc_cc_library(
     name = "copy_shelf",
     srcs = ["copy_shelf.cc"],
@@ -76,6 +89,7 @@ mozc_cc_library(
     target_compatible_with = ["@platforms//os:windows"],
     visibility = ["//win32/broker:__pkg__"],
     deps = [
+        ":copy_shelf_drag",
         ":copy_shelf_ipc",
         ":copy_shelf_model",
         ":copy_shelf_ocr",

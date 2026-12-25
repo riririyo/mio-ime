@@ -412,6 +412,9 @@ std::vector<std::string> BuildArguments(
     arguments.push_back("--cache-ram");
     arguments.push_back("0");
   }
+  // As in main.cc: no long spinning after an answer.
+  arguments.push_back("--poll");
+  arguments.push_back("5");
   arguments.push_back("--host");
   arguments.push_back("127.0.0.1");
   arguments.push_back("--port");

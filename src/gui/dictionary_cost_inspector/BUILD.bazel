@@ -35,6 +35,7 @@ mozc_cc_qt_library(
         ":cost_model",
         ":query_client",
         "//base:system_util",
+        "//gui/config_dialog:mio_style",
         "//ipc",
         "//protocol:commands_cc_proto",
         "@com_google_absl//absl/time",

@@ -37,6 +37,8 @@
 #include <utility>
 #include <vector>
 
+#include "absl/strings/ascii.h"
+#include "absl/strings/match.h"
 #include "absl/strings/string_view.h"
 #include "composer/table.h"
 #include "prediction/english_words.h"
@@ -51,7 +53,13 @@ namespace {
 // With the reading model: gain + kCostPerNat * (its log probability of the
 // new reading - of the typed one).
 constexpr int kCostPerNat = 500;
-constexpr int kScoredMinGain = -1500;
+// Below this the model is not asked, since Space waits for each question. With
+// -1500 it is asked for 20% of the sentences that are typed correctly, with -500
+// for 5%; only slips in short, odd readings need the first (このひん, たんいを
+// おおとしそう), and those cost much per character: 9%.
+constexpr int kScoredMinGain = -500;
+constexpr int kDoubtfulCost = 1440;
+constexpr int kDoubtfulMinGain = -1500;
 constexpr int kScoredSure = 3500;
 constexpr int kScoredMaybe = 1500;
 // Without it: the gain alone.
@@ -68,6 +76,13 @@ constexpr size_t kAfterChange = 4;
 // Added to the cost of letters that only look like English.
 constexpr int kUnknownEnglish = 6000;
 constexpr int kNoVowels = 6000;
+// An abbreviation whose reading the model is asked about.
+constexpr int kSpoken = 3000;
+constexpr size_t kSurelyEnglishLetters = 4;
+// What EnglishLexicon::WordCost gives the most common words (zoom, not teat).
+constexpr int kEverydayEnglish = 8500;
+// ... and, from one letter more, names that are well known (Chrome).
+constexpr int kKnownEnglish = 10500;
 
 // Kana are 3 bytes each.
 size_t Chars(absl::string_view kana) { return kana.size() / 3; }
@@ -116,10 +131,22 @@ bool AddScoresOfLeftover(absl::string_view raw, const ReadingScoreFn& score,
     if ((*found)[i].slip.kind != SlipKind::kEnglish) index.push_back(i);
   }
   if (index.empty() || found->size() < 2) return false;
-  const std::string& one = (*found)[index[0]].slip.kana;
+  // An abbreviation is asked about too, by its reading.
+  const size_t letters =
+      std::find_if(found->begin(), found->end(),
+                   [](const TypoFound& f) { return !f.spoken.empty(); }) -
+      found->begin();
+  if (letters < found->size()) {
+    if (index.size() > kMaxScored) index.resize(kMaxScored);
+    index.push_back(letters);
+  }
+  const auto reading = [&](size_t i) -> const std::string& {
+    return i == letters ? (*found)[i].spoken : (*found)[i].slip.kana;
+  };
+  const std::string& one = reading(index[0]);
   size_t head = Chars(one), tail = Chars(one);
   for (const size_t i : index) {
-    const std::string& other = (*found)[i].slip.kana;
+    const std::string& other = reading(i);
     const size_t common = std::min(Chars(one), Chars(other));
     size_t k = 0;
     while (k < common && one.compare(k * 3, 3, other, k * 3, 3) == 0) ++k;
@@ -136,16 +163,22 @@ bool AddScoresOfLeftover(absl::string_view raw, const ReadingScoreFn& score,
   const size_t cut = tail > kAfterChange ? tail - kAfterChange : 0;
   std::vector<ReadingPart> parts;
   for (const size_t i : index) {
-    const std::string& kana = (*found)[i].slip.kana;
+    const std::string& kana = reading(i);
     const size_t end = Chars(kana) - cut;
     if (end <= head) return false;
     parts.push_back({Cut(kana, 0, head), Cut(kana, head, end)});
   }
   std::vector<std::vector<double>> scores;
   if (!score(parts, &scores) || scores.size() != parts.size()) return false;
+  std::optional<int> spoken_gain;
   for (size_t k = 0; k < index.size(); ++k) {
-    (*found)[index[k]].gain += static_cast<int>(
+    const int added = static_cast<int>(
         kCostPerNat * Sum(scores[k], 0, scores[k].size()));
+    if (index[k] == letters) {
+      spoken_gain = (*found)[letters].spoken_gain + added;
+    } else {
+      (*found)[index[k]].gain += added;
+    }
   }
   // A Japanese reading of the same letters would cost the model this much
   // (two letters a kana).
@@ -156,6 +189,10 @@ bool AddScoresOfLeftover(absl::string_view raw, const ReadingScoreFn& score,
     if (f.slip.kind == SlipKind::kEnglish) {
       f.gain -= static_cast<int>(kCostPerNat * usual);
     }
+  }
+  if (spoken_gain.has_value()) {
+    TypoFound& f = (*found)[letters];
+    f.gain = std::max(f.gain, *spoken_gain);
   }
   return true;
 }
@@ -224,6 +261,26 @@ bool AddScores(const std::string& typed, const ReadingScoreFn& score,
   return true;
 }
 
+// Whether some letters in `value` are an everyday word this long.
+bool HasEverydayEnglish(absl::string_view value, size_t letters) {
+  const auto is_letter = [](char c) { return absl::ascii_isalpha(c); };
+  for (size_t begin = 0; begin < value.size();) {
+    size_t end = begin;
+    while (end < value.size() && is_letter(value[end])) ++end;
+    if (end - begin >= letters) {
+      const absl::string_view word = value.substr(begin, end - begin);
+      const int cost = EnglishLexicon::WordCost(absl::AsciiStrToLower(word));
+      const bool is_name =
+          word.size() > letters && word != absl::AsciiStrToLower(word);
+      if (cost > 0 && cost <= (is_name ? kKnownEnglish : kEverydayEnglish)) {
+        return true;
+      }
+    }
+    begin = end + 1;
+  }
+  return false;
+}
+
 // Slips in several places that all leave letters over: no single change makes
 // clean kana. They are taken from the left, one part of the text at a time.
 std::optional<TypoFound> SearchSeveral(const composer::Table& table,
@@ -282,9 +339,21 @@ std::vector<TypoAnswer> FindTypoAnswers(const composer::Table& table,
                                    const TypoAnswerOptions& options) {
   std::vector<TypoAnswer> answers;
   if (raw.empty() || raw.size() > options.max_raw) return answers;
+  // すごいｗ, 草www: a laugh at the end is no slip (show and now are words).
+  if (const size_t end = raw.find_last_not_of('w');
+      end != absl::string_view::npos && end > 0 && end + 1 < raw.size() &&
+      !RomajiReading(table, raw.substr(0, end + 1)).empty() &&
+      absl::StrContains("aiueon-", raw[end]) &&
+      !(options.english && EnglishLexicon::WordCost(raw) > 0)) {
+    return answers;
+  }
   TypoSearchOptions search;
   search.max_results = options.max_results;
   search.min_gain = score ? kScoredMinGain : kMaybe;
+  if (score) {
+    search.doubtful_cost = kDoubtfulCost;
+    search.doubtful_min_gain = kDoubtfulMinGain;
+  }
   if (options.english) {
     search.english = [](absl::string_view word, bool whole) {
       const int known = EnglishLexicon::WordCost(word);
@@ -294,10 +363,17 @@ std::vector<TypoAnswer> FindTypoAnswers(const composer::Table& table,
           word.find_first_of("aiueo-,.") == absl::string_view::npos) {
         return kNoVowels;
       }
-      if (word.size() < 4) return 0;
+      // One word, not a sentence with some letters left over.
+      constexpr size_t kLongestUnknown = 16;
+      if (word.size() < 4 || word.size() > kLongestUnknown ||
+          !std::all_of(word.begin(), word.end(), absl::ascii_isalpha)) {
+        return 0;
+      }
       return EnglishLexicon::SpellingCost(word) + kUnknownEnglish;
     };
     search.written = EnglishLexicon::Written;
+    search.abbreviation = kNoVowels;
+    if (score) search.spoken = kSpoken;
   }
   std::string text(raw);
   for (int slips = 0; slips < options.max_slips; ++slips) {
@@ -320,12 +396,22 @@ std::vector<TypoAnswer> FindTypoAnswers(const composer::Table& table,
         result.typed_has_leftover
             ? AddScoresOfLeftover(text, score, &result.found)
             : AddScores(result.typed_kana, score, &result.found);
+    if (!scored) {
+      std::erase_if(result.found,
+                    [](const TypoFound& one) { return one.spoken_only; });
+      if (result.found.empty()) break;
+    }
     // An English word without any slip (file, notion) is likelier than a
     // Japanese one with a slip (フェ, 後の).
+    // With letters left over (mailの, testの) there is a slip or a word for
+    // certain: an everyday word of four letters is no accident.
     const auto english_as_it_is = [&](const TypoFound& one) {
-      return !result.typed_has_leftover &&
-             one.slip.kind == SlipKind::kEnglish && one.slip.raw == text &&
-             one.gain >= kMaybe;
+      if (one.slip.kind != SlipKind::kEnglish || one.slip.raw != text) {
+        return false;
+      }
+      return result.typed_has_leftover
+                 ? HasEverydayEnglish(one.value, kSurelyEnglishLetters)
+                 : one.gain >= kMaybe;
     };
     // ... so where a slip would be shown, the word is.
     const bool slip_is_sure = std::any_of(
@@ -335,10 +421,15 @@ std::vector<TypoAnswer> FindTypoAnswers(const composer::Table& table,
         });
     std::stable_sort(result.found.begin(), result.found.end(),
                      [&](const TypoFound& x, const TypoFound& y) {
-                       const bool ex = english_as_it_is(x);
-                       const bool ey = english_as_it_is(y);
-                       return ex != ey ? ex : x.gain > y.gain;
+                       return x.gain > y.gain;
                      });
+    // With letters left over it only goes before a Japanese slip: another way
+    // to see English in them (email, not 絵mail) is as good a guess.
+    if (!result.typed_has_leftover ||
+        result.found.front().slip.kind != SlipKind::kEnglish) {
+      std::stable_partition(result.found.begin(), result.found.end(),
+                            english_as_it_is);
+    }
     std::vector<TypoAnswer> step;
     for (TypoFound& one : result.found) {
       TypoAnswer answer;

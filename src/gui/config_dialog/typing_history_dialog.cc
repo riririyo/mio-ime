@@ -37,6 +37,7 @@
 #include <QComboBox>
 #include <QCursor>
 #include <QDialog>
+#include <QElapsedTimer>
 #include <QEvent>
 #include <QFont>
 #include <QFontMetrics>
@@ -57,6 +58,7 @@
 #include <QScreen>
 #include <QScrollBar>
 #include <QSignalBlocker>
+#include <QSizePolicy>
 #include <QStackedWidget>
 #include <QString>
 #include <QStyle>
@@ -83,6 +85,7 @@
 #include "base/clock.h"
 #include "client/client.h"
 #include "client/client_interface.h"
+#include "gui/config_dialog/feature_picture.h"
 #include "gui/config_dialog/mio_style.h"
 #include "gui/config_dialog/mio_widgets.h"
 #include "protocol/commands.pb.h"
@@ -287,15 +290,23 @@ class RecordDelegate : public QStyledItemDelegate {
     return Part::kNone;
   }
 
+  // Only its length was recorded: there is nothing to copy.
+  static bool IsPassword(const QString& text) {
+    return !text.isEmpty() && text.count(QChar(0xFF0A)) == text.size();
+  }
+
   // "コピーしました" on the entry that began at |start_ms| (0: none).
   void SetCopied(int64_t start_ms) { copied_ = start_ms; }
+  int64_t copied() const { return copied_; }
 
  private:
-  static QRect DeleteRect(const QRect& r) {
-    return QRect(r.right() - kListSide - 40, r.top() + 2, 44, 24);
-  }
+  // "コピー" stands where the copy mark is while the mouse is elsewhere: a
+  // press on the mark copies, also a quick one. "消す" is left of it.
   static QRect CopyRect(const QRect& r) {
-    return DeleteRect(r).translated(-56, 0).adjusted(0, 0, 8, 0);
+    return QRect(r.right() - kListSide - 48, r.top() + 2, 52, 24);
+  }
+  static QRect DeleteRect(const QRect& r) {
+    return QRect(CopyRect(r).left() - 52, r.top() + 2, 44, 24);
   }
 
   // Breaks |text| into lines; returns how many are drawn.
@@ -307,7 +318,7 @@ class RecordDelegate : public QStyledItemDelegate {
     layout->setTextOption(wrap);
     layout->beginLayout();
     int lines = 0;
-    const int room = std::max(80, width - kTextLeft - kListSide);
+    const int room = std::max(80, width - kTextLeft - kListSide - 24);
     while (lines < kMostLines) {
       QTextLine line = layout->createLine();
       if (!line.isValid()) break;
@@ -358,7 +369,26 @@ class RecordDelegate : public QStyledItemDelegate {
                   m.elidedText(text.mid(line.textStart()), Qt::ElideRight,
                                static_cast<int>(line.width())));
     }
-    if (!over && !chosen && !copied) return;
+    if (!over && !chosen && !copied) {
+      if (IsPassword(text)) {
+        if (lines == 1) {
+          p->setFont(mio::Font(12));
+          p->setPen(t.sub);
+          p->drawText(QPointF(at.x() + layout.lineAt(0).naturalTextWidth() + 12,
+                              at.y() + m.ascent()),
+                      QStringLiteral("パスワード"));
+        }
+        return;
+      }
+      // A press on the line copies it.
+      const QPointF mark(r.right() - kListSide - 9, r.top() + 9);
+      p->setPen(QPen(t.faint, 1.2));
+      p->setBrush(Qt::NoBrush);
+      p->drawRoundedRect(QRectF(mark.x() - 3, mark.y() - 3, 8, 9), 1.5, 1.5);
+      p->setBrush(t.card);
+      p->drawRoundedRect(QRectF(mark.x(), mark.y(), 8, 9), 1.5, 1.5);
+      return;
+    }
     // The words lie on the text: its end fades out under them.
     const QRect del = DeleteRect(r);
     const QRect copy = CopyRect(r);
@@ -366,7 +396,7 @@ class RecordDelegate : public QStyledItemDelegate {
     const QString done = QStringLiteral("コピーしました");
     const int from = copied ? r.right() - kListSide -
                                   p->fontMetrics().horizontalAdvance(done)
-                            : copy.left();
+                            : del.left();
     QLinearGradient fade(from - 28, 0, from - 4, 0);
     QColor clear = ground;
     clear.setAlpha(0);
@@ -391,7 +421,7 @@ class RecordDelegate : public QStyledItemDelegate {
       p->setPen(color);
       p->drawText(where, Qt::AlignCenter, s);
     };
-    word(copy, QStringLiteral("コピー"), t.accent);
+    if (!IsPassword(text)) word(copy, QStringLiteral("コピー"), t.accent);
     word(del, QStringLiteral("消す"), t.danger);
   }
 
@@ -439,21 +469,28 @@ TypingHistoryDialog::TypingHistoryDialog(QWidget* parent)
   mio::SetKind(clear_button_, mio::Kind::kDanger);
   tell_ = new QLabel(this);
   tell_->setProperty("role", "sub");
-  auto* close = new QPushButton(QStringLiteral("閉じる"), this);
-  mio::SetKind(close, mio::Kind::kPlain);
-  close->setMinimumWidth(88);
   buttons->addWidget(clear_button_);
-  buttons->addWidget(tell_, 1);
-  buttons->addWidget(close);
+  buttons->addWidget(tell_);
+  // For a line that was just deleted. The line leaves the record when this
+  // button goes, or when the window closes.
+  undo_ = new QPushButton(QStringLiteral("元に戻す"), this);
+  mio::SetKind(undo_, mio::Kind::kPlain);
+  QSizePolicy keep = undo_->sizePolicy();
+  keep.setRetainSizeWhenHidden(true);
+  undo_->setSizePolicy(keep);
+  undo_->hide();
+  buttons->addWidget(undo_);
+  buttons->addStretch(1);
+  QObject::connect(undo_, &QPushButton::clicked, this,
+                   [this]() { UndoDelete(); });
   layout->addLayout(buttons);
   QObject::connect(clear_button_, &QPushButton::clicked, this,
                    [this]() { ClearHistory(); });
-  QObject::connect(close, &QPushButton::clicked, this, [this]() { reject(); });
   tell_timer_ = new QTimer(this);
   tell_timer_->setSingleShot(true);
-  tell_timer_->setInterval(2500);
   QObject::connect(tell_timer_, &QTimer::timeout, this, [this]() {
     tell_->clear();
+    FinishDelete();
     static_cast<RecordDelegate*>(list_->itemDelegate())->SetCopied(0);
     list_->viewport()->update();
   });
@@ -468,20 +505,24 @@ TypingHistoryDialog::TypingHistoryDialog(QWidget* parent)
   Refresh(true);
 }
 
-TypingHistoryDialog::~TypingHistoryDialog() = default;
+TypingHistoryDialog::~TypingHistoryDialog() { FinishDelete(); }
 
 QWidget* TypingHistoryDialog::BuildRecords() {
   auto* page = new QWidget(this);
   auto* column = new QVBoxLayout(page);
   column->setContentsMargins(0, 0, 0, 0);
   column->setSpacing(0);
-  status_ = MakeLabel(QString(), "title", page);
-  column->addWidget(status_);
-  column->addSpacing(2);
-  column->addWidget(MakeLabel(
+  auto* top = new QHBoxLayout();
+  top->setSpacing(8);
+  status_ = new QLabel(page);
+  status_->setProperty("role", "title");
+  top->addWidget(status_);
+  top->addWidget(mio::MakeInfoMark(
       QStringLiteral("暗号化して端末内に保存し、外部には送信しません。"
                      "古いものから順に消えます。"),
-      "sub", page));
+      page));
+  top->addStretch(1);
+  column->addLayout(top);
   column->addSpacing(14);
 
   auto* row = new QHBoxLayout();
@@ -500,16 +541,7 @@ QWidget* TypingHistoryDialog::BuildRecords() {
   row->addWidget(app_filter_);
   row->addWidget(exclude_button_);
   column->addLayout(row);
-  column->addSpacing(8);
-  QLabel* legend = MakeLabel(QString(), "sub", page);
-  mio::SetColorText(
-      legend,
-      QStringLiteral("<b>クリックでコピー</b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"
-                     "<s style=\"color:@danger;\">取り消し線</s>&nbsp;は消した"
-                     "文字&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;＊&nbsp;はパスワード"));
-  column->addWidget(legend);
-  column->addSpacing(8);
-
+  column->addSpacing(10);
   list_ = new QListWidget(page);
   list_->setItemDelegate(new RecordDelegate(list_));
   list_->setSelectionMode(QAbstractItemView::SingleSelection);
@@ -559,16 +591,16 @@ QWidget* TypingHistoryDialog::BuildOff() {
   auto* column = new QVBoxLayout(page);
   column->setContentsMargins(0, 0, 0, 0);
   column->setSpacing(6);
-  auto* water = new mio::Water(page);
-  water->setFixedHeight(200);
-  column->addWidget(water);
-  column->addSpacing(12);
+  column->addWidget(new FeaturePicture(
+      FeaturePicture::Kind::kHistory,
+      []() { return FeaturePicture::State(); }, page));
+  column->addSpacing(14);
   column->addWidget(
       MakeLabel(QStringLiteral("モジレコはオフです"), "title", page));
   column->addWidget(MakeLabel(
       QStringLiteral("オンにすると、打った文字と消した文字を記録し、あとから"
-                     "見返せます。<br>記録は暗号化して端末内に保存し、外部には"
-                     "送信しません。パスワードは＊で隠します。"),
+                     "見返せます。記録は暗号化して端末内に保存し、外部には"
+                     "送信しません。"),
       "", page));
   column->addSpacing(14);
   auto* turn_on = new QPushButton(QStringLiteral("モジレコをオンにする"), page);
@@ -586,9 +618,9 @@ void TypingHistoryDialog::Run(QWidget* parent) {
   dialog.exec();
 }
 
-void TypingHistoryDialog::Tell(const QString& text) {
+void TypingHistoryDialog::Tell(const QString& text, int ms) {
   tell_->setText(text);
-  tell_timer_->start();
+  tell_timer_->start(ms);
 }
 
 void TypingHistoryDialog::Refresh(bool force) {
@@ -618,7 +650,7 @@ void TypingHistoryDialog::Rebuild() {
   // Only as high as its few words while it is off; room for the list, around
   // the same middle, once it is turned on.
   if (!enabled_ && !isVisible()) {
-    resize(640, 450);
+    resize(640, 340);
   } else if (enabled_ && was_off) {
     const QRect room = screen()->availableGeometry();
     const QSize size(680, std::min(680, room.height() - 60));
@@ -789,19 +821,52 @@ bool TypingHistoryDialog::eventFilter(QObject* object, QEvent* event) {
       list_->viewport()->setCursor(entry ? Qt::PointingHandCursor
                                          : Qt::ArrowCursor);
       if (entry) list_->viewport()->update(list_->visualItemRect(item));
-    } else if (event->type() == QEvent::MouseButtonRelease) {
+      const int64_t start_ms =
+          entry ? item->data(kStartRole).toLongLong() : 0;
+      if (start_ms != over_start_) {
+        over_start_ = start_ms;
+        over_since_.start();
+      }
+    } else if (event->type() == QEvent::Leave) {
+      over_start_ = 0;
+    } else if (event->type() == QEvent::MouseButtonPress ||
+               event->type() == QEvent::MouseButtonDblClick) {
       const auto* mouse = static_cast<QMouseEvent*>(event);
+      pressed_start_ = 0;
       const QPoint pos = mouse->position().toPoint();
-      QListWidgetItem* item = list_->itemAt(pos);
+      const QListWidgetItem* item = list_->itemAt(pos);
+      // The second click of a double click on "消す" is on the next line.
+      again_ = deleted_since_.isValid() && deleted_since_.elapsed() < kAgainMs;
+      if (again_) return true;
       if (mouse->button() == Qt::LeftButton && item != nullptr &&
           item->data(kKindRole).toInt() == kEntry) {
         const auto* look = static_cast<RecordDelegate*>(list_->itemDelegate());
-        if (look->At(list_->visualItemRect(item), pos) ==
-            RecordDelegate::Part::kDelete) {
-          Delete(item);
-          return true;  // the item is gone
+        pressed_start_ = item->data(kStartRole).toLongLong();
+        pressed_delete_ = CanSeeDelete(item) &&
+                          look->At(list_->visualItemRect(item), pos) ==
+                              RecordDelegate::Part::kDelete;
+      }
+    } else if (event->type() == QEvent::MouseButtonRelease) {
+      if (std::exchange(again_, false)) return true;
+      const auto* mouse = static_cast<QMouseEvent*>(event);
+      const QPoint pos = mouse->position().toPoint();
+      QListWidgetItem* item = list_->itemAt(pos);
+      // Let go on another line: nothing.
+      if (mouse->button() == Qt::LeftButton && item != nullptr &&
+          item->data(kKindRole).toInt() == kEntry &&
+          item->data(kStartRole).toLongLong() ==
+              std::exchange(pressed_start_, 0)) {
+        if (!pressed_delete_) {
+          Copy(item);
+        } else {
+          const auto* look =
+              static_cast<RecordDelegate*>(list_->itemDelegate());
+          if (look->At(list_->visualItemRect(item), pos) ==
+              RecordDelegate::Part::kDelete) {
+            Delete(item);
+            return true;  // the item is gone
+          }
         }
-        Copy(item);
       }
     }
   } else if (object == list_ && event->type() == QEvent::KeyPress) {
@@ -830,21 +895,66 @@ bool TypingHistoryDialog::eventFilter(QObject* object, QEvent* event) {
         return true;
       }
     }
+    if (key->matches(QKeySequence::Undo) && waiting_delete_ != 0) {
+      UndoDelete();
+      return true;
+    }
   }
   return QDialog::eventFilter(object, event);
 }
 
+bool TypingHistoryDialog::CanSeeDelete(const QListWidgetItem* item) const {
+  if (item->data(kKindRole).toInt() != kEntry) return false;
+  const int64_t start_ms = item->data(kStartRole).toLongLong();
+  // "コピーしました" stands there now.
+  if (static_cast<RecordDelegate*>(list_->itemDelegate())->copied() ==
+      start_ms) {
+    return false;
+  }
+  // The words come with the mouse, or stay on the chosen line. A finger and a
+  // quick click come before them, and a line that moved up under the mouse is
+  // not the one that was meant.
+  return item == list_->currentItem() ||
+         (over_start_ == start_ms && over_since_.isValid() &&
+          over_since_.elapsed() >= kSeenMs);
+}
+
 void TypingHistoryDialog::Copy(QListWidgetItem* item) {
+  if (RecordDelegate::IsPassword(item->data(kTextRole).toString())) return;
+  FinishDelete();
   QGuiApplication::clipboard()->setText(item->data(kTextRole).toString());
   static_cast<RecordDelegate*>(list_->itemDelegate())
       ->SetCopied(item->data(kStartRole).toLongLong());
   list_->viewport()->update();
   tell_->clear();
-  tell_timer_->start();
+  tell_timer_->start(kTellMs);
 }
 
 void TypingHistoryDialog::Delete(QListWidgetItem* item) {
-  const int64_t start_ms = item->data(kStartRole).toLongLong();
+  FinishDelete();
+  waiting_delete_ = item->data(kStartRole).toLongLong();
+  deleted_starts_.insert(waiting_delete_);
+  static_cast<RecordDelegate*>(list_->itemDelegate())->SetCopied(0);
+  over_start_ = 0;
+  deleted_since_.start();
+  Rebuild();
+  Tell(QStringLiteral("1件消しました"), kUndoMs);
+  undo_->show();
+}
+
+void TypingHistoryDialog::UndoDelete() {
+  deleted_starts_.erase(std::exchange(waiting_delete_, 0));
+  undo_->hide();
+  tell_->clear();
+  tell_timer_->stop();
+  Rebuild();
+  list_->setFocus();
+}
+
+void TypingHistoryDialog::FinishDelete() {
+  const int64_t start_ms = std::exchange(waiting_delete_, 0);
+  undo_->hide();
+  if (start_ms == 0) return;
   commands::SessionCommand command;
   command.set_type(commands::SessionCommand::RECORD_TYPING_HISTORY);
   command.set_typing_history_delete_start_ms(start_ms);
@@ -853,10 +963,6 @@ void TypingHistoryDialog::Delete(QListWidgetItem* item) {
     // The server is not running: the file is the only copy.
     TypingHistory::DeleteEntryInFile(start_ms);
   }
-  deleted_starts_.insert(start_ms);
-  static_cast<RecordDelegate*>(list_->itemDelegate())->SetCopied(0);
-  Rebuild();
-  Tell(QStringLiteral("1件消しました"));
 }
 
 void TypingHistoryDialog::ClearHistory() {
@@ -874,6 +980,8 @@ void TypingHistoryDialog::ClearHistory() {
     // The server is not running: the file is the only copy.
     TypingHistory::DeleteFiles();
   }
+  waiting_delete_ = 0;
+  undo_->hide();
   last_data_.clear();
   deleted_starts_.clear();
   Rebuild();
@@ -885,7 +993,7 @@ void TypingHistoryDialog::TurnOn() {
     c->set_run_with_you_typing_history(true);
   });
   if (!saved) {
-    QMessageBox::warning(
+    mio::Say(
         this, windowTitle(),
         QStringLiteral("オンにできませんでした。少し待ってから、もう一度"
                        "押してください。"));
@@ -912,9 +1020,8 @@ void TypingHistoryDialog::EditExcluded() {
   layout->setContentsMargins(24, 20, 24, 20);
   layout->setSpacing(12);
   layout->addWidget(MakeLabel(
-      QStringLiteral("オンにしたアプリで打った文字は、記録しません。"
-                     "<b>そのアプリのこれまでの記録も消えます。</b><br>"
-                     "コピー棚と月末まとめでも、対象から外れます。"),
+      QStringLiteral("オンにしたアプリの文字は、モジレコ、コピー棚、月末まとめ"
+                     "に残しません。<br><b>これまでの記録も消えます。</b>"),
       "", &dialog));
   auto* area = new QScrollArea(&dialog);
   area->setWidgetResizable(true);
@@ -922,13 +1029,11 @@ void TypingHistoryDialog::EditExcluded() {
   auto* inner = new QWidget;
   inner->setObjectName(QStringLiteral("page"));
   auto* column = new QVBoxLayout(inner);
-  column->setContentsMargins(0, 0, 14, 0);
+  column->setContentsMargins(0, 0, 0, 0);
   auto* card = new mio::Card(inner);
   column->addWidget(card);
   column->addStretch(1);
   area->setWidget(inner);
-  layout->addWidget(area, 1);
-
   const auto add_row = [this, card](const std::string& app) {
     const QString name = mio::AppName(app);
     const QString file = QString::fromStdString(app);
@@ -972,7 +1077,9 @@ void TypingHistoryDialog::EditExcluded() {
   add->setEnabled(false);
   add_line->addWidget(name, 1);
   add_line->addWidget(add);
+  // Above the list: it stays in place while the list grows.
   layout->addLayout(add_line);
+  layout->addWidget(area, 1);
   QObject::connect(name, &QLineEdit::textChanged, add,
                    [add](const QString& text) {
                      add->setEnabled(!text.trimmed().isEmpty());
@@ -1015,15 +1122,7 @@ void TypingHistoryDialog::EditExcluded() {
   QObject::connect(add, &QPushButton::clicked, &dialog, add_typed);
   QObject::connect(name, &QLineEdit::returnPressed, &dialog, add_typed);
 
-  auto* buttons = new QHBoxLayout();
-  auto* close = new QPushButton(QStringLiteral("閉じる"), &dialog);
-  mio::SetKind(close, mio::Kind::kPlain);
-  close->setMinimumWidth(88);
-  buttons->addStretch(1);
-  buttons->addWidget(close);
-  layout->addLayout(buttons);
-  QObject::connect(close, &QPushButton::clicked, &dialog, &QDialog::reject);
-  dialog.resize(460, std::min(560, 268 + 62 * static_cast<int>(apps.size())));
+  dialog.resize(540, std::min(520, 176 + 58 * static_cast<int>(apps.size())));
   dialog.exec();
   Refresh(true);
 }
@@ -1040,7 +1139,7 @@ bool TypingHistoryDialog::SaveExcluded() {
     ShowExcludedCount();
     return true;
   }
-  QMessageBox::warning(
+  mio::Say(
       this, windowTitle(),
       QStringLiteral("記録しないアプリを保存できませんでした。少し待って"
                      "から、もう一度お試しください。"));

@@ -694,27 +694,6 @@ std::wstring FormatSize(uint64_t bytes) {
   return std::to_wstring(bytes) + L" B";
 }
 
-namespace {
-std::wstring TwoDigits(int v) {
-  std::wstring s = std::to_wstring(v);
-  return v < 10 ? L"0" + s : s;
-}
-}  // namespace
-
-std::wstring FormatCopiedAt(const LocalDateTime& at,
-                            const LocalDateTime& now) {
-  if (at.year <= 0 || at.month <= 0 || at.day <= 0) return std::wstring();
-  const std::wstring clock =
-      std::to_wstring(at.hour) + L":" + TwoDigits(at.minute);
-  if (at.year == now.year && at.month == now.month && at.day == now.day) {
-    return L"今日 " + clock;
-  }
-  std::wstring date =
-      std::to_wstring(at.month) + L"/" + std::to_wstring(at.day);
-  if (at.year != now.year) date = std::to_wstring(at.year) + L"/" + date;
-  return date + L" " + clock;
-}
-
 std::wstring ToEditText(const std::wstring& text) {
   std::wstring out;
   out.reserve(text.size() + 8);
@@ -1343,6 +1322,27 @@ bool ParseDibHeader(const std::vector<uint8_t>& dib, DibInfo* info) {
   info->bit_count = bit_count;
   info->bits_offset = static_cast<size_t>(offset);
   return true;
+}
+
+std::vector<uint8_t> BmpFileFromDib(const std::vector<uint8_t>& dib) {
+  constexpr size_t kFileHeader = 14;
+  DibInfo info;
+  std::vector<uint8_t> out;
+  if (!ParseDibHeader(dib, &info) || dib.size() > UINT32_MAX - kFileHeader) {
+    return out;
+  }
+  out.reserve(kFileHeader + dib.size());
+  const auto put = [&out](uint32_t value, int bytes) {
+    for (int i = 0; i < bytes; ++i) {
+      out.push_back(static_cast<uint8_t>(value >> (8 * i)));
+    }
+  };
+  put(0x4d42, 2);  // "BM"
+  put(static_cast<uint32_t>(kFileHeader + dib.size()), 4);
+  put(0, 4);
+  put(static_cast<uint32_t>(kFileHeader + info.bits_offset), 4);
+  out.insert(out.end(), dib.begin(), dib.end());
+  return out;
 }
 
 }  // namespace copy_shelf

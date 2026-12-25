@@ -43,11 +43,13 @@
 
 #include "absl/log/check.h"
 #include "absl/log/log.h"
+#include "absl/algorithm/container.h"
 #include "absl/strings/ascii.h"
 #include "absl/strings/match.h"
 #include "absl/strings/numbers.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/string_view.h"
+#include "absl/time/clock.h"
 #include "absl/time/time.h"
 #include "base/clock.h"
 #include "base/util.h"
@@ -62,6 +64,7 @@
 #include "prediction/app_tone.h"
 #include "prediction/continuation_decoder.h"
 #include "prediction/continuation_user.h"
+#include "prediction/english_words.h"
 #include "prediction/personal_memory.h"
 #include "prediction/recent_typed_text.h"
 #include "prediction/topic_memory.h"
@@ -286,7 +289,10 @@ constexpr uint32_t kDefaultLiveConversionMinKeyLength = 2;
 constexpr uint32_t kMinLiveConversionMinKeyLength = 1;
 constexpr uint32_t kMaxLiveConversionMinKeyLength = 20;
 
-constexpr uint32_t kDefaultZenzLiveCorrectionDelayMsec = 700;
+// sakiyomi: 100 (was 700). The live conversion itself waits for a pause of 228
+// msec. With 700 more, everything committed within a second of the last key
+// missed what Zenz makes of it, long sentences always.
+constexpr uint32_t kDefaultZenzLiveCorrectionDelayMsec = 100;
 // sakiyomi: 500 (was 180). The correction is asynchronous (typing never waits
 // for it); with 180 ms about a quarter of long sentences timed out in the CI
 // measurement (see SAKIYOMI.md). Applies when the user has not set the value.
@@ -1383,7 +1389,10 @@ bool StartsWithString(absl::string_view text, absl::string_view prefix) {
          text.substr(0, prefix.size()) == prefix;
 }
 
-constexpr size_t kMaxZenzLiveCorrectionKeyChars = 64;
+// The model reads and writes at most 256 tokens, about one for a kana of the
+// reading and less than one for a character of the result: this many, their
+// result and 24 characters of the text before them fit.
+constexpr size_t kMaxZenzLiveCorrectionKeyChars = 100;
 constexpr size_t kMaxZenzLiveCorrectionValueChars = 128;
 
 struct ZenzTextPrivacyDecision {
@@ -2614,6 +2623,9 @@ bool Session::SendKey(commands::Command* command) {
     AttachLearnedNotice(command);
     return true;
   }
+  if (!IsPureModifierKeyEvent(command->input().key())) {
+    list_opened_by_space_ = false;
+  }
   if (MaybeHandleInlineCompletionKey(command)) {
     DecorateInlineCompletion(command, /*from_key=*/true);
     return true;
@@ -3216,6 +3228,8 @@ bool Session::ExecuteConversionCommand(
                  : DoNothing(command);
     case keymap::ConversionState::REVERT_LIVE_CONVERSION_TO_KANA:
       return RevertLiveConversionToKana(command);
+    case keymap::ConversionState::OPEN_LIVE_CONVERSION_CANDIDATES:
+      return OpenLiveConversionCandidates(command);
     case keymap::ConversionState::BLOCK_VISIBLE_ZENZ_CORRECTION:
       return BlockVisibleZenzCorrection(command);
     case keymap::ConversionState::BACKSPACE:
@@ -3587,6 +3601,10 @@ bool Session::SendKeyConversionState(commands::Command* command) {
   if (key_command ==
       keymap::ConversionState::REVERT_LIVE_CONVERSION_TO_KANA) {
     return RevertLiveConversionToKana(command);
+  }
+  if (key_command ==
+      keymap::ConversionState::OPEN_LIVE_CONVERSION_CANDIDATES) {
+    return OpenLiveConversionCandidates(command);
   }
 
   // A standalone manual Zenz correction is not a candidate-navigation action.
@@ -5678,7 +5696,9 @@ bool Session::MaybeScheduleLiveConversion(
   if (!OutputPendingLiveConversion(command)) {
     // Avoid showing raw hiragana fallback. If pending display cannot be built
     // from the stable converted prefix, materialize live conversion immediately.
-    return MaybeStartLiveConversion(command);
+    const bool started = MaybeStartLiveConversion(command);
+    LetZenzReadAhead(key);
+    return started;
   }
 
   if (held_suggestion != nullptr) {
@@ -5704,6 +5724,7 @@ bool Session::MaybeScheduleLiveConversion(
     live_conversion_suggestion_candidate_window_.Clear();
   }
   AttachDelayedLiveConversionCallback(command);
+  LetZenzReadAhead(key);
 
   return true;
 }
@@ -7452,10 +7473,14 @@ bool Session::MaybeApplyZenzFeedbackLiveCorrection(
   ZenzStrictReadingCache strict_reading_cache;
   for (const ZenzFeedbackCandidate& feedback_candidate :
        feedback_candidates) {
-    const std::string feedback_value =
+    const std::string feedback_value = KeepChosenWords(
+        live_conversion_value_,
         ZenzOutputValidator::RepairUserControlledSymbols(
             feedback_symbol_style_source, live_conversion_value_,
-            feedback_candidate.value);
+            feedback_candidate.value),
+        WordsChosenByUser(BuildZenzAdoptionBaselineSegments(
+            live_conversion_preedit_output_, live_conversion_key_,
+            live_conversion_value_)));
 
     if (feedback_value != feedback_candidate.value) {
       ZenzDebugOutput(absl::StrCat(
@@ -7705,6 +7730,87 @@ bool Session::ForceZenzLiveCorrection(
   return true;
 }
 
+// What goes to Zenz besides the reading `key`.
+ZenzContextAssemblyResult Session::AssembleZenzPromptOptions(
+    absl::string_view key, ZenzPromptOptions* options) {
+  const config::Config& config = context_->GetConfig();
+  const uint32_t left_context_len =
+      GetSakiyomiZenzLeftContextLength(config, key);
+  const uint32_t right_context_len =
+      GetZenzLiveCorrectionRightContextLength(config);
+
+  const ZenzClientContextView zenz_client_context =
+      GetZenzClientContextView(context_->client_context());
+  ZenzContextAssemblyInput context_input;
+  context_input.preceding_text = zenz_client_context.preceding_text;
+  context_input.following_text = zenz_client_context.following_text;
+  context_input.left_max_chars = left_context_len;
+  context_input.right_max_chars = right_context_len;
+  // sakiyomi: what the user typed shortly before in this application goes in
+  // front of the field's text when there is room (モジレコ on only).
+  std::string zenz_history_text;
+  if (left_context_len > GetZenzLiveCorrectionLeftContextLength(config) &&
+      ZenzMayUseRecentTypedText()) {
+    zenz_history_text = prediction::RecentTypedText::Global().RecentText(
+        absl::ToUnixMillis(Clock::GetAbslTime()),
+        context_->client_context().application_exe_name(), left_context_len,
+        zenz_client_context.preceding_text);
+    context_input.history_text = zenz_history_text;
+  }
+
+  ZenzContextAssemblyResult assembled_context =
+      zenz_context_assembler_.Assemble(context_input);
+
+  const std::string& left_context_for_prompt =
+      assembled_context.left.prompt_context;
+  const std::string& right_context_for_prompt =
+      assembled_context.right.prompt_context;
+
+  options->left_context = left_context_for_prompt;
+  options->right_context = right_context_for_prompt;
+  options->profile = config.zenz_live_correction_profile();
+  options->topic = config.zenz_live_correction_topic();
+  if (options->topic.empty()) {
+    options->topic = ZenzTopicFromMemory(left_context_for_prompt);
+  }
+  options->style = config.zenz_live_correction_style();
+  options->settings = config.zenz_live_correction_settings();
+  return assembled_context;
+}
+
+// Reading the text before the cursor takes Zenz longer than a short sentence
+// does, so it starts when the user starts to type: the model keeps what it has
+// read, and the question that follows goes on from there.
+void Session::LetZenzReadAhead(absl::string_view key) {
+  constexpr size_t kStartOfTyping = 3;
+  // A few characters are read in no time.
+  constexpr size_t kMinContextChars = 10;
+  if (Util::CharsLen(key) > kStartOfTyping) return;
+  const config::Config& config = context_->GetConfig();
+  if (!config.use_zenz_live_correction() || pending_zenz_live_.submitted ||
+      !EvaluateZenzLiveKeyPrivacy(key).allow) {
+    return;
+  }
+  ZenzPromptOptions options;
+  AssembleZenzPromptOptions(key, &options);
+  if (Util::CharsLen(options.left_context) + Util::CharsLen(options.topic) <
+      kMinContextChars) {
+    return;
+  }
+  ZenzPromptBuilder prompt_builder;
+  std::string prompt = prompt_builder.Build("あ", options);
+  if (prompt == zenz_read_) return;
+  zenz_read_ = prompt;
+  ZenzLiveRequest request;
+  request.key = "あ";
+  request.prompt = std::move(prompt);
+  request.pipe_name = config.zenz_live_correction_pipe_name();
+  request.timeout_msec = kMaxZenzLiveCorrectionTimeoutMsec;
+  request.max_output_chars = 1;  // nobody waits for the answer
+  request.issued_at = Clock::GetAbslTime();
+  EnsureZenzLiveCorrector()->SubmitAhead(std::move(request));
+}
+
 bool Session::MaybeScheduleZenzLiveCorrection(
     commands::Command* command, const bool forced,
     const bool bypass_automatic_feedback) {
@@ -7761,48 +7867,13 @@ bool Session::MaybeScheduleZenzLiveCorrection(
     return false;
   }
 
-  const uint32_t left_context_len =
-      GetSakiyomiZenzLeftContextLength(config, live_conversion_key_);
-  const uint32_t right_context_len =
-      GetZenzLiveCorrectionRightContextLength(config);
-
-  const ZenzClientContextView zenz_client_context =
-      GetZenzClientContextView(context_->client_context());
-  ZenzContextAssemblyInput context_input;
-  context_input.preceding_text = zenz_client_context.preceding_text;
-  context_input.following_text = zenz_client_context.following_text;
-  context_input.left_max_chars = left_context_len;
-  context_input.right_max_chars = right_context_len;
-  // sakiyomi: what the user typed shortly before in this application goes in
-  // front of the field's text when there is room (モジレコ on only).
-  std::string zenz_history_text;
-  if (left_context_len > GetZenzLiveCorrectionLeftContextLength(config) &&
-      ZenzMayUseRecentTypedText()) {
-    zenz_history_text = prediction::RecentTypedText::Global().RecentText(
-        absl::ToUnixMillis(Clock::GetAbslTime()),
-        context_->client_context().application_exe_name(), left_context_len,
-        zenz_client_context.preceding_text);
-    context_input.history_text = zenz_history_text;
-  }
-
+  ZenzPromptOptions prompt_options;
   const ZenzContextAssemblyResult assembled_context =
-      zenz_context_assembler_.Assemble(context_input);
-
+      AssembleZenzPromptOptions(live_conversion_key_, &prompt_options);
   const std::string& left_context_for_prompt =
       assembled_context.left.prompt_context;
   const std::string& right_context_for_prompt =
       assembled_context.right.prompt_context;
-
-  ZenzPromptOptions prompt_options;
-  prompt_options.left_context = left_context_for_prompt;
-  prompt_options.right_context = right_context_for_prompt;
-  prompt_options.profile = config.zenz_live_correction_profile();
-  prompt_options.topic = config.zenz_live_correction_topic();
-  if (prompt_options.topic.empty()) {
-    prompt_options.topic = ZenzTopicFromMemory(left_context_for_prompt);
-  }
-  prompt_options.style = config.zenz_live_correction_style();
-  prompt_options.settings = config.zenz_live_correction_settings();
 
   ZenzProtectedPromptInput protected_prompt_input;
   protected_prompt_input.key = live_conversion_key_;
@@ -8153,7 +8224,11 @@ bool Session::AdvancePendingZenzLiveCorrection(
     request.left_context = pending_zenz_live_.left_context;
     request.mozc_value = pending_zenz_live_.mozc_value;
     request.pipe_name = config.zenz_live_correction_pipe_name();
-    request.timeout_msec = timeout_msec;
+    // A long text takes longer: 80 characters about 400 msec on a slow machine.
+    request.timeout_msec = std::max<uint32_t>(
+        timeout_msec,
+        std::min<uint32_t>(200 + 8 * Util::CharsLen(pending_zenz_live_.key),
+                           kMaxZenzLiveCorrectionTimeoutMsec));
     request.max_output_chars = 256;
     request.issued_at = pending_zenz_live_.issued_at;
 
@@ -8353,6 +8428,9 @@ bool Session::ApplyZenzLiveCorrectionResult(
   const std::string zenz_value_before_symbol_repair = zenz_value;
   zenz_value = ZenzOutputValidator::RepairUserControlledSymbols(
       zenz_symbol_style_source, pending_zenz_live_.mozc_value, zenz_value);
+  zenz_value = KeepChosenWords(
+      pending_zenz_live_.mozc_value, zenz_value,
+      WordsChosenByUser(pending_zenz_live_.baseline_segments));
 
   const std::string zenz_display_key =
       ZenzOutputValidator::RestoreUserVisibleSymbolStyle(
@@ -8819,6 +8897,8 @@ std::string SwappedEndingFix(const composer::Composer& composer) {
       consonant == 'l' || consonant == 'x') {
     return "";
   }
+  // "ow" is を; at the end of more (すごいw) it is a laugh.
+  if (consonant == 'w' && raw.size() > 2) return "";
   // The reading (conversion query) the same table gives for `romaji`.
   const auto query = [&composer](absl::string_view romaji) {
     composer::Composer probe = composer;
@@ -8865,7 +8945,82 @@ void InsertFixedText(absl::string_view text, composer::Composer* composer) {
   composer->SetInputMode(transliteration::HIRAGANA);
 }
 
+// Windowswotukau, iPhonewokau: a word with a capital keeps the letters until it
+// is committed. Not a word as a whole, so something may follow the word.
+bool IsCapitalWordAndMore(const composer::Composer& composer) {
+  if (composer.GetInputMode() != transliteration::HALF_ASCII ||
+      composer.GetComebackInputMode() != transliteration::HIRAGANA) {
+    return false;
+  }
+  const std::string raw = composer.GetRawString();
+  if (raw.size() < 5 || raw.size() > 40) return false;
+  return absl::ascii_isalpha(raw[0]) &&
+         std::all_of(raw.begin(), raw.end(), absl::ascii_isalnum) &&
+         std::any_of(raw.begin(), raw.end(), absl::ascii_isupper) &&
+         prediction::EnglishLexicon::WordCost(absl::AsciiStrToLower(raw)) == 0;
+}
+
 }  // namespace
+
+std::string Session::JapaneseAfterCapitalWord() {
+  const std::string raw = context_->composer().GetRawString();
+  const std::string lower = absl::AsciiStrToLower(raw);
+  if (romaji_table_ == nullptr ||
+      context_->GetConfig().preedit_method() != config::Config::ROMAN) {
+    return "";
+  }
+  // The end of the word: a particle follows it, and Japanese to the end.
+  constexpr size_t kShortestWord = 3;
+  constexpr absl::string_view kParticles[] = {"wo", "ga",   "ha",   "no", "ni",
+                                              "de", "to",   "mo",   "he", "ya",
+                                              "kara", "made", "tte", "ka",
+                                              "si",   "suru"};
+  // The longest word of the dictionary, or else the first letters that are no
+  // Japanese (Netflix).
+  size_t known = 0, unknown = 0;
+  for (size_t end = kShortestWord; end < raw.size(); ++end) {
+    absl::string_view word = absl::string_view(lower).substr(0, end);
+    while (absl::ascii_isdigit(word.back())) word.remove_suffix(1);  // Python3
+    const absl::string_view rest = absl::string_view(lower).substr(end);
+    if (std::any_of(raw.begin() + end, raw.end(), absl::ascii_isupper)) {
+      continue;
+    }
+    const bool particle_only =
+        absl::c_linear_search(kParticles, rest);
+    const bool after_word =
+        std::any_of(std::begin(kParticles), std::end(kParticles),
+                    [&](absl::string_view particle) {
+                      // Edmon + と + ん is a longer word.
+                      return absl::StartsWith(rest, particle) &&
+                             rest.size() != particle.size() + 1;
+                    });
+    // Apple + note is English, Microsoft + no is not.
+    if (!after_word ||
+        (!particle_only && prediction::EnglishLexicon::WordCost(rest) > 0) ||
+        prediction::RomajiReading(*romaji_table_, rest).empty()) {
+      continue;
+    }
+    if (prediction::EnglishLexicon::WordCost(word) > 0) {
+      known = end;
+    } else if (unknown == 0 && !particle_only &&
+               prediction::RomajiReading(*romaji_table_, word).empty()) {
+      unknown = end;
+    }
+  }
+  const size_t end = known > 0 ? known : unknown;
+  if (end == 0) return "";
+  const std::string kana = prediction::RomajiReading(
+      *romaji_table_, absl::string_view(lower).substr(end));
+  // これ stands for the word: に書く, not 2画.
+  constexpr absl::string_view kNoun = "これ";
+  std::string value = kana;
+  if (std::optional<ConversionPath> path =
+          context_->converter().BestPath(absl::StrCat(kNoun, kana));
+      path.has_value() && absl::StartsWith(path->value, kNoun)) {
+    value = path->value.substr(kNoun.size());
+  }
+  return absl::StrCat(raw.substr(0, end), value);
+}
 
 std::vector<prediction::TypoAnswer> Session::FindTypoAnswersForComposition() {
   const config::Config& config = context_->GetConfig();
@@ -8873,11 +9028,20 @@ std::vector<prediction::TypoAnswer> Session::FindTypoAnswersForComposition() {
       config.preedit_method() != config::Config::ROMAN) {
     return {};
   }
-  const std::string raw =
-      absl::AsciiStrToLower(context_->composer().GetRawString());
+  const std::string typed = context_->composer().GetRawString();
+  // Capitals are English on purpose, and already kept as they are (PCの設定).
+  if (std::any_of(typed.begin(), typed.end(), absl::ascii_isupper) &&
+      std::any_of(typed.begin(), typed.end(), absl::ascii_islower)) {
+    return {};
+  }
+  const std::string raw = absl::AsciiStrToLower(typed);
   if (raw.size() < 2) return {};
   for (const char c : raw) {
     if (!(c >= 'a' && c <= 'z') && c != '-' && c != ',' && c != '.') return {};
+  }
+  // zh, zl, z. and their like are ← → … : no letters left over, no slip.
+  for (size_t i = 0; i + 1 < raw.size(); ++i) {
+    if (raw[i] == 'z' && absl::StrContains("hjkl-,.", raw[i + 1])) return {};
   }
   const engine::EngineConverterInterface& converter = context_->converter();
   const prediction::TypoCostFn cost =
@@ -8988,14 +9152,33 @@ bool Session::MaybeHandleSpaceDidYouMean(commands::Command* command) {
       key.has_special_key() &&
       key.special_key() == commands::KeyEvent::SPACE && !other_modifier &&
       !key.has_key_code();
-  // Longer texts are not written to a file.
-  constexpr size_t kMaxRememberedRaw = 40;
+  // mio: Esc and F6 on the word give the reading as typed, as on any
+  // conversion (Esc used to clear what was typed). Esc ends here, the next one
+  // is the usual one; F6 goes on to write the reading in hiragana. The word was
+  // not meant, as with the second Space.
+  const bool back_to_reading =
+      !other_modifier && !key.has_key_code() && key.has_special_key() &&
+      (key.special_key() == commands::KeyEvent::ESCAPE ||
+       key.special_key() == commands::KeyEvent::F6);
+  if (back_to_reading && space_cycle_.has_value() && space_cycle_->step == 1 &&
+      context_->state() == ImeContext::COMPOSITION &&
+      context_->composer().GetStringForPreedit() == space_cycle_->shown) {
+    RestoreTypingFromTheWord(*space_cycle_);
+    space_cycle_.reset();
+    if (key.special_key() == commands::KeyEvent::ESCAPE) {
+      command->mutable_output()->set_consumed(true);
+      ClearUndoContext();
+      OutputComposition(command);
+      return true;
+    }
+  }
   if (!plain_space) {
     if (real_key) {
       same_as_reading_shown_.clear();
       typo_searched_raw_.clear();
       space_zenz_key_.clear();
       space_zenz_value_.clear();
+      space_zenz_shown_ = false;
     }
     if (space_cycle_.has_value() && space_cycle_->step == 1 &&
         key.special_key() == commands::KeyEvent::ENTER && !other_modifier &&
@@ -9021,12 +9204,7 @@ bool Session::MaybeHandleSpaceDidYouMean(commands::Command* command) {
       if (cycle.step == 1) {
         // Second Space: the reading as typed, nothing converted. The word was
         // not meant: next time it is only in the list.
-        if (cycle.raw.size() <= kMaxRememberedRaw) {
-          prediction::TypoFix::Reject({cycle.raw, cycle.shown});
-          prediction::TypoFix::FlushIfDue(
-              absl::ToUnixSeconds(Clock::GetAbslTime()), /*force=*/false);
-        }
-        *context_->mutable_composer() = cycle.original;
+        RestoreTypingFromTheWord(cycle);
         cycle.step = 2;
         cycle.shown = context_->composer().GetStringForPreedit();
         space_cycle_ = std::move(cycle);
@@ -9045,10 +9223,24 @@ bool Session::MaybeHandleSpaceDidYouMean(commands::Command* command) {
   // before the cursor it takes so long that the search got no answer.
   const bool live_first =
       pending_zenz_live_.pending && pending_zenz_live_.submitted;
-  if (live_first) KeepZenzForSpace();
+  const absl::Time pressed = absl::Now();
+  if (live_first) KeepZenzForSpace(pressed);
   if (MaybeShowDidYouMeanWord(command)) return true;
-  if (!live_first) KeepZenzForSpace();
+  if (!live_first) KeepZenzForSpace(pressed);
   return false;
+}
+
+// The word was not meant: what was typed comes back, and next time the word is
+// only in the list.
+void Session::RestoreTypingFromTheWord(const SpaceCycle& cycle) {
+  // Longer texts are not written to a file.
+  constexpr size_t kMaxRememberedRaw = 40;
+  if (cycle.raw.size() <= kMaxRememberedRaw) {
+    prediction::TypoFix::Reject({cycle.raw, cycle.shown});
+    prediction::TypoFix::FlushIfDue(
+        absl::ToUnixSeconds(Clock::GetAbslTime()), /*force=*/false);
+  }
+  *context_->mutable_composer() = cycle.original;
 }
 
 // The first Space: is there a "もしかして" word?
@@ -9065,7 +9257,9 @@ bool Session::MaybeShowDidYouMeanWord(commands::Command* command) {
     return false;
   }
   const composer::Composer& composer = context_->composer();
-  if (composer.GetInputMode() != transliteration::HIRAGANA ||
+  const bool capital_word = typing_live ? false : IsCapitalWordAndMore(composer);
+  if ((composer.GetInputMode() != transliteration::HIRAGANA &&
+       !capital_word) ||
       composer.GetCursor() != composer.GetLength() ||
       context_->GetRequest().special_romanji_table() !=
           commands::Request::DEFAULT_TABLE) {
@@ -9083,7 +9277,9 @@ bool Session::MaybeShowDidYouMeanWord(commands::Command* command) {
   const std::vector<prediction::TypoSuggestion> learned =
       prediction::SuggestTypos(typo, prediction::TypoLearned::Global());
   std::string fix;
-  if (!learned.empty() &&
+  if (capital_word) {
+    fix = JapaneseAfterCapitalWord();
+  } else if (!learned.empty() &&
       (romaji_table_ == nullptr ||
        prediction::RomajiReading(*romaji_table_, typo.raw).empty() ||
        prediction::TypoLearned::Global().Count(
@@ -9107,6 +9303,15 @@ bool Session::MaybeShowDidYouMeanWord(commands::Command* command) {
     prediction::LastTypoAnswers::Set(typo.raw, std::move(answers));
   }
   if (fix.empty() || fix == reading) {
+    return false;
+  }
+  // mio: the word is what the live conversion already shows. Putting it there
+  // again would look like nothing happened (and the Space after it would take
+  // it away): this Space opens the candidates on it, as for any shown
+  // conversion (the keymap does that).
+  if (typing_live &&
+      fix == (HasVisibleZenzLiveCorrection() ? zenz_live_value_
+                                             : live_conversion_value_)) {
     return false;
   }
 
@@ -9206,41 +9411,113 @@ bool Session::MaybeHandleShiftEnterCommitReading(commands::Command* command) {
   return true;
 }
 
-// sakiyomi: Space while a conversion is shown as the user types (live
-// conversion, with or without a Zenz result) goes back to the plain reading,
-// with nothing converted. The next Space is the ordinary Composition Space,
-// which starts an ordinary conversion. Nothing to undo (the shown text is the
-// reading itself) or a Zenz result picked by hand on an ordinary conversion
-// keeps the earlier behavior.
-void Session::KeepZenzForSpace() {
-  // About 130 msec with a long text before the cursor (measured on a test
-  // Windows with four slow cores), 60 without.
-  constexpr absl::Duration kMaxWait = absl::Milliseconds(180);
+namespace {
+
+// How long Space waits for what Zenz makes of a reading of so many characters:
+// about 120 msec for a short sentence and 350 to 450 for 80 characters is what
+// a slow machine with four cores needs, and 1 to 2 msec more for a character
+// of the text before it.
+absl::Duration ZenzWaitForSpace(size_t chars, size_t context_chars) {
+  return absl::Milliseconds(
+      std::min<size_t>(180 + 5 * chars + 2 * context_chars, 500));
+}
+
+// What the search for a slip and Zenz together may take.
+constexpr absl::Duration kMaxSpaceTime = absl::Milliseconds(550);
+
+// A machine that is too slow for that: after so many waits in vain in a row
+// Space goes on at once, and tries again after a while. A long text says
+// nothing about the next, short one.
+constexpr int kMaxMissedZenzWaits = 3;
+constexpr size_t kMissedZenzWaitChars = 30;
+// Short: most often the machine was only busy with something else.
+constexpr absl::Duration kZenzWaitPause = absl::Seconds(15);
+
+struct MissedZenzWaits {
+  int count = 0;
+  absl::Time last = absl::InfinitePast();
+};
+
+MissedZenzWaits& GetMissedZenzWaits() {
+  static MissedZenzWaits missed;
+  return missed;
+}
+
+bool MayWaitForZenz(absl::Time now) {
+  const MissedZenzWaits& missed = GetMissedZenzWaits();
+  return missed.count < kMaxMissedZenzWaits || now < missed.last ||
+         now - missed.last >= kZenzWaitPause;
+}
+
+}  // namespace
+
+void Session::KeepZenzForSpace(absl::Time pressed) {
+  // Space right after the last key: the live conversion has not started yet,
+  // so it starts here, for Zenz only. What was on the screen is the reading,
+  // so this Space is the one that converts it.
+  const bool started_here =
+      context_->state() == ImeContext::COMPOSITION && live_conversion_pending_;
+  commands::Command unused;
+  if (started_here) {
+    if (!context_->GetConfig().use_zenz_live_correction() ||
+        !MayWaitForZenz(Clock::GetAbslTime())) {
+      return;
+    }
+    *unused.mutable_input() = pending_live_conversion_input_;
+    MaybeStartLiveConversion(&unused);
+  }
   if (context_->state() != ImeContext::CONVERSION ||
       !live_conversion_active_ || !live_conversion_from_composition_) {
     return;
   }
   if (!HasVisibleZenzLiveCorrection() && pending_zenz_live_.pending) {
-    commands::Command unused;
+    // Without waiting, an answer that is already there still counts.
+    const bool may_wait = MayWaitForZenz(Clock::GetAbslTime());
     if (!pending_zenz_live_.submitted) {
       AdvancePendingZenzLiveCorrection(&unused,
                                        /*refresh_output_on_submit=*/false);
     }
     if (zenz_live_corrector_ != nullptr && pending_zenz_live_.pending) {
+      const absl::Duration wait =
+          may_wait
+              ? std::min(ZenzWaitForSpace(
+                             Util::CharsLen(live_conversion_key_),
+                             Util::CharsLen(pending_zenz_live_.left_context)),
+                         std::max(kMaxSpaceTime - (absl::Now() - pressed),
+                                  absl::Milliseconds(100)))
+              : absl::ZeroDuration();
       const std::optional<ZenzLiveResponse> response =
-          zenz_live_corrector_->WaitResult(pending_zenz_live_.generation,
-                                           kMaxWait);
+          zenz_live_corrector_->WaitResult(pending_zenz_live_.generation, wait);
+      MissedZenzWaits& missed = GetMissedZenzWaits();
       if (response.has_value()) {
+        missed.count = 0;
         ApplyZenzLiveCorrectionResult(*response, &unused);
+      } else if (may_wait && Util::CharsLen(live_conversion_key_) <=
+                                 kMissedZenzWaitChars) {
+        ++missed.count;
+        missed.last = Clock::GetAbslTime();
       }
     }
   }
   if (HasVisibleZenzLiveCorrection()) {
     space_zenz_key_ = zenz_live_key_;
     space_zenz_value_ = zenz_live_value_;
+    space_zenz_shown_ = false;
+  }
+  if (started_here) {
+    ClearPendingRerankedPreeditCommitAfterConvertCancel();
+    ClearLiveConversionState();
+    SetSessionState(ImeContext::COMPOSITION, context_.get());
+    context_->mutable_converter()->Cancel();
   }
 }
 
+// sakiyomi: Space while a conversion is shown as the user types (live
+// conversion, with or without a Zenz result) goes back to the plain reading,
+// with nothing converted. The next Space is the ordinary Composition Space,
+// which starts an ordinary conversion. Nothing to undo (the shown text is the
+// reading itself) or a Zenz result picked by hand on an ordinary conversion
+// keeps the earlier behavior.
 bool Session::RevertLiveConversionToKana(commands::Command* command) {
   const bool zenz_visible = HasVisibleZenzLiveCorrection();
   const bool typing_live = live_conversion_active_ &&
@@ -9277,6 +9554,35 @@ bool Session::RevertLiveConversionToKana(commands::Command* command) {
   context_->mutable_converter()->Cancel();
   OutputComposition(command);
   return true;
+}
+
+// mio (owner's decision of 2026-12-24, instead of the one above): Space while a
+// conversion is shown as the user types opens its candidates. The text stays
+// what it is: the ordinary conversion starts from what is shown.
+bool Session::OpenLiveConversionCandidates(commands::Command* command) {
+  const bool typing_live = live_conversion_active_ &&
+                           live_conversion_from_composition_ &&
+                           context_->state() == ImeContext::CONVERSION;
+  const bool zenz_visible = HasVisibleZenzLiveCorrection();
+  const std::string reading = context_->composer().GetStringForPreedit();
+  const std::string shown =
+      zenz_visible ? zenz_live_value_ : live_conversion_value_;
+  if (!typing_live || (!zenz_visible && (shown.empty() || shown == reading))) {
+    return RevertLiveConversionToKana(command);  // nothing converted is shown
+  }
+  manual_zenz_commit_on_next_input_ = false;
+  if (zenz_visible) {
+    // What is committed in the end tells whether it was right.
+    SetPendingZenzFeedbackRejected("space_opens_candidates");
+  }
+  ClearPendingRerankedPreeditCommitAfterConvertCancel();
+  ClearLiveConversionState();
+  SetSessionState(ImeContext::COMPOSITION, context_.get());
+  context_->mutable_converter()->Cancel();
+  space_zenz_key_ = context_->composer().GetQueryForConversion();
+  space_zenz_value_ = shown;
+  space_zenz_shown_ = true;
+  return Convert(command);
 }
 
 bool Session::CommitZenzLiveCorrectionResult(commands::Command* command) {
@@ -9385,6 +9691,49 @@ bool Session::CommitPendingLiveConversionDisplayDirectly(
   ClearLiveConversionState();
   CommitStringDirectly(key, value, command);
   return true;
+}
+
+// Fast typing reaches the capital before the live conversion does (きょうPC):
+// what was typed is converted now, as the live conversion would have a moment
+// later, not left in hiragana.
+void Session::CommitPendingLiveConversionConverted(commands::Command* command) {
+  auto [key, value] = GetPendingLiveConversionDisplayCommitStrings();
+  const std::string raw = context_->composer().GetRawString();
+  ClearLiveConversionState();
+  if (HasLatinLetter(key)) {
+    // Letters left over: an English word goes on (macOS).
+    if (context_->GetConfig().run_with_you_english_candidates() &&
+        prediction::EnglishLexicon::WordCost(raw) > 0) {
+      key = raw;
+      value = raw;
+    }
+  } else if (value == context_->composer().GetStringForSubmission()) {
+    // Nothing converted was seen yet.
+    if (std::optional<ConversionPath> path =
+            context_->converter().BestPath(key);
+        path.has_value() && !path->value.empty()) {
+      value = std::move(path->value);
+    }
+  } else {
+    // The part that was seen stays.
+    const std::string submission =
+        context_->composer().GetStringForSubmission();
+    size_t tail = 0;
+    while (tail < value.size() && tail < submission.size() &&
+           value[value.size() - 1 - tail] ==
+               submission[submission.size() - 1 - tail]) {
+      ++tail;
+    }
+    if (std::optional<ConversionPath> path =
+            context_->converter().BestPath(key);
+        path.has_value() && absl::StartsWith(
+                                path->value,
+                                absl::string_view(value).substr(
+                                    0, value.size() - tail))) {
+      value = std::move(path->value);
+    }
+  }
+  CommitStringDirectly(key, value, command);
 }
 
 bool Session::CommitPendingLiveConversionDisplayForSubmit(
@@ -9751,6 +10100,39 @@ bool Session::InsertCharacter(commands::Command* command) {
   const std::string zenz_context_class_before_edit =
       zenz_live_context_class_.empty() ? "empty" : zenz_live_context_class_;
 
+  // One small letter and then a capital (iPhone, eBook, mRNA) is one word in
+  // letters, not い, え or a letter left over. No such word begins with a, o or
+  // u.
+  if ((live_conversion_active_ || live_conversion_pending_ ||
+       context_->state() == ImeContext::COMPOSITION) &&
+      context_->GetConfig().preedit_method() == config::Config::ROMAN &&
+      ShouldCommitLiveConversionBeforeShiftAsciiInput(
+          context_->GetConfig(), context_->composer(), key)) {
+    const std::string raw = context_->composer().GetRawString();
+    if (raw.size() == 1 && absl::ascii_islower(raw[0]) &&
+        !absl::StrContains("aou", raw[0])) {
+      ClearPendingRerankedPreeditCommitAfterConvertCancel();
+      CancelLiveConversionForEditing();
+      composer::Composer* composer = context_->mutable_composer();
+      const transliteration::TransliterationType mode =
+          composer->GetInputMode();
+      composer->EditErase();
+      composer->SetInputMode(mode);
+      composer->SetTemporaryInputMode(transliteration::HALF_ASCII);
+      composer->InsertCharacter(raw);
+      composer->InsertCharacterKeyEvent(key);
+      ClearUndoContext();
+      ClearLiveConversionState();
+      SetSessionState(ImeContext::COMPOSITION, context_.get());
+      if (Suggest(command->input())) {
+        Output(command);
+      } else {
+        OutputComposition(command);
+      }
+      return true;
+    }
+  }
+
   if ((live_conversion_active_ || live_conversion_pending_) &&
       ShouldCommitLiveConversionBeforeShiftAsciiInput(
           context_->GetConfig(), context_->composer(), key)) {
@@ -9774,7 +10156,7 @@ bool Session::InsertCharacter(commands::Command* command) {
       ClearLiveConversionState();
       CommitStringDirectly(live_key, live_value, command);
     } else if (live_conversion_pending_) {
-      CommitPendingLiveConversionDisplayDirectly(command);
+      CommitPendingLiveConversionConverted(command);
     }
 
     RefreshClientContextAfterCommitForNextInput(*command);
@@ -11789,6 +12171,10 @@ bool Session::Convert(commands::Command* command) {
       context_->state() == ImeContext::COMPOSITION &&
       ((context_->GetConfig().show_candidate_window_on_initial_conversion() &&
         !context_->GetConfig().use_live_conversion()) ||
+       // Space opens it, whether the conversion was already on the screen or
+       // the key came before it.
+       (context_->GetConfig().use_live_conversion() &&
+        command->input().key().special_key() == commands::KeyEvent::SPACE) ||
        (context_->GetConfig().use_live_conversion() &&
         context_->GetConfig().use_zip_code_conversion() &&
         (composition.size() == 7 || composition.size() == 8) &&
@@ -11836,7 +12222,8 @@ bool Session::Convert(commands::Command* command) {
   explicit_preferences.prefer_zipcode_literal_top =
       context_->GetConfig().use_live_conversion();
   if (!space_zenz_value_.empty() && space_zenz_key_ == composition) {
-    PreferredConversion::Set(space_zenz_key_, space_zenz_value_);
+    PreferredConversion::Set(space_zenz_key_, space_zenz_value_,
+                             space_zenz_shown_);
   }
   const bool converted = context_->mutable_converter()->Convert(
       context_->composer(), context_->client_context(), explicit_preferences);
@@ -11852,6 +12239,7 @@ bool Session::Convert(commands::Command* command) {
   SetSessionState(ImeContext::CONVERSION, context_.get());
   if (should_show_candidate_window_on_initial_conversion) {
     context_->mutable_converter()->SetCandidateListVisible(true);
+    list_opened_by_space_ = true;
   }
   Output(command);
   return true;
@@ -12999,13 +13387,12 @@ void Session::NoteInlineCompletionSource(
   const session::InlineCompletionCandidate& picked = candidates[index];
   if (picked.key == inline_ghost_.full_key &&
       absl::StartsWith(typed_key, inline_ghost_.base_key)) {
-    return;  // the same completion: keep its word boundaries
+    return;  // the same completion
   }
   inline_ghost_.base_key = std::string(typed_key);
   inline_ghost_.full_key = picked.key;
   inline_ghost_.full_value = picked.value;
-  inline_ghost_.word_starts =
-      session::InlineWordStarts(picked.key, picked.value);
+  inline_ghost_.user_history = picked.user_history;
 }
 
 bool Session::MaybeHandleInlineCompletionKey(commands::Command* command) {
@@ -13026,6 +13413,12 @@ bool Session::MaybeHandleInlineCompletionKey(commands::Command* command) {
     // next output (typing a character commits the conversion without it).
     return false;
   }
+  // Space and Enter in one go: the user has not seen the gray text.
+  if (key.special_key() == commands::KeyEvent::ENTER &&
+      Clock::GetAbslTime() - inline_ghost_.shown_at <
+          absl::Milliseconds(session::kInlineUnseenMsec)) {
+    return false;
+  }
   UpdateTime();
   UpdatePreferences(command);
   CommitWithInlineCompletion(command);
@@ -13041,6 +13434,9 @@ void Session::CommitWithInlineCompletion(commands::Command* command) {
   const bool zero_query = context_->GetRequest().zero_query_suggestion();
   CommitInternal(command, /*trigger_zero_query_suggest=*/false);
   if (!command->output().has_result()) return;
+  // Whether a correction was right is told by what was converted, not by the
+  // gray text after it.
+  ObservePendingZenzFeedbackCommittedResult(*command, "before_gray_text");
   std::string committed = command->output().result().value();
   std::string committed_key = command->output().result().key();
   committed += gray;
@@ -13066,7 +13462,8 @@ void Session::CommitWithInlineCompletion(commands::Command* command) {
 void Session::ShowInlineCompletionAfterConversion(commands::Output* output) {
   if (output->has_candidate_window() &&
       output->candidate_window().category() == commands::CONVERSION &&
-      output->candidate_window().candidate_size() > 0) {
+      output->candidate_window().candidate_size() > 0 &&
+      !list_opened_by_space_) {
     VLOG(1) << "[sakiyomi-gray] candidate list open";
     return;  // The user is choosing from the conversion list.
   }
@@ -13085,17 +13482,20 @@ void Session::ShowInlineCompletionAfterConversion(commands::Output* output) {
             << " base=" << ghost.base_key << " full=" << ghost.full_key;
     return;  // no completion for what was typed
   }
+  std::string converted;
+  for (const auto& segment : output->preedit().segment()) {
+    converted += segment.value();
+  }
+  const size_t typed_chars = Util::CharsLen(kana);
   std::string gray_key;
-  std::string gray = session::NextInlineWordValue(
-      ghost.full_key, ghost.full_value, Util::CharsLen(kana),
-      session::kInlineMinSuffixChars, &gray_key);
-  if (gray.empty()) {
-    // The value does not line up with the reading here: show the next word
-    // as it reads (kana), as the gray text did before round 10.
-    gray_key = session::NextInlineWord(ghost.full_key, ghost.word_starts,
-                                       Util::CharsLen(kana),
-                                       session::kInlineMinSuffixChars);
-    gray = gray_key;
+  std::string gray;
+  if (session::InlineCompletionFits(ghost.full_key, ghost.full_value,
+                                    typed_chars, converted,
+                                    ghost.user_history)) {
+    gray = session::NextInlineWordValue(ghost.full_key, ghost.full_value,
+                                        typed_chars,
+                                        session::kInlineMinSuffixChars,
+                                        &gray_key);
   }
   if (gray.empty()) {
     VLOG(1) << "[sakiyomi-gray] no next word: full=" << ghost.full_key
@@ -13106,6 +13506,7 @@ void Session::ShowInlineCompletionAfterConversion(commands::Output* output) {
   inline_ghost_.shown = gray;
   inline_ghost_.shown_key = gray_key;
   inline_ghost_.after_space = true;
+  inline_ghost_.shown_at = Clock::GetAbslTime();
 }
 
 void Session::ScheduleInlineCompletionRefresh(commands::Output* output) {
@@ -13308,6 +13709,39 @@ void Session::MarkZenzNamesKnownToUser(
     }
     span.known_to_user = known;
   }
+}
+
+std::vector<ZenzBaselineSegment> Session::WordsChosenByUser(
+    const std::vector<ZenzBaselineSegment>& segments) const {
+  std::vector<ZenzBaselineSegment> words;
+  const std::string app = prediction::AppTone::AppKey(
+      context_->client_context().application_exe_name(),
+      context_->client_context().foreground_window_title());
+  if (app.empty()) return words;
+  const prediction::AppConversionMemory& memory =
+      prediction::AppConversionMemory::Global();
+  constexpr size_t kMinKana = 3;  // かた is also a part of かたい
+  for (const ZenzBaselineSegment& segment : segments) {
+    absl::string_view key = segment.key;
+    absl::string_view value = segment.value;
+    // 湯の花の -> 湯の花: the particles both end with are not the word.
+    constexpr size_t kKanaBytes = 3;
+    while (value.size() > kKanaBytes) {
+      const absl::string_view last = value.substr(value.size() - kKanaBytes);
+      if (!Util::IsScriptType(last, Util::HIRAGANA) || !key.ends_with(last)) {
+        break;
+      }
+      key.remove_suffix(kKanaBytes);
+      value.remove_suffix(kKanaBytes);
+    }
+    if (Util::CharsLen(key) < kMinKana ||
+        !Util::ContainsScriptType(value, Util::KANJI) ||
+        !memory.ChoseWord(app, key, value)) {
+      continue;
+    }
+    words.push_back({std::string(key), std::string(value)});
+  }
+  return words;
 }
 
 // sakiyomi: a "覚えました" notice prepared while this command committed

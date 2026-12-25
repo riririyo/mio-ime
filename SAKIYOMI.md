@@ -1588,8 +1588,8 @@ Owner request (2026-12-15), Spotify-Wrapped style. Only aggregates are kept.
   (`RecapData` is pure and tested: `//session:monthly_recap_test`, Linux CI).
 - Month end: the first commit (or the first server start) in a new month moves
   the old month to the prev file (round 12: whenever it has anything; it was
-at least 200 characters) and the
-  server starts `mozc_tool --mode=monthly_recap_toast` once: a small
+  at least 200 characters) and `mozc_tool --mode=monthly_recap_toast` is
+  started once (see "Windows that open by themselves"): a small
   always-on-top window at the bottom right, "先月のまとめができました" (round 9;
   was "今月の…"), buttons 見る / あとで (closes by itself after 30 s of being
   shown; it never takes focus and waits while a full-screen app is in front). 見る opens the recap
@@ -1610,9 +1610,9 @@ at least 200 characters) and the
   four pages (gray text / Ctrl+1-9 / Tab; 出さない and F6; paste your past
   text, with a button that opens the paste-learning window; privacy, 更新を確認,
   コピー棚, モジレコ and 月末まとめ). Skip on every page, 44 px buttons, key
-  points bold and blue. Shown once after installing: the server calls
-  `session::FirstRunWelcome::MaybeShow()` on the first key, which starts
-  `mozc_tool --mode=welcome_first_run`; the tour window writes
+  points bold and blue. Shown once after installing, with the first key
+  (`mozc_tool --mode=welcome_first_run`, see "Windows that open by
+  themselves"); the tour window writes
   `welcome_shown.txt` in the profile folder only once it is on the screen
   (round 9; an existing install shows it once too). Language bar menu:
   "はじめに" (`kWelcome`, `IDS_WELCOME`).
@@ -2203,6 +2203,9 @@ Everything in this round (gray text display after Space, the menu, settings).
 
 ## Round 11 (2026-12-16): Space goes back to the reading first
 
+> Changed on 2026-12-24 (see "Space opens the candidates" at the end): Space on
+> a shown conversion opens its candidates. 「もしかして」 still comes first.
+
 Owner's decision: while typing, if what is shown is already converted (live
 conversion, with or without a Zenz result), the first Space goes back to the
 plain reading, with nothing converted. The second Space starts the ordinary
@@ -2504,3 +2507,203 @@ Until 1.2.14 「もしかして」 knew 244 words and English 1,108 words, both 
 - Real keys: branch `wip/kana-real-keys` installs a build on a test Windows and types into Notepad (`tools/real_keys`).
 - Measure: `sakiyomi_eval --pass=script --script=FILE` plays keys (`<sp>`, `<ent>`, `<reset>`...), `--data_file` takes
   the data set of a released build; `typo_lab` prints what the search finds.
+
+## 打ってすぐの変換と長い文（2026-12-23）
+
+- 打ってすぐ Space を押すと、ライブ変換も Zenz も始まる前なので、辞書だけの
+  変換になっていた。`Session::KeepZenzForSpace` がその場で両方を始めて、Zenz の
+  答えを待つ（`ZenzWaitForSpace`: 180ms + 1文字5ms、上限500ms。
+  打ち間違いを探す分と合わせて550msまで）。画面にあったのは
+  読みなので、この Space は読みに戻さず、そのまま変換になる。
+- 短い文で3回続けて間に合わなければ、15秒は待たない（`MissedZenzWaits`）。ほかの
+  作業でCPUが100%のときに起きる。llama-server の優先度は「通常より上」。
+- 前に文があると Zenz はそれを読むだけで100ms前後かかる。打ち始めの3文字までに
+  `Session::LetZenzReadAhead` が前の文だけを先に読ませる（答えは使わない）。
+  待つ上限も、前の文1文字につき2ms延ばす。
+- Zenz に聞くまでの時間（`zenz_live_correction_delay_msec`）の初期値を700から
+  100にした。ライブ変換が出るまでの228msは別にある。設定画面が700を保存して
+  いた人の分は、一度だけ直す（`run_with_you_zenz_delay_updated`）。
+- 長い文で負けていた理由も同じで、長いほど Zenz の答えが遅い。読みの上限を
+  64文字から100文字に、答えの上限を64から128トークンにした。
+- 起動と同時に Zenz を用意する（`session/zenz_warm_up`）。
+- `mailの`、`testの` のように、子音が余る打ち方の中によく使う英単語（4文字以上、
+  `kEverydayEnglish`）がそのまま入っていれば、日本語の打ち間違い（枚の）より先に
+  出す。英語を含む案どうし（email と 絵mail）では順番を変えない。1か所まちがえた1,547文で英語に変わってしまったのは2文。
+- Zenz の文を Enter で受け入れたことは、言葉を選んだことにしない
+  （`Options::external_learning`）。前は 家を建てる を1回確定すると、そのアプリの
+  「たてる」がいつも 建てる になった。
+- `sakiyomi_eval --pass=script` は、確定した文を次の Zenz に渡す（前は渡して
+  いなかった）。`<empty>` で欄を空にする。`--script_prompts` で Zenz への文を出す。
+
+## 基本の入力の見直し（2026-12-24、branch wip/night-typing）
+
+- **グレーの文字は、出ている変換の続きのときだけ**（`InlineCompletionFits`）。前は
+  読みだけを見ていたので、込めて のあとに ィック（コメティック）が出ていた。出て
+  300ms（`kInlineUnseenMsec`）たたない Enter は変換だけを確定する。まだ見ていない
+  文字を確定しない。
+- **漢字をかなに戻す Zenz の答えは使わない**（`kana_for_kanji`）。1語だけのとき
+  世界 -> セカイ、参加 -> さんか になっていた。いくつかの文節にまたがるカタカナは、
+  辞書が切りまちがえた語（シルキー）なので使う。使い方 -> 使いかた も戻す。
+- **数のあとの単位**は辞書のまま（10匹 -> 10ピキ、3杯 -> 3パイ にしない）。
+- **母音のない2〜4文字は略語**として残す（dvdを、pcが）。日本語の打ち間違いとして
+  探すより先。wi-fi、e-mail のようなハイフンつきの英単語も残す。
+- `zh`（←）などの記号を含む打ち方、すごいw の w は打ち間違いとして直さない。
+- **大文字**: 打った大文字はそのまま（PCの設定。前は pcの設定、日の設定）。小文字
+  1つのあとの大文字は1つの英単語（iPhone、eBook。あ・う・お の a u o を除く）。
+  打ってすぐ大文字を打つと、前の日本語はひらがなでなく変換して確定する（今日PC）。
+  Windowswotukau、iPhonewokau、Python3detukuru は Space で Windowsを使う のように
+  なる（`JapaneseAfterCapitalWord`: 英単語の辞書にある語か、日本語として読めない
+  つづりのあとに助詞が続き、残りが全部かなになるときだけ。もう一度 Space で打った
+  とおり）。Tanakasan、Applenote はそのまま。
+- **F6〜F10 で書いた形は、2回続けてから覚える**。1回の F7 で、次から きょうは が
+  キョウハ になっていた。候補の一覧から選んだときは、これまでどおり1回で覚える。
+- **llama-server は `--poll 5`**。既定の50では、答えたあとも約0.1秒、全部のスレッドが
+  空回りする（1回の答えの CPU の約半分）。速さと答えは変わらない。
+- 正しく打った文で Zenz に打ち間違いかどうかを聞く回数を減らした
+  （`kScoredMinGain` -1500 -> -500）。短くて読みがあやしいとき（このひん）だけは、
+  前と同じ -1500 まで聞く。-500 だけにすると、Zenz がいる難しい打ち間違い45文の
+  正解が、本物の Windows で45 -> 39に下がった。
+- 測り方: `--pass=script` に右、上、Delete、Home、End、F6〜F8、Shift つきのキー
+  （`<s-left>`）を足した。
+
+## Every window in one form (2026-12-24, branch wip/ui-standard)
+
+- One look for all windows: colours, buttons, switches, cards, tables, messages and small notices come from
+  `gui/config_dialog/{mio_style,mio_widgets,notice}` (Bazel: `//gui/config_dialog:mio_style`). A window calls
+  `mio::DressWindow(this)` last; messages go through `mio::Say` / `mio::Confirm` / `mio::Ask`.
+- No `.ui` files and no translation files for the settings, the tables, the dictionary tool and word registration:
+  the windows are built in code, in Japanese.
+- Settings: 11 pages (入力の補助, 自分の情報, コピー棚, 月末まとめ, モジレコ, キーと文字, 変換, 辞書, 学習と履歴, 見た目, mio について).
+- Fixed on the way: saving the settings asked for administrator rights every time (the icon check did not know the
+  versioned name of the TIP DLL); a chosen value in a table's list was not written; pinned phrases of the copy shelf
+  were unpinned by a restart; the "あ" menu shows a check mark while 標準変換 is on.
+- `tools/mio_preview/settings/build_tools.sh`: the other windows without Windows; `tools check` uses them with the
+  keyboard and looks at what they save.
+
+### Windows that open by themselves
+
+The tour after installing (`welcome_first_run`) and the notice of the monthly
+recap (`monthly_recap_toast`) are started by the application that sent the key,
+not by the server. The server runs in a job with `JOB_OBJECT_UILIMIT_HANDLES`,
+and what it starts stays in that job: there `SHQueryUserNotificationState`
+always answers `QUNS_BUSY`, so both windows waited for a full-screen program
+that did not exist and never appeared (measured on Windows Server 2025; 1.2.23
+too). A waiting tour also kept "はじめに" in the menu from opening.
+
+- `Context.can_open_windows`: set by the TIP when its process is neither
+  sandboxed nor elevated (`copy_shelf::ProcessMayStartShelf`).
+- `SessionHandler::AskToOpenWaitingWindow`: puts `WELCOME_FIRST_RUN` or
+  `MONTHLY_RECAP_TOAST` into `Output.launch_tool_mode` with the next key.
+- `monthly_recap_prev.dat` keeps `notified 0` until the notice was asked for,
+  so a month that ended just before the PC was turned off is announced later.
+- Do not start a window with `Process::SpawnMozcProcess` from the server.
+- `gui/config_dialog/full_screen.cc`: a full-screen program is one whose window
+  in front covers its screen. `QUNS_BUSY` is not used: Windows answers it also
+  to a program that may not look into the shell.
+
+## 2026-12-24: Space opens the candidates, short English, the gray text
+
+### Space opens the candidates
+
+Owner's decision after typing for an hour (instead of round 11): when what is
+typed is already shown converted, Space opens the candidates at once. The text
+stays; the next Space is the second candidate.
+
+- New command `OpenLiveConversionCandidates`
+  (`Session::OpenLiveConversionCandidates`), bound to Space in `ZenzConversion`
+  and `LiveConversion` in all built-in keymaps. `RevertLiveConversionToKana`
+  stays for custom keymaps.
+- The ordinary conversion starts from what is shown
+  (`PreferredConversion::Set(..., shown)`): it is applied once more after the
+  choices kept for each application, so the text does not change.
+- With live conversion on, a Space pressed before the conversion shows opens
+  the list, too: fast or slow, the same.
+- The word of 「もしかして」 still comes first (word, reading as typed,
+  conversion), with the list on the third Space.
+- Back to the reading: Esc, F6, Shift+Enter.
+- The gray text still shows after this first Space, and goes with the next one.
+
+### Short English in a sentence
+
+- Letters left over before a particle, up to four, are also asked about by their
+  spoken reading (USBを: ゆーえすびーを) in the one request that is made
+  anyway. No word list: the dictionary's own names, and the model.
+- Letters that are no known word are written in capitals (SSD, HTML).
+- `tha` is は after such letters (NTTは), not てゃ.
+- Well-known names of five letters and more (Chrome) come before Japanese with
+  a slip.
+
+### The gray text
+
+Chrome, Edge and what is made with them do not draw the color a display
+attribute asks for on Windows (only the underline), and neither do edit controls
+and IMM32 applications. There the renderer lays the color behind the text over
+it, thin enough to leave the gray of the system
+(`renderer/win32/gray_text_window.cc`). The text service sends where the gray
+text is (`RendererCommand.gray_text_rectangles`), only for those applications.
+
+### モジレコ: copy and delete
+
+"コピー" stands where the copy mark is, "消す" left of it, so a press on the
+mark always copies (also with a finger or a quick click). "消す" counts only
+after it has been on the line for 300 ms. A deleted line disappears at once
+and leaves the record 6 seconds later, or when the window closes; until then
+「元に戻す」 (Ctrl+Z) brings it back. The server reads the stored
+history before it deletes, so this works right after the PC starts too. `tools/mio_preview` mode `press` works
+the lines with the mouse and says what is wrong.
+
+## 2026-12-25: Space on a word that is already shown
+
+- When the 「もしかして」 word of the first Space is exactly what the live
+  conversion (or Zenz) already shows, Space now opens the candidates on it, as
+  for any shown conversion. Before, the screen did not change, the next Space
+  brought the reading back and Esc cleared what was typed.
+- A word that differs from what is shown keeps its order (word, reading,
+  conversion).
+- Seen in session tests (a learned word; a word shown by a stand-in for Zenz).
+  Not checked on Windows.
+
+## 2026-12-25: No topic-only words after the end of a sentence
+
+- After 。！？ or a line break, words that are only related to what was typed
+  lately (「今日」→ 午後・天気) no longer open a list after the commit. A word
+  taken from that list twice stays; closing phrases of the application stay;
+  a known word right before the mark still brings its related words. The gray
+  text after Space comes from the history and is unchanged.
+
+## 2026-12-25: Esc and F6 on the 「もしかして」 word
+
+- Esc on the word gives back the reading as typed (it used to clear it); the
+  next Esc is the usual one. F6 writes the reading in hiragana (it used to keep
+  the word). As with the second Space, the word is then only in the list the
+  next time.
+
+## 2026-12-25: frank → ｆらんｋ, frankに → frank2
+
+- Letters left over in the reading (f, 欄, k) were cut into several segments, and
+  an English word is only listed for a single one. After ｆらんｋ had been chosen
+  once by accident, the word was never offered again. Where Space found an
+  English word, they are now one segment that lists it.
+- A particle after an English word was converted as the start of a text
+  (に → 2). It is then asked about after これ.
+- Measured with `--pass=script`, 300 random words and names of data/english
+  (4-8 letters): word+に offered on Space 0/300 → 236/300; alone and word+さん
+  unchanged. 380 typing cases (normal and slips): one changed, for the better.
+
+## 2026-12-25: A name typed twice (クロードかクロードコード)
+
+- Mozc alone reads 「くろーどかくろーどこーど」 as クロード|書く|ロード…. The right
+  answer of Zenz was thrown away: a proper noun of the conversion had to appear
+  exactly once. It may now appear as often as its reading was typed. Without
+  Zenz the split is unchanged; Shift+→ once on the first segment gives
+  クロードか|クロード|コード, which is remembered.
+
+## 2026-12-25: Dragging a picture out of the copy shelf
+
+- A picture card offered only CF_DIB, which browsers, Explorer and chat apps do
+  not take as a drop. It now also offers "PNG" and a file (CF_HDROP).
+- The file is written for the drag into `copy_shelf_drag` in mio's profile
+  folder. It is deleted at once when nothing took it, else after 10 minutes, and
+  also when an image card is removed, the shelf is cleared, switched off,
+  started or quit. Copies marked private by their program never become cards,
+  so nothing is written for them.

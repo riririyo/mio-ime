@@ -12,7 +12,6 @@
 #include <QDropEvent>
 #include <QFileDialog>
 #include <QFileInfo>
-#include <QFont>
 #include <QGuiApplication>
 #include <QHeaderView>
 #include <QHBoxLayout>
@@ -20,14 +19,12 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QMenu>
-#include <QMessageBox>
 #include <QMimeData>
-#include <QPlainTextEdit>
 #include <QPushButton>
 #include <QSignalBlocker>
-#include <QTabWidget>
 #include <QTableWidget>
 #include <QTableWidgetItem>
+#include <QTextEdit>
 #include <QUrl>
 #include <QVBoxLayout>
 #include <QWidget>
@@ -37,6 +34,9 @@
 #include <string>
 #include <utility>
 #include <vector>
+
+#include "gui/config_dialog/mio_style.h"
+#include "gui/config_dialog/mio_widgets.h"
 
 namespace mozc::gui {
 namespace {
@@ -110,106 +110,45 @@ class ExternalDictionaryDropTable final : public QTableWidget {
   std::function<void(const QStringList&)> add_files_;
 };
 
+// How to write such a file, and what comes of it.
 void ShowHelp(QWidget* parent) {
   QDialog dialog(parent);
-  dialog.setWindowTitle(QStringLiteral("外部辞書の使い方・活用例"));
-  dialog.setMinimumSize(580, 420);
-  dialog.resize(740, 530);
+  dialog.setWindowTitle(QStringLiteral("辞書ファイルの書き方"));
   auto* root = new QVBoxLayout(&dialog);
-  auto* intro = new QLabel(QStringLiteral(
-      "外部の TSV ファイルを変換候補として利用できます。用途に合わせて辞書を管理しましょう。"), &dialog);
-  intro->setWordWrap(true);
-  root->addWidget(intro);
-  auto* tabs = new QTabWidget(&dialog);
-  const auto add_page = [tabs](const QString& title, const QString& text,
-                               const QString& example = QString()) {
-    auto* page = new QWidget(tabs);
-    auto* layout = new QVBoxLayout(page);
-    auto* body = new QPlainTextEdit(page);
-    body->setReadOnly(true);
-    body->setPlainText(text);
-    layout->addWidget(body, 2);
-    if (!example.isEmpty()) {
-      layout->addWidget(new QLabel(QStringLiteral("TSV の例（タブ区切り・コピー可能）"), page));
-      auto* sample = new QPlainTextEdit(page);
-      sample->setReadOnly(true);
-      sample->setPlainText(example);
-      sample->setLineWrapMode(QPlainTextEdit::NoWrap);
-      layout->addWidget(sample, 1);
-    }
-    tabs->addTab(page, title);
-  };
-  add_page(QStringLiteral("基本・書式"), QStringLiteral(
-      "1. UTF-8 の TSV ファイルを用意します。\n"
-      "2. 追加… または一覧へのドラッグ＆ドロップでファイルを登録し、"
-      "外部辞書を使用する を有効にします。複数ファイルをまとめて追加でき、"
-      "登録済みのファイルはスキップされます。\n"
-      "3. 決定し、設定画面から開いた場合は設定画面側でも保存します。\n"
-      "4. 登録した読みを入力し、通常の変換操作で候補を選択します。\n\n"
-      "読みと候補をタブで区切った2列構成です。品詞やコストは不要です。"
-      "空行と # から始まるコメント行は無視されます。空欄、値に含まれるタブ・改行は使用できません。\n\n"
-      "編集… で辞書名と一致方式を変更できます。名前が空欄ならファイル名が表示されます。"
-      "名前を変更しても元のファイルは変更されません。パスをコピー でファイルの所在を確認できます。\n\n"
-      "一覧では複数の辞書を選択できます。削除 ボタンまたは右クリックメニューから選択中の辞書をまとめて削除できます。"
-      "削除されるのは登録情報だけで、元の TSV ファイルは削除されません。"),
-      QStringLiteral("せいひんえー\tABC-1234\n0312345678\t山田 太郎"));
-  add_page(QStringLiteral("一致方式"), QStringLiteral(
-      "完全一致（初期設定）\n"
-      "通常変換の対象全体が登録された読みと一致すると候補を追加します。\n\n"
-      "完全一致＋前方一致\n"
-      "下の例で「せいひん」と入力して変換すると、ABC-1234 と XYZ-5678 が追加されます。"
-      "完全一致も引き続き利用できます。前方一致を許可したファイルだけが対象です。\n\n"
-      "前方一致は3文字（Unicode コードポイント）以上、合計最大10候補です。"
-      "1回の検索で最大256件の候補参照を調べるため、10件未満で打ち切る場合もあります。"
-      "完全一致候補を優先し、通常の第1候補は維持します。\n\n"
-      "文中・中間・曖昧一致や予測・サジェストではありません。候補を選択すると、入力済みの読みだけを消費して確定します。"),
-      QStringLiteral("せいひんえー\tABC-1234\nせいひんびー\tXYZ-5678"));
-  add_page(QStringLiteral("一覧・別名"), QStringLiteral(
-      "同じ読みから複数候補を呼び出せます。異なる読みから同じ候補を呼び出すこともできます。\n\n"
-      "下の例では「せいひんいちらん」から3製品を選択でき、「せいひんえー」から個別に呼び出せます。"
-      "「ざいこあり」のような分類名も自由に割り当てられます。完全一致のままで利用できます。\n\n"
-      "一覧が大きい場合は、分類ごとに読みを割り当ててください。同じ読みの完全一致候補は最大64件です。"),
-      QStringLiteral("せいひんいちらん\tABC-1234\nせいひんいちらん\tXYZ-5678\n"
-                     "せいひんいちらん\tDEF-9012\nせいひんえー\tABC-1234\nざいこあり\tABC-1234\nざいこあり\tDEF-9012"));
-  add_page(QStringLiteral("定型文・コマンド"), QStringLiteral(
-      "よく使う定型文、Git コマンド、SQL、単一行のコードスニペットを一覧として登録できます。"
-      "例えば「ぎっと」や「めーる」を変換すると、登録した候補から選択できます。\n\n"
-      "文字列を入力する機能です。登録したコマンドを自動実行するものではありません。"
-      "業務用と個人用の辞書を分けて管理することもできます。"),
-      QStringLiteral("ぎっと\tgit status\nぎっと\tgit diff\nぎっと\tgit log --oneline\n"
-                     "めーる\tいつもお世話になっております。\nめーる\tご確認いただけますと幸いです。"));
-  add_page(QStringLiteral("リアルタイム連携"), QStringLiteral(
-      "外部プログラムで為替・天気・ニュース・予定などの情報を定期的に取得し、"
-      "TSV を更新すると、変化する情報も変換候補として利用できます。\n\n"
-      "1. Python や PowerShell などで情報を取得し、UTF-8 の2列 TSV を生成します。\n"
-      "2. ファイルを外部辞書に登録します（通常は完全一致で十分です）。\n"
-      "3. 外部プログラムで同じパスの TSV を定期的に更新します。"
-      "一時ファイルに書き込んでから置き換える方法を推奨します。\n"
-      "4. 更新が反映された後に読みを入力し、通常変換します。再登録や再起動は不要です。\n\n"
-      "mio 自体が API に接続したり、この機能で入力した読みを外部サービスへ送信したりすることはありません。"
-      "取得間隔とファイルの変更検出（通常約3秒以内）は別です。表示中の候補が自動で書き換わるわけではありません。\n\n"
-      "取得や読み込みに失敗すると古い情報が残る場合があります。情報源・取得日時を付記し、"
-      "有効期限や取得失敗時の扱いは外部プログラム側で管理してください。"
-      "信頼できるデータ源・プログラムを使用し、個人情報の扱いに注意してください。下の例は架空のデータです。"),
-      QStringLiteral("どるえん\t1米ドル = 150.1234円（11/25 12:00取得・参考値）\n"
-                     "きょうのてんき\t東京：晴れ、最高18℃（11/25 12:00取得）\n"
-                     "きょうのにゅーす\t技術：新バージョンが公開（11/25 12:00取得）\n"
-                     "きょうのよてい\t14:00 開発ミーティング"));
-  add_page(QStringLiteral("連携・制限"), QStringLiteral(
-      "外部プログラムや業務システムでローカル TSV を生成・更新できます。"
-      "Git での管理も可能です。mio が外部システムに直接接続する機能ではありません。\n\n"
-      "ファイルの変更は通常約3秒以内に検出されます。読み込みに失敗した場合は最後に正常に読み込んだ内容が保持されます。"
-      "一覧の状態はファイルの存在・読み取り可否であり、TSV の解析結果を保証するものではありません。\n\n"
-      "上限：32ファイル、1ファイル16 MiB、1ファイルおよび統合辞書それぞれ20万エントリ、"
-      "同じ読みにつき64候補、読み256 bytes、候補1024 bytes（UTF-8）、最大16文節。\n\n"
-      "外部辞書はユーザー辞書とは独立しています。通常の文章変換に参加させたい語彙はユーザー辞書を使用してください。"
-      "外部辞書で新たに追加された候補は学習対象外です。シークレットモード・パスワード入力欄・"
-      "プライベート入力では追加されません。ただし入力先アプリや OS による保存は防ぎません。"));
-  root->addWidget(tabs, 1);
+  root->setContentsMargins(16, 16, 16, 16);
+  root->setSpacing(12);
+  auto* text = new QTextEdit(&dialog);
+  text->setReadOnly(true);
+  text->setTabChangesFocus(true);
+  text->setAccessibleName(dialog.windowTitle());
+  text->setHtml(QStringLiteral(
+      "<p><b>書き方</b></p>"
+      "<p>1行に「よみ」と「候補」をタブで区切って書き、文字コードを UTF-8 に"
+      "して保存します。空の行と、# で始まる行は読み飛ばします。</p>"
+      "<table cellpadding='4'>"
+      "<tr><td>せいひんえー</td><td>ABC-1234</td></tr>"
+      "<tr><td>せいひんえー</td><td>ABC-1234（在庫あり）</td></tr>"
+      "<tr><td>めーる</td><td>いつもお世話になっております。</td></tr>"
+      "<tr><td>ぎっと</td><td>git status</td></tr>"
+      "</table>"
+      "<p>同じ「よみ」を何行も書くと、候補が順に並びます。</p>"
+      "<p><b>候補が出るとき</b></p>"
+      "<p>「よみ」を入力して変換すると、いつもの候補に加わります。先頭の候補は"
+      "変わりません。「先頭が同じよみでも出す」にすると、「せいひん」と入力した"
+      "ときも「せいひんえー」の候補が出ます（3文字以上、10個まで）。</p>"
+      "<p><b>ファイルを書き換えたとき</b></p>"
+      "<p>自動で読み直します。ほかのプログラムが作るファイルも使えます。"
+      "読めないときは、最後に読めた内容を使い続けます。</p>"
+      "<p><b>使える大きさ</b></p>"
+      "<p>ファイルは 32 個まで、1つ 16 MB・20 万行まで、同じ「よみ」の候補は"
+      " 64 個までです。</p>"));
+  root->addWidget(text);
   auto* close = new QDialogButtonBox(QDialogButtonBox::Close, &dialog);
-  close->button(QDialogButtonBox::Close)->setText(QStringLiteral("閉じる"));
-  QObject::connect(close, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+  QObject::connect(close, &QDialogButtonBox::rejected, &dialog,
+                   &QDialog::reject);
   root->addWidget(close);
+  mio::DressWindow(&dialog);
+  dialog.resize(640, 680);
   dialog.exec();
 }
 }  // namespace
@@ -225,94 +164,67 @@ bool ExternalDictionarySettingsDialog::Edit(
 ExternalDictionarySettingsDialog::ExternalDictionarySettingsDialog(
     QWidget* parent, bool enabled, const std::vector<config::ExternalDictionarySourceOptions>& sources)
     : QDialog(parent), sources_(sources) {
-  setWindowTitle(QStringLiteral("外部辞書の設定"));
-  setMinimumSize(690, 360);
-  resize(860, 480);
+  setWindowTitle(QStringLiteral("ほかの辞書ファイル"));
   auto* root = new QVBoxLayout(this);
-  root->setContentsMargins(18, 16, 18, 16);
+  root->setContentsMargins(16, 16, 16, 16);
   root->setSpacing(12);
 
-  auto* lead = new QLabel(QStringLiteral(
-      "TSV ファイルを登録すると、mio の変換候補に自動で追加されます。"
-      "\nファイルを更新すれば、通常は約3秒以内に再読み込みされます。"), this);
-  lead->setWordWrap(true);
-  root->addWidget(lead);
-
-  enabled_checkbox_ = new QCheckBox(QStringLiteral("外部辞書を使用する"), this);
+  const QString use = QStringLiteral("ほかの辞書ファイルを使う");
+  auto* card = new mio::Card(this);
+  enabled_checkbox_ = new mio::Switch(use, card);
   enabled_checkbox_->setChecked(enabled);
-  root->addWidget(enabled_checkbox_);
+  card->Add(new mio::Row(use, QString(), enabled_checkbox_, card));
+  root->addWidget(card);
 
-  auto* heading = new QLabel(QStringLiteral(
-      "登録済みの辞書ファイル（ドラッグ＆ドロップで追加可能）"), this);
-  heading->setWordWrap(true);
-  QFont heading_font = heading->font();
-  heading_font.setBold(true);
-  heading->setFont(heading_font);
-  root->addWidget(heading);
+  auto* bar = new QHBoxLayout();
+  bar->setSpacing(8);
+  auto* add = new QPushButton(QStringLiteral("ファイルを追加…"), this);
+  edit_button_ = new QPushButton(QStringLiteral("変更…"), this);
+  remove_button_ = new QPushButton(QStringLiteral("外す"), this);
+  up_button_ = new QPushButton(QStringLiteral("上へ"), this);
+  down_button_ = new QPushButton(QStringLiteral("下へ"), this);
+  auto* help = new QPushButton(QStringLiteral("書き方"), this);
+  for (auto* button :
+       {add, edit_button_, remove_button_, up_button_, down_button_, help}) {
+    button->setAutoDefault(false);
+  }
+  bar->addWidget(add);
+  bar->addWidget(edit_button_);
+  bar->addWidget(remove_button_);
+  bar->addWidget(up_button_);
+  bar->addWidget(down_button_);
+  bar->addStretch(1);
+  bar->addWidget(help);
+  root->addLayout(bar);
 
-  auto* list_row = new QHBoxLayout();
   table_ = new ExternalDictionaryDropTable(
       this, [this](const QStringList& files) { AddFilePaths(files); });
+  table_->setAccessibleName(windowTitle());
   table_->setColumnCount(3);
+  // The last column is for files that cannot be read.
   table_->setHorizontalHeaderLabels(
-      {QStringLiteral("辞書名"), QStringLiteral("一致方式"),
-       QStringLiteral("状態")});
+      {QStringLiteral("名前"), QStringLiteral("候補が出るとき"), QString()});
   table_->setSelectionBehavior(QAbstractItemView::SelectRows);
   table_->setSelectionMode(QAbstractItemView::ExtendedSelection);
   table_->setContextMenuPolicy(Qt::CustomContextMenu);
   table_->setEditTriggers(QAbstractItemView::NoEditTriggers);
-  table_->verticalHeader()->setVisible(false);
-  table_->horizontalHeader()->setStretchLastSection(false);
-  table_->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
-  table_->horizontalHeader()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
-  table_->horizontalHeader()->setSectionResizeMode(2, QHeaderView::ResizeToContents);
-  table_->setAlternatingRowColors(true);
-  list_row->addWidget(table_, 1);
+  auto* header = table_->horizontalHeader();
+  header->setStretchLastSection(false);
+  header->setSectionResizeMode(0, QHeaderView::Stretch);
+  header->setSectionResizeMode(1, QHeaderView::ResizeToContents);
+  header->setSectionResizeMode(2, QHeaderView::ResizeToContents);
+  root->addWidget(table_, 1);
 
-  auto* buttons = new QVBoxLayout();
-  auto* add = new QPushButton(QStringLiteral("追加…"), this);
-  edit_button_ = new QPushButton(QStringLiteral("編集…"), this);
-  remove_button_ = new QPushButton(QStringLiteral("削除"), this);
-  up_button_ = new QPushButton(QStringLiteral("上へ"), this);
-  down_button_ = new QPushButton(QStringLiteral("下へ"), this);
-  copy_path_button_ = new QPushButton(QStringLiteral("パスをコピー"), this);
-  copy_path_button_->setToolTip(QStringLiteral(
-      "選択した辞書ファイルのパスをクリップボードにコピーします。"));
-  for (auto* button : {add, edit_button_, remove_button_, up_button_, down_button_,
-                       copy_path_button_}) {
-    button->setAutoDefault(false);
-    button->setMinimumWidth(112);
-    buttons->addWidget(button);
-  }
-  buttons->addStretch(1);
-  list_row->addLayout(buttons);
-  root->addLayout(list_row, 1);
-
-  auto* path_row = new QHBoxLayout();
-  path_row->addWidget(new QLabel(QStringLiteral("ファイルパス"), this));
-  selected_path_ = new QLineEdit(this);
-  selected_path_->setReadOnly(true);
-  selected_path_->setPlaceholderText(QStringLiteral("辞書を選択してください"));
-  path_row->addWidget(selected_path_, 1);
-  root->addLayout(path_row);
-
-  auto* hint = new QLabel(QStringLiteral(
-      "完全一致は上から順に追加し、前方一致は読み順に追加します。重複はまとめます。"
-      "\n通常の第1候補は変更しません。登録したファイル自体は変更されません。"), this);
-  hint->setWordWrap(true);
-  root->addWidget(hint);
+  empty_ = new QLabel(QStringLiteral("ここに TSV ファイルをドロップしても"
+                                     "追加できます。"),
+                      table_);
+  empty_->setProperty("role", "sub");
+  empty_->setAttribute(Qt::WA_TransparentForMouseEvents);
+  empty_->move(20, 52);
 
   auto* footer = new QDialogButtonBox(QDialogButtonBox::Ok |
                                        QDialogButtonBox::Cancel, this);
-  footer->button(QDialogButtonBox::Ok)->setText(QStringLiteral("決定"));
-  footer->button(QDialogButtonBox::Cancel)->setText(QStringLiteral("キャンセル"));
-  auto* footer_row = new QHBoxLayout();
-  auto* help = new QPushButton(QStringLiteral("使い方・活用例…"), this);
-  help->setAutoDefault(false);
-  footer_row->addWidget(help);
-  footer_row->addStretch(1);
-  footer_row->addWidget(footer);
-  root->addLayout(footer_row);
+  root->addWidget(footer);
   connect(help, &QPushButton::clicked, this, [this] { ShowHelp(this); });
 
   connect(add, &QPushButton::clicked, this, [this] { AddFiles(); });
@@ -331,27 +243,39 @@ ExternalDictionarySettingsDialog::ExternalDictionarySettingsDialog(
             const auto count = table_->selectionModel()->selectedRows().size();
             if (count == 0) return;
             QMenu menu(this);
-            auto* remove = menu.addAction(
-                QStringLiteral("選択中の%1件を削除").arg(count));
-            if (menu.exec(table_->viewport()->mapToGlobal(pos)) == remove) {
+            const int row = SingleSelectedRow(table_);
+            QAction* copy =
+                row < 0 ? nullptr
+                        : menu.addAction(
+                              QStringLiteral("ファイルの場所をコピー"));
+            QAction* remove = menu.addAction(
+                count == 1 ? QStringLiteral("外す")
+                           : QStringLiteral("%1 個を外す").arg(count));
+            const QAction* chosen =
+                menu.exec(table_->viewport()->mapToGlobal(pos));
+            if (chosen == nullptr) return;
+            if (chosen == remove) {
               RemoveSelected();
+            } else if (chosen == copy) {
+              QGuiApplication::clipboard()->setText(
+                  FromUtf8(sources_[row].path()));
             }
           });
   connect(up_button_, &QPushButton::clicked, this, [this] { MoveSelected(-1); });
   connect(down_button_, &QPushButton::clicked, this, [this] { MoveSelected(1); });
-  connect(copy_path_button_, &QPushButton::clicked, this,
-          [this] { CopySelectedPath(); });
   connect(table_, &QTableWidget::itemSelectionChanged,
           this, [this] { UpdateSelectionActions(); });
   connect(footer, &QDialogButtonBox::rejected, this, &QDialog::reject);
   connect(footer, &QDialogButtonBox::accepted, this, [this] {
     if (enabled_checkbox_->isChecked() && sources_.empty()) {
-      QMessageBox::warning(this, windowTitle(),
-                           QStringLiteral("使用する TSV ファイルを追加してください。"));
+      mio::Say(this, windowTitle(),
+               QStringLiteral("使うファイルを追加してください。"));
       return;
     }
     accept();
   });
+  mio::DressWindow(this, QStringLiteral("決定"));
+  resize(760, 520);
   RefreshRows();
 }
 
@@ -370,16 +294,20 @@ void ExternalDictionarySettingsDialog::RefreshRows() {
     table_->setItem(static_cast<int>(i), 0, item);
     table_->setItem(static_cast<int>(i), 1, new QTableWidgetItem(
         source.match_mode() == SourceOptions::EXACT_AND_PREFIX
-            ? QStringLiteral("完全一致＋前方一致") : QStringLiteral("完全一致")));
+            ? QStringLiteral("先頭が同じよみでも出す")
+            : QStringLiteral("よみが同じときだけ")));
     const QFileInfo info(path);
     const QString state = info.isFile() && info.isReadable()
-        ? QStringLiteral("ファイルあり") : QStringLiteral("未検出・読込不可");
-    table_->setItem(static_cast<int>(i), 2, new QTableWidgetItem(state));
+        ? QString() : QStringLiteral("ファイルを読めません");
+    auto* note = new QTableWidgetItem(state);
+    note->setForeground(mio::CurrentTheme().danger);
+    table_->setItem(static_cast<int>(i), 2, note);
   }
   if (!sources_.empty()) {
     SelectOnlyRow(table_, std::max(0, std::min(
         previous, static_cast<int>(sources_.size()) - 1)));
   }
+  empty_->setVisible(sources_.empty());
   UpdateSelectionActions();
 }
 
@@ -388,20 +316,14 @@ void ExternalDictionarySettingsDialog::UpdateSelectionActions() {
   const int row = rows.size() == 1 ? rows.front().row() : -1;
   const bool selected = row >= 0 && row < static_cast<int>(sources_.size());
   edit_button_->setEnabled(selected);
-  selected_path_->setPlaceholderText(
-      rows.size() > 1 ? QStringLiteral("%1件の辞書を選択中").arg(rows.size())
-                      : QStringLiteral("辞書を選択してください"));
-  selected_path_->setText(selected ? FromUtf8(sources_[row].path()) : QString());
-  selected_path_->setCursorPosition(0);
   remove_button_->setEnabled(!rows.isEmpty());
-  copy_path_button_->setEnabled(selected);
   up_button_->setEnabled(selected && row > 0);
   down_button_->setEnabled(selected && row + 1 < static_cast<int>(sources_.size()));
 }
 
 void ExternalDictionarySettingsDialog::AddFiles() {
   const QStringList files = QFileDialog::getOpenFileNames(
-      this, QStringLiteral("外部 TSV 辞書を追加"), QString(),
+      this, QStringLiteral("辞書ファイルを追加"), QString(),
       QStringLiteral("TSV ファイル (*.tsv);;すべてのファイル (*)"));
   AddFilePaths(files);
 }
@@ -432,8 +354,8 @@ void ExternalDictionarySettingsDialog::AddFilePaths(const QStringList& files) {
   }
   if (added) RefreshRows();
   if (limit_reached) {
-    QMessageBox::warning(this, windowTitle(),
-                         QStringLiteral("登録できるファイルは最大32個です。"));
+    mio::Say(this, windowTitle(),
+             QStringLiteral("追加できるファイルは 32 個までです。"));
   }
 }
 
@@ -442,31 +364,34 @@ void ExternalDictionarySettingsDialog::EditSelected() {
   if (row < 0 || row >= static_cast<int>(sources_.size())) return;
   auto& source = sources_[row];
   QDialog dialog(this);
-  dialog.setWindowTitle(QStringLiteral("辞書の設定"));
-  dialog.setMinimumWidth(460);
+  dialog.setWindowTitle(QStringLiteral("辞書ファイルの変更"));
   auto* layout = new QVBoxLayout(&dialog);
-  layout->addWidget(new QLabel(QStringLiteral("辞書名（任意）"), &dialog));
+  layout->setContentsMargins(20, 16, 20, 16);
+  layout->setSpacing(6);
+  auto* name_label = new QLabel(QStringLiteral("名前"), &dialog);
   auto* name = new QLineEdit(FromUtf8(source.display_name()), &dialog);
   name->setPlaceholderText(QFileInfo(FromUtf8(source.path())).fileName());
-  layout->addWidget(name);
-  layout->addWidget(new QLabel(QStringLiteral("一致方式"), &dialog));
+  name->setMinimumWidth(360);
+  name_label->setBuddy(name);
+  auto* mode_label = new QLabel(QStringLiteral("候補が出るとき"), &dialog);
   auto* mode = new QComboBox(&dialog);
-  mode->addItem(QStringLiteral("完全一致"));
-  mode->addItem(QStringLiteral("完全一致＋前方一致"));
-  mode->setCurrentIndex(source.match_mode() == SourceOptions::EXACT_AND_PREFIX ? 1 : 0);
-  layout->addWidget(mode);
-  auto* hint = new QLabel(QStringLiteral(
-      "完全一致では登録された読み全体と一致した場合だけ候補が出ます。"
-      "\n前方一致では3文字以上の入力から、登録語の先頭が一致する候補も追加します。"), &dialog);
-  hint->setWordWrap(true);
-  layout->addWidget(hint);
+  mode->addItems({QStringLiteral("よみが同じときだけ"),
+                  QStringLiteral("先頭が同じよみでも出す（3文字以上）")});
+  mode->setCurrentIndex(
+      source.match_mode() == SourceOptions::EXACT_AND_PREFIX ? 1 : 0);
+  mode_label->setBuddy(mode);
   auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok |
                                        QDialogButtonBox::Cancel, &dialog);
-  buttons->button(QDialogButtonBox::Ok)->setText(QStringLiteral("決定"));
-  buttons->button(QDialogButtonBox::Cancel)->setText(QStringLiteral("キャンセル"));
+  layout->addWidget(name_label);
+  layout->addWidget(name);
+  layout->addSpacing(8);
+  layout->addWidget(mode_label);
+  layout->addWidget(mode);
+  layout->addSpacing(12);
   layout->addWidget(buttons);
   connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
   connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+  mio::DressWindow(&dialog, QStringLiteral("決定"));
   if (dialog.exec() != QDialog::Accepted) return;
   source.set_display_name(ToUtf8(name->text().trimmed()));
   source.set_match_mode(mode->currentIndex() == 1
@@ -498,12 +423,6 @@ void ExternalDictionarySettingsDialog::MoveSelected(int direction) {
   std::swap(sources_[row], sources_[target]);
   RefreshRows();
   SelectOnlyRow(table_, target);
-}
-
-void ExternalDictionarySettingsDialog::CopySelectedPath() {
-  const int row = SingleSelectedRow(table_);
-  if (row < 0 || row >= static_cast<int>(sources_.size())) return;
-  QGuiApplication::clipboard()->setText(FromUtf8(sources_[row].path()));
 }
 
 bool ExternalDictionarySettingsDialog::CollectAndValidate(

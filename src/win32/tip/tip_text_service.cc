@@ -149,6 +149,11 @@ bool NeedsRendererUpdateOnLayoutChange(TipTextService* text_service,
     return true;
   }
 
+  // The renderer makes this gray where the application does not.
+  if (!output.inline_completion().empty()) {
+    return true;
+  }
+
   TipThreadContext* thread_context = text_service->GetThreadContext();
   if (thread_context == nullptr) {
     return false;
@@ -303,8 +308,8 @@ std::string GetMozcToolCommand(TipLangBarCallback::ItemId menu_id) {
       // sakiyomi: ask GitHub for the latest release (only when pressed).
       return "update_check";
     case TipLangBarCallback::kAbout:
-      // Open the about dialog.
-      return "about_dialog";
+      // The last page of the settings: version, help, licenses.
+      return "config_dialog --config_tab=about";
     default:
       DLOG(FATAL) << "Unexpected item id: " << menu_id;
       return "";

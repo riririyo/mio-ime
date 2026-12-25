@@ -29,10 +29,16 @@
 
 #include "gui/word_register_dialog/word_register_dialog.h"
 
-#include <QMessageBox>
+#include <QClipboard>
+#include <QDialogButtonBox>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QPushButton>
+#include <QVBoxLayout>
 #include <QtGui>
 #include <cstdint>
 #include <cstdlib>
+#include <initializer_list>
 #include <string>
 #include <vector>
 
@@ -47,6 +53,8 @@
 #include "dictionary/user_dictionary_util.h"
 #include "dictionary/user_pos.h"
 #include "gui/base/util.h"
+#include "gui/config_dialog/mio_style.h"
+#include "gui/config_dialog/mio_widgets.h"
 #include "protocol/user_dictionary_storage.pb.h"
 
 #if defined(__ANDROID__) || defined(__wasm__)
@@ -109,15 +117,14 @@ QString GetEnv(const char* envname) {
 WordRegisterDialog::WordRegisterDialog()
     : is_available_(true),
       storage_(std::make_unique<UserDictionaryStorage>()),
-      client_(client::ClientFactory::NewClient()),
-      window_title_(GuiUtil::ProductName()) {
-  setupUi(this);
+      client_(client::ClientFactory::NewClient()) {
+  Build();
   setWindowFlags(Qt::WindowSystemMenuHint | Qt::WindowCloseButtonHint |
                  Qt::WindowStaysOnTopHint);
   setWindowModality(Qt::NonModal);
 
-  ReadinglineEdit->setMaxLength(kMaxEditLength);
-  WordlineEdit->setMaxLength(kMaxEditLength);
+  reading_->setMaxLength(kMaxEditLength);
+  word_->setMaxLength(kMaxEditLength);
 
   if (!SetDefaultEntryFromEnvironmentVariable()) {
 #ifdef _WIN32
@@ -133,9 +140,8 @@ WordRegisterDialog::WordRegisterDialog()
   }
 
   if (!storage_->Lock()) {
-    QMessageBox::information(
-        this, window_title_,
-        tr("Close dictionary tool before using word register dialog."));
+    mio::Say(this, windowTitle(),
+             QStringLiteral("辞書ツールを閉じてから、単語を登録してください。"));
     is_available_ = false;
     return;
   }
@@ -146,17 +152,17 @@ WordRegisterDialog::WordRegisterDialog()
 
   for (const std::string& pos : pos_set) {
     CHECK(!pos.empty());
-    PartOfSpeechcomboBox->addItem(QString::fromUtf8(pos.c_str()));
+    pos_->addItem(QString::fromUtf8(pos.c_str()));
   }
   // Set the default POS to "名詞" indexed with 1.
-  PartOfSpeechcomboBox->setCurrentIndex(
+  pos_->setCurrentIndex(
       pos_list_provider_.GetPosListDefaultIndex());
-  DCHECK(PartOfSpeechcomboBox->currentText() == "名詞")
+  DCHECK(pos_->currentText() == "名詞")
       << "The default POS is not 名詞";
 
   // Create new dictionary if empty
   if (!storage_->Exists().ok() || storage_->dictionaries_size() == 0) {
-    const QString name = tr("User Dictionary 1");
+    const QString name = QStringLiteral("ユーザー辞書 1");
     if (!storage_->CreateDictionary(name.toStdString()).ok()) {
       LOG(ERROR) << "Failed to create a new dictionary.";
       is_available_ = false;
@@ -168,54 +174,95 @@ WordRegisterDialog::WordRegisterDialog()
   {
     CHECK_GT(storage_->dictionaries_size(), 0);
     for (const auto& dictionary : storage_->GetProto().dictionaries()) {
-      DictionarycomboBox->addItem(QString::fromUtf8(dictionary.name().c_str()));
+      dictionary_->addItem(QString::fromUtf8(dictionary.name().c_str()));
     }
   }
 
-  connect(WordlineEdit, SIGNAL(textChanged(const QString&)), this,
+  connect(word_, SIGNAL(textChanged(const QString&)), this,
           SLOT(LineEditChanged(const QString&)));
-  connect(ReadinglineEdit, SIGNAL(textChanged(const QString&)), this,
+  connect(reading_, SIGNAL(textChanged(const QString&)), this,
           SLOT(LineEditChanged(const QString&)));
-  connect(WordlineEdit, SIGNAL(editingFinished()), this,
+  connect(word_, SIGNAL(editingFinished()), this,
           SLOT(CompleteReading()));
-  connect(WordRegisterDialogbuttonBox, SIGNAL(clicked(QAbstractButton*)), this,
-          SLOT(Clicked(QAbstractButton*)));
-  connect(LaunchDictionaryToolpushButton, SIGNAL(clicked()), this,
-          SLOT(LaunchDictionaryTool()));
 
-  if (!WordlineEdit->text().isEmpty()) {
-    ReadinglineEdit->setFocus(Qt::OtherFocusReason);
-    if (!ReadinglineEdit->text().isEmpty()) {
-      ReadinglineEdit->selectAll();
+  if (!word_->text().isEmpty()) {
+    reading_->setFocus(Qt::OtherFocusReason);
+    if (!reading_->text().isEmpty()) {
+      reading_->selectAll();
     }
   }
 
   UpdateUIStatus();
-  GuiUtil::ReplaceWidgetLabels(this);
-
-  // sakiyomi: a small dialog with only the reading and the word. The part of
-  // speech is the default (noun) and the word goes to the first user
-  // dictionary, both already selected above. The detailed dictionary tool is
-  // a separate menu item.
-  if (qEnvironmentVariableIsSet("RUN_WITH_YOU_QUICK_WORD")) {
-    PartOfSpeechlabel->hide();
-    PartOfSpeechcomboBox->hide();
-    Dictionarylabel->hide();
-    DictionarycomboBox->hide();
-    LaunchDictionaryToolpushButton->hide();
-    setWindowTitle(QString::fromUtf8("単語登録"));
-    WordlineEdit->setPlaceholderText(QString::fromUtf8("登録したい言葉"));
-    ReadinglineEdit->setPlaceholderText(QString::fromUtf8("読み（ひらがな）"));
-    QAbstractButton* ok =
-        WordRegisterDialogbuttonBox->button(QDialogButtonBox::Ok);
-    if (ok != nullptr) ok->setText(QString::fromUtf8("登録"));
-    setMinimumSize(0, 0);
-    setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX);
-    adjustSize();
-  }
 
   // Turn on IME
   EnableIME();
+}
+
+void WordRegisterDialog::Build() {
+  setWindowTitle(QStringLiteral("単語登録"));
+  auto* column = new QVBoxLayout(this);
+  column->setContentsMargins(20, 16, 20, 16);
+  column->setSpacing(6);
+  const auto add = [this, column](const QString& name, QWidget* field) {
+    auto* label = new QLabel(name, this);
+    label->setBuddy(field);
+    column->addWidget(label);
+    column->addWidget(field);
+    column->addSpacing(8);
+    return label;
+  };
+  word_ = new QLineEdit(this);
+  word_->setMinimumWidth(340);
+  add(QStringLiteral("単語"), word_);
+  reading_ = new QLineEdit(this);
+  add(QStringLiteral("よみ（ひらがな）"), reading_);
+  pos_ = new mio::Select(this);
+  dictionary_ = new mio::Select(this);
+  pos_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+  dictionary_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+  QLabel* pos_label = add(QStringLiteral("品詞"), pos_);
+  QLabel* dictionary_label = add(QStringLiteral("登録する辞書"), dictionary_);
+
+  auto* buttons = new QHBoxLayout;
+  buttons->setSpacing(8);
+  column->addSpacing(4);
+  column->addLayout(buttons);
+  auto* open = new QPushButton(QStringLiteral("辞書を開く"), this);
+  mio::SetKind(open, mio::Kind::kQuiet);
+  auto* cancel = new QPushButton(QStringLiteral("キャンセル"), this);
+  register_ = new QPushButton(QStringLiteral("登録"), this);
+  mio::SetKind(register_, mio::Kind::kPrimary);
+  register_->setMinimumWidth(96);
+  register_->setDefault(true);
+  buttons->addWidget(open);
+  buttons->addStretch();
+  buttons->addWidget(cancel);
+  buttons->addWidget(register_);
+  connect(open, &QPushButton::clicked, this,
+          &WordRegisterDialog::LaunchDictionaryTool);
+  connect(cancel, &QPushButton::clicked, this, &QDialog::reject);
+  connect(register_, &QPushButton::clicked, this,
+          &WordRegisterDialog::Register);
+
+  // The small form: the part of speech is the default (noun) and the word goes
+  // to the first dictionary.
+  if (qEnvironmentVariableIsSet("RUN_WITH_YOU_QUICK_WORD")) {
+    for (QWidget* w : std::initializer_list<QWidget*>{
+             pos_label, pos_, dictionary_label, dictionary_}) {
+      w->hide();
+    }
+    // The room after a field that is not there.
+    for (int i = column->count() - 1; i > 0; --i) {
+      QLayoutItem* item = column->itemAt(i);
+      if (item->spacerItem() == nullptr) continue;
+      QWidget* before = column->itemAt(i - 1)->widget();
+      if (before != nullptr && before->isHidden()) {
+        delete column->takeAt(i);
+      }
+    }
+  }
+  mio::DressWindow(this);
+  column->setSizeConstraint(QLayout::SetFixedSize);
 }
 
 WordRegisterDialog::~WordRegisterDialog() = default;
@@ -227,66 +274,46 @@ void WordRegisterDialog::LineEditChanged(const QString& str) {
 }
 
 void WordRegisterDialog::CompleteReading() {
-  if (ReadinglineEdit->text().isEmpty()) {
-    ReadinglineEdit->setText(GetReading(WordlineEdit->text()));
-    ReadinglineEdit->selectAll();
+  if (reading_->text().isEmpty()) {
+    reading_->setText(GetReading(word_->text()));
+    reading_->selectAll();
   }
   UpdateUIStatus();
 }
 
 void WordRegisterDialog::UpdateUIStatus() {
-  const bool enabled =
-      !ReadinglineEdit->text().isEmpty() && !WordlineEdit->text().isEmpty();
-
-  QAbstractButton* button =
-      WordRegisterDialogbuttonBox->button(QDialogButtonBox::Ok);
-  if (button != nullptr) {
-    button->setEnabled(enabled);
-  }
+  register_->setEnabled(!reading_->text().isEmpty() &&
+                        !word_->text().isEmpty());
 }
 
-void WordRegisterDialog::Clicked(QAbstractButton* button) {
-  switch (WordRegisterDialogbuttonBox->buttonRole(button)) {
-    case QDialogButtonBox::AcceptRole:
-      switch (SaveEntry()) {
-        case EMPTY_KEY:
-        case EMPTY_VALUE:
-          LOG(FATAL) << "key/value is empty. This case will never occur.";
-          return;
-        case INVALID_KEY:
-          QMessageBox::warning(this, window_title_,
-                               tr("Reading part contains invalid characters."));
-          return;
-        case INVALID_VALUE:
-          QMessageBox::warning(this, window_title_,
-                               tr("Word part contains invalid characters."));
-          return;
-        case FATAL_ERROR:
-          QMessageBox::warning(this, window_title_,
-                               tr("Unexpected error occurs."));
-          break;
-        case SAVE_FAILURE:
-          QMessageBox::warning(this, window_title_,
-                               tr("Failed to update user dictionary."));
-          break;
-        case SAVE_SUCCESS:
-          break;
-        default:
-          return;
-      }
-      QDialog::accept();
+void WordRegisterDialog::Register() {
+  QString problem;
+  switch (SaveEntry()) {
+    case EMPTY_KEY:
+    case EMPTY_VALUE:
+      return;
+    case INVALID_KEY:
+      mio::Say(this, windowTitle(),
+               QStringLiteral("よみに使えない文字があります。ひらがなで入力して"
+                              "ください。"));
+      reading_->setFocus();
+      return;
+    case FATAL_ERROR:
+    case SAVE_FAILURE:
+      problem = QStringLiteral("辞書に登録できませんでした。");
       break;
-    default:
-      QDialog::reject();
+    case SAVE_SUCCESS:
       break;
   }
+  if (!problem.isEmpty()) mio::Say(this, windowTitle(), problem);
+  accept();
 }
 
 WordRegisterDialog::ErrorCode WordRegisterDialog::SaveEntry() {
-  const std::string key = ReadinglineEdit->text().toStdString();
-  const std::string value = WordlineEdit->text().toStdString();
+  const std::string key = reading_->text().toStdString();
+  const std::string value = word_->text().toStdString();
   UserDictionary::PosType pos = dictionary::UserPos::ToPosType(
-      PartOfSpeechcomboBox->currentText().toStdString());
+      pos_->currentText().toStdString());
 
   if (key.empty()) {
     return EMPTY_KEY;
@@ -305,7 +332,7 @@ WordRegisterDialog::ErrorCode WordRegisterDialog::SaveEntry() {
     return FATAL_ERROR;
   }
 
-  const int index = DictionarycomboBox->currentIndex();
+  const int index = dictionary_->currentIndex();
   if (index < 0 || index >= storage_->dictionaries_size()) {
     LOG(ERROR) << "index is out of range";
     return FATAL_ERROR;
@@ -314,7 +341,7 @@ WordRegisterDialog::ErrorCode WordRegisterDialog::SaveEntry() {
   UserDictionary* dic = storage_->GetProto().mutable_dictionaries(index);
   CHECK(dic);
 
-  if (dic->name() != DictionarycomboBox->currentText().toStdString().c_str()) {
+  if (dic->name() != dictionary_->currentText().toStdString().c_str()) {
     LOG(ERROR) << "Inconsistent dictionary name";
     return FATAL_ERROR;
   }
@@ -420,8 +447,8 @@ void WordRegisterDialog::SetDefaultEntryFromClipboard() {
   }
   CopyCurrentSelectionToClipboard();
   const QString value = TrimValue(QApplication::clipboard()->text());
-  WordlineEdit->setText(value);
-  ReadinglineEdit->setText(GetReading(value));
+  word_->setText(value);
+  reading_->setText(GetReading(value));
 }
 
 void WordRegisterDialog::CopyCurrentSelectionToClipboard() {
@@ -463,14 +490,14 @@ bool WordRegisterDialog::SetDefaultEntryFromEnvironmentVariable() {
   if (entry.isEmpty()) {
     return false;
   }
-  WordlineEdit->setText(entry);
+  word_->setText(entry);
 
   QString reading_string =
       TrimValue(GetEnv(mozc::kWordRegisterEnvironmentReadingName));
   if (reading_string.isEmpty()) {
     reading_string = GetReading(entry);
   }
-  ReadinglineEdit->setText(reading_string);
+  reading_->setText(reading_string);
 
   return true;
 }

@@ -55,6 +55,7 @@ struct State {
   std::mutex mutex;
   std::string key;
   std::string value;
+  bool shown = false;
 };
 State& GetState() {
   static State* state = new State();
@@ -86,11 +87,20 @@ void ForEachEnd(const Segment& segment, absl::string_view text, size_t begin,
 }  // namespace
 
 // static
-void PreferredConversion::Set(absl::string_view key, absl::string_view value) {
+void PreferredConversion::Set(absl::string_view key, absl::string_view value,
+                              bool shown) {
   State& state = GetState();
   std::lock_guard<std::mutex> lock(state.mutex);
   state.key = std::string(key);
   state.value = std::string(value);
+  state.shown = shown;
+}
+
+// static
+bool PreferredConversion::IsShown() {
+  State& state = GetState();
+  std::lock_guard<std::mutex> lock(state.mutex);
+  return state.shown;
 }
 
 // static
@@ -215,7 +225,9 @@ std::optional<RewriterInterface::ResizeSegmentsRequest> ResizeForPreferred(
   return std::nullopt;
 }
 
-bool ApplyPreferred(const ConversionRequest& request, Segments* segments) {
+bool ApplyPreferred(const ConversionRequest& request, Segments* segments,
+                    bool shown_only) {
+  if (shown_only && !PreferredConversion::IsShown()) return false;
   if (request.request_type() != ConversionRequest::CONVERSION) return false;
   const std::string value = PreferredConversion::Get(KeyOf(*segments));
   if (value.empty()) return false;
@@ -231,7 +243,7 @@ bool ApplyPreferred(const ConversionRequest& request, Segments* segments) {
         converter::Attribute::USER_SEGMENT_HISTORY_REWRITER |
         converter::Attribute::RERANKED | converter::Attribute::USER_DICTIONARY |
         converter::Attribute::COMMAND_CANDIDATE;
-    if (top.attributes & kUsersChoice) continue;
+    if (!shown_only && (top.attributes & kUsersChoice)) continue;
     bool listed = false;
     for (size_t i = 1; i < segment->candidates_size(); ++i) {
       if (segment->candidate(i).value == place.value) {
