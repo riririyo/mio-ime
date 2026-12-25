@@ -1663,6 +1663,8 @@ mozc_cc_library(
         ":rewriter_interface",
         ":sentence_rewrite",
         "//base:clock",
+        "//base:japanese_util",
+        "//base:util",
         "//converter:attribute",
         "//converter:segments",
         "//prediction:app_tone",

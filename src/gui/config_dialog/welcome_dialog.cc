@@ -276,14 +276,14 @@ class Stage : public QWidget {
                 QStringLiteral("押さなくてよい"));
   }
 
-  // 今日は + Space -> gray いい天気, Enter takes both.
+  // 今日は + Space -> gray いい天気, Tab takes both.
   void PaintGray(QPainter* p, int t) const {
     constexpr int kSpace = 1100;
-    constexpr int kEnter = 3000;
-    constexpr int kEnd = kEnter + 3200;
+    constexpr int kTab = 3000;
+    constexpr int kEnd = kTab + 3200;
     t %= kEnd;
     const bool converted = t >= kSpace;
-    const bool done = t >= kEnter;
+    const bool done = t >= kTab;
     const QString word =
         converted ? QStringLiteral("今日は") : QStringLiteral("きょうは");
     if (done) {
@@ -296,7 +296,7 @@ class Stage : public QWidget {
     }
     PaintTwoKeys(p, QStringLiteral("変換"), Down(t, kSpace, 190),
                  QStringLiteral("続きも入力"),
-                 Down(t, kEnter, 190));
+                 Down(t, kTab, 190));
   }
 
   void PaintTwoKeys(QPainter* p, const QString& first, double first_down,
@@ -304,7 +304,7 @@ class Stage : public QWidget {
     const double mid = width() / 2.0;
     mio::DrawKey(p, QRectF(mid - 212, 172, 200, 56), QStringLiteral("Space"),
                  first_down, first);
-    mio::DrawKey(p, QRectF(mid + 12, 172, 200, 56), QStringLiteral("Enter"),
+    mio::DrawKey(p, QRectF(mid + 12, 172, 200, 56), QStringLiteral("Tab"),
                  second_down, second);
   }
 
@@ -691,7 +691,7 @@ WelcomeDialog::WelcomeDialog(QWidget* parent) : QDialog(parent) {
       QStringLiteral("続きの言葉をグレーで表示します"),
       Paragraphs(
           {QStringLiteral("変換したあと、続きを予測できたときに表示します。"
-                          "<b>Enter</b> でまとめて入力します。"),
+                          "<b>Tab</b> で続きもまとめて入力します。"),
            Sub(QStringLiteral("使わないときは、そのまま次を入力すると"
                               "消えます。"))}),
       this));

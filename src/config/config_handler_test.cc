@@ -89,6 +89,7 @@ void SetMozkeyProductDefaultsForTesting(Config* config) {
   config->set_direct_commit_key(kExpectedMozkeyDirectCommitKey);
   config->set_use_zenz_live_correction(true);
   config->set_run_with_you_zenz_delay_updated(true);
+  config->set_run_with_you_inline_key_updated(true);
   config->set_zenz_live_correction_delay_msec(100);
   config->set_use_zenz_feedback_learning(true);
   config->set_use_zenz_feedback_recording(true);
@@ -1161,6 +1162,29 @@ TEST_F(ConfigHandlerTest, OldZenzDelayDefaultIsReplacedOnce) {
   EXPECT_EQ(stored(0, false), 0);
   // Chosen later on.
   EXPECT_EQ(stored(700, true), 700);
+}
+
+// So was Enter as the key for the gray text.
+TEST_F(ConfigHandlerTest, OldGrayTextKeyDefaultIsReplacedOnce) {
+  TempDirectory temp_dir = testing::MakeTempDirectoryOrDie();
+  ConfigHandler::SetConfigFileNameForTesting(
+      FileUtil::JoinPath(temp_dir.path(), "mozc_config_test_tmp"));
+  const auto stored = [](Config::InlineCompletionAcceptKey key, bool updated) {
+    Config input;
+    input.set_run_with_you_inline_accept_key(key);
+    if (updated) input.set_run_with_you_inline_key_updated(true);
+    ConfigHandler::SetConfig(input);
+    return ConfigHandler::GetCopiedConfig().run_with_you_inline_accept_key();
+  };
+  EXPECT_EQ(Config().run_with_you_inline_accept_key(),
+            Config::INLINE_ACCEPT_TAB);
+  EXPECT_EQ(stored(Config::INLINE_ACCEPT_ENTER, false),
+            Config::INLINE_ACCEPT_TAB);
+  EXPECT_EQ(stored(Config::INLINE_ACCEPT_RIGHT, false),
+            Config::INLINE_ACCEPT_RIGHT);
+  // Chosen later on.
+  EXPECT_EQ(stored(Config::INLINE_ACCEPT_ENTER, true),
+            Config::INLINE_ACCEPT_ENTER);
 }
 
 // Strict reading is opt-in. Missing fields must remain OFF, while an explicit

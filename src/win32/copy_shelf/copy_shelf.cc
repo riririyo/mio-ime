@@ -127,6 +127,7 @@ constexpr UINT kCmdKeepOpen = 5;
 constexpr UINT kCmdHome = 6;
 constexpr UINT kCmdStayClosed = 7;
 constexpr UINT kCmdHideHandle = 8;
+constexpr UINT kCmdClickOnly = 9;
 // The right-click menu of a card.
 constexpr UINT kCmdCardCopy = 20;
 constexpr UINT kCmdCardEdit = 21;
@@ -1068,6 +1069,7 @@ class CopyShelf {
   void ApplyEnabled(bool enabled);
   void SaveEnabled(bool enabled);
   void SaveStayClosed(bool stay_closed);
+  void SaveClickOnly(bool click_only);
   // Writes one field of the settings through the converter (as the settings
   // dialog does), else into the file.
   void SaveSettingField(void (*set)(config::Config*, bool), bool value);
@@ -1313,6 +1315,8 @@ class CopyShelf {
   void HideHandleForNow();
   // "コピーしたときに棚を開かない" (run_with_you_copy_shelf_stay_closed).
   bool stay_closed_ = false;
+  // "マウスが触れただけでは棚を開かない" (run_with_you_copy_shelf_click_only).
+  bool click_only_ = false;
   bool in_drag_ = false;     // a card is being dragged out
   bool drag_over_ = false;   // something is being dragged over the shelf
   uint64_t drag_seen_ms_ = 0;  // the last DragEnter / DragOver
@@ -1700,6 +1704,7 @@ void CopyShelf::RefreshSettings() {
   exclude_apps_ = config->run_with_you_typing_history_exclude_apps();
   downloads_ = config->run_with_you_copy_shelf_downloads();
   stay_closed_ = config->run_with_you_copy_shelf_stay_closed();
+  click_only_ = config->run_with_you_copy_shelf_click_only();
   search_on_ = config->run_with_you_copy_shelf_search();
   screen_text_on_ = config->run_with_you_copy_shelf_screen_text();
   multi_paste_on_ = config->run_with_you_copy_shelf_multi_paste();
@@ -1746,6 +1751,14 @@ void CopyShelf::SaveStayClosed(bool stay_closed) {
         c->set_run_with_you_copy_shelf_stay_closed(v);
       },
       stay_closed);
+}
+
+void CopyShelf::SaveClickOnly(bool click_only) {
+  SaveSettingField(
+      [](config::Config* c, bool v) {
+        c->set_run_with_you_copy_shelf_click_only(v);
+      },
+      click_only);
 }
 
 void CopyShelf::SaveSettingField(void (*set)(config::Config*, bool),
@@ -4386,6 +4399,8 @@ void CopyShelf::ShowMenu(bool from_tray) {
   }
   add(kCmdKeepOpen, L"棚を画面に留める", place_.open_pinned, enabled_);
   add(kCmdStayClosed, L"コピーしたときに棚を開かない", stay_closed_, enabled_);
+  add(kCmdClickOnly, L"マウスが触れただけでは棚を開かない", click_only_,
+      enabled_);
   add(kCmdHome, L"元の場所（右下）に戻す", false,
       place_.has_position || place_.has_panel_pos || place_.has_panel_size);
   // Pinned cards stay (they are closed one by one with 消す).
@@ -4419,6 +4434,10 @@ void CopyShelf::ShowMenu(bool from_tray) {
     case kCmdStayClosed:
       stay_closed_ = !stay_closed_;
       SaveStayClosed(stay_closed_);
+      break;
+    case kCmdClickOnly:
+      click_only_ = !click_only_;
+      SaveClickOnly(click_only_);
       break;
     case kCmdHideHandle:
       HideHandleForNow();
@@ -5634,7 +5653,7 @@ LRESULT CopyShelf::OnHandle(UINT msg, WPARAM wp, LPARAM lp) {
       if (!handle_hover_) {
         handle_hover_ = true;
         ::InvalidateRect(handle_, nullptr, FALSE);
-        OpenPanel(OpenReason::kHover);
+        if (!click_only_) OpenPanel(OpenReason::kHover);
         UpdateTickTimer();
         StartFade();
       }

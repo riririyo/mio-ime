@@ -2707,3 +2707,67 @@ the lines with the mouse and says what is wrong.
   also when an image card is removed, the shelf is cleared, switched off,
   started or quit. Copies marked private by their program never become cards,
   so nothing is written for them.
+
+## 2026-12-25: The copy shelf's handle: open on a click only
+
+- "マウスが触れただけでは棚を開かない" (`run_with_you_copy_shelf_click_only`,
+  field 1103, default off), in the settings under 棚の開き方 and in the
+  right-click menu of the handle, the shelf and the tray. On: the mouse passing
+  over the handle no longer opens the shelf; a click does, and a second click
+  closes it. A copy and a drag onto the handle open it as before.
+
+## 2026-12-25: Esc on the 「もしかして」 word is not a rejection
+
+- Esc only takes the first Space back, so the word is not remembered as wrong
+  and comes again the next time. The second Space and F6 remember it as before.
+
+## 2026-12-25: A name typed twice keeps its second segment
+
+- くろーどかくろーどこーど came out as クロード書くロードコード: the verb and
+  noun cost less than the particle か before a person's name. With the real
+  Zenz nothing corrected it (it answers in Latin letters and is rejected).
+- When a katakana word of four kana or more comes again in the same text and a
+  cut joins the particle before it with its first letters, the cut is moved. No
+  word list, no model, no change of costs.
+- Measured: 380 typing cases and 85 long sentences (sample UT dictionary):
+  no difference. 308 sentences with a repeated katakana word: one changed (this
+  one, now right).
+
+## 2026-12-25: No slip in second place after an English word
+
+- With Chromeで開く on the screen the second candidate was 黒目で開く
+  (もしかして), so two Spaces chose it. Where every Latin word of the first
+  candidate is an English word of what was typed, the slip is third now.
+- 380 typing cases, 85 long sentences and 19 English ones: no first choice
+  changed; the order of the first three changed in 5, all of this kind.
+
+## 2026-12-25: A large picture starts to drag sooner
+
+- A 3840x2160 picture took 172-189 ms from the mouse move to the start of the
+  drag (Windows Server 2025 runner). The PNG is now written with one fixed
+  filter (Sub) instead of a choice for every row. Not measured yet: it needs
+  the next Windows build. The file can be larger.
+
+## 2026-12-25: Letters of the A mode, converted by the first Space
+
+- Owner: 現状 is offered under `gennjou` in the A mode, but Space alone did not
+  convert it. The first Space there was the space of an English text (as in
+  Mozc) and only the second one converted.
+- The first Space now converts when the letters are romaji to the end, all lower
+  case, three or more, and no English word of data/english
+  (`Session::LettersReadAsJapanese`). hello, note, PC and sapporo (a name in the
+  list) get their space as before. Esc gives the letters back.
+- Released 1.2.54 on Windows, 12 words and sentences: two Spaces or the 変換 key
+  once gave the kanji in 11 of 12 (sapporo needs one more), one Space in none.
+- Not decided by a list: short commands that read as romaji (sudo, nano) are
+  converted too.
+
+## 2026-12-25: Tab takes the gray text, Enter commits the conversion alone
+
+- Since Space opens the candidates at once (1.2.54), the gray text showed after
+  nearly every Space, and Enter took it too: しりょう + Space + Enter gave
+  資料を送っ. Owner's decision: Enter commits what was converted, Tab takes the
+  gray text as well. Enter and → can still be chosen in the settings.
+- `run_with_you_inline_accept_key` defaults to Tab. A stored Enter was mostly the
+  old default written by the settings dialog, so it is replaced once
+  (`run_with_you_inline_key_updated`).

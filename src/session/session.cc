@@ -9064,6 +9064,28 @@ std::vector<prediction::TypoAnswer> Session::FindTypoAnswersForComposition() {
   return prediction::FindTypoAnswers(*romaji_table_, raw, cost, score, options);
 }
 
+// Letters typed in the alphanumeric mode that are romaji to the end and no
+// English word (gennjou, not hello or note): the first Space is for them.
+bool Session::LettersReadAsJapanese() const {
+  const config::Config& config = context_->GetConfig();
+  const composer::Composer& composer = context_->composer();
+  if (!config.run_with_you_continuation() ||
+      !config.run_with_you_typo_suggest() || romaji_table_ == nullptr ||
+      config.preedit_method() != config::Config::ROMAN ||
+      composer.GetCursor() != composer.GetLength()) {
+    return false;
+  }
+  const std::string raw = composer.GetRawString();
+  if (raw.size() < 3 || raw.size() > 60 ||
+      !std::all_of(raw.begin(), raw.end(), [](char c) {
+        return (c >= 'a' && c <= 'z') || c == '-';
+      })) {
+    return false;  // capitals, digits and spaces: not Japanese
+  }
+  return prediction::EnglishLexicon::WordCost(raw) == 0 &&
+         !prediction::RomajiReading(*romaji_table_, raw).empty();
+}
+
 void Session::NoteJapaneseOfLetters() {
   const config::Config& config = context_->GetConfig();
   const composer::Composer& composer = context_->composer();
@@ -9154,8 +9176,9 @@ bool Session::MaybeHandleSpaceDidYouMean(commands::Command* command) {
       !key.has_key_code();
   // mio: Esc and F6 on the word give the reading as typed, as on any
   // conversion (Esc used to clear what was typed). Esc ends here, the next one
-  // is the usual one; F6 goes on to write the reading in hiragana. The word was
-  // not meant, as with the second Space.
+  // is the usual one; F6 goes on to write the reading in hiragana. Esc only
+  // takes the Space back, so nothing is remembered: F6 asks for another
+  // writing, and the word was not meant, as with the second Space.
   const bool back_to_reading =
       !other_modifier && !key.has_key_code() && key.has_special_key() &&
       (key.special_key() == commands::KeyEvent::ESCAPE ||
@@ -9163,7 +9186,8 @@ bool Session::MaybeHandleSpaceDidYouMean(commands::Command* command) {
   if (back_to_reading && space_cycle_.has_value() && space_cycle_->step == 1 &&
       context_->state() == ImeContext::COMPOSITION &&
       context_->composer().GetStringForPreedit() == space_cycle_->shown) {
-    RestoreTypingFromTheWord(*space_cycle_);
+    RestoreTypingFromTheWord(
+        *space_cycle_, key.special_key() != commands::KeyEvent::ESCAPE);
     space_cycle_.reset();
     if (key.special_key() == commands::KeyEvent::ESCAPE) {
       command->mutable_output()->set_consumed(true);
@@ -9204,7 +9228,7 @@ bool Session::MaybeHandleSpaceDidYouMean(commands::Command* command) {
       if (cycle.step == 1) {
         // Second Space: the reading as typed, nothing converted. The word was
         // not meant: next time it is only in the list.
-        RestoreTypingFromTheWord(cycle);
+        RestoreTypingFromTheWord(cycle, /*not_meant=*/true);
         cycle.step = 2;
         cycle.shown = context_->composer().GetStringForPreedit();
         space_cycle_ = std::move(cycle);
@@ -9230,12 +9254,13 @@ bool Session::MaybeHandleSpaceDidYouMean(commands::Command* command) {
   return false;
 }
 
-// The word was not meant: what was typed comes back, and next time the word is
-// only in the list.
-void Session::RestoreTypingFromTheWord(const SpaceCycle& cycle) {
+// What was typed comes back. When the word was not meant, next time it is only
+// in the list.
+void Session::RestoreTypingFromTheWord(const SpaceCycle& cycle,
+                                       bool not_meant) {
   // Longer texts are not written to a file.
   constexpr size_t kMaxRememberedRaw = 40;
-  if (cycle.raw.size() <= kMaxRememberedRaw) {
+  if (not_meant && cycle.raw.size() <= kMaxRememberedRaw) {
     prediction::TypoFix::Reject({cycle.raw, cycle.shown});
     prediction::TypoFix::FlushIfDue(
         absl::ToUnixSeconds(Clock::GetAbslTime()), /*force=*/false);
@@ -12186,7 +12211,9 @@ bool Session::Convert(commands::Command* command) {
       (context_->composer().GetInputMode() == transliteration::HALF_ASCII ||
        context_->composer().GetInputMode() == transliteration::FULL_ASCII) &&
       command->input().key().has_special_key() &&
-      command->input().key().special_key() == commands::KeyEvent::SPACE) {
+      command->input().key().special_key() == commands::KeyEvent::SPACE &&
+      // mio: Japanese typed in letters (gennjou) is converted at once.
+      !LettersReadAsJapanese()) {
     // TODO(komatsu): Consider FullWidth Space too.
     if (!composition.ends_with(' ') ||
         context_->composer().GetLength() != context_->composer().GetCursor()) {

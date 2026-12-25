@@ -328,8 +328,9 @@ void ConfigDialog::BuildInputPage() {
   EnableWhen(AddSwitch(card, QStringLiteral("続きをグレーの文字で出す"),
                        &rwy_inline_)
                  ->Tip(QStringLiteral(
-                     "スペースで変換したあとに出ます。使わないときは、そのまま"
-                     "次を入力すると消えます。")),
+                     "スペースで変換したあとに出ます。下で選んだキーを押すと"
+                     "入ります。使わないときは、そのまま次を入力すると"
+                     "消えます。")),
              on);
   EnableWhen(AddSelect(card, QStringLiteral("グレーの文字を入れるキー"),
                        &rwy_inline_accept_, {"Enter", "Tab", "→（右矢印）"})
@@ -511,6 +512,12 @@ void ConfigDialog::BuildCopyShelfPage() {
   // Also on the shelf's right-click menu (AdoptOutsideChanges).
   EnableWhen(AddSwitch(card, QStringLiteral("コピーしても棚を開かない"),
                        &rwy_copy_shelf_stay_closed_)
+                 ->Tip(QStringLiteral(
+                     "画面の端の取っ手をクリックすると開きます。")),
+             on);
+  EnableWhen(AddSwitch(card,
+                       QStringLiteral("マウスが触れただけでは棚を開かない"),
+                       &rwy_copy_shelf_click_only_)
                  ->Tip(QStringLiteral(
                      "画面の端の取っ手をクリックすると開きます。")),
              on);

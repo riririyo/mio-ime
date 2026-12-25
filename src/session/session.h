@@ -821,6 +821,7 @@ class Session {
   // Space in the alphanumeric mode on letters that are Japanese (utiyasui):
   // gives the conversion to the candidate list.
   void NoteJapaneseOfLetters();
+  bool LettersReadAsJapanese() const;
   // Asks Zenz how likely readings are. False without an answer in time.
   bool ScoreReadings(const std::vector<prediction::ReadingPart>& parts,
                      std::vector<std::vector<double>>* scores);
@@ -836,7 +837,7 @@ class Session {
   };
   std::optional<SpaceCycle> space_cycle_;
   // Puts back what was typed before the 「もしかして」 word.
-  void RestoreTypingFromTheWord(const SpaceCycle& cycle);
+  void RestoreTypingFromTheWord(const SpaceCycle& cycle, bool not_meant);
   // The reading for which Space opened the candidate list because the live
   // conversion is the reading itself.
   std::string same_as_reading_shown_;

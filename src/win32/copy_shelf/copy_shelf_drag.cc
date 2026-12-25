@@ -26,6 +26,20 @@ struct ComHolder {
   }
 };
 
+// The drag waits for the file. Choosing a filter for every row (the default)
+// is most of the time for a large picture: one fixed cheap filter is used. A
+// writer that does not take the option keeps its default.
+void UseOneFilter(IPropertyBag2* options) {
+  if (options == nullptr) return;
+  wchar_t name[] = L"FilterOption";
+  PROPBAG2 property = {};
+  property.pstrName = name;
+  VARIANT value = {};
+  value.vt = VT_UI1;
+  value.bVal = WICPngFilterSub;
+  options->Write(1, &property, &value);
+}
+
 bool EncodePng(const std::vector<uint8_t>& bmp, const std::wstring& path) {
   ComHolder<IWICImagingFactory> factory;
   if (FAILED(::CoCreateInstance(CLSID_WICImagingFactory, nullptr,
@@ -49,14 +63,16 @@ bool EncodePng(const std::vector<uint8_t>& bmp, const std::wstring& path) {
   ComHolder<IWICStream> out;
   ComHolder<IWICBitmapEncoder> encoder;
   ComHolder<IWICBitmapFrameEncode> frame;
+  ComHolder<IPropertyBag2> options;
   return SUCCEEDED(factory.p->CreateStream(&out.p)) &&
          SUCCEEDED(out.p->InitializeFromFilename(path.c_str(),
                                                  GENERIC_WRITE)) &&
          SUCCEEDED(factory.p->CreateEncoder(GUID_ContainerFormatPng, nullptr,
                                             &encoder.p)) &&
          SUCCEEDED(encoder.p->Initialize(out.p, WICBitmapEncoderNoCache)) &&
-         SUCCEEDED(encoder.p->CreateNewFrame(&frame.p, nullptr)) &&
-         SUCCEEDED(frame.p->Initialize(nullptr)) &&
+         SUCCEEDED(encoder.p->CreateNewFrame(&frame.p, &options.p)) &&
+         (UseOneFilter(options.p),
+          SUCCEEDED(frame.p->Initialize(options.p))) &&
          SUCCEEDED(frame.p->WriteSource(source.p, nullptr)) &&
          SUCCEEDED(frame.p->Commit()) && SUCCEEDED(encoder.p->Commit());
 }
