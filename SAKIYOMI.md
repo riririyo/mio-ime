@@ -2740,3 +2740,10 @@ the lines with the mouse and says what is wrong.
   candidate is an English word of what was typed, the slip is third now.
 - 380 typing cases, 85 long sentences and 19 English ones: no first choice
   changed; the order of the first three changed in 5, all of this kind.
+
+## 2026-12-25: A large picture starts to drag sooner
+
+- A 3840x2160 picture took 172-189 ms from the mouse move to the start of the
+  drag (Windows Server 2025 runner). The PNG is now written with one fixed
+  filter (Sub) instead of a choice for every row. Not measured yet: it needs
+  the next Windows build. The file can be larger.
