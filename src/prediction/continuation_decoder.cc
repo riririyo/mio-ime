@@ -165,6 +165,16 @@ bool EndsSentence(absl::string_view text) {
   return false;
 }
 
+// True when nothing of a sentence has been written after its end or after a
+// line break.
+bool AtSentenceStart(absl::string_view text) {
+  while (!text.empty() && (text.back() == ' ' || text.back() == '\t' ||
+                           text.back() == '\r')) {
+    text.remove_suffix(1);
+  }
+  return EndsWith(text, "\n") || EndsSentence(text);
+}
+
 void MergeMax(std::vector<std::pair<std::string, double>>* topics,
               const std::string& word, double weight) {
   for (auto& entry : *topics) {
@@ -390,11 +400,21 @@ std::vector<std::pair<std::string, double>> ContinuationDecoder::Suggest(
     }
   }
 
+  const bool after_sentence = anchor.empty() && AtSentenceStart(history);
   const double min_score = std::max(
       context.min_score, anchor.empty() ? kTopicOnlyThreshold : kMinScore);
   for (const auto& [word, base_score] : scores) {
     if (word == anchor) continue;
     const bool is_tone = tone_scores.count(word) > 0;
+    // Nothing follows the end of a sentence by habit. Words that are only
+    // related to the topic would open a list after every 「。」: there they need
+    // to have been taken from it again and again. Closing phrases of the
+    // application stay.
+    if (after_sentence && !is_tone &&
+        ContinuationUser::LearnedWeight(anchor, word) <
+            2 * ContinuationUser::kChosenGain) {
+      continue;
+    }
     // Do not offer what has just been typed again (no loops). Tone words are
     // short and common, so only the very last characters count for them.
     if (!is_tone && recent.find(word) != std::string::npos) continue;

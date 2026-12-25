@@ -2662,3 +2662,11 @@ the lines with the mouse and says what is wrong.
   conversion).
 - Seen in session tests (a learned word; a word shown by a stand-in for Zenz).
   Not checked on Windows.
+
+## 2026-12-25: No topic-only words after the end of a sentence
+
+- After 。！？ or a line break, words that are only related to what was typed
+  lately (「今日」→ 午後・天気) no longer open a list after the commit. A word
+  taken from that list twice stays; closing phrases of the application stay;
+  a known word right before the mark still brings its related words. The gray
+  text after Space comes from the history and is unchanged.
