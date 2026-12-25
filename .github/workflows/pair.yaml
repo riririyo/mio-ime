@@ -13,8 +13,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {ver: 51710964625, mode: "r2zenz"}
-          - {ver: 51558936021, mode: "r2zenz", old: "1"}
+          - {ver: 51558936021, mode: "ms normal,homo,casual,mixed,bench", rep: "1"}
+          - {ver: 51710964625, mode: "ms normal,homo,casual,mixed,bench", rep: "1"}
+          - {ver: 51558936021, mode: "ms normal,homo,casual,mixed,bench", rep: "2"}
+          - {ver: 51710964625, mode: "ms normal,homo,casual,mixed,bench", rep: "2"}
+          - {ver: 51558936021, mode: "ms normal,homo,casual,mixed,bench", rep: "3"}
+          - {ver: 51710964625, mode: "ms normal,homo,casual,mixed,bench", rep: "3"}
     runs-on: windows-2025
     timeout-minutes: 60
     steps:
