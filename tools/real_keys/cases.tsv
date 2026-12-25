@@ -1,30 +1,52 @@
-# id<TAB>keys ({s}=Space {e}=Enter {n}=to the A mode and back)<TAB>wanted<TAB>what the report was
-r1	irannnabaaide{s}{e}	いろんな場合で	いらんな場合で
-r1b	irannnabaai{s}{e}	いろんな場合	いらんなばあい
-r2	hennkannsarerubakijann{s}{e}	変換されるべきじゃん	ばき
-r3	hennnanoakana{s}{e}	変なのかな	変なノアかな
-r4	yes{s}{e}	yes	いぇｓ
-r5	utiyasui{s}{e}	打ちやすい	打ちやすい（ひらがな）
-r6	mada{e}	まだ	ライブのまま
-r6b	mada{s}{e}	まだ	Space 1回
-r6c	mada{s}{s}{e}	未だ|まだ	Space 2回
-r7	zh{e}kore{e}	←これ	矢印のあと
-r8	zhkore{e}	←これ	矢印に続けて
-r9	{n}utiyasui{s}{s}{e}{n}	打ちやすい	A のまま Space 2回
-r9b	{n}utiyasui{s}{e}{n}	utiyasui|打ちやすい	A のまま Space 1回
-r9c	{n}hello{s}{e}{n}	hello	A で英語
-r10	otukaresamdesu{s}{e}	お疲れ様です	文字ぬけ
-r11	arigatuo{s}{e}	ありがとう	入れ替え
-r12	kakuninnoneagisimasu{s}{e}	確認お願いします	入れ替え
-r13	kyouhameetinggaaru{s}{e}	今日はmeetingがある	英単語まじり
-r14	slackderennrakusite{s}{e}	slackで連絡して	英単語まじり
-r15	databasewokousinn{s}{e}	databaseを更新	英単語まじり
-r16	kaigino{e}	会議の	ふつう
-r17	kinouwotuika{e}	機能を追加	同音
-r18	2026{e}	2026	数字
-r19	saiyop{s}{e}	採用|最優先	文字2つ
-r20	siryouwookuttekudasai{e}	資料を送ってください	学習の準備
-r20b	siryou{s}{e}	しりょう	資料を に変わらない
-r20c	siryou{e}	資料	ひらがなで1回確定しても漢字のまま
-r21	file{s}{e}	file	打ったとおりの英単語
-r21b	notion{s}{e}	notion|Notion	打ったとおりの英単語
+# keys: {n}=A mode and back {s}=Space {h}=変換 {e}=Enter {p}=picture
+a0-1	{n}omosiroi{s}{e}{n}	面白い	A
+a0-2	{n}omosiroi{s}{s}{e}{n}	面白い	A
+a0-3	{n}omosiroi{s}{s}{s}{e}{n}	面白い	A
+a0-h	{n}omosiroi{h}{e}{n}	面白い	A
+a1-1	{n}omosirokunattekita{s}{e}{n}	面白くなってきた	A
+a1-2	{n}omosirokunattekita{s}{s}{e}{n}	面白くなってきた	A
+a1-3	{n}omosirokunattekita{s}{s}{s}{e}{n}	面白くなってきた	A
+a1-h	{n}omosirokunattekita{h}{e}{n}	面白くなってきた	A
+a2-1	{n}siryou{s}{e}{n}	資料	A
+a2-2	{n}siryou{s}{s}{e}{n}	資料	A
+a2-3	{n}siryou{s}{s}{s}{e}{n}	資料	A
+a2-h	{n}siryou{h}{e}{n}	資料	A
+a3-1	{n}sapporo{s}{e}{n}	札幌	A
+a3-2	{n}sapporo{s}{s}{e}{n}	札幌	A
+a3-3	{n}sapporo{s}{s}{s}{e}{n}	札幌	A
+a3-h	{n}sapporo{h}{e}{n}	札幌	A
+a4-1	{n}korehennkannsitai{s}{e}{n}	これ変換したい	A
+a4-2	{n}korehennkannsitai{s}{s}{e}{n}	これ変換したい	A
+a4-3	{n}korehennkannsitai{s}{s}{s}{e}{n}	これ変換したい	A
+a4-h	{n}korehennkannsitai{h}{e}{n}	これ変換したい	A
+a5-1	{n}kyouhaiitennkidesune{s}{e}{n}	今日はいい天気ですね	A
+a5-2	{n}kyouhaiitennkidesune{s}{s}{e}{n}	今日はいい天気ですね	A
+a5-3	{n}kyouhaiitennkidesune{s}{s}{s}{e}{n}	今日はいい天気ですね	A
+a5-h	{n}kyouhaiitennkidesune{h}{e}{n}	今日はいい天気ですね	A
+a6-1	{n}asitanokaiginosiryou{s}{e}{n}	明日の会議の資料	A
+a6-2	{n}asitanokaiginosiryou{s}{s}{e}{n}	明日の会議の資料	A
+a6-3	{n}asitanokaiginosiryou{s}{s}{s}{e}{n}	明日の会議の資料	A
+a6-h	{n}asitanokaiginosiryou{h}{e}{n}	明日の会議の資料	A
+a7-1	{n}gakkou{s}{e}{n}	学校	A
+a7-2	{n}gakkou{s}{s}{e}{n}	学校	A
+a7-3	{n}gakkou{s}{s}{s}{e}{n}	学校	A
+a7-h	{n}gakkou{h}{e}{n}	学校	A
+a8-1	{n}watasihagakuseidesu{s}{e}{n}	私は学生です	A
+a8-2	{n}watasihagakuseidesu{s}{s}{e}{n}	私は学生です	A
+a8-3	{n}watasihagakuseidesu{s}{s}{s}{e}{n}	私は学生です	A
+a8-h	{n}watasihagakuseidesu{h}{e}{n}	私は学生です	A
+a9-1	{n}arigatou{s}{e}{n}	ありがとう	A
+a9-2	{n}arigatou{s}{s}{e}{n}	ありがとう	A
+a9-3	{n}arigatou{s}{s}{s}{e}{n}	ありがとう	A
+a9-h	{n}arigatou{h}{e}{n}	ありがとう	A
+a10-1	{n}kaigi{s}{e}{n}	会議	A
+a10-2	{n}kaigi{s}{s}{e}{n}	会議	A
+a10-3	{n}kaigi{s}{s}{s}{e}{n}	会議	A
+a10-h	{n}kaigi{h}{e}{n}	会議	A
+a11-1	{n}utiyasui{s}{e}{n}	打ちやすい	A
+a11-2	{n}utiyasui{s}{s}{e}{n}	打ちやすい	A
+a11-3	{n}utiyasui{s}{s}{s}{e}{n}	打ちやすい	A
+a11-h	{n}utiyasui{h}{e}{n}	打ちやすい	A
+b0	omosiroi{s}{e}	面白い	あ
+p1	{n}omosiroi{s}{p}{s}{p}{s}{p}{e}{n}	面白い	picture
+p2	{n}korehennkannsitai{s}{p}{s}{p}{e}{n}	これ変換したい	picture

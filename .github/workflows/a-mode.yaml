@@ -1,0 +1,26 @@
+name: A mode (Windows)
+# Types letters in the A mode with the released mio. Publishes nothing.
+on:
+  push:
+    branches: [wip/a-mode]
+permissions:
+  contents: read
+jobs:
+  type:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: tools/real_keys
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -q pywinauto pillow
+      - shell: bash
+        run: |
+          mkdir -p w
+          curl -fsSL --retry 5 -o w/new.msi "https://github.com/$GITHUB_REPOSITORY/releases/download/build-20261225-0444-5e2f68d/mio.msi"
+      - env:
+          PYTHONUTF8: '1'
+        run: python -u tools/real_keys/real.py w new-none

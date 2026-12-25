@@ -159,6 +159,11 @@ def play(keys, wait=0.7, after=0.35):
             elif k == 'e':
                 time.sleep(wait if letters else after)
                 tap('enter'); letters = False; time.sleep(0.15)
+            elif k == 'h':                # the key 変換 while typing
+                time.sleep(wait if letters else after)
+                tap_vk(0x1C); letters = False
+            elif k == 'p':
+                time.sleep(0.4); shot('p-' + keys.replace('{', '_').replace('}', ''))
             elif k == 'n':
                 mode_a = not mode_a
                 if IME == 'msime':
