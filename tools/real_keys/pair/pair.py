@@ -251,6 +251,8 @@ def main():
     for h, title, cls, _ in windows():
         if cls not in ('Shell_TrayWnd', 'Progman', 'WorkerW') and title: user32.ShowWindow(h, 6)
     d, broker = install(); time.sleep(3); notepad()
+    global BROKER
+    BROKER = broker
     first = [c for c in ALL if c['id'] in ('normal001', 'normal002', 'normal003')]
     for f in pathlib.Path(d).rglob('*.data'): say('data', os.path.getsize(f), __import__('hashlib').sha256(open(f, 'rb').read()).hexdigest()[:16])
     if MODE != 'cold':
@@ -273,6 +275,7 @@ def main():
     elif MODE == 'ms': quick()
     elif MODE == 'next': next_word()
     elif MODE == 'fix': fix_check()
+    elif MODE == 'drag': drag_check()
     elif MODE == 'gray': gray_check()
     elif MODE == 'last': space_check(); gray_seen()
     elif MODE == 'long': long_use()
@@ -449,6 +452,49 @@ def gray_seen(name='edge'):
             if w[2] == 'Shell_TrayWnd': user32.SetForegroundWindow(w[0])
         time.sleep(0.6); say('GRAY', style, 'other window', layer())
         user32.PostMessageW(h, 0x0010, 0, 0); time.sleep(2)
+
+
+def drag_check():
+    # a picture card of the copy shelf, dragged into a page in the browser and into a folder
+    before = {x[0] for x in windows()}
+    subprocess.Popen([BROKER, '--mode=copy_shelf_show']); time.sleep(5)
+    say('DRAG clipboard', ps("Add-Type -A System.Windows.Forms,System.Drawing; $b = New-Object Drawing.Bitmap 240,160; $g = [Drawing.Graphics]::FromImage($b); $g.Clear([Drawing.Color]::Red); [Threading.Thread]::CurrentThread.GetApartmentState(); [Windows.Forms.Clipboard]::SetImage($b)"))
+    time.sleep(3)
+    panel = lambda: [w for w in windows() if w[2] == 'SakiyomiCopyShelfPanel']
+    def show():
+        if not panel(): subprocess.Popen([BROKER, '--mode=copy_shelf_show']); time.sleep(2)
+        p = panel(); say('DRAG panel', p); return p[0][3] if p else None
+    page = W / 'drop.html'
+    page.write_text("<meta charset=utf-8><title>drop</title><body style='margin:0;height:100vh;background:#eef;font-size:22px'><div id=o>drop here</div><script>"
+                    "addEventListener('dragenter',e=>e.preventDefault());addEventListener('dragover',e=>{e.preventDefault();o.textContent='over '+[...e.dataTransfer.types]});"
+                    "addEventListener('drop',async e=>{e.preventDefault();const f=[...e.dataTransfer.files];let t='drop types='+[...e.dataTransfer.types]+' files='+f.map(x=>x.name+':'+x.size+':'+x.type);"
+                    "document.title=t;o.textContent=t;await new Promise(r=>setTimeout(r,3000));for(const x of f){try{t+=' read='+(await x.arrayBuffer()).byteLength}catch(err){t+=' read=ERROR'}}document.title=t;o.textContent=t})</script>", 'utf-8')
+    exe = [x for x in (r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe', r'C:\Program Files\Microsoft\Edge\Application\msedge.exe') if os.path.exists(x)][0]
+    subprocess.Popen([exe, '--no-first-run', '--no-default-browser-check', '--disable-features=msEdgeSidebarV2', '--user-data-dir=' + str(W / 'drag'), '--app=' + page.as_uri()])
+    h = find(lambda w: w[2] == 'Chrome_WidgetWin_1' and 'drop' in w[1], 40)[0]; time.sleep(4)
+    place(h, 40, 60, 520, 420); focus(h); time.sleep(1)
+    title = lambda x: [w[1] for w in windows() if w[0] == x]
+    folder = W / 'dropdir'; folder.mkdir(exist_ok=True)
+    def attempt(tag, x1, y1, done):
+        for frac in (0.3, 0.45, 0.6):
+            r = show()
+            if r is None: return False
+            x0, y0 = (r[0] + r[2]) // 2, int(r[1] + (r[3] - r[1]) * frac)
+            shot(f'drag-{tag}-{int(frac * 100)}-before', full=True)
+            drag(x0, y0, x1, y1, seconds=1.5); time.sleep(5)
+            say('DRAG', tag, 'from', (x0, y0), 'result', done())
+            shot(f'drag-{tag}-{int(frac * 100)}-after', full=True)
+            tap('esc'); time.sleep(0.5)
+            if done()[0]: return True
+        return False
+    attempt('edge', 250, 300, lambda: (any('files=' in t and ':' in t for t in title(h)), title(h)))
+    user32.ShowWindow(h, 6)
+    subprocess.Popen(['explorer.exe', str(folder)]); time.sleep(5)
+    e = find(lambda w: w[2] == 'CabinetWClass', 20)
+    if e:
+        place(e[0], 40, 60, 520, 420); focus(e[0]); time.sleep(1)
+        attempt('explorer', 300, 330, lambda: (any(folder.iterdir()), [(f.name, f.stat().st_size) for f in folder.iterdir()]))
+    say('DRAG temp files', [(str(f), f.stat().st_size) for f in LOW.rglob('copy_shelf_drag/*')])
 
 
 def fix_check():

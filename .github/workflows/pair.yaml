@@ -15,7 +15,7 @@ jobs:
         ver: [51558936021]
         load: ['']
         settle: ['']
-        mode: ["last", "fix"]
+        mode: ["drag"]
     runs-on: windows-2025
     timeout-minutes: 60
     steps:
