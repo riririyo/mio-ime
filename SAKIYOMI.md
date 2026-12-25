@@ -2715,3 +2715,8 @@ the lines with the mouse and says what is wrong.
   right-click menu of the handle, the shelf and the tray. On: the mouse passing
   over the handle no longer opens the shelf; a click does, and a second click
   closes it. A copy and a drag onto the handle open it as before.
+
+## 2026-12-25: Esc on the 「もしかして」 word is not a rejection
+
+- Esc only takes the first Space back, so the word is not remembered as wrong
+  and comes again the next time. The second Space and F6 remember it as before.

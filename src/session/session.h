@@ -836,7 +836,7 @@ class Session {
   };
   std::optional<SpaceCycle> space_cycle_;
   // Puts back what was typed before the 「もしかして」 word.
-  void RestoreTypingFromTheWord(const SpaceCycle& cycle);
+  void RestoreTypingFromTheWord(const SpaceCycle& cycle, bool not_meant);
   // The reading for which Space opened the candidate list because the live
   // conversion is the reading itself.
   std::string same_as_reading_shown_;

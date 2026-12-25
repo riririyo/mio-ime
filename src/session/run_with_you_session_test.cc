@@ -901,6 +901,14 @@ TEST_F(SpaceDidYouMeanTest, EscapeOnTheWordGivesTheReading) {
     // The next Esc is the usual one on a reading: nothing is left.
     ASSERT_TRUE(SendSpecial(commands::KeyEvent::ESCAPE, &command));
     EXPECT_EQ(Preedit(command.output(), true), "") << Dump(command.output());
+    // Esc only took the Space back: the word comes again the next time.
+    command.Clear();
+    SendChars("saiyop", &command);
+    if (live) RunCallbacks(&command);
+    ASSERT_TRUE(SendSpecial(commands::KeyEvent::SPACE, &command));
+    EXPECT_EQ(Preedit(command.output(), true), "最初") << Dump(command.output());
+    ASSERT_TRUE(SendSpecial(commands::KeyEvent::ESCAPE, &command));
+    ASSERT_TRUE(SendSpecial(commands::KeyEvent::ESCAPE, &command));
   }
 }
 
