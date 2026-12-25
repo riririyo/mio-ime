@@ -2732,3 +2732,11 @@ the lines with the mouse and says what is wrong.
 - Measured: 380 typing cases and 85 long sentences (sample UT dictionary):
   no difference. 308 sentences with a repeated katakana word: one changed (this
   one, now right).
+
+## 2026-12-25: No slip in second place after an English word
+
+- With Chromeで開く on the screen the second candidate was 黒目で開く
+  (もしかして), so two Spaces chose it. Where every Latin word of the first
+  candidate is an English word of what was typed, the slip is third now.
+- 380 typing cases, 85 long sentences and 19 English ones: no first choice
+  changed; the order of the first three changed in 5, all of this kind.

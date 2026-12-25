@@ -632,6 +632,36 @@ TEST_F(RunWithYouRewriterTest, NumberCorrectionsAreLearnedPerApplication) {
   EXPECT_EQ(AppConversionMemory::Global().size(), 0);
 }
 
+// A slip is offered second, but third where the text already reads an English
+// word of what was typed.
+TEST_F(RunWithYouRewriterTest, SlipIsNotSecondAfterAnEnglishWord) {
+  config::Config config;
+  config.set_run_with_you_typo_suggest(true);
+  const auto candidates = [&](const std::string& raw, const std::string& first) {
+    prediction::TypoAnswer answer;
+    answer.value = "別の語";
+    answer.kind = prediction::SlipKind::kNear;
+    prediction::LastTypoAnswers::Set(raw, {answer});
+    Segments segments = OneSegment("よみ", {first, "ほかの形"});
+    const ConversionRequest request = Request(
+        ConversionRequest::CONVERSION, "notepad.exe", "", raw, config);
+    rewriter_.Rewrite(request, &segments);
+    std::vector<std::string> values;
+    for (size_t i = 0; i < segments.conversion_segment(0).candidates_size();
+         ++i) {
+      values.push_back(segments.conversion_segment(0).candidate(i).value);
+    }
+    return values;
+  };
+  const auto english = candidates("chromedehiraku", "Chromeで開く");
+  ASSERT_GE(english.size(), 3);
+  EXPECT_EQ(english[1], "ほかの形");
+  EXPECT_EQ(english[2], "別の語");
+  const auto other = candidates("saiyop", "さいよp");
+  ASSERT_GE(other.size(), 2);
+  EXPECT_EQ(other[1], "別の語");
+}
+
 // A name typed twice: the cut that joined the particle with the second one is
 // moved, so the name is a segment again. Only for that shape.
 TEST_F(RunWithYouRewriterTest, RepeatedKatakanaWordKeepsItsOwnSegment) {

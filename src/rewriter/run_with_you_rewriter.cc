@@ -40,6 +40,7 @@
 #include <utility>
 #include <vector>
 
+#include "absl/strings/ascii.h"
 #include "absl/strings/match.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/string_view.h"
@@ -692,6 +693,28 @@ std::vector<std::string> EnglishForLeftover(const ConversionRequest& request) {
   return values;
 }
 
+// Whether the text reads what was typed as English: it has words in Latin
+// letters, and every run of letters in it is an English word of those typed
+// (Chromeで開く, not ｆ欄k).
+bool ReadsAsEnglish(absl::string_view text, absl::string_view raw) {
+  const std::string typed = absl::AsciiStrToLower(raw);
+  bool found = false;
+  for (size_t begin = 0; begin < text.size(); ++begin) {
+    if (!absl::ascii_isalpha(text[begin])) continue;
+    size_t end = begin + 1;
+    while (end < text.size() && absl::ascii_isalpha(text[end])) ++end;
+    const std::string word =
+        absl::AsciiStrToLower(text.substr(begin, end - begin));
+    if (word.size() < 3 || !absl::StrContains(typed, word) ||
+        !prediction::EnglishWords::IsWord(word)) {
+      return false;
+    }
+    found = true;
+    begin = end - 1;
+  }
+  return found;
+}
+
 std::optional<RewriterInterface::ResizeSegmentsRequest> ResizeForEnglish(
     const ConversionRequest& request, const Segments& segments) {
   if (segments.resized() || segments.conversion_segments_size() < 2 ||
@@ -964,7 +987,10 @@ bool RunWithYouRewriter::Rewrite(const ConversionRequest& request,
       if (raw.size() >= 4 && raw.size() <= 24) {
         NoteRecentRaw(app, raw, NowSeconds());
       }
-      size_t index = 1;
+      // A slip is offered second. Where the text already reads an English word
+      // of what was typed, it is not the likely next choice: third.
+      size_t index =
+          ReadsAsEnglish(segment->candidate(0).value, raw) ? 2 : 1;
       if (!japanese.empty()) {
         // Space was pressed to convert: not the letters again, unless they
         // are an English word.
