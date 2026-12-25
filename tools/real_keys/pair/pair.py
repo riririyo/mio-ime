@@ -397,7 +397,12 @@ def space_check():
     step('typo', 'irannnabaaide', 'space', 'space', 'space', 'enter'); leave()
     step('typo-fast', 'irannnabaaide', 'space', 'enter', wait=0.05); leave()
     for k in ('ssdnoyouryou', 'chromedehiraku', 'onedriveniireteoku', 'zoomnourlwookurimasu', 'usbwosasu', 'htmlnotagu', 'ntthasugoi', 'cpunosiyouritu', 'pdfwotenpu', 'mazidayo.yunohananoyadottetokoro'):
-        step('english', k, 'space', 'enter'); leave()
+        # what is on the screen before Space, after one and after two
+        clear(); letters(k); time.sleep(1.2); tag = 'en-' + k[:8]; shot(f'{tag}-0', (100, 80, 1000, 420)); out = [text()]
+        for n, key in enumerate(('space', 'space', 'enter'), 1):
+            tap(key); time.sleep(0.7); out.append(text() + (' [list]' if candidates() else ''))
+            if key == 'space': shot(f'{tag}-{n}', (100, 80, 1000, 420))
+        say('SPACE english', k, '|', ' | '.join(out)); leave()
 
 
 def gray_seen(name='edge'):
@@ -461,8 +466,8 @@ def fix_check():
     for k in ('yunohananoyadohaku-ponnmoarurasii', 'yunohananoyadoniikitai', 'asitahayunohananoyadonitomaru', 'yunohanagasuki'):
         clear(); letters(k); time.sleep(0.5); a = text(); time.sleep(1.8); b = ''; shot('word-' + k[:14], (100, 80, 1000, 380)); tap('enter'); time.sleep(0.3); say('FIX word', k, '|', a, '|', b, '|', text()); leave()
     on()
-    for k in ('osewaninatteorimasu.', 'asitahayasumidesu.', 'mazidayo.'):
-        clear(); letters(k); time.sleep(1.2); tap('enter'); time.sleep(0.9); say('FIX dot', text(), lists())
+    for n, k in enumerate(('osewaninatteorimasu.', 'asitahayasumidesu.', 'mazidayo.')):
+        clear(); letters(k); time.sleep(1.2); tap('enter'); time.sleep(0.9); say('FIX dot', text(), lists()); shot(f'fix-dot{n}', (100, 80, 1000, 420))
         tap('left'); time.sleep(0.2)
     # the list and the keys that go to the application
     for key in (None, ('left',), ('home',), ('ctrl', 'c'), ('back',), ('del',), ('ctrl',), ('shift',)):
