@@ -476,14 +476,14 @@ def drag_check():
     title = lambda x: [w[1] for w in windows() if w[0] == x]
     folder = W / 'dropdir'; folder.mkdir(exist_ok=True)
     def attempt(tag, x1, y1, done):
-        for frac in (0.3, 0.45, 0.6):
+        for up in (35, 50):
             r = show()
             if r is None: return False
-            x0, y0 = (r[0] + r[2]) // 2, int(r[1] + (r[3] - r[1]) * frac)
-            shot(f'drag-{tag}-{int(frac * 100)}-before', full=True)
+            x0, y0 = (r[0] + r[2]) // 2, r[3] - up  # the card is at the bottom; higher up moves the shelf
+            shot(f'drag-{tag}-{up}-before', full=True)
             drag(x0, y0, x1, y1, seconds=1.5); time.sleep(5)
             say('DRAG', tag, 'from', (x0, y0), 'result', done())
-            shot(f'drag-{tag}-{int(frac * 100)}-after', full=True)
+            shot(f'drag-{tag}-{up}-after', full=True)
             tap('esc'); time.sleep(0.5)
             if done()[0]: return True
         return False
