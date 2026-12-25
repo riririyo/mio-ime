@@ -9152,8 +9152,26 @@ bool Session::MaybeHandleSpaceDidYouMean(commands::Command* command) {
       key.has_special_key() &&
       key.special_key() == commands::KeyEvent::SPACE && !other_modifier &&
       !key.has_key_code();
-  // Longer texts are not written to a file.
-  constexpr size_t kMaxRememberedRaw = 40;
+  // mio: Esc and F6 on the word give the reading as typed, as on any
+  // conversion (Esc used to clear what was typed). Esc ends here, the next one
+  // is the usual one; F6 goes on to write the reading in hiragana. The word was
+  // not meant, as with the second Space.
+  const bool back_to_reading =
+      !other_modifier && !key.has_key_code() && key.has_special_key() &&
+      (key.special_key() == commands::KeyEvent::ESCAPE ||
+       key.special_key() == commands::KeyEvent::F6);
+  if (back_to_reading && space_cycle_.has_value() && space_cycle_->step == 1 &&
+      context_->state() == ImeContext::COMPOSITION &&
+      context_->composer().GetStringForPreedit() == space_cycle_->shown) {
+    RestoreTypingFromTheWord(*space_cycle_);
+    space_cycle_.reset();
+    if (key.special_key() == commands::KeyEvent::ESCAPE) {
+      command->mutable_output()->set_consumed(true);
+      ClearUndoContext();
+      OutputComposition(command);
+      return true;
+    }
+  }
   if (!plain_space) {
     if (real_key) {
       same_as_reading_shown_.clear();
@@ -9186,12 +9204,7 @@ bool Session::MaybeHandleSpaceDidYouMean(commands::Command* command) {
       if (cycle.step == 1) {
         // Second Space: the reading as typed, nothing converted. The word was
         // not meant: next time it is only in the list.
-        if (cycle.raw.size() <= kMaxRememberedRaw) {
-          prediction::TypoFix::Reject({cycle.raw, cycle.shown});
-          prediction::TypoFix::FlushIfDue(
-              absl::ToUnixSeconds(Clock::GetAbslTime()), /*force=*/false);
-        }
-        *context_->mutable_composer() = cycle.original;
+        RestoreTypingFromTheWord(cycle);
         cycle.step = 2;
         cycle.shown = context_->composer().GetStringForPreedit();
         space_cycle_ = std::move(cycle);
@@ -9215,6 +9228,19 @@ bool Session::MaybeHandleSpaceDidYouMean(commands::Command* command) {
   if (MaybeShowDidYouMeanWord(command)) return true;
   if (!live_first) KeepZenzForSpace(pressed);
   return false;
+}
+
+// The word was not meant: what was typed comes back, and next time the word is
+// only in the list.
+void Session::RestoreTypingFromTheWord(const SpaceCycle& cycle) {
+  // Longer texts are not written to a file.
+  constexpr size_t kMaxRememberedRaw = 40;
+  if (cycle.raw.size() <= kMaxRememberedRaw) {
+    prediction::TypoFix::Reject({cycle.raw, cycle.shown});
+    prediction::TypoFix::FlushIfDue(
+        absl::ToUnixSeconds(Clock::GetAbslTime()), /*force=*/false);
+  }
+  *context_->mutable_composer() = cycle.original;
 }
 
 // The first Space: is there a "もしかして" word?

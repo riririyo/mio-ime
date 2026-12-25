@@ -882,6 +882,44 @@ TEST_F(SpaceDidYouMeanTest, LongerSwapsStillShowTheWord) {
   }
 }
 
+// Esc and F6 on the word give the reading as typed, as on any conversion.
+TEST_F(SpaceDidYouMeanTest, EscapeOnTheWordGivesTheReading) {
+  for (const bool live : {false, true}) {
+    SCOPED_TRACE(live);
+    Use(live);
+    prediction::TypoFix::Clear();
+    commands::Command command;
+    SendChars("saiyop", &command);
+    const std::string typed = Preedit(command.output(), true);
+    if (live) RunCallbacks(&command);
+    ASSERT_TRUE(SendSpecial(commands::KeyEvent::SPACE, &command));
+    ASSERT_EQ(Preedit(command.output(), true), "最初") << Dump(command.output());
+    ASSERT_TRUE(SendSpecial(commands::KeyEvent::ESCAPE, &command));
+    EXPECT_TRUE(command.output().consumed());
+    EXPECT_FALSE(command.output().has_result());
+    EXPECT_EQ(Preedit(command.output(), true), typed) << Dump(command.output());
+    // The next Esc is the usual one on a reading: nothing is left.
+    ASSERT_TRUE(SendSpecial(commands::KeyEvent::ESCAPE, &command));
+    EXPECT_EQ(Preedit(command.output(), true), "") << Dump(command.output());
+  }
+}
+
+TEST_F(SpaceDidYouMeanTest, F6OnTheWordGivesTheReading) {
+  Use(/*live=*/false);
+  commands::Command command;
+  SendChars("saiyop", &command);
+  const std::string typed = Preedit(command.output(), true);
+  ASSERT_TRUE(SendSpecial(commands::KeyEvent::SPACE, &command));
+  ASSERT_TRUE(SendSpecial(commands::KeyEvent::F6, &command));
+  EXPECT_EQ(Preedit(command.output(), true).find("最初"), std::string::npos)
+      << Dump(command.output());
+  EXPECT_TRUE(absl::StartsWith(Preedit(command.output(), true), "さいよ"))
+      << Dump(command.output());
+  ASSERT_TRUE(SendSpecial(commands::KeyEvent::ENTER, &command));
+  EXPECT_TRUE(absl::StartsWith(command.output().result().value(), "さいよ"))
+      << Dump(command.output());
+}
+
 // The word is what the live conversion already shows: putting it there again
 // would look like nothing happened, so Space opens the candidates on it.
 class SpaceOnAShownWordTest : public SpaceDidYouMeanTest {

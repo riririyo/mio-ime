@@ -2670,3 +2670,10 @@ the lines with the mouse and says what is wrong.
   taken from that list twice stays; closing phrases of the application stay;
   a known word right before the mark still brings its related words. The gray
   text after Space comes from the history and is unchanged.
+
+## 2026-12-25: Esc and F6 on the 「もしかして」 word
+
+- Esc on the word gives back the reading as typed (it used to clear it); the
+  next Esc is the usual one. F6 writes the reading in hiragana (it used to keep
+  the word). As with the second Space, the word is then only in the list the
+  next time.
