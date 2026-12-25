@@ -373,6 +373,10 @@ message Config {
   // settings dialog): a copy only goes on the shelf; the handle's count goes
   // up and glows, and the shelf stays closed. Off: the shelf opens on a copy.
   optional bool run_with_you_copy_shelf_stay_closed = 1102 [default = false];
+  // "マウスが触れただけでは棚を開かない" (the same menu and dialog): the
+  // handle opens the shelf on a click, not when the mouse passes over it. A
+  // copy and a drag onto the handle open it as before.
+  optional bool run_with_you_copy_shelf_click_only = 1103 [default = false];
   // Round 16 (each can be turned off in the settings dialog):
   // "検索欄を出す": the search box under the shelf's header (also finds
   // text in pictures, read with Windows' OCR in the background).

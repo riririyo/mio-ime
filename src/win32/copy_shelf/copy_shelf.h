@@ -13,7 +13,8 @@
 // edited; hidden while a full-screen app is in front. Settings:
 // run_with_you_copy_shelf, run_with_you_copy_shelf_seconds,
 // run_with_you_copy_shelf_downloads, run_with_you_copy_shelf_stay_closed,
-// and (round 16) run_with_you_copy_shelf_search, _screen_text, _multi_paste,
+// run_with_you_copy_shelf_click_only, and (round 16)
+// run_with_you_copy_shelf_search, _screen_text, _multi_paste,
 // _templates. The search box and the fill-in box of a template also take
 // the keyboard while they are used.
 

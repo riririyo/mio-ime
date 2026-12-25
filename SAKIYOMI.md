@@ -2707,3 +2707,11 @@ the lines with the mouse and says what is wrong.
   also when an image card is removed, the shelf is cleared, switched off,
   started or quit. Copies marked private by their program never become cards,
   so nothing is written for them.
+
+## 2026-12-25: The copy shelf's handle: open on a click only
+
+- "マウスが触れただけでは棚を開かない" (`run_with_you_copy_shelf_click_only`,
+  field 1103, default off), in the settings under 棚の開き方 and in the
+  right-click menu of the handle, the shelf and the tray. On: the mouse passing
+  over the handle no longer opens the shelf; a click does, and a second click
+  closes it. A copy and a drag onto the handle open it as before.

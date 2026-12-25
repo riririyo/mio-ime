@@ -514,6 +514,12 @@ void ConfigDialog::BuildCopyShelfPage() {
                  ->Tip(QStringLiteral(
                      "画面の端の取っ手をクリックすると開きます。")),
              on);
+  EnableWhen(AddSwitch(card,
+                       QStringLiteral("マウスが触れただけでは棚を開かない"),
+                       &rwy_copy_shelf_click_only_)
+                 ->Tip(QStringLiteral(
+                     "画面の端の取っ手をクリックすると開きます。")),
+             on);
   EnableWhen(AddSelect(card, QStringLiteral("コピーしたあと、開いている時間"),
                        &rwy_copy_shelf_seconds_, {}),
              [this]() {

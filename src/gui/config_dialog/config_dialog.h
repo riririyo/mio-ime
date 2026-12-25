@@ -297,6 +297,7 @@ class ConfigDialog : public QDialog {
   QCheckBox* rwy_copy_shelf_ = nullptr;
   QCheckBox* rwy_copy_shelf_downloads_ = nullptr;
   QCheckBox* rwy_copy_shelf_stay_closed_ = nullptr;
+  QCheckBox* rwy_copy_shelf_click_only_ = nullptr;
   QCheckBox* rwy_copy_shelf_search_ = nullptr;
   QCheckBox* rwy_copy_shelf_screen_text_ = nullptr;
   QCheckBox* rwy_copy_shelf_multi_paste_ = nullptr;

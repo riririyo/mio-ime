@@ -3550,6 +3550,8 @@ void ConfigDialog::ConvertFromProto(const config::Config &config) {
       config.run_with_you_copy_shelf_downloads());
   rwy_copy_shelf_stay_closed_->setChecked(
       config.run_with_you_copy_shelf_stay_closed());
+  rwy_copy_shelf_click_only_->setChecked(
+      config.run_with_you_copy_shelf_click_only());
   rwy_copy_shelf_search_->setChecked(config.run_with_you_copy_shelf_search());
   rwy_copy_shelf_screen_text_->setChecked(
       config.run_with_you_copy_shelf_screen_text());
@@ -3920,6 +3922,8 @@ void ConfigDialog::ConvertToProto(config::Config *config) const {
       rwy_copy_shelf_downloads_->isChecked());
   config->set_run_with_you_copy_shelf_stay_closed(
       rwy_copy_shelf_stay_closed_->isChecked());
+  config->set_run_with_you_copy_shelf_click_only(
+      rwy_copy_shelf_click_only_->isChecked());
   config->set_run_with_you_copy_shelf_search(
       rwy_copy_shelf_search_->isChecked());
   config->set_run_with_you_copy_shelf_screen_text(
@@ -6135,6 +6139,12 @@ void CopyOutsideFields(const config::Config& from, config::Config* to) {
   } else {
     to->clear_run_with_you_copy_shelf_stay_closed();
   }
+  if (from.has_run_with_you_copy_shelf_click_only()) {
+    to->set_run_with_you_copy_shelf_click_only(
+        from.run_with_you_copy_shelf_click_only());
+  } else {
+    to->clear_run_with_you_copy_shelf_click_only();
+  }
   if (from.has_run_with_you_typing_history()) {
     to->set_run_with_you_typing_history(from.run_with_you_typing_history());
   } else {
@@ -6192,6 +6202,17 @@ bool ConfigDialog::AdoptOutsideChanges(config::Config* to_save) {
     }
     last_applied_config_.set_run_with_you_copy_shelf_stay_closed(
         current.run_with_you_copy_shelf_stay_closed());
+  }
+  if (rwy_copy_shelf_click_only_->isChecked() ==
+      last_applied_config_.run_with_you_copy_shelf_click_only()) {
+    rwy_copy_shelf_click_only_->setChecked(
+        current.run_with_you_copy_shelf_click_only());
+    if (to_save != nullptr) {
+      to_save->set_run_with_you_copy_shelf_click_only(
+          current.run_with_you_copy_shelf_click_only());
+    }
+    last_applied_config_.set_run_with_you_copy_shelf_click_only(
+        current.run_with_you_copy_shelf_click_only());
   }
   if (rwy_typing_history_->isChecked() ==
       last_applied_config_.run_with_you_typing_history()) {
