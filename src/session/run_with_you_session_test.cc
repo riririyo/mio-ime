@@ -482,8 +482,31 @@ TEST_F(InlineCompletionSessionTest, NothingGrayWhileTyping) {
             std::string::npos);
 }
 
-// After Space the next word is gray; Enter commits the conversion and it.
+// By default Tab takes the gray text, and Enter the conversion alone, however
+// long the gray text has been there.
+TEST_F(InlineCompletionSessionTest, TabTakesTheGrayTextAndEnterDoesNot) {
+  for (const bool tab : {false, true}) {
+    commands::Command command;
+    SendChars("kyouha", &command);
+    ASSERT_TRUE(SendSpecial(commands::KeyEvent::SPACE, &command));
+    const std::string converted = Preedit(command.output(), false);
+    const std::string gray = command.output().inline_completion();
+    ASSERT_FALSE(gray.empty()) << Dump(command.output());
+    (*clock_)->Advance(absl::Milliseconds(3000));
+    ASSERT_TRUE(SendSpecial(
+        tab ? commands::KeyEvent::TAB : commands::KeyEvent::ENTER, &command));
+    ASSERT_TRUE(command.output().has_result()) << Dump(command.output());
+    EXPECT_EQ(command.output().result().value(),
+              tab ? converted + gray : converted);
+  }
+}
+
+// With the key set to Enter, it commits the conversion and the gray text.
 TEST_F(InlineCompletionSessionTest, GrayAfterSpaceEnterCommitsBoth) {
+  config::Config config = config_;
+  config.set_run_with_you_inline_accept_key(
+      config::Config::INLINE_ACCEPT_ENTER);
+  session_->SetConfig(config);
   commands::Command command;
   SendChars("kyouha", &command);
   ASSERT_TRUE(SendSpecial(commands::KeyEvent::SPACE, &command));
@@ -503,6 +526,10 @@ TEST_F(InlineCompletionSessionTest, GrayAfterSpaceEnterCommitsBoth) {
 
 // Space and Enter in one go: nobody has seen the gray text yet.
 TEST_F(InlineCompletionSessionTest, QuickEnterLeavesTheGrayTextOut) {
+  config::Config config = config_;
+  config.set_run_with_you_inline_accept_key(
+      config::Config::INLINE_ACCEPT_ENTER);
+  session_->SetConfig(config);
   commands::Command command;
   SendChars("kyouha", &command);
   ASSERT_TRUE(SendSpecial(commands::KeyEvent::SPACE, &command));

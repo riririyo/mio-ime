@@ -301,7 +301,7 @@ message Config {
     INLINE_ACCEPT_RIGHT = 2;
   }
   optional InlineCompletionAcceptKey run_with_you_inline_accept_key = 1081
-      [default = INLINE_ACCEPT_ENTER];
+      [default = INLINE_ACCEPT_TAB];
   // sakiyomi stage 4: rewrite menu. Selecting a sentence and pressing the
   // reconversion key adds rewrite candidates (polite / casual / short / for a
   // boss / colleague / junior); the normal reconversion candidates stay.
@@ -408,6 +408,9 @@ message Config {
   // zenz_live_correction_delay_msec (700) for everyone who pressed OK. Set
   // once that number has been taken out.
   optional bool run_with_you_zenz_delay_updated = 1190 [default = false];
+  // The same for run_with_you_inline_accept_key: Enter was its default until
+  // 1.2.54.
+  optional bool run_with_you_inline_key_updated = 1191 [default = false];
 
   // The style of candidate selection shortcut.
   // Note that if the current Request has SpecialRomajiTable (== the keyevent

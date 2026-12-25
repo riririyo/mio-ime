@@ -328,8 +328,9 @@ void ConfigDialog::BuildInputPage() {
   EnableWhen(AddSwitch(card, QStringLiteral("続きをグレーの文字で出す"),
                        &rwy_inline_)
                  ->Tip(QStringLiteral(
-                     "スペースで変換したあとに出ます。使わないときは、そのまま"
-                     "次を入力すると消えます。")),
+                     "スペースで変換したあとに出ます。下で選んだキーを押すと"
+                     "入ります。使わないときは、そのまま次を入力すると"
+                     "消えます。")),
              on);
   EnableWhen(AddSelect(card, QStringLiteral("グレーの文字を入れるキー"),
                        &rwy_inline_accept_, {"Enter", "Tab", "→（右矢印）"})

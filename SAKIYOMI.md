@@ -2761,3 +2761,13 @@ the lines with the mouse and says what is wrong.
   once gave the kanji in 11 of 12 (sapporo needs one more), one Space in none.
 - Not decided by a list: short commands that read as romaji (sudo, nano) are
   converted too.
+
+## 2026-12-25: Tab takes the gray text, Enter commits the conversion alone
+
+- Since Space opens the candidates at once (1.2.54), the gray text showed after
+  nearly every Space, and Enter took it too: しりょう + Space + Enter gave
+  資料を送っ. Owner's decision: Enter commits what was converted, Tab takes the
+  gray text as well. Enter and → can still be chosen in the settings.
+- `run_with_you_inline_accept_key` defaults to Tab. A stored Enter was mostly the
+  old default written by the settings dialog, so it is replaced once
+  (`run_with_you_inline_key_updated`).

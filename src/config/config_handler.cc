@@ -371,6 +371,15 @@ void ApplyMozkeyProductDefaults(Config* config) {
     }
     config->set_run_with_you_zenz_delay_updated(true);
   }
+  if (!config->run_with_you_inline_key_updated()) {
+    // Enter was the default, stored by the settings dialog; now it is Tab, and
+    // Enter commits the conversion alone.
+    if (config->run_with_you_inline_accept_key() ==
+        Config::INLINE_ACCEPT_ENTER) {
+      config->clear_run_with_you_inline_accept_key();
+    }
+    config->set_run_with_you_inline_key_updated(true);
+  }
   // Set here, so that the settings dialog shows it.
   if (!config->has_zenz_live_correction_delay_msec()) {
     config->set_zenz_live_correction_delay_msec(100);
