@@ -82,6 +82,40 @@ def r2type():
     seq('shift-right-next', 'kuro-dokakuro-doko-do', 'space', wait=2.4, pictures=True); leave()
 
 
+# ---- what the real Zenz answers, and what becomes of it ----
+def r2zenz():
+    import urllib.request
+    c = Conv(); set_live(c, True)
+    keep = c.take
+    def take(o):
+        keep(o)
+        if o.HasField('zenz_live_correction_debug') or o.zenz_live_correction_applied:
+            c.zenz = ('applied' if o.zenz_live_correction_applied else o.zenz_live_correction_debug)
+    c.take = take
+    for k in ('kuro-dokakuro-doko-do', 'kuro-doko-do'):
+        for speed, wait in (('slow', 2.4), ('fast', 0.0)):
+            for n in range(5):
+                c.reset(); c.zenz = ''; c.type(k); c.pump(wait); shown = c.pre
+                c.key(special=4); c.pump(0.6)
+                say('R2 conv', speed, n, k, '| shown', shown, '| after Space', c.pre, '| zenz', c.zenz)
+                c.key(special=10); c.key(special=10); c.pre = ''; c.words = []; c.due = None
+    cmd = ps("Get-CimInstance Win32_Process -Filter \"Name='llama-server.exe'\" | % { $_.CommandLine }")
+    port = re.search(r'--port (\d+)', cmd); key = re.search(r'--api-key (\S+)', cmd)
+    say('R2 llama', bool(port), bool(key))
+    if port and key:
+        for reading in ('クロードカクロードコード', 'クロードコード', 'クロードカクロード'):
+            body = json.dumps(dict(prompt='\uee02\uee00' + reading + '\uee01', n_predict=64, temperature=0, top_k=1)).encode()
+            req = urllib.request.Request(f'http://127.0.0.1:{port[1]}/completion', body,
+                                         {'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key[1].strip('"')})
+            try: say('R2 llama', reading, '->', repr(json.loads(urllib.request.urlopen(req, timeout=60).read())['content']))
+            except Exception as e: say('R2 llama', reading, 'failed', e)
+    # a word that differs from what is shown, with live conversion off and on
+    for live in (False, True):
+        set_live(c, live); back_to_notepad(); L = 'live' if live else 'nolive'
+        for k in ('denhsa', 'arigatpu', 'kyouhaamegahururasii'):
+            seq(f'{L}-esc-{k[:6]}', k, 'space', 'esc', 'esc', pictures=True); leave()
+
+
 # ---- the copy shelf ----
 def powershell(script):
     p = W / 'r2.ps1'; p.write_text(script, 'utf-8-sig')
@@ -290,4 +324,4 @@ def r2pics():
 
 
 dir_of_broker = pathlib.Path(BROKER).parent
-{'r2type': r2type, 'r2drag': r2drag, 'r2pics': r2pics}[MODE]()
+{'r2type': r2type, 'r2drag': r2drag, 'r2pics': r2pics, 'r2zenz': r2zenz}[MODE]()

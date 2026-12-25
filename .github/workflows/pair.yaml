@@ -13,20 +13,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {ver: 51710964625, mode: "fast night"}
-          - {ver: 51710964625, mode: "enter night"}
-          - {ver: 51710964625, mode: "fast normal,homo,casual,ctx,mixed"}
-          - {ver: 51710964625, mode: "enter normal,homo,casual,ctx,mixed"}
-          - {ver: 51710964625, mode: "fast slip"}
-          - {ver: 51710964625, mode: "fast bench"}
-          - {ver: 51710964625, mode: "ms normal,homo,casual,mixed,bench"}
-          - {ver: 51710964625, mode: "last"}
-          - {ver: 51710964625, mode: "fix"}
-          - {ver: 51710964625, mode: "r2type"}
-          - {ver: 51710964625, mode: "r2drag"}
-          - {ver: 51710964625, mode: "r2pics"}
-          - {ver: 51558936021, mode: "r2pics", old: "1"}
-          - {ver: 51558936021, mode: "r2drag", old: "1"}
+          - {ver: 51710964625, mode: "r2zenz"}
+          - {ver: 51558936021, mode: "r2zenz", old: "1"}
     runs-on: windows-2025
     timeout-minutes: 60
     steps:
